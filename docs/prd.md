@@ -80,3 +80,56 @@ Performance, size, and timing budgets have one home: [FRD §5](frd.md#5-technica
 - **BR-004 — Versioned authority.** Transcript, boundaries, grouping, settings, or decision edits invalidate prior plan approval. Workers render an immutable approved snapshot; cancelled/deleted/revoked work cannot publish.
 - **BR-005 — Local baseline.** After setup, paid keys, internet, GPU, and an LLM are unnecessary. Missing ASR reduces automation, not access to manual review/export.
 - **BR-006 — Honest completion.** Exit code alone is insufficient. A failed, partial, or cancelled file is never a completed download. Export is not social publication.
+
+## 6. App Flow, Screen Inventory & UX Intent
+
+### 6.1 Screen inventory
+
+| Screen | Main job | Required non-happy states |
+|---|---|---|
+| Setup / sign-in | Verify local tools/model and owner access | Missing dependency, unsupported tool version, missing model, manual mode |
+| Projects / import | Create project, upload, consent, inspect | Empty list, unsupported input, cancelled upload, storage full |
+| Source review | Transcript, confirmed sections/takes, candidate list, source player | ASR failure, no suggestions, uncertain timing, edited transcript |
+| Cut-plan review | Compare original/proposed order, adjust boundaries, resolve warnings | All-kept plan, conflicting edits, no kept ranges, approval stale |
+| Jobs / export | Status, cancel, preview completed cut, download package | Failed validation, interrupted job, stale output, cleanup pending |
+
+### 6.2 App flow
+
+Import source, inspect, transcribe and detect candidates, confirm takes, compare suggestions, edit plan, approve exact revision, render, preview and download. A no-change export is allowed; artificial cuts are not required to show value.
+
+### 6.3 Onboarding flow
+
+Install local dependencies once; configure owner access; check tool and model readiness; explain recording limits; import a consented test file. Model download is an explicit setup action, never hidden runtime network traffic.
+
+### 6.4 UX constraints
+
+Keyboard-operable controls, readable timecodes, visible pending/kept/removed states, no color-only warnings, and captions/transcript text when available. Source playback remains the authority when ASR is wrong. Browser scrubbing is approximate; approved numeric ranges and rendered preview are the final timing evidence. No waveform editor or polished timeline is required.
+
+### 6.5 Instrumentation & event taxonomy
+
+Local records only: import validated/rejected; analysis completed/failed; suggestion kept/removed; plan approved/revoked; render completed/failed/cancelled; export downloaded; cleanup completed/failed. Log durations and counts, not raw transcripts or media. Evaluation active-time observation is separate and consented; do not equate background processing with human editing time.
+
+## 7. Riskiest Assumption & Non-Goals
+
+The riskiest assumption: reviewing these suggestions takes materially less effort than manual selection while retaining context. Validate with real recordings before building advanced automation. If the workflow is only a silence cutter or users still replay everything, its differentiation is weak.
+
+Not a guarantee of intended meaning, truth verification, professional finishing, multi-track/VFR support, a creator marketplace, or a campaign optimizer. Reject unsupported inputs visibly; do not disguise format conversion or a mock as a tested capability.
+
+## 8. Dependencies & Open Questions
+
+- Required by the requester: C# and .NET MVC. [assumption] ASP.NET Core MVC is acceptable; do not substitute classic MVC 5 without reviewing compatibility. Proposed media envelope and local deployment require instructor/team confirmation.
+- The supplied COMP 019 midterm reviewer covers Scrum, C#, .NET, Git and MVC, including ASP.NET Core MVC as an example. It is not the final-project rubric or approval of this replacement proposal. Deadline, final scoring weights, deployment requirements, team roles and availability remain unknown.
+- Need consented recordings with deliberately contrasting takes and independent annotations. English-only is an initial test scope, not a quality claim.
+- Free executables/models still require disk, electricity, setup, license compliance, and patching. Runtime and distribution terms differ; [research §8](../research/2026-11-16-rough-cut-local-automation.md).
+- .NET is not installed on the inspected host. No application, ASR pipeline, or evaluated product currently exists.
+
+## 9. Doc Integrity Check
+
+- Must features map to US IDs here and acceptance checks in [FRD §7](frd.md#7-acceptance-checks-and-evaluation).
+- Deferred/excluded features have no implementation commitment.
+- Research observations, design assumptions, proposed targets, and actual runtime evidence remain distinct.
+- Current status is draft; this document does not imply instructor approval of the pivot.
+
+## References
+
+[FRD](frd.md) · [Research and primary sources](../research/2026-11-16-rough-cut-local-automation.md).

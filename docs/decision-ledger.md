@@ -1,0 +1,32 @@
+# Decision Ledger — Raw-Takes Rough-Cut Assistant
+
+Updated 2026-11-16. Append-only decision history; requirements remain draft. [Index](index.md) owns document routing.
+
+## 1. Names and Immutable Identifiers
+
+| Name / ID | Kind | Rule |
+|---|---|---|
+| Raw-Takes Rough-Cut Assistant | Working product title | Not a registered or uniqueness-checked brand |
+| Alexandre-Nevero/appdev-marketing | Existing private repository | Do not rename or change visibility without request |
+| F / US / BR / TC identifiers | Requirement traceability | Preserve existing meanings; retire explicitly rather than renumber |
+
+## 2. Evidence and Assumptions
+
+User-selected: rough-cut workflow, free-tool preference, C#/MVC, and PRD/FRD-only build specs with CEF scaffolding retained. Proposed: local CLI architecture and narrow recording envelope. Unvalidated: time savings, candidate usefulness, real-camera compatibility and assessment fit. See [context](context.md), [FRD](frd.md) and [research](../research/2026-11-16-rough-cut-local-automation.md).
+
+## 3. Decisions
+
+### 2026-11-16 — Local, Review-First Architecture Proposal
+
+- **ID:** DEC-001
+- **Type:** architecture
+- **State:** Proposed; no semantic override.
+- **Change:** use local media/transcription tools and exact human approval rather than mandatory hosted services or autonomous take deletion.
+- **Why:** [ADR-0001](adr/ADR-0001-local-review-first.md).
+- **Invalidated:** none; acceptance and implementation remain pending.
+
+Next decision ID: DEC-002. Next ADR ID: ADR-0002. No task, phase or GitHub projection counters exist at this stage.
+
+## 4. Open Items
+
+Framework mandate, rubric, deadline, team capacity, dependency setup, consented footage and target-machine measurements remain unresolved. Record decisions here; keep product behavior in PRD/FRD. No extra spec is needed to hold an unknown.

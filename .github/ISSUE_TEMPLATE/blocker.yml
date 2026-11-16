@@ -1,0 +1,44 @@
+name: CEF Blocker (BLK-##)
+description: Track an external, credential, vendor, or human decision blocker with a mock/fallback seam.
+title: "[BLK-##] <blocker summary>"
+labels: ["cef-blocker"]
+body:
+  - type: input
+    id: blocker_id
+    attributes:
+      label: Blocker ID
+      description: Reserved from docs/BUILD.md §2.1 (Next BLK ID).
+      placeholder: "BLK-01"
+    validations:
+      required: true
+  - type: input
+    id: owner_needed_by
+    attributes:
+      label: Owner & Needed By
+      description: Who resolves this blocker and which phase/milestone needs it.
+      placeholder: "Build Steward — Phase 1 Wave 1"
+    validations:
+      required: true
+  - type: input
+    id: blocks
+    attributes:
+      label: Blocked Tasks / Deliverables
+      description: TASK-### IDs that list this BLK-## in Depends on.
+      placeholder: "TASK-004, TASK-007"
+    validations:
+      required: true
+  - type: textarea
+    id: mock_seam
+    attributes:
+      label: Mock / Fallback Seam (Wave 0)
+      description: Local interface, fixture, or stub that lets engineering proceed without stalling.
+      placeholder: "Local JSON fixture adapter in src/adapters/mock_client.py"
+    validations:
+      required: true
+  - type: textarea
+    id: resolution_criteria
+    attributes:
+      label: Unblock / Resolution Criteria
+      description: Exact proof required to mark BLK-## resolved in docs/BUILD.md §1.5.
+    validations:
+      required: true

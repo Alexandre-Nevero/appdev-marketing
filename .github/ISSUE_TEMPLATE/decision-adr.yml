@@ -1,0 +1,39 @@
+name: CEF Decision / ADR
+description: Propose or record an ADR-NNNN and paired DEC-### ledger entry passing the 3-part ADR gate.
+title: "[ADR-NNNN / DEC-###] <decision title>"
+labels: ["cef-decision"]
+body:
+  - type: checkboxes
+    id: decision_gate
+    attributes:
+      label: ADR Decision Gate (docs/adr/README.md — all 3 required)
+      options:
+        - label: Hard to reverse (touches multiple specs, schemas, or modules)
+          required: true
+        - label: Non-obvious without context (cannot be inferred from code alone)
+          required: true
+        - label: Resolves a real trade-off (credible alternatives rejected)
+          required: true
+  - type: input
+    id: ids
+    attributes:
+      label: Reserved IDs
+      description: From docs/BUILD.md §2.1 (Next ADR ID / Next DEC ID).
+      placeholder: "ADR-0004 / DEC-003"
+    validations:
+      required: true
+  - type: textarea
+    id: options
+    attributes:
+      label: Options Considered & Trade-offs
+      description: Chosen option vs rejected alternatives and why.
+    validations:
+      required: true
+  - type: textarea
+    id: affected_docs
+    attributes:
+      label: Affected Specs / Active Overlay Scope
+      description: Owning spec(s) to reconcile, or docs/index.md §0.5 overlay row if deferred.
+      placeholder: "docs/system-design.md §2, docs/data-model.md §3"
+    validations:
+      required: true

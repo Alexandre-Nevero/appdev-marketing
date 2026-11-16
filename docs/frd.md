@@ -179,3 +179,100 @@ Proposed internal identifiers; show the safe message, not command lines, paths o
 | Worker finish | Crash, duplicate attempt, late process | Lease/fencing generation plus job/project/approval checks; one visible artifact per job, not exactly-once execution |
 | Delete versus render | Revoked media reappears | Deleting state blocks reads immediately and invalidates publication authority before cleanup |
 | Restart after disk publication | Orphan artifact | Reconcile private staging/database identity; no public directory enumeration |
+
+## 5. Technical Contract and Proposed Limits
+
+### 5.1 Minimal architecture and free dependencies
+
+Proposed stack: C# ASP.NET Core MVC on .NET 10 LTS, Razor views, EF Core with SQLite, private local files, and one database-backed queue processed by a hosted background service. Controllers validate requests and return views; application services own transcript, plan and approval logic; the worker owns long-running native processes. No separate Python service, message broker, workflow platform, vector database or mandatory LLM.
+
+Use separately installed `ffprobe`/FFmpeg for media processing and `whisper.cpp` for local speech recognition. A multilingual Whisper base model is the initial candidate; record the exact artifact and checksum, then benchmark before choosing a larger model. Whisper.net is an alternative integration, not an additional required dependency. Setup may require internet; cached-model processing must not. No mandatory paid APIs, subscription, GPU or cloud account. Hardware, electricity, disk, maintenance and license obligations still have costs.
+
+Dependency source, build flags, model origin, version and license must be inventoried. FFmpeg's effective license depends on the actual build; do not assume every binary is LGPL-only. Do not bundle executables or models until distribution terms have been checked. Evidence and primary sources remain in the [research record](../research/2026-11-16-rough-cut-local-automation.md).
+
+### 5.2 Numeric policy
+
+Every value below is a proposed **[assumption]**, not demonstrated performance or a user-approved hardware guarantee. `Q:` identifiers elsewhere in this document refer to this table.
+
+| ID | Proposed contract | Enforcement |
+|---|---|---|
+| Q:input | One MP4; one H.264 video stream and one AAC audio stream; at most 600000 ms and 1073741824 bytes (1 GiB); constant 30 fps; long edge at most 1920 pixels and short edge at most 1080; zero rotation and zero starting timestamps | Stream upload byte limit; probe actual media, inspect frame timestamps rather than average frame rate alone; reject VFR and unsupported tracks/timestamps. Extra subtitle streams may be reported but are not preserved |
+| Q:jobs | One heavy processing job at a time; at most 5 queued per owner; each child process at most 900 seconds; process-tree cancellation within 5 seconds; retained logs at most 1 MiB per job | Transactional enqueue/claim, wall-clock timeout, capped asynchronous stdout/stderr capture, observed child exit |
+| Q:detector | Default threshold −40 dBFS, minimum run 1500 ms, preserved handles 300 ms per side; permitted threshold [−60,−20], minimum [500,5000] ms, handles [100,1000] ms | Validate finite numeric settings and units; propose only a positive padded interior |
+| Q:matching | Similarity at least 0.85; compare a confirmed complete take with up to 3 preceding confirmed takes in the same section | Pairwise comparison only; no transitive equivalence grouping, automatic winner or deletion |
+| Q:render | Duration within one output frame at 30 fps of the manifest expectation; measured A/V offset at most 50 ms on timed fixtures | Probe/full decode, expected duration comparison, independently measured sync markers in integration tests |
+| Q:recovery | At most one automatic retry for a recoverable interruption | Never automatically retry invalid media, source drift, revoked approval, cancellation or deletion |
+
+Frame/memory budgets, free-disk reserve, total completion latency and lease heartbeat are not established. Measure them on the target machine before promising real-footage support or speed. Process timeout is a safety limit, not a processing-time promise. Normalizing unsupported phone footage is outside this version.
+
+### 5.3 Access, native processes and private media
+
+Owner-local operation on loopback only; no public deployment. Use local ASP.NET Core Identity cookie sign-in, local account bootstrap rather than open registration, antiforgery validation for writes, and ownership checks for every project, media range request, job and export. Never serve uploads from a public static directory. No remote media URLs, arbitrary filesystem paths or arbitrary FFmpeg arguments are accepted.
+
+Use trusted executable paths and `ProcessStartInfo.ArgumentList` with shell execution disabled. Use generated per-job work directories, drain both output streams asynchronously, cap logs, bound execution, cancel the child process tree and keep native parsers patched. Do not log transcript text, tokens or media content. Treat uploaded transcripts, metadata and native-tool output as data, never instructions.
+
+Persist cancellation/revocation before stopping processes. A single-instance guard prevents two local hosts from claiming simultaneous heavy jobs. Lease expiry alone cannot prove a child exited: fence the old generation and verify process termination, otherwise quarantine the job. A delete may block access immediately, but cleanup must wait for worker termination and report failures honestly. No undeclared backups or automatic external data transfer.
+
+## 6. Calculations and Persisted Records
+
+### 6.1 Timeline and candidate calculations
+
+All authoritative ranges use integer source milliseconds and half-open bounds `[start,end)`. Require positive, in-bounds, sorted nonoverlapping kept ranges. Normalize the union of explicitly selected removal intervals before deriving their complement; never double-count overlaps. Removed times have no output position. For kept range `i`, output offset is the sum of prior kept durations; within that range, output time equals offset plus source time minus range start.
+
+Hand-derived fixture: keeping `[0,1500)` and `[3500,6000)` yields `1500 + 2500 = 4000 ms`, or 120 video frames at 30 fps. Source 3500 ms maps to output 1500 ms; 5999 maps to 3999; removed source 2500 has no mapping. Source 6000 is exclusive. Audio and video use the same source boundaries; frame quantization is checked against Q:render, not independently rounded per stream.
+
+For a measured low-volume run `[a,b)`, require the configured minimum duration; propose `[a+handle,b-handle)` only if positive. Bounds must belong to the source timeline. Quiet speech is not exempt from false detection; explicit review remains required.
+
+For lexical comparison, apply Unicode NFC, invariant lowercase and whitespace tokenization. Preserve punctuation, negation, numbers, units and token order; no stop-word removal, stemming, sorting or number rewriting. Calculate token Levenshtein distance with unit insertion/deletion/substitution cost; similarity is `1 − distance / max(token counts)`. An empty side is ineligible. This is lexical match strength, never semantic confidence. For example, a long sentence with one added “not” can still exceed the threshold; it must remain a pending, reviewable suggestion.
+
+### 6.2 Identity and immutable approval
+
+Hash original file bytes with SHA-256. Bind approval to a SHA-256 digest of a canonical UTF-8 snapshot containing source hash, transcript revision or explicit unavailable state, settings, candidate decisions, kept ranges, plan revision and review acknowledgements. Define a versioned deterministic serialization before implementing the hash; differently ordered object properties must not create accidental changes. Hashes establish identity, not meaning or consent.
+
+Before rendering and before publishing its artifact, recheck source identity, current approval, job generation and project deletion state. Output publication is atomic within private storage, with crash reconciliation between file and database state. At-most-once visible publication is the goal; native execution itself may run more than once after a retry.
+
+### 6.3 Minimum records
+
+| Record | Required information |
+|---|---|
+| Owner/project | Owner ID, title, consent affirmation/time, source ID, state and concurrency revision |
+| Source | Generated private path, display name, SHA-256, byte count, duration, stream/cadence metadata and validation outcome |
+| Transcript revision/segment | Original and corrected text, segment ID, source bounds, timing provenance, model/tool identifiers and revision |
+| Section/take/candidate | Confirmed ranges and section IDs, candidate reason/pair, settings revision, pending/keep/remove state and warnings |
+| Plan/approval | Immutable ranges and decisions, dependency revisions, snapshot digest, approver/time, acknowledgements and revocation |
+| Job/attempt | Type, input snapshot, request identity, state, generation/lease, attempt count, progress, bounded error/log reference and cancellation |
+| Artifact/cleanup | Owning job and snapshot, private paths, validation result, manifest, superseded status and retryable deletion tombstone |
+
+Foreign keys enforce ownership relationships; unique request and artifact identities prevent duplicate visible submissions. SQLite concurrency versions are application-managed. Sensitive payload is purged during deletion; a tombstone must not retain transcript/media. Missing or uncertain values remain unavailable/uncertain, never invented zero or a safety percentage.
+
+## 7. Acceptance Checks and Evaluation
+
+These are required future checks, **not implemented or passing application tests**.
+
+| Check | Traces | Required observable result |
+|---|---|---|
+| TC-001 Import and access | F-001 / US-001 | Valid fixture accepted; malformed/over-limit/unsupported media rejected; unauthenticated and wrong-owner reads/writes denied; failed upload staging cleaned |
+| TC-002 ASR and fallback | F-002 / US-002, US-003 | Segments seek source; edits create revisions; missing model/failed output retains manual review/export; invalid timings never become zero |
+| TC-003 Suggestions | F-003 / US-004 | Hand-labeled quiet spans respect handles; repeat pairs remain pending; negation, numbers, reordered words and later corrections are not certified equivalent; no transitive grouping |
+| TC-004 Plan geometry | F-004 / US-005, US-006 | Reject empty/reversed/out-of-bounds/overlapping kept ranges; restore removals; normalize overlapping removed ranges; preserve source order; inspect joins for clipped words |
+| TC-005 Approval | F-005 / US-007 | Pending removals cannot approve themselves; acknowledged snapshot renders; text/settings/boundary edits revoke approval; concurrent edits reject stale approval |
+| TC-006 Actual export | F-006 / US-008 | Real 6-second fixture with §6.1 ranges gives decodable 4-second/120-frame output and exact source map; duration/sync meet Q:render; failed validation exposes no download |
+| TC-007 Job races | F-007 / US-009 | Duplicate submission returns existing job; restart/cancel/late worker cannot double-publish; process exit and partial cleanup observed; missing ASR never triggers paid/cloud fallback |
+| TC-008 Deletion | F-008 / US-010 | Access blocked immediately; running worker cannot republish; managed private files removed; cleanup failure is retryable and never reported as completed erasure |
+
+Before implementing behavior: write and observe a failing test for the missing behavior, implement minimal passing code, then refactor. Use literal independently derived fixtures. Mutation-check realistic failures: pending treated as approved, stale snapshot accepted, milliseconds treated as seconds, handles omitted, negation discarded during matching, last take auto-selected, audio/video ranges diverged, cancellation ignored, or deletion cleanup skipped. Check actual side effects and media, not only mock calls.
+
+For usefulness, obtain consented recordings from multiple speakers; separate development from held-out footage and do not tune thresholds on held-out results. Include meaningful pauses, quiet words, near-duplicate takes with changed numbers/negation, and later corrections. Counterbalance matched manual/assisted editing tasks. Record active editing time separately from background processing, retained suggestions, pair precision/recall with counts, clipped words and critical omissions. Review originals against exports; report sample size and individual outcomes. The PRD's time-saving target remains provisional, and zero observed omissions cannot establish universal safety.
+
+Static document checks, unit tests, real-media integration and running-browser checks are separate evidence. The earlier synthetic FFmpeg smoke test is not an MVC, ASR, actual-camera or usability result.
+
+## 8. Doc Integrity Check
+
+- All Must features covered; US IDs belong to the PRD.
+- Each input names validation and a failure response; mechanics do not imply implemented endpoints.
+- No semantic guarantee, platform publishing, mandatory paid service or unattended removal is introduced.
+- Numeric limits, calculations, storage/access boundaries and acceptance checks live in this document. No additional specification suite is required.
+
+## References
+
+[PRD](prd.md) · [Research and primary sources](../research/2026-11-16-rough-cut-local-automation.md).

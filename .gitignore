@@ -1,0 +1,23 @@
+# CEF factory — owner-local; do not commit
+cef/
+.cef-work/
+
+# Local configuration, credentials and generated application artifacts
+.env
+.env.*
+!.env.example
+**/bin/
+**/obj/
+.vs/
+*.user
+*.suo
+
+# Private runtime data and large local model artifacts
+App_Data/
+storage/
+models/
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3

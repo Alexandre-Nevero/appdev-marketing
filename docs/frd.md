@@ -151,3 +151,31 @@ Implements US-010. Screen: projects/jobs. Rules: BR-003, BR-004, BR-006.
 States: active, deleting, deleted, cleanup_failed. Mark deleting transactionally; deny media/export access immediately; revoke approvals, cancel jobs, invalidate worker leases, then remove originals, extracted audio, transcript text, proxies, temporary renders and exports. Keep only minimal cleanup tombstone needed to retry; purge sensitive payload, not merely hide database rows.
 
 Output: deletion status and retry control for cleanup_failed. A worker finishing during deletion must fail its publication check. Partial deletion is reported honestly; no success claim until all managed artifacts are removed. External copies/downloads, OS backups and secure physical erasure are outside this local app's guarantee. The app creates no backup service in the MVP.
+
+## 3. Cross-Feature Error Catalogue
+
+Proposed internal identifiers; show the safe message, not command lines, paths or native traces.
+
+| Code | Meaning / raised by | System response | User-facing message |
+|---|---|---|---|
+| ERR-001 | Invalid input or ranges; F-001–F-006 | Reject atomically; retain last valid edit | Check the highlighted fields or time ranges. |
+| ERR-002 | Input unsupported; F-001 | Reject/clean staging; name unsupported property | This recording is outside the supported format. |
+| ERR-003 | Storage failure; F-001, F-006, F-008 | Stop writes; private partial cleanup/retry | Storage is unavailable. Your original has not been replaced. |
+| ERR-004 | Authentication/ownership; all | Deny; generic missing-resource response | Sign in or open a project you own. |
+| ERR-005 | Stale or revoked state; F-002–F-008 | Refuse commit/publication; reload snapshot | This project changed. Review the current version. |
+| ERR-006 | Tool/model unavailable; F-002, F-006, F-007 | Record failure; manual mode if ASR only | A local processing dependency is unavailable. Check setup. |
+| ERR-007 | Queue limit; F-002, F-003, F-006, F-007 | Do not enqueue | Processing queue is full. Wait or cancel a job. |
+| ERR-008 | Incomplete review; F-004, F-005 | No approval | Keep or review remaining suggestions before approving. |
+| ERR-009 | Processing/validation failure; F-002, F-003, F-006, F-007 | Mark failure, safe retry if transient | Processing did not finish. No new completed export is available. |
+| ERR-010 | Cleanup failure; F-007, F-008 | Deny access; retain cleanup record and retry | Access is blocked, but cleanup is not finished. Retry cleanup. |
+
+## 4. Concurrency & Idempotency
+
+| Operation | Risk | Guarantee / mechanism |
+|---|---|---|
+| Transcript/plan edit | Lost update | Compare expected revision in one transaction; conflict requires reload |
+| Approval | Mixed versions | Snapshot digest and current revision checked transactionally; later edits revoke |
+| Job submit | Duplicate browser request | Unique request/snapshot identity; return existing job |
+| Worker finish | Crash, duplicate attempt, late process | Lease/fencing generation plus job/project/approval checks; one visible artifact per job, not exactly-once execution |
+| Delete versus render | Revoked media reappears | Deleting state blocks reads immediately and invalidates publication authority before cleanup |
+| Restart after disk publication | Orphan artifact | Reconcile private staging/database identity; no public directory enumeration |

@@ -56,3 +56,27 @@ Performance, size, and timing budgets have one home: [FRD §5](frd.md#5-technica
 | F-009 | Output-mapped SRT captions | Could | Deferred until baseline is useful; no story/task/test commitment in this release |
 | F-010 | LLM semantic review or autonomous best-take selection | Won't | Reason: unproven authority and extra complexity. Reconsider advisory-only flags after labeled evaluation; never delegate approval |
 | F-011 | Social autopublishing, synthetic speech, full editor | Won't | Reason: outside rough-cut workflow. Reconsider separate approved projects, not scope creep |
+
+## 5. User Stories & Acceptance Criteria
+
+| ID | Feature | Given / When / Then |
+|---|---|---|
+| US-001 | F-001 | Given a signed-in owner and supported consented file, when import completes, then the original is preserved, hashed, privately playable, and attached to one project; invalid files leave no usable project media |
+| US-002 | F-002 | Given validated source media and an installed model, when transcription completes, then each segment opens its source time; corrections are saved as a new transcript revision without altering original speech |
+| US-003 | F-002 | Given missing/failed ASR, when the creator continues manually, then they can mark takes, review ranges, approve, and export; the interface clearly says no transcript was generated |
+| US-004 | F-003 | Given a qualifying low-volume interval or nearby similar confirmed takes, when analysis finishes, then pending suggestions show source ranges, measured reason, settings, and limits; nothing is removed |
+| US-005 | F-004 | Given two possible-repeat takes, when the creator compares and chooses a removal, then both source passages and their context remain accessible, changes are reversible, and retained ranges stay in source order |
+| US-006 | F-004 | Given a boundary inside a spoken word or an invalid/overlapping range, when a change is attempted, then invalid geometry is rejected and uncertain speech boundaries remain reviewable rather than treated as safe |
+| US-007 | F-005 | Given resolved decisions and reviewed warnings, when the owner approves, then approval binds exact source, transcript, settings, and kept-range revisions; any later edit requires new approval |
+| US-008 | F-006 | Given current valid approval, when rendering succeeds, then the private downloadable package contains a decodable rough cut and source-to-output map matching the approved ranges; stale or invalid approval produces no new render |
+| US-009 | F-007 | Given an active job, when cancelled, restarted, or submitted twice, then status remains recoverable, a late worker cannot publish a cancelled result, and at most one current artifact is exposed per job |
+| US-010 | F-008 | Given a project with work/artifacts, when deletion is requested, then access is denied immediately, jobs are cancelled, and cleanup reaches deleted or reports retryable failure without exposing files |
+
+### 5.1 Cross-cutting rules (`BR-###`)
+
+- **BR-001 — Keep by default.** Suggested deletion is pending, not permission. Missing/uncertain transcript or timestamps never become silent removals. A bulk action may keep suggestions, never approve all removals.
+- **BR-002 — No semantic certificate.** ASR text, lexical score, and absent warnings cannot establish meaning equivalence. Preserve numbers, negation, qualifications, word order, and correction context in comparison. Show uncertainty rather than a safety percentage.
+- **BR-003 — Original/source order.** Never overwrite originals, generate speech, reorder retained ranges, or select the latest take by default. Only positive, in-bounds, source-ordered retained ranges may be rendered.
+- **BR-004 — Versioned authority.** Transcript, boundaries, grouping, settings, or decision edits invalidate prior plan approval. Workers render an immutable approved snapshot; cancelled/deleted/revoked work cannot publish.
+- **BR-005 — Local baseline.** After setup, paid keys, internet, GPU, and an LLM are unnecessary. Missing ASR reduces automation, not access to manual review/export.
+- **BR-006 — Honest completion.** Exit code alone is insufficient. A failed, partial, or cancelled file is never a completed download. Export is not social publication.

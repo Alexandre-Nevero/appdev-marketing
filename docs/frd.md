@@ -77,3 +77,77 @@ Transcript/pause boundaries may propose take markers; the user must confirm or a
 Flags draw attention to negation differences, numeric/unit differences and possible corrections. They are incomplete hints. A creator can manually group dissimilar takes; that action carries no equivalence claim. Missing lexical data leaves low-volume/manual review available.
 
 Output: versioned pending candidates, affected take IDs/ranges, literal supporting transcript excerpts if available, detector settings, score type and warnings. No candidates yields a usable all-kept plan and an explanation; never fabricate suggestions. Regeneration supersedes candidates instead of overwriting decisions. Failure in one detector does not erase valid source/manual work; show which detector failed.
+
+### F-004 — Source-linked comparison and cut-plan editing
+
+Implements US-005 and US-006. Screen: cut-plan review. Rules: BR-001 through BR-004.
+
+| Input | Required / source | Validation | On invalid |
+|---|---|---|---|
+| Candidate action | yes, decision form | Existing current candidate; pending/keep/remove enum; expected revision | ERR-001 or ERR-005 |
+| Manual kept/removed interval | optional, editor | Integer source milliseconds; start before end; in bounds; final kept plan sorted, nonoverlapping, positive and nonempty | ERR-001; keep last valid plan |
+| Take selection/group | optional, comparison | Current confirmed source/section/take IDs; source order preserved | ERR-001 or ERR-005 |
+
+Show A/B source playback, their transcript and surrounding section; let the creator hear the full section so a later correction is not hidden. Review removal in the context of retained material. Preview the proposed sequence with visible join markers; seek approximations are disclosed. Overlapping proposals are not summed: derive the union of explicit approved removals and show the resulting kept ranges. The normalized plan is the render authority.
+
+Actions: keep, remove, restore, adjust, split a manually marked range, and bulk keep pending suggestions. No bulk removal or automatic latest/best selection. A repeat suggestion does not force choosing exactly one take; both may remain.
+
+Output: new immutable plan revision, final kept ranges, pending decisions, source/output duration estimates from §6, warnings and changed approval status. Plan edits do not touch original media. Reject removal of the entire source and out-of-order/duplicate ranges. When adjustments invalidate candidates, mark them superseded and regenerate or retain material; never silently apply stale decisions. Navigation preserves committed edits; unsaved form edits get an explicit warning.
+
+### F-005 — Exact-revision approval
+
+Implements US-007. Screen: cut-plan review. Rules: BR-001 through BR-004, BR-006.
+
+| Input | Required / source | Validation | On invalid |
+|---|---|---|---|
+| Plan version/digest | yes, approval form | Matches immutable current source, transcript, settings, decisions and kept-range snapshot | ERR-005 |
+| Decisions and review acknowledgement | yes, owner | No unresolved applicable candidates; pending may be kept; flagged removals specifically acknowledged; source/context and join review confirmed | ERR-008 |
+| Authenticated explicit approval | yes, owner | Separate deliberate action, valid antiforgery token, ownership | ERR-004 |
+
+Produce approval ID, approver, time, snapshot digest and approved status. Acknowledgement records a human decision, not a semantic guarantee. Approving an all-kept plan is valid. Approval is never inferred from opening a preview or successfully transcribing.
+
+States: draft, approved, revoked. Any plan-affecting change revokes approval and requires another explicit action. Rendering uses only a valid frozen snapshot. A concurrent edit fails the approval transaction rather than approving a mixture of versions. Transcript unavailable is explicit snapshot state, not an invented empty transcript.
+
+### F-006 — Render and export package
+
+Implements US-008. Screen: jobs/export. Rules: BR-003 through BR-006.
+
+| Input | Required / source | Validation | On invalid |
+|---|---|---|---|
+| Approval ID and render request key | yes, owner action | Current valid approval, source hash unchanged, unique project/snapshot request; Q:jobs | ERR-005, ERR-007 or existing job returned |
+| Kept-range snapshot | internal only | Revalidate geometry and digest; never accept arbitrary client FFmpeg arguments | ERR-001; no native process |
+| Download artifact ID | yes, owner | Published, validated, owned, not cancelled/deleting; detect revocation | ERR-004, ERR-005 or ERR-009 |
+
+Re-encode matching audio/video intervals, reset timestamps and concatenate. Use per-job private staging. No stream-copy promise, inserted speech, B-roll, automatic reframing, music, loudness normalization or filler-word cuts. Output is a rough cut; jump cuts may remain.
+
+Probe and fully decode output, compare expected duration and stream contract, and require the worker's still-current fencing/approval/deletion checks before atomic publication. Timed-fixture A/V tests are a release qualification, not a claim that arbitrary footage sync can be automatically proven. Failed checks leave no completed download.
+
+Output: private H.264/AAC MP4 and an export bundle containing versioned JSON manifest, available corrected/source transcript, and edit summary. Manifest records input hash, tool/model provenance, plan/approval IDs, integer-ms half-open source kept ranges, cumulative output ranges, settings, decisions and warnings. Transcript unavailable is explicit; no fake transcript file. SRT is deferred, including source-to-output subtitle remapping.
+
+Completed historical exports show their snapshot revision; a later edit marks them superseded and disables ordinary current-export downloads until reapproval/render. Do not call a historical file current. No range may refer to generated speech. If packaging fails after a valid render, expose a retryable packaging failure, not a broken ZIP; source and validated staging remain private.
+
+### F-007 — Durable job control
+
+Implements US-009. Screen: jobs/export. Rules: BR-004 through BR-006.
+
+| Input | Required / source | Validation | On invalid |
+|---|---|---|---|
+| Submit/retry request | yes, owner or permitted recovery | Owned active project, supported job type, current input revision, capacity Q:jobs | ERR-004, ERR-005 or ERR-007 |
+| Cancel request | optional, owner | Owned known job; repeat cancellation permitted | ERR-004; terminal status otherwise returned |
+| Worker completion | internal | Matching lease/fencing generation and source/approval revision; project not deleting | ERR-005; discard stale output |
+
+States: queued, running, cancel_requested, cancelled, succeeded, failed. Persist state before launching tools. Progress reports real stages and observed processed duration if supplied; otherwise indeterminate, never invented percentages. Browser disconnect does not terminate durable jobs.
+
+Cancellation immediately blocks publication, terminates the process tree within Q:jobs, then cleans partial files. Recovery after crash reconciles leases and private staging; it cannot trust old process exit or silently duplicate publication. Retry preserves prior failure, starts a new attempt with bounded retry budget, and keeps deterministic invalid input failures non-retrying. Unknown failure after publication is reconciled against stored artifact identity before another render. Zero exit without a valid artifact is failure.
+
+### F-008 — Delete and cleanup
+
+Implements US-010. Screen: projects/jobs. Rules: BR-003, BR-004, BR-006.
+
+| Input | Required / source | Validation | On invalid |
+|---|---|---|---|
+| Project ID and delete confirmation | yes, owner | Ownership, antiforgery, expected current project identity; duplicate deletion idempotent | ERR-004; never disclose other owners' records |
+
+States: active, deleting, deleted, cleanup_failed. Mark deleting transactionally; deny media/export access immediately; revoke approvals, cancel jobs, invalidate worker leases, then remove originals, extracted audio, transcript text, proxies, temporary renders and exports. Keep only minimal cleanup tombstone needed to retry; purge sensitive payload, not merely hide database rows.
+
+Output: deletion status and retry control for cleanup_failed. A worker finishing during deletion must fail its publication check. Partial deletion is reported honestly; no success claim until all managed artifacts are removed. External copies/downloads, OS backups and secure physical erasure are outside this local app's guarantee. The app creates no backup service in the MVP.

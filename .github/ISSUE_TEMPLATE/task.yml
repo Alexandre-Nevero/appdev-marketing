@@ -1,0 +1,46 @@
+name: CEF Task
+description: Track a TASK-### vertical slice aligned with docs/BUILD.md and the active phase plan.
+title: "[TASK-###] <short outcome>"
+labels: ["cef-task"]
+body:
+  - type: input
+    id: task_id
+    attributes:
+      label: Task ID & Phase
+      description: Must match the canonical row in docs/plans/phase-NN-*.md.
+      placeholder: "TASK-001 (Phase 1, Wave 1)"
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why & Outcome / Trace
+      description: Product trace (F-### / US-### or infra/docs/test) and why this slice exists.
+      placeholder: "Implements F-001 / US-001..."
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: Disjoint Write Scope & Context Card
+      description: Exact file globs this task may modify, plus Consumes / Forbidden paths.
+      placeholder: |
+        Write scope: src/api/**
+        Consumes: docs/api-spec.md §2
+        Forbidden: src/web/**
+    validations:
+      required: true
+  - type: input
+    id: depends_on
+    attributes:
+      label: Depends on
+      description: Upstream TASK-### or BLK-## IDs (or "—").
+      placeholder: "TASK-000, BLK-01"
+  - type: textarea
+    id: done_when
+    attributes:
+      label: Done When (Gate / Evidence)
+      description: Executable TC-### or command gate; mark done via reconcile-task.py only after observed pass.
+      placeholder: "`pytest tests/test_api.py` -> result: pass"
+    validations:
+      required: true

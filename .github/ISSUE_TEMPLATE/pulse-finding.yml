@@ -1,0 +1,40 @@
+name: CEF Pulse Finding
+description: Report a cross-worktree UI/UX, contract, or scope finding without editing another agent's phase file.
+title: "[PULSE] <finding summary>"
+labels: ["cef-pulse"]
+body:
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Finding Category
+      options:
+        - contract-drift
+        - ui-ux
+        - scope-conflict
+        - test-gap
+        - security
+        - doc-drift
+    validations:
+      required: true
+  - type: input
+    id: target_scope
+    attributes:
+      label: Affected Write Scope / TASK-###
+      description: File glob or task ID affected by this observation.
+      placeholder: "src/web/** (TASK-005)"
+    validations:
+      required: true
+  - type: textarea
+    id: observation
+    attributes:
+      label: Observation & Evidence
+      description: What was observed and exact file/command/screenshot reference.
+    validations:
+      required: true
+  - type: textarea
+    id: proposed_action
+    attributes:
+      label: Proposed Action
+      description: Suggested fix or whether to promote to a TASK-### / BLK-## via cef-pulse.py promote.
+    validations:
+      required: true

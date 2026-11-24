@@ -150,7 +150,7 @@ Use the shared offset shadow on paper cards and the player. Do not add a second 
 
 Cards use 16px corners; text fields use 10px. Pills mark actions, steps and states. Controls retain native keyboard behavior with a visible 3px warm focus outline.
 
-The Cutlist mark pairs a rounded C with a play triangle on an orange tile. Use the same SVG for the browser tab, masthead, and welcome screen.
+The Cutlist mark stacks two rounded recording-strip tracks on an orange squircle tile: an upper track cleanly split by a diagonal splice into kept white and trimmed warm-peach segments, above a shorter unified white rough-cut track. Use the same SVG for the browser tab, masthead, and welcome screen.
 
 ## Components
 

@@ -15,6 +15,11 @@
 #      (with --build docs/BUILD.md when present).
 #   3. Phase-plan integrity. Changing docs/BUILD.md or docs/plans/phase-*.md
 #      runs check-phase-plan.py (with --build docs/BUILD.md when present).
+#   4. Clean staged changes. Trailing whitespace, a blank line at end of file,
+#      or a leftover conflict marker is blocked (git diff --cached --check).
+#   5. App build and tests. Staging anything under src/ or tests/, or the
+#      solution file, runs dotnet test RoughCut.slnx; it degrades to a notice
+#      if dotnet isn't installed.
 #
 # Genuine exceptions bypass with:
 #   git commit --no-verify
@@ -118,6 +123,37 @@ if [ -n "$plan_changed" ] || [ -n "$build_changed" ]; then
         exit 1
       fi
     fi
+  fi
+fi
+
+# --- 4. Clean staged changes (blocking) ---------------------------------------
+if ! git diff --cached --check; then
+  echo "──────────────────────────────────────────────────────────────"
+  echo "BLOCKED: the staged changes listed above have trailing whitespace,"
+  echo "a blank line at end of file, or a leftover conflict marker."
+  echo "Fix them and re-stage."
+  echo "Genuine exception: git commit --no-verify"
+  echo "──────────────────────────────────────────────────────────────"
+  exit 1
+fi
+
+# --- 5. App build and tests (blocking when app or test code is staged) -------
+app_changed=$(printf '%s\n' "$staged" | grep -E '^(src|tests)/|\.slnx$' || true)
+
+if [ -n "$app_changed" ]; then
+  if ! command -v dotnet >/dev/null 2>&1; then
+    echo "──────────────────────────────────────────────────────────────"
+    echo "NOTICE (not blocking): app or test code changed, but dotnet wasn't"
+    echo "found. Run manually: dotnet test RoughCut.slnx"
+    echo "──────────────────────────────────────────────────────────────"
+  elif ! dotnet test RoughCut.slnx --nologo --verbosity quiet; then
+    echo "──────────────────────────────────────────────────────────────"
+    echo "BLOCKED: dotnet test RoughCut.slnx failed."
+    echo "Fix the build or failing tests and re-stage. If the build says a"
+    echo "file is locked, stop the running app and commit again."
+    echo "Genuine exception: git commit --no-verify"
+    echo "──────────────────────────────────────────────────────────────"
+    exit 1
   fi
 fi
 

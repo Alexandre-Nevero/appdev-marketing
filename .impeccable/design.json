@@ -1,126 +1,101 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-11-24T12:00:00+08:00",
+  "generatedAt": "2026-11-24T19:33:17.742Z",
   "title": "Design System: Cutlist",
   "extensions": {
     "colorMeta": {
-      "ground": { "role": "neutral", "displayName": "Ground", "canonical": "#f2f2f2" },
-      "panel": { "role": "neutral", "displayName": "Panel", "canonical": "#ffffff" },
-      "sunken": { "role": "neutral", "displayName": "Sunken", "canonical": "#fafafa" },
-      "ink": { "role": "neutral", "displayName": "Ink", "canonical": "#1d1d1f" },
-      "ink-2": { "role": "neutral", "displayName": "Ink 2", "canonical": "#4a4a4f" },
-      "muted": { "role": "neutral", "displayName": "Muted", "canonical": "#67676c" },
-      "faint": { "role": "neutral", "displayName": "Faint", "canonical": "#aeaeb2" },
-      "accent": { "role": "primary", "displayName": "Position Blue", "canonical": "#0071e3" },
-      "accent-hover": { "role": "primary", "displayName": "Position Blue Hover", "canonical": "#0068d1" },
-      "accent-soft": { "role": "primary", "displayName": "Blue Wash", "canonical": "#e2f0ff" },
-      "accent-edge": { "role": "primary", "displayName": "Blue Edge", "canonical": "#9cc7f5" },
-      "accent-ink": { "role": "primary", "displayName": "Blue Ink", "canonical": "#0060df" },
-      "pending": { "role": "secondary", "displayName": "Pending Orange", "canonical": "#a64a00" },
-      "pending-soft": { "role": "secondary", "displayName": "Pending Wash", "canonical": "#fff3e0" },
-      "player": { "role": "neutral", "displayName": "Player", "canonical": "#1c1c1e" },
-      "player-2": { "role": "neutral", "displayName": "Player 2", "canonical": "#2c2c2e" },
-      "on-player": { "role": "neutral", "displayName": "On Player", "canonical": "#f5f5f7" },
-      "on-player-2": { "role": "neutral", "displayName": "On Player 2", "canonical": "#a1a1a6" },
-      "ready": { "role": "state", "displayName": "Ready Green", "canonical": "#1e7a4f" },
-      "error": { "role": "state", "displayName": "Error Brick", "canonical": "#9a3b2e" }
+      "ground": { "role": "neutral", "displayName": "Soft grey", "canonical": "#f2f2f0" },
+      "paper": { "role": "neutral", "displayName": "Paper", "canonical": "#ffffff" },
+      "ink": { "role": "primary", "displayName": "Ink", "canonical": "#1d1d1f" },
+      "warm": { "role": "state", "displayName": "Attention", "canonical": "#a7350b" },
+      "ok": { "role": "state", "displayName": "Success", "canonical": "#156344" },
+      "error": { "role": "state", "displayName": "Blocked or rejected", "canonical": "#a12631" }
     },
     "typographyMeta": {
-      "decision-number": { "displayName": "Decision number", "purpose": "Archivo numerals 01, 02 in the decision list." },
-      "headline": { "displayName": "Headline", "purpose": "Page headings." },
-      "panel-heading": { "displayName": "Panel heading", "purpose": "The Decisions heading." },
-      "title": { "displayName": "Title", "purpose": "Evidence and approval headings." },
-      "decision-name": { "displayName": "Decision name", "purpose": "Repeated take, Quiet section." },
-      "body": { "displayName": "Body", "purpose": "Workspace text and buttons." },
-      "label": { "displayName": "Label", "purpose": "State words and legend items." },
-      "data": { "displayName": "Data", "purpose": "Every time, range and file fact, tabular." },
-      "runtime": { "displayName": "Runtime", "purpose": "Before-and-after runtime on approval." }
+      "display": { "displayName": "Welcome", "purpose": "First-run headline." },
+      "speech": { "displayName": "Spoken words", "purpose": "Recorded excerpts, with meaningful differences underlined." },
+      "first-visit": { "displayName": "First-visit hint", "purpose": "Optional handwritten annotation beside a real control." },
+      "runtime": { "displayName": "Video length", "purpose": "Labeled, tabular timecodes." }
     },
     "shadows": [
-      { "name": "switch-raised", "value": "0 1px 2px rgba(0, 0, 0, 0.14)", "purpose": "Selected segment of a two-way switch; the only shadow." }
+      { "name": "paper", "value": "0 12px 30px rgb(26 23 16 / .07), 0 2px 5px rgb(26 23 16 / .05)", "purpose": "Shared elevation for cards and players." }
     ],
     "motion": [
-      { "name": "ease-out", "value": "cubic-bezier(0.23, 1, 0.32, 1)", "purpose": "Button press (160ms) and colour changes (150ms)." },
-      { "name": "timeline-collapse", "value": "250ms cubic-bezier(0.23, 1, 0.32, 1)", "purpose": "Removed ranges collapsing to join markers in Planned view." },
-      { "name": "reduced-motion", "value": "0s", "purpose": "All transitions removed under prefers-reduced-motion." }
+      { "name": "sample-splice", "value": "180ms ease-out", "purpose": "Closes the sample range when a choice is made. Disabled for reduced motion." }
     ],
     "breakpoints": [
-      { "name": "wide", "value": "min-width: 1200px and min-height: 501px", "purpose": "Source ruler, video fixture and wheel scrubbing." },
-      { "name": "medium", "value": "max-width: 1100px", "purpose": "Evidence panel moves below decisions and player." },
-      { "name": "phone", "value": "max-width: 760px, or pointer: coarse and max-height: 500px", "purpose": "One pane at a time with a bottom tab bar; no page scroll." },
-      { "name": "phone-landscape", "value": "pointer: coarse, min-width: 640px, max-height: 500px", "purpose": "Two-column decisions and side-by-side evidence and choices." }
+      { "name": "tablet", "value": "max-width: 1020px", "purpose": "Reduce display size and horizontal padding." },
+      { "name": "stacked", "value": "max-width: 800px", "purpose": "Stack columns without removing the player or navigation." },
+      { "name": "phone", "value": "max-width: 480px", "purpose": "Use tighter card padding and keep tap targets." },
+      { "name": "compact", "value": "max-width: 365px", "purpose": "Keep step labels and omit decorative numerals." }
     ]
   },
   "components": [
     {
-      "name": "Approve Button",
+      "name": "Primary action",
       "kind": "button",
-      "refersTo": "button-approve",
-      "description": "The only blue button: approving a plan. Two presses; disarms after 5 s, on blur or on Escape.",
-      "html": "<button class=\"ds-approve\" type=\"button\">Approve plan 7</button>",
-      "css": ".ds-approve { display: inline-flex; align-items: center; justify-content: center; height: 40px; padding: 0 16px; border: 1px solid #0071e3; border-radius: 8px; background: #0071e3; color: #fff; font: 500 14px/1 Geist, system-ui, sans-serif; cursor: pointer; transition: background-color 150ms cubic-bezier(0.23, 1, 0.32, 1), transform 160ms cubic-bezier(0.23, 1, 0.32, 1); } .ds-approve:hover { background: #0068d1; border-color: #0068d1; } .ds-approve:active { transform: scale(0.97); } .ds-approve:focus-visible { outline: 2px solid #0071e3; outline-offset: 2px; }"
+      "refersTo": "button-primary",
+      "description": "The next available action. White text stays readable on hover.",
+      "html": "<button class=\"ds-primary\" type=\"button\">Choose a video</button>",
+      "css": ".ds-primary{min-height:48px;padding:8px 21px;border:1px solid transparent;border-radius:999px;background:#1d1d1f;color:#fff;font:850 1rem/1.22 Nunito,system-ui,sans-serif;cursor:pointer}.ds-primary:hover{background:#383739}.ds-primary:focus-visible{outline:3px solid #a7350b;outline-offset:3px}"
     },
     {
-      "name": "Choice Buttons",
+      "name": "Equal choices",
       "kind": "button",
-      "refersTo": "button",
-      "description": "Equal-weight decision choices; the chosen one is pressed ink.",
-      "html": "<div class=\"ds-decide\"><button class=\"ds-btn\" aria-pressed=\"false\">Keep</button><button class=\"ds-btn\" aria-pressed=\"true\">Remove</button></div>",
-      "css": ".ds-decide { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; } .ds-btn { height: 36px; padding: 0 8px; border: 1px solid rgba(0,0,0,0.12); border-radius: 8px; background: #fff; color: #1d1d1f; font: 500 13px/1 Geist, system-ui, sans-serif; cursor: pointer; } .ds-btn:hover { background: #fafafa; } .ds-btn[aria-pressed='true'] { background: #1d1d1f; border-color: #1d1d1f; color: #fff; }"
+      "refersTo": "button-choice",
+      "description": "Keeping and removing start at the same weight.",
+      "html": "<div class=\"ds-choices\"><button class=\"ds-choice\" type=\"button\" aria-pressed=\"false\">Keep pause</button><button class=\"ds-choice\" type=\"button\" aria-pressed=\"true\">Remove pause</button></div>",
+      "css": ".ds-choices{display:flex;gap:10px;flex-wrap:wrap}.ds-choice{min-height:44px;padding:8px 17px;border:1px solid #9c9990;border-radius:999px;background:#fff;color:#1d1d1f;font:850 1rem/1.22 Nunito,system-ui,sans-serif;cursor:pointer}.ds-choice:hover{background:#eeede9}.ds-choice[aria-pressed=true]{border-color:#a7350b;background:#fff0e4;color:#a7350b}.ds-choice[aria-pressed=true]:hover{background:#ffe1ce}.ds-choice:focus-visible{outline:3px solid #a7350b;outline-offset:3px}"
     },
     {
-      "name": "Decision Row",
-      "kind": "custom",
-      "refersTo": "decision-row",
-      "description": "Numbered decision with Archivo numeral, mono start time and a pending pill.",
-      "html": "<button class=\"ds-row\" type=\"button\"><span class=\"ds-no\">02</span><span class=\"ds-head\"><span class=\"ds-name\">Repeated take</span><span class=\"ds-time\">02:31.0</span></span><span class=\"ds-sub\"><span class=\"ds-pill\">To decide</span>Takes 3 and 4</span></button>",
-      "css": ".ds-row { display: grid; grid-template-columns: 2.15rem minmax(0,1fr); gap: 4px 12px; width: 100%; padding: 12px 16px; border: 0; border-top: 1px solid rgba(0,0,0,0.12); background: #f2f2f2; text-align: left; font: 400 13px/1.45 Geist, system-ui, sans-serif; color: #1d1d1f; } .ds-no { grid-row: 1 / span 2; font: 820 23px/1 Archivo, Geist, sans-serif; font-stretch: 125%; letter-spacing: -0.035em; } .ds-head { display: flex; justify-content: space-between; gap: 8px; } .ds-name { font: 750 14px/1.25 Archivo, Geist, sans-serif; } .ds-time { color: #67676c; font: 400 12px 'Geist Mono', ui-monospace, monospace; } .ds-sub { display: flex; gap: 12px; align-items: center; color: #4a4a4f; font-size: 12px; } .ds-pill { padding: 0 4px; background: #fff3e0; color: #a64a00; font-weight: 600; }"
-    },
-    {
-      "name": "Mobile Tab Bar",
+      "name": "Current step",
       "kind": "nav",
-      "refersTo": "mobile-tab",
-      "description": "Bottom tabs switching Decisions, Player and Timeline panes on phones.",
-      "html": "<nav class=\"ds-tabs\"><button aria-pressed=\"true\">Decisions</button><button aria-pressed=\"false\">Player</button><button aria-pressed=\"false\">Timeline</button></nav>",
-      "css": ".ds-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 4px 12px; border-top: 1px solid rgba(0,0,0,0.12); background: #fff; } .ds-tabs button { min-height: 48px; border: 0; border-radius: 6px; background: transparent; color: #4a4a4f; font: 600 12px Geist, system-ui, sans-serif; } .ds-tabs button[aria-pressed='true'] { background: #e2f0ff; color: #0060df; }"
+      "refersTo": "current-step",
+      "description": "The current step has a label and is not a button.",
+      "html": "<span class=\"ds-current\" aria-current=\"step\"><span class=\"ds-step-number\">2</span> Review</span>",
+      "css": ".ds-current{display:inline-flex;align-items:center;gap:6px;min-height:37px;padding:5px 10px;box-sizing:border-box;border:1px solid #e8b19b;border-radius:999px;background:#fff0e4;color:#a7350b;font:800 .875rem/1.5 Nunito,system-ui,sans-serif}.ds-step-number{display:grid;place-items:center;width:1.45em;height:1.45em;border-radius:50%;background:#a7350b;color:#fff}"
+    },
+    {
+      "name": "Ready state",
+      "kind": "chip",
+      "refersTo": "ready",
+      "description": "Use green for successful work and include its state word.",
+      "html": "<span class=\"ds-ready\">Ready</span>",
+      "css": ".ds-ready{display:inline-flex;padding:3px 10px;border-radius:999px;background:#e6f4ec;color:#156344;font:850 .875rem/1.5 Nunito,system-ui,sans-serif}"
+    },
+    {
+      "name": "Video title field",
+      "kind": "input",
+      "refersTo": "input-text",
+      "description": "A visible label and native input behavior.",
+      "html": "<label class=\"ds-field\">Video title <input class=\"ds-title\" type=\"text\"></label>",
+      "css": ".ds-field{display:grid;gap:6px;color:#1d1d1f;font:850 1rem/1.5 Nunito,system-ui,sans-serif}.ds-title{min-height:44px;padding:9px 12px;box-sizing:border-box;border:1px solid #9c9990;border-radius:10px;background:#fff;color:#1d1d1f;font:600 1rem/1.5 Nunito,system-ui,sans-serif}.ds-title:focus-visible{outline:3px solid #a7350b;outline-offset:3px}"
+    },
+    {
+      "name": "Decision card",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "One question and a plain explanation of the outcome.",
+      "html": "<article class=\"ds-decision\"><h2 class=\"ds-question\">Which take do you want to keep?</h2><p class=\"ds-outcome\">Using take 3. Take 4 comes out when you approve.</p></article>",
+      "css": ".ds-decision{display:grid;gap:12px;padding:28px;border-radius:16px;background:#fff;color:#1d1d1f;box-shadow:0 12px 30px rgb(26 23 16 / .07),0 2px 5px rgb(26 23 16 / .05);font:600 1rem/1.5 Nunito,system-ui,sans-serif}.ds-question{margin:0;font:900 1.6rem/1.08 Nunito,system-ui,sans-serif}.ds-outcome{margin:0;padding:11px 12px;border-radius:10px;background:#f7f7f5}"
     }
   ],
   "narrative": {
-    "northStar": "Calm Authorship",
-    "overview": "Cutlist is a working tool for a solo creator who stays the author of every cut. Every review screen is one workspace: a numbered list of decisions, a single source player, an evidence panel that shows both takes side by side, and a timeline of the plan. Orange marks only decisions still waiting; blue marks position and approval. The workspace fits the window like an installed app.",
+    "northStar": "A friendly guide through one edit.",
+    "overview": "Friendly steps replaces Wayfinding. The app gives creators a file picker, one suggestion at a time, a check of the proposed cut, and a download. The interface borrows a clear first action and an interactive example from Anim8, Keeby and Clucky without copying their branding or marketing structure.",
     "keyCharacteristics": [
-      "One workspace per task: decisions, player, evidence, timeline.",
-      "Numbered decision rows; orange only for what still needs the creator.",
-      "Fits the viewport on every device; panels scroll, the page does not.",
-      "Geist for words, Geist Mono for every time and file fact, Archivo for decision numbers.",
-      "Flat panels on a grey ground; depth from tone and hairlines."
+      "Soft grey, readable ink, rounded headings, and black pills for continuing.",
+      "One visible suggestion with playback, comparable choices, and a plain consequence.",
+      "First-visit handwritten hints point to real controls. They never carry required instructions."
     ],
-    "rules": [
-      { "name": "The One Workspace Rule", "body": "Review screens are one working surface: decision list, source player, evidence panel, plan timeline. Never a concept page.", "section": "layout" },
-      { "name": "The Fits-the-Screen Rule", "body": "Workspace screens fit 100dvh; the document never scrolls and shows no page scrollbar; only panels scroll.", "section": "layout" },
-      { "name": "The Numbered Decision Rule", "body": "Decisions are numbered rows in heavy Archivo numerals, separated by hairlines rather than cards.", "section": "components" },
-      { "name": "The Orange Means You Rule", "body": "Orange appears only on decisions not yet made and their count.", "section": "colors" },
-      { "name": "The Blue Position Rule", "body": "Blue marks selection, playhead, source position, focus, or the approve action; never ordinary primary actions.", "section": "colors" },
-      { "name": "The Source Clock Rule", "body": "A right-edge source-time ruler; on wide desktop Review the wheel scrubs from anywhere, Alt scrolls panels; scrubbing pauses, holds the frame and never changes decisions.", "section": "components" },
-      { "name": "The Ledger Rule", "body": "Every time, duration, range, size, count and file fact is Geist Mono with tabular figures.", "section": "typography" },
-      { "name": "The No-Nesting Rule", "body": "A panel is the only bordered box; take tiles use top and bottom rules only.", "section": "elevation" }
-    ],
+    "rules": [],
     "dos": [
-      "Do build every review task as one workspace: decisions, player, evidence, timeline.",
-      "Do number decisions and keep orange for undecided ones only.",
-      "Do fit workspace screens to 100dvh and let panels, not the page, scroll.",
-      "Do keep the frame, source ruler and timeline playhead on one source clock.",
-      "Do set every time and file fact in Geist Mono with tabular figures.",
-      "Do self-host fonts and icons; the app must work offline."
+      "Show FRD state words and error text. Add practical recovery beside errors.",
+      "Keep samples labelled, and technical detail available on demand."
     ],
     "donts": [
-      "Don't build styled concept pages, posters or card grids for review screens.",
-      "Don't let a workspace screen scroll the document or show a page scrollbar.",
-      "Don't use blue on ordinary primary actions.",
-      "Don't use thumbnail-card grids, dashed upload dropzones, purple accents, film-strip decoration, highlighter fills, gradients, glass or glow.",
-      "Don't use Inter, purple gradients, glowing buttons, a serif headline with one word in italic, or a row of four stat cards; if a screen looks like every other AI-built site, start it over.",
-      "Don't nest a bordered box inside a panel, or use coloured side stripes on rows or alerts.",
-      "Don't let scrubbing, bulk actions or any shortcut remove material or approve a plan."
+      "Do not invent progress, hide a competing decision, or make cutting the default.",
+      "Do not use mascots, glowing buttons, purple gradients, or Inter as the display face."
     ]
   }
 }

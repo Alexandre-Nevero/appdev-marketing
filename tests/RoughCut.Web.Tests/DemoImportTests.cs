@@ -31,10 +31,12 @@ public sealed class DemoImportTests(WebApplicationFactory<Program> factory)
 
         var page = await Load(await Post(client, "Lesson 9", consent: true, "lesson.mp4", "video/mp4"));
 
-        var open = page.QuerySelector("#project-list > li a[href='/_design-sandbox/d4/review']");
+        var open = page.QuerySelector("#project-list > li a[href^='/preview/source']");
         Assert.NotNull(open);
-        Assert.Equal("Open review", open.TextContent.Trim());
-        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync(open.GetAttribute("href"))).StatusCode);
+        Assert.Equal("Review sample", open.TextContent.Trim());
+        Assert.Contains("Lesson 9", page.QuerySelector("main [role=status]")!.TextContent);
+        var review = await client.GetStringAsync(open.GetAttribute("href"));
+        Assert.Contains("sample", review, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]

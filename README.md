@@ -2,7 +2,9 @@
 
 Turn one talking-head recording into a reviewable edit plan and approved rough cut. Local transcription and candidate discovery assist the creator; original speech and human approval remain in control.
 
-**Status:** draft specifications plus an early frontend scaffold in `src/RoughCut.Web` (ASP.NET Core MVC, .NET 10). Backend processing is not built yet; no ASR accuracy result or user-study result is claimed. Run `dotnet test RoughCut.slnx`; in Development, `/preview/projects` shows the Projects screen with labeled sample data. Turn on the shared pre-commit checks once per clone with `git config core.hooksPath hooks` (see [hooks/README.md](hooks/README.md)).
+**Status:** draft specifications and a guided ASP.NET Core MVC frontend (.NET 10) in `src/RoughCut.Web`. [DESIGN.md](DESIGN.md) covers the step-by-step flow. The Development demo uses labelled sample media; it does not process or export uploaded files. The backend, real-footage ASR results, and user study are not available.
+
+Run `dotnet test RoughCut.slnx` for the view and workflow tests. In Development, open `/` to try the guided flow. Use `/preview/projects`, `/preview/source`, `/preview/plan`, `/preview/export` and `/preview/setup` to inspect individual screens. Add `?state=ready` to Export to see the finished sample, or `?state=missing` to Setup to see recovery instructions. For shared pre-commit checks, see [hooks/README.md](hooks/README.md).
 
 - Start with the [CEF index](docs/index.md); build specs are [PRD](docs/prd.md) and [FRD](docs/frd.md).
 - [Research](research/2026-11-16-rough-cut-local-automation.md) covers free/OSS options, competitors, limitations and the limited FFmpeg spike.

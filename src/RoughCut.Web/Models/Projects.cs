@@ -10,7 +10,8 @@ public sealed record ProjectSummary(
     DateTimeOffset ImportedAt,
     MediaFacts? Media = null,
     string? RejectionReason = null,
-    string? ReviewUrl = null);
+    string? ReviewUrl = null,
+    int? Pending = null);
 
 public sealed class ProjectsViewModel
 {

@@ -1,0 +1,178 @@
+@model ReviewScreen
+@{
+    ViewData["Title"] = "Check your cut";
+    ViewData["Project"] = Model.Context(Step.Plan);
+    string Time(int ms) => Timeline.Format(ms);
+    var removed = Model.Suggestions.SelectMany(s => s.RemovedRanges().Select(r => (Suggestion: s, Range: r)))
+        .OrderBy(c => c.Range.Start).ToList();
+    var kept = Model.Suggestions.Where(s => s.Decision == Decision.Kept).ToList();
+    var plannedMs = Model.RuntimeMs;
+    var cutWords = removed.Count == 1 ? "1 cut" : $"{removed.Count} cuts";
+    var blocked = Model.State switch
+    {
+        "conflict" => ("This project changed. Review the current version.", "Go back to Review to check the choices before approving."),
+        "no-kept" => ("Check the highlighted fields or time ranges.", "Keep at least part of the recording before you approve."),
+        _ => ((string, string)?)null,
+    };
+    var approved = Model.Approval == ApprovalState.Approved;
+    var revoked = Model.Approval == ApprovalState.Revoked;
+    var canApprove = Model.Pending == 0 && blocked is null && plannedMs > 0;
+    var reviewError = ViewData["ApprovalError"] as string;
+    HashSet<int>? acknowledgedSuggestions = null;
+}
+
+<main id="main" class="workspace" data-plan data-source-ms="@Model.SourceMs">
+    <div class="page-heading">
+        <div>
+            <h1>Check your cut</h1>
+            <p class="lede">See what comes out and play each join. Your original video stays untouched.</p>
+        </div>
+        <span class="state plan-tag" data-state="@(approved ? "ready" : revoked ? "rejected" : null)">@Model.Approval.ToString().ToLowerInvariant()</span>
+    </div>
+    @if (blocked is { } stop)
+    {
+        <div class="notice notice-error" role="alert">
+            <strong>@stop.Item1</strong><p>@stop.Item2</p>
+        </div>
+    }
+    @if (revoked)
+    {
+        <div class="notice notice-warm" role="status">
+            <strong>Approval revoked</strong><p>@Model.RevokedBecause Check and approve this cut before making a new video.</p>
+        </div>
+    }
+    @if (reviewError is not null)
+    {
+        <div class="notice notice-error" role="alert"><strong>@reviewError</strong><p>Confirm the flagged joins and the review below.</p></div>
+    }
+
+    <div class="plan-grid">
+        <section class="card cut-summary" aria-label="Video length">
+            <div class="runtime" aria-label="Original length @Time(Model.SourceMs); planned length @Time(plannedMs)">
+                <div><span>Original</span><strong>@Time(Model.SourceMs)</strong></div>
+                <svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#arrow-right"></use></svg>
+                <div><span>Planned video</span><strong>@Time(plannedMs)</strong></div>
+            </div>
+            <div>
+                <p><strong>@(removed.Count == 0 ? "The whole recording stays." : $"{Timeline.Seconds(Model.SourceMs - plannedMs)} comes out in {cutWords}.")</strong></p>
+                <div class="strip-controls" role="group" aria-label="Recording strip view">
+                    <button class="btn" type="button" data-view-set="original" aria-pressed="true">Original strip</button>
+                    <button class="btn" type="button" data-view-set="planned" aria-pressed="false">Planned strip</button>
+                </div>
+            </div>
+            <partial name="_Strip" model="Model" />
+        </section>
+        <section class="card cut-list" aria-labelledby="cuts-heading">
+            <h2 id="cuts-heading">@(removed.Count > 0 ? "What comes out" : "No cuts")</h2>
+            @if (removed.Count == 0)
+            {
+                <p>The plan keeps the whole recording.</p>
+            }
+            <ol id="cuts" class="rows">
+                @for (var i = 0; i < removed.Count; i++)
+                {
+                    var (s, range) = removed[i];
+                    var take = s.Takes.FirstOrDefault(t => t.Range == range);
+                    var stays = s.Takes.FirstOrDefault(t => t.Number == s.UsedTake);
+                    var firstFlaggedRange = s.Flag is not null && (acknowledgedSuggestions ??= []).Add(s.Number);
+                    <li class="cut-row">
+                        <div class="cut-heading">
+                            <h3>@(take is not null ? $"Take {take.Number}" : "Quiet section")</h3>
+                            <span class="hint">@Time(range.Start) to @Time(range.End)</span>
+                        </div>
+                        @if (take?.Words is { } words)
+                        {
+                            <p class="speech"><s>@words</s></p>
+                            @if (stays?.Words is { } stayWords)
+                            {
+                                <p class="hint">Take @stays.Number stays: “@stayWords”</p>
+                            }
+                        }
+                        <button class="btn btn-play" type="button" data-play-join="@range.Start-@range.End" aria-pressed="false">
+                            <svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#play"></use></svg>Play the join
+                        </button>
+                        @if (firstFlaggedRange)
+                        {
+                            <div class="notice notice-warm">
+                                <p><strong>@s.Flag</strong></p>
+                                @if (!approved && canApprove)
+                                {
+                                    <label class="check"><input type="checkbox" name="acknowledged" value="@s.Number" form="approve-cut" required> I reviewed this join and the difference between the takes.</label>
+                                }
+                            </div>
+                        }
+                    </li>
+                }
+            </ol>
+            @if (kept.Count > 0)
+            {
+                <details class="disclosure">
+                    <summary>See the suggestions you kept</summary>
+                    <ul class="rows kept-list">
+                        @foreach (var s in kept)
+                        {
+                            <li>@(s.Kind == SuggestionKind.RepeatedTake ? "Both takes stay" : "Quiet section stays") · @Time(s.Range.Start) to @Time(s.Range.End)</li>
+                        }
+                    </ul>
+                </details>
+            }
+        </section>
+
+        <div class="plan-side">
+            @if (Model.VideoUrl is { } video)
+            {
+                <section class="review-player" aria-label="Join preview">
+                    <video class="video" controls src="@video" preload="metadata" playsinline data-video aria-label="Preview of the join"></video>
+                    <div class="player-caption">
+                        <strong data-playing role="status">Join preview</strong>
+                        @if (ViewData["Sample"] is true) { <span>Silent sample · source timecode</span> }
+                    </div>
+                </section>
+            }
+            <section class="card approval" aria-labelledby="approve-heading">
+                <h2 id="approve-heading">@(approved ? "Cut approved" : "Approve this cut")</h2>
+                @if (approved)
+                {
+                    <p>Any new edit needs your approval again.</p>
+                    <a class="btn btn-primary" id="make-video" href="@Microsoft.AspNetCore.WebUtilities.QueryHelpers.AddQueryString(Model.ExportHref, "state", "ready")">Make my video <svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#arrow-right"></use></svg></a>
+                }
+                else
+                {
+                    @if (Model.Pending > 0)
+                    {
+                        <p class="hint">Keep or review remaining suggestions before approving.</p>
+                        <a class="btn btn-primary" href="@Model.SourceHref">@Model.Pending left to review</a>
+                    }
+                    else if (!canApprove)
+                    {
+                        <a class="btn btn-primary" href="@Model.SourceHref">Back to Review</a>
+                    }
+                    <form id="approve-cut" method="post" action="@Model.PlanHref" asp-antiforgery="true" data-approve-form>
+                        @if (canApprove)
+                        {
+                            <label class="check"><input type="checkbox" name="reviewed" value="true" required> @(removed.Count > 0 ? "I reviewed the cuts in context and checked the joins." : "I checked that the whole recording stays.")</label>
+                        }
+                        <button class="btn btn-primary" type="submit" data-approve disabled="@(!canApprove)">Approve this cut <svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#lock-simple"></use></svg></button>
+                    </form>
+                }
+                <details class="disclosure">
+                    <summary>Plan details</summary>
+                    <dl class="facts">
+                        <dt>Plan</dt><dd>@Model.Plan</dd>
+                        <dt>Transcript revision</dt><dd>@Model.TranscriptRevision</dd>
+                        <dt>Source file</dt><dd>@Model.SourceHash</dd>
+                        @if (approved)
+                        {
+                            <dt>Approval</dt><dd>@Model.Digest</dd>
+                            <dt>Approved at</dt><dd>@Model.ApprovedAt?.ToLocalTime().ToString("d MMM, HH:mm")</dd>
+                        }
+                    </dl>
+                </details>
+            </section>
+        </div>
+    </div>
+</main>
+
+@section Scripts {
+    <script src="~/js/plan.js" asp-append-version="true" defer></script>
+}

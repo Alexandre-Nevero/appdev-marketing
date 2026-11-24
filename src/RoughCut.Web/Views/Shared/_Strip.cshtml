@@ -1,0 +1,45 @@
+@model ReviewScreen
+@{
+    string Percent(int ms) => (ms * 100.0 / Model.SourceMs).ToString("0.###", System.Globalization.CultureInfo.InvariantCulture);
+    var minutes = Enumerable.Range(0, Model.SourceMs / 60000 + 1)
+        .Select(m => m * 60000).Where(ms => ms < Model.SourceMs * 0.95);
+    var step = Model.SourceMs > 600000 ? 2 : 1;
+}
+<div class="strip-wrap">
+    @if (Model.Sections.Count > 0)
+    {
+        <div class="sections" aria-hidden="true">
+            @foreach (var part in Model.Sections)
+            {
+                <span style="flex-grow: @part.Range.Length">@part.Name</span>
+            }
+        </div>
+    }
+    <div class="strip" data-strip data-view="original" role="img" aria-label="Original recording strip, @Timeline.Format(Model.SourceMs). See the legend for what stays and comes out.">
+        @foreach (var piece in Model.Pieces())
+        {
+            var sectionStart = piece.SectionStart ? " is-section-start" : "";
+            @if (piece.Suggestion is { } suggestion)
+            {
+                <span class="seg-cut@(sectionStart)" data-piece data-s="@suggestion.Number" data-take="@piece.Take"
+                      data-decision="@piece.Decision" style="flex-grow: @piece.Range.Length"></span>
+            }
+            else
+            {
+                <span class="seg-kept@(sectionStart)" style="flex-grow: @piece.Range.Length"></span>
+            }
+        }
+        <span class="playhead" data-playhead hidden></span>
+    </div>
+    <div class="ruler" aria-hidden="true">
+        @foreach (var ms in minutes.Where((_, i) => i % step == 0))
+        {
+            <span style="left: @Percent(ms)%">@(Timeline.Format(ms)[..5])</span>
+        }
+    </div>
+    <ul class="rows strip-legend" aria-label="Legend">
+        <li><span class="strip-key-kept" aria-hidden="true"></span> Stays</li>
+        <li><span class="strip-key-pending" aria-hidden="true"></span> To decide</li>
+        <li><span class="strip-key-out" aria-hidden="true"></span> Comes out</li>
+    </ul>
+</div>

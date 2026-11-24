@@ -1,0 +1,223 @@
+@model ReviewScreen
+@{
+    ViewData["Title"] = "Review suggestions";
+    ViewData["Project"] = Model.Context(Step.Source);
+    string Time(int ms) => Timeline.Format(ms);
+    string Value(Suggestion s) => s.Decision switch
+    {
+        Decision.Pending => "pending",
+        Decision.Kept => "kept",
+        _ => s.Kind == SuggestionKind.QuietSection ? "removed" : $"t{s.UsedTake}",
+    };
+    string Word(Suggestion s) => s.Decision switch
+    {
+        Decision.Pending => "To decide",
+        Decision.Kept => s.Kind == SuggestionKind.RepeatedTake ? "Keeping both" : "Kept",
+        _ => s.Kind == SuggestionKind.QuietSection ? "Removed" : $"Using take {s.UsedTake}",
+    };
+    string Kind(Suggestion s) => s.Kind == SuggestionKind.RepeatedTake ? "Repeated take" : "Quiet section";
+    var selected = Model.Suggestions.FirstOrDefault(s => s.Decision == Decision.Pending) ?? Model.Suggestions.FirstOrDefault();
+    var segmentsNote = Model.State switch
+    {
+        "uncertain" => "Some transcript times are uncertain. Check the recording before you decide.",
+        "edited" => "The transcript was edited and the suggestion was checked again. The recorded speech did not change.",
+        _ => null,
+    };
+}
+
+<main id="main" class="workspace" data-plan data-source-ms="@Model.SourceMs">
+    <div class="page-heading">
+        <div>
+            <h1>Review suggestions</h1>
+            <p class="lede">Listen, then choose what stays. You can change your choices before approval.</p>
+        </div>
+        <span class="step-count" data-pending-count role="status">@Model.Pending left</span>
+    </div>
+    @if (Model.Transcript == TranscriptState.Failed)
+    {
+        <div class="notice notice-warm" role="status">
+            <strong>No usable transcript</strong>
+            <p>A local processing dependency is unavailable. <a href="/preview/setup">Check setup.</a></p>
+            <p>You can still listen and decide whether each quiet section stays.</p>
+        </div>
+    }
+    @if (segmentsNote is not null)
+    {
+        <p class="notice notice-warm" role="status">@segmentsNote</p>
+    }
+
+    <div class="review-grid">
+        @if (Model.VideoUrl is { } video)
+        {
+            <section class="review-player" aria-label="Original video">
+                <video class="video" src="@video" preload="metadata" controls playsinline data-video aria-label="Original video"></video>
+                <div class="player-caption">
+                    <strong data-playing role="status">Original video</strong>
+                    @if (ViewData["Sample"] is true)
+                    {
+                        <span>Silent sample · source timecode</span>
+                    }
+                </div>
+            </section>
+        }
+        <section class="review-choices" aria-label="Suggestions">
+            @for (var i = 0; i < Model.Suggestions.Count; i++)
+            {
+                var s = Model.Suggestions[i];
+                var repeat = s.Kind == SuggestionKind.RepeatedTake;
+                var value = Value(s);
+                var outcomes = new Dictionary<string, string> { ["pending"] = "This part stays unless you choose to remove it and approve." };
+                if (repeat)
+                {
+                    outcomes["kept"] = "Keeping both. Nothing comes out here.";
+                    foreach (var take in s.Takes)
+                    {
+                        var others = s.Takes.Where(t => t != take);
+                        outcomes[$"t{take.Number}"] = $"Using take {take.Number}. {string.Join(" and ", others.Select(t => $"Take {t.Number} ({Timeline.Seconds(t.Range.Length)})"))} comes out when you approve.";
+                    }
+                }
+                else
+                {
+                    outcomes["kept"] = "Kept. The pause stays in your cut.";
+                    outcomes["removed"] = $"Removed. {Timeline.Seconds(s.Range.Length)} comes out when you approve.";
+                }
+                <article class="card decision-card" data-detail="@s.Number" data-value="@value" data-start="@s.Range.Start"
+                         hidden="@(s != selected)" aria-labelledby="decision-heading-@s.Number">
+                    <p class="hint">Suggestion @(i + 1) of @Model.Suggestions.Count · @Time(s.Range.Start) to @Time(s.Range.End)</p>
+                    <h2 id="decision-heading-@s.Number" tabindex="-1">@(repeat ? "Which take do you want to keep?" : $"Keep this {Timeline.Seconds(s.Range.Length).Replace(" s", "-second")} pause?")</h2>
+                    @if (s.Flag is { } flag)
+                    {
+                        <p class="notice notice-warm"><strong>@flag</strong>. Listen to both before you choose.</p>
+                    }
+                    else if (repeat)
+                    {
+                        <p>@s.Reason</p>
+                    }
+                    else
+                    {
+                        <p>This part of the recording is quiet. Listen to check that nothing important would come out.</p>
+                    }
+                    @if (repeat)
+                    {
+                        <div class="take-options">
+                            @foreach (var take in s.Takes)
+                            {
+                                var fate = value == "pending" ? "open" : value == "kept" || take.Number == s.UsedTake ? "stays" : "out";
+                                <div class="take" data-take="@take.Number" data-fate="@fate">
+                                    <div class="take-heading">
+                                        <button class="btn btn-play" type="button" data-play-range="@take.Range.Start-@take.Range.End" aria-pressed="false">
+                                            <svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#play"></use></svg>Play take @take.Number
+                                        </button>
+                                        <span class="hint">@Timeline.Seconds(take.Range.Length)</span>
+                                    </div>
+                                    <p class="speech">@Html.Raw(Diff(take.Words, s.Takes.FirstOrDefault(t => t != take)?.Words))</p>
+                                    <div class="take-heading">
+                                        <button class="btn" type="button" data-decide="t@(take.Number)" aria-pressed="@(value == $"t{take.Number}" ? "true" : "false")">Use take @take.Number</button>
+                                        <span class="fate" data-fate-word>@(fate == "stays" ? "Stays" : fate == "out" ? "Comes out" : "")</span>
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                        @if (s == selected)
+                        {
+                            <span class="hand hint-listen" data-first-hint="listen" hidden aria-hidden="true">
+                                <svg viewBox="0 0 20 25" fill="none" aria-hidden="true"><path d="M16 23C11 19 6 12 7 3m0 0L2 9m5-6 6 4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                                Listen first
+                            </span>
+                        }
+                        <button class="btn" type="button" data-decide="kept" aria-pressed="@(value == "kept" ? "true" : "false")">Keep both</button>
+                    }
+                    else
+                    {
+                        <div class="actions">
+                            <button class="btn btn-play" type="button" data-play-range="@Math.Max(0, s.Range.Start - 3000)-@Math.Min(Model.SourceMs, s.Range.End + 3000)" aria-pressed="false">
+                                <svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#play"></use></svg>Play the pause in context
+                            </button>
+                        </div>
+                        <div class="actions" role="group" aria-label="Decide whether to keep the pause">
+                            <button class="btn" type="button" data-decide="kept" aria-pressed="@(value == "kept" ? "true" : "false")">Keep pause</button>
+                            <button class="btn" type="button" data-decide="removed" aria-pressed="@(value == "removed" ? "true" : "false")">Remove pause</button>
+                        </div>
+                    }
+                    <p class="outcome" data-outcome data-says="@System.Text.Json.JsonSerializer.Serialize(outcomes)" aria-live="polite">@outcomes[value]</p>
+                    <details class="disclosure">
+                        <summary>Why am I seeing this?</summary>
+                        <p>@(repeat ? "These passages start with similar words. Similar wording does not mean they say the same thing." : s.Reason)</p>
+                        @{
+                            var before = Model.Segments.LastOrDefault(x => x.Range.End <= s.Range.Start);
+                            var after = Model.Segments.FirstOrDefault(x => x.Range.Start >= s.Range.End);
+                        }
+                        @if (before is not null)
+                        {
+                            <p><strong>Before, @Time(before.Range.Start):</strong> @before.Words</p>
+                        }
+                        @if (after is not null)
+                        {
+                            <p><strong>After, @Time(after.Range.Start):</strong> @after.Words</p>
+                        }
+                    </details>
+                </article>
+            }
+            @if (selected is null)
+            {
+                <div class="card decision-card">
+                    <h2>No suggestions in this recording</h2>
+                    <p>Your cut keeps the whole recording. You can still check it and approve.</p>
+                </div>
+            }
+            <div class="review-actions">
+                <button class="btn" type="button" data-previous hidden>Previous suggestion</button>
+                <button class="btn btn-primary" type="button" data-continue hidden>Next suggestion <svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#arrow-right"></use></svg></button>
+                <a class="btn btn-primary" href="@Model.PlanHref" data-review-plan hidden="@(Model.Pending > 0)">Check your cut <svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#arrow-right"></use></svg></a>
+            </div>
+        </section>
+    </div>
+
+    <details class="disclosure extras">
+        <summary>See all suggestions and the recording strip</summary>
+        <partial name="_Strip" model="Model" />
+        <ol class="rows" id="suggestions">
+            @foreach (var s in Model.Suggestions)
+            {
+                <li><button class="suggestion-row" type="button" data-select="@s.Number" aria-current="@(s == selected ? "true" : null)">
+                    <span>@Kind(s) · @Time(s.Range.Start)</span><strong data-word>@Word(s)</strong>
+                </button></li>
+            }
+        </ol>
+        <button class="btn" type="button" data-keep-rest hidden="@(Model.Pending == 0)">Keep remaining sections</button>
+    </details>
+    @if (Model.Segments.Count > 0)
+    {
+        <details class="disclosure extras">
+            <summary>Read the transcript</summary>
+            <ol class="rows transcript">
+                @foreach (var segment in Model.Segments)
+                {
+                    <li>
+                        <time>@Time(segment.Range.Start)</time> <span class="speech">@segment.Words</span>
+                        @if (segment.Uncertain) { <span class="tag">Timing uncertain</span> }
+                        @if (segment.Edited) { <span class="tag">Edited</span> }
+                    </li>
+                }
+            </ol>
+        </details>
+    }
+</main>
+
+@section Scripts {
+    <script src="~/js/plan.js" asp-append-version="true" defer></script>
+}
+
+@functions {
+    // Marks the words that differ between two takes, so numbers and negations stand out (FRD F-003).
+    static string Diff(string? words, string? other)
+    {
+        if (words is null) return "";
+        var theirs = (other ?? "").Split(' ').Select(w => w.Trim('.', ',', '!', '?').ToLowerInvariant()).ToHashSet();
+        return string.Join(" ", words.Split(' ').Select(w =>
+        {
+            var safe = System.Net.WebUtility.HtmlEncode(w);
+            return theirs.Contains(w.Trim('.', ',', '!', '?').ToLowerInvariant()) ? safe : $"<mark class=\"diff\">{safe}</mark>";
+        }));
+    }
+}

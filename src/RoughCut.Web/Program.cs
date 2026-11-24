@@ -2,6 +2,8 @@ var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
 builder.Services.AddControllersWithViews();
+builder.Services.Configure<RoughCut.Web.Media.LocalToolsOptions>(
+    builder.Configuration.GetSection(RoughCut.Web.Media.LocalToolsOptions.Section));
 // Development-only demo import; delete with Controllers/DemoImportController.cs when the backend lands.
 builder.Services.AddSingleton<RoughCut.Web.Controllers.DemoImports>();
 

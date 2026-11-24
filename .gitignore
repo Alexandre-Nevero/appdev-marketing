@@ -16,6 +16,8 @@ cef/
 App_Data/
 storage/
 models/
+# The app's C# Models folder is source; case-insensitive file systems would otherwise match it above.
+!src/RoughCut.Web/Models/
 *.db
 *.db-shm
 *.db-wal

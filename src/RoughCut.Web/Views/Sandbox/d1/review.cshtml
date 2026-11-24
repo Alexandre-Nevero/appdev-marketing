@@ -1,0 +1,207 @@
+@{
+    ViewData["Title"] = "D1 Lined Script · Review";
+    const string ExampleOnly = "Example frame only. Playback needs a real recording.";
+    const string Ring = "M20 3.5C29 3.5 34 8 34 14S28 25 18 25 2 20 2 14 8 2.5 22 3";
+}
+<header class="bar">
+    <a class="wordmark" href="/_design-sandbox/d1/first">CUTLIST</a>
+    <nav aria-label="Main">
+        <a href="/_design-sandbox/d1/first">Projects</a>
+        <a href="/_design-sandbox/d1/review" aria-current="page">Review</a>
+        <a href="/_design-sandbox/d1/approve">Approve</a>
+    </nav>
+    <p class="rev"><span class="rev-chip">Pink rev.</span><span class="rev-state">Plan 3 · <span data-plan-state>draft</span></span></p>
+</header>
+
+<main class="review">
+    <article class="sheet lined" aria-labelledby="doc-title">
+        <header class="lined-head">
+            <h1 id="doc-title">Lesson 4 - Recursion explained</h1>
+            <p><span class="count" data-count="pending">2</span> to review · [Example] transcript</p>
+        </header>
+
+        <div class="seg">
+            <div class="lines"></div>
+            <p class="txt">Every recursive function needs two parts: a base case and a recursive step.</p>
+            <p class="margin">00:41.2</p>
+        </div>
+
+        <div class="takes" data-id="c1" data-state="removed">
+            <div class="seg take take-1">
+                <div class="lines" aria-hidden="true"><span class="take-line"></span><span class="take-no">1<svg class="ring" viewBox="0 0 36 28"><path pathLength="100" d="@Ring" /></svg></span></div>
+                <p class="txt">So the base case is, um, the part that... no, let me start that again.</p>
+                <div class="margin">
+                    <button class="note" type="button" data-select="c1" aria-current="false">00:58.0–01:03.2<span class="why">Repeated take, take 1 of 2</span><span class="word" data-state-word data-for="c1">removed</span></button>
+                    <div class="inline-decide">
+                        <button class="pen pen-keep" type="button" data-set="kept" data-for="c1" aria-pressed="false">Keep</button>
+                        <button class="pen pen-remove" type="button" data-set="removed" data-for="c1" aria-pressed="true">Remove</button>
+                    </div>
+                </div>
+            </div>
+            <div class="seg take take-2">
+                <div class="lines" aria-hidden="true"><span class="take-line"></span><span class="take-no">2<svg class="ring" viewBox="0 0 36 28"><path pathLength="100" d="@Ring" /></svg></span></div>
+                <p class="txt">So the base case is what stops the recursion. Without it, the function calls itself forever.</p>
+                <p class="margin">01:03.9</p>
+            </div>
+        </div>
+
+        <div class="seg">
+            <div class="lines"></div>
+            <p class="txt">Every recursive call has to move closer to that base case.</p>
+            <p class="margin">01:15.0</p>
+        </div>
+
+        <div class="seg quiet" data-id="c2" data-state="pending">
+            <div class="lines"></div>
+            <p class="txt"><span class="pause">[pause 4.1 s]</span></p>
+            <div class="margin">
+                <button class="note" type="button" data-select="c2" aria-current="true">01:31.0–01:35.1<span class="why">Quiet section</span><span class="word" data-state-word data-for="c2">pending</span></button>
+                <div class="inline-decide">
+                    <button class="pen pen-keep" type="button" data-set="kept" data-for="c2" aria-pressed="false">Keep</button>
+                    <button class="pen pen-remove" type="button" data-set="removed" data-for="c2" aria-pressed="false">Remove</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="seg">
+            <div class="lines"></div>
+            <p class="txt">Let's trace it with three calls.</p>
+            <p class="margin">01:35.4</p>
+        </div>
+
+        <div class="takes" data-id="c3" data-state="pending">
+            <div class="seg take take-1">
+                <div class="lines" aria-hidden="true"><span class="take-line"></span><span class="take-no">1<svg class="ring" viewBox="0 0 36 28"><path pathLength="100" d="@Ring" /></svg></span></div>
+                <p class="txt">Factorial of three is three times factorial of... sorry, wrong order.</p>
+                <div class="margin">
+                    <button class="note" type="button" data-select="c3" aria-current="false">02:47.0–02:52.4<span class="why">Repeated take, take 1 of 2</span><span class="word" data-state-word data-for="c3">pending</span></button>
+                    <div class="inline-decide">
+                        <button class="pen pen-keep" type="button" data-set="kept" data-for="c3" aria-pressed="false">Keep</button>
+                        <button class="pen pen-remove" type="button" data-set="removed" data-for="c3" aria-pressed="false">Remove</button>
+                    </div>
+                </div>
+            </div>
+            <div class="seg take take-2">
+                <div class="lines" aria-hidden="true"><span class="take-line"></span><span class="take-no">2<svg class="ring" viewBox="0 0 36 28"><path pathLength="100" d="@Ring" /></svg></span></div>
+                <p class="txt">Factorial of three is three times factorial of two, and factorial of two is two times factorial of one.</p>
+                <p class="margin">02:53.0</p>
+            </div>
+        </div>
+
+        <div class="seg">
+            <div class="lines"></div>
+            <p class="txt">Each call waits for the one below it, then multiplies on the way back up.</p>
+            <p class="margin">03:06.1</p>
+        </div>
+
+        <div class="seg quiet" data-id="c4" data-state="kept">
+            <div class="lines"></div>
+            <p class="txt"><span class="pause">[pause 4.9 s]</span></p>
+            <div class="margin">
+                <button class="note" type="button" data-select="c4" aria-current="false">04:36.0–04:40.9<span class="why">Quiet section</span><span class="word" data-state-word data-for="c4">kept</span></button>
+                <div class="inline-decide">
+                    <button class="pen pen-keep" type="button" data-set="kept" data-for="c4" aria-pressed="true">Keep</button>
+                    <button class="pen pen-remove" type="button" data-set="removed" data-for="c4" aria-pressed="false">Remove</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="seg">
+            <div class="lines"></div>
+            <p class="txt">That pause was on purpose: try it yourself before the next part.</p>
+            <p class="margin">04:41.2</p>
+        </div>
+    </article>
+
+    <aside class="sheet facing" aria-label="Facing page">
+        <figure class="monitor">
+            <img src="/sandbox/img/take-2.jpg" alt="[Example] frame from the recording: the speaker explains at a whiteboard" width="760" height="428" />
+            <figcaption class="tag">[Example] frame</figcaption>
+        </figure>
+        <div class="transport">
+            <button class="btn" type="button" data-play="@ExampleOnly"><svg class="i" aria-hidden="true"><use href="/sandbox/icons.svg#ph-play" /></svg>Play this range</button>
+            <button class="btn" type="button" data-play="@ExampleOnly">Play the full section</button>
+        </div>
+        <p class="said" role="status" data-player-msg hidden></p>
+
+        <section class="detail" data-detail="c1" hidden aria-label="Suggestion at 00:58.0">
+            <h2>Repeated take</h2>
+            <dl class="facts">
+                <dt>Take 1</dt><dd>00:58.0 to 01:03.2 · 5.2 s</dd>
+                <dt>Take 2</dt><dd>01:03.9 to 01:14.6 · 10.7 s</dd>
+                <dt>Suggests</dt><dd>Remove take 1</dd>
+            </dl>
+            <p class="caution">Take 1 stops mid-sentence. Hear both takes before you decide.</p>
+            <div class="decide">
+                <button class="pen pen-keep" type="button" data-set="kept" data-for="c1" aria-pressed="false">Keep</button>
+                <button class="pen pen-remove" type="button" data-set="removed" data-for="c1" aria-pressed="true">Remove</button>
+            </div>
+            <p class="said" data-said data-for="c1" data-kept="Kept. Both takes stay in your cut." data-removed="Removed. 5.2 s comes out when you approve the plan." data-pending="">Removed. 5.2 s comes out when you approve the plan.</p>
+        </section>
+
+        <section class="detail" data-detail="c2" aria-label="Suggestion at 01:31.0">
+            <h2>Quiet section</h2>
+            <dl class="facts">
+                <dt>Measured</dt><dd>01:30.7 to 01:35.4 · 4.7 s below −40 dBFS</dd>
+                <dt>Proposed</dt><dd>01:31.0 to 01:35.1 · 4.1 s</dd>
+                <dt>Handles</dt><dd>300 ms kept on each side</dd>
+            </dl>
+            <p class="caution">A quiet word may be inside it. Listen before you decide.</p>
+            <div class="decide">
+                <button class="pen pen-keep" type="button" data-set="kept" data-for="c2" aria-pressed="false">Keep</button>
+                <button class="pen pen-remove" type="button" data-set="removed" data-for="c2" aria-pressed="false">Remove</button>
+            </div>
+            <p class="said" data-said data-for="c2" data-kept="Kept. The pause stays in your cut." data-removed="Removed. 4.1 s comes out when you approve the plan." data-pending=""></p>
+        </section>
+
+        <section class="detail" data-detail="c3" hidden aria-label="Suggestion at 02:47.0">
+            <h2>Repeated take</h2>
+            <dl class="facts">
+                <dt>Take 1</dt><dd>02:47.0 to 02:52.4 · 5.4 s</dd>
+                <dt>Take 2</dt><dd>02:53.0 to 03:05.2 · 12.2 s</dd>
+                <dt>Suggests</dt><dd>Remove take 1</dd>
+            </dl>
+            <p class="caution">The wording differs: take 1 ends with "sorry, wrong order". Hear both takes before you decide.</p>
+            <div class="decide">
+                <button class="pen pen-keep" type="button" data-set="kept" data-for="c3" aria-pressed="false">Keep</button>
+                <button class="pen pen-remove" type="button" data-set="removed" data-for="c3" aria-pressed="false">Remove</button>
+            </div>
+            <p class="said" data-said data-for="c3" data-kept="Kept. Both takes stay in your cut." data-removed="Removed. 5.4 s comes out when you approve the plan." data-pending=""></p>
+        </section>
+
+        <section class="detail" data-detail="c4" hidden aria-label="Suggestion at 04:36.0">
+            <h2>Quiet section</h2>
+            <dl class="facts">
+                <dt>Measured</dt><dd>04:35.7 to 04:41.2 · 5.5 s below −40 dBFS</dd>
+                <dt>Proposed</dt><dd>04:36.0 to 04:40.9 · 4.9 s</dd>
+                <dt>Handles</dt><dd>300 ms kept on each side</dd>
+            </dl>
+            <p class="caution">A quiet word may be inside it. Listen before you decide.</p>
+            <div class="decide">
+                <button class="pen pen-keep" type="button" data-set="kept" data-for="c4" aria-pressed="true">Keep</button>
+                <button class="pen pen-remove" type="button" data-set="removed" data-for="c4" aria-pressed="false">Remove</button>
+            </div>
+            <p class="said" data-said data-for="c4" data-kept="Kept. The pause stays in your cut." data-removed="Removed. 4.9 s comes out when you approve the plan." data-pending="">Kept. The pause stays in your cut.</p>
+        </section>
+
+        <section class="trims" aria-labelledby="trims-title">
+            <h2 id="trims-title" class="label">Trims</h2>
+            <ul>
+                <li data-id="c1" data-state="removed"><span>00:58.0 to 01:03.2 · take 1</span><button class="btn" type="button" data-set="kept" data-for="c1">Put back</button></li>
+                <li data-id="c2" data-state="pending"><span>01:31.0 to 01:35.1 · pause</span><button class="btn" type="button" data-set="kept" data-for="c2">Put back</button></li>
+                <li data-id="c3" data-state="pending"><span>02:47.0 to 02:52.4 · take 1</span><button class="btn" type="button" data-set="kept" data-for="c3">Put back</button></li>
+                <li data-id="c4" data-state="kept"><span>04:36.0 to 04:40.9 · pause</span><button class="btn" type="button" data-set="kept" data-for="c4">Put back</button></li>
+            </ul>
+            <p class="trims-empty">Nothing removed yet.</p>
+        </section>
+
+        <p class="caution" data-when="open"><span data-count="pending">2</span> left to review before the plan can be approved.</p>
+        <a class="btn btn-ink" href="/_design-sandbox/d1/approve" data-when="done" hidden>Go to approval</a>
+    </aside>
+</main>
+
+<footer class="foot">
+    <span>Stays on this computer</span>
+    <span>Original unchanged</span>
+    <span>Nothing is removed until you approve the plan</span>
+</footer>

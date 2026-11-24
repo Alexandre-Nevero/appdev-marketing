@@ -1,0 +1,188 @@
+@{
+    ViewData["Title"] = "D4 Workspace · Approve and export";
+    const string ExampleOnly = "Sample project: there is no footage to play.";
+    (string Label, string At)[] ticks = [("00:00", "0%"), ("01:00", "10.87%"), ("02:00", "21.74%"), ("03:00", "32.61%"), ("04:00", "43.48%"), ("05:00", "54.35%"), ("06:00", "65.22%"), ("07:00", "76.09%"), ("08:00", "86.96%")];
+    var query = Context.Request.Query;
+    var states = new Dictionary<string, string>
+    {
+        ["s3"] = "use-b", ["s1"] = "use-b", ["s2"] = "removed", ["s4"] = "kept",
+    };
+    foreach (var id in states.Keys)
+    {
+        if (query.Count == 0) break;
+        var value = query[id].ToString();
+        states[id] = value switch
+        {
+            "kept" => value,
+            "use-a" or "use-b" when id is "s3" or "s1" => value,
+            "removed" when id is "s2" or "s4" => value,
+            _ => "pending",
+        };
+    }
+    var resolved = !states.ContainsValue("pending");
+    (string Id, string Part, decimal Start, decimal Length, int Take, string Words)[] ranges =
+    [
+        ("s3", "a", 48.2m, 4.7m, 1, "So the reason I'm making this video is, uh... let me start over."),
+        ("s3", "b", 53.5m, 7.5m, 2, "So the reason I'm making this video is that a lot of you asked."),
+        ("s1", "a", 151m, 5.8m, 3, "I stayed for three years and then I left."),
+        ("s1", "b", 157.4m, 5.6m, 4, "I stayed for four years and then I left."),
+        ("s2", "", 245.2m, 9m, 0, ""),
+        ("s4", "", 478m, 4.6m, 0, ""),
+    ];
+    var cuts = ranges.Where(range => states[range.Id] == "removed" ||
+        (states[range.Id] == "use-a" && range.Part == "b") ||
+        (states[range.Id] == "use-b" && range.Part == "a")).ToArray();
+    var kept = ranges.Where(range => states[range.Id] == "kept").GroupBy(range => range.Id).ToArray();
+    var removed = cuts.Sum(range => range.Length);
+    string Seconds(decimal value) => FormattableString.Invariant($"{value:0.0}");
+    string Timecode(decimal value) => FormattableString.Invariant($"{(int)(value / 60):00}:{value % 60:00.0}");
+    var runtime = Timecode(552 - removed);
+    var cutCount = $"{cuts.Length} {(cuts.Length == 1 ? "cut" : "cuts")}";
+}
+<div class="app" data-panes="cuts">
+    <header class="topbar">
+        <a class="icon-btn" href="/_design-sandbox/d4/review@(Context.Request.QueryString)" aria-label="Back to review"><svg class="i" aria-hidden="true"><use href="/sandbox/icons.svg#ph-arrow-left" /></svg></a>
+        <h1 class="doc-title">Episode 12: Why I quit my job</h1>
+        <span class="chip">Plan 7, <span data-plan-state>draft</span></span>
+        <span class="spacer"></span>
+        <p class="source-meta"><span class="mono">09:12.0</span><span class="dot"></span>1080p, 30 fps<span class="dot"></span>Original untouched</p>
+    </header>
+
+    <main class="approve-main">
+        <section class="panel" id="pane-cuts" data-pane-panel="cuts" aria-labelledby="cuts-title">
+            <div class="panel-head">
+                <h2 id="cuts-title" class="panel-title">Every cut in plan 7</h2>
+                <span class="chip">@cutCount, @Seconds(removed) s</span>
+            </div>
+            <div class="panel-body flush">
+                @if (!resolved)
+                {
+                    <p class="group-title">This plan still has decisions to finish.</p>
+                }
+                else if (cuts.Length == 0)
+                {
+                    <p class="group-title">No cuts. The full recording stays in the plan.</p>
+                }
+                else
+                {
+                    <ol class="cuts">
+                        @foreach (var cut in cuts)
+                        {
+                            <li>
+                                <div class="cut-when"><span class="mono">@Timecode(cut.Start) to @Timecode(cut.Start + cut.Length)</span><span class="hint">@Seconds(cut.Length) s</span></div>
+                                <div class="cut-what">
+                                    @if (cut.Take != 0)
+                                    {
+                                        var other = ranges.Single(range => range.Id == cut.Id && range.Part != cut.Part);
+                                        <b>Take @cut.Take of a repeated take comes out</b>
+                                        <p class="gone">@cut.Words</p>
+                                        <p class="hint">Take @other.Take stays: "@other.Words"</p>
+                                    }
+                                    else
+                                    {
+                                        <b>Quiet section comes out</b>
+                                        <p class="hint">300 ms stays on each side.</p>
+                                    }
+                                </div>
+                                <button class="btn" type="button" data-play="@ExampleOnly"><svg class="i" aria-hidden="true"><use href="/sandbox/icons.svg#ph-play" /></svg>Play the join<span class="visually-hidden"> at @Timecode(cut.Start)</span></button>
+                            </li>
+                        }
+                    </ol>
+                }
+                @if (kept.Length != 0)
+                {
+                    <p class="group-title">Suggestions you kept</p>
+                    <ol class="cuts">
+                        @foreach (var group in kept)
+                        {
+                            var first = group.First();
+                            var last = group.Last();
+                            <li>
+                                <div class="cut-when"><span class="mono">@Timecode(first.Start) to @Timecode(last.Start + last.Length)</span></div>
+                                <div class="cut-what"><b>@(first.Take == 0 ? "Quiet section stays" : $"Takes {first.Take} and {last.Take} stay")</b></div>
+                                <button class="btn" type="button" data-play="@ExampleOnly"><svg class="i" aria-hidden="true"><use href="/sandbox/icons.svg#ph-play" /></svg>Play it<span class="visually-hidden"> at @Timecode(first.Start)</span></button>
+                            </li>
+                        }
+                    </ol>
+                }
+            </div>
+        </section>
+
+        <aside class="panel" id="pane-approve" data-pane-panel="approve" aria-labelledby="approve-title">
+            <div class="summary">
+                <h2 id="approve-title">Approve plan 7</h2>
+                <p class="runtime" aria-label="Runtime goes from 09:12.0 to @runtime"><span class="was">09:12.0</span><svg class="i" aria-hidden="true"><use href="/sandbox/icons.svg#ph-arrow-right" /></svg><span>@runtime</span></p>
+                <p class="reason">@Seconds(removed) s comes out in @cutCount.</p>
+                <dl class="facts">
+                    <dt>Local export</dt><dd>why-i-quit-my-job-rough-cut.mp4</dd>
+                    <dt>Original</dt><dd>Untouched</dd>
+                    <dt>Plan</dt><dd>7, made from transcript revision 2</dd>
+                    <dt>Source file</dt><dd class="mono">sha-256 4f2a…9c1e</dd>
+                </dl>
+                <p class="player-msg-inline hint" role="status" data-player-msg hidden></p>
+                @if (resolved)
+                {
+                    <div class="detail" data-before-approve>
+                        <button class="btn btn-primary btn-lg approve-btn" type="button" data-approve data-confirm="Press again to approve plan 7"><svg class="i" aria-hidden="true"><use href="/sandbox/icons.svg#ph-lock-simple" /></svg><span data-label>Approve plan 7</span></button>
+                        <p class="hint">Approval covers plan 7 only. Editing a decision requires new approval.</p>
+                    </div>
+                }
+                else
+                {
+                    <p class="hint">Return to review and finish every decision before approving.</p>
+                }
+                <div class="after" data-after-approve hidden tabindex="-1" role="status">
+                    <p class="banner"><svg class="i" aria-hidden="true"><use href="/sandbox/icons.svg#ph-check" /></svg>Plan 7 approved</p>
+                    <p>Sample render queued. This preview does not create a file.</p>
+                </div>
+            </div>
+        </aside>
+    </main>
+
+    <section class="timeline" id="pane-timeline" data-pane-panel="timeline" aria-label="Plan 7 timeline" data-view-host data-view-mode="planned">
+        <div class="tl-bar">
+            <div class="switch" role="group" aria-label="Timeline order">
+                <button type="button" data-view="original" aria-pressed="false">Original</button>
+                <button type="button" data-view="planned" aria-pressed="true">Planned</button>
+            </div>
+            <p class="tl-sum">Planned runtime <b class="mono">@runtime</b> of <span class="mono">09:12.0</span></p>
+            <ul class="legend">
+                <li><span class="sw sw-kept"></span>Stays</li>
+                <li class="removed"><span class="sw sw-removed"></span>Comes out</li>
+                <li class="join"><span class="sw sw-join"></span>Join</li>
+                @if (!resolved)
+                {
+                    <li><span class="sw sw-pending"></span>To decide</li>
+                }
+            </ul>
+        </div>
+        <div class="track-wrap">
+            <div class="ruler" aria-hidden="true">
+                @foreach (var t in ticks)
+                {
+                    <span class="tick" style="--a: @t.At">@t.Label</span>
+                }
+            </div>
+            <div class="lane" aria-hidden="true">
+                <span class="section" data-start="0" data-end="151"><span>Opening</span></span>
+                <span class="section" data-start="151" data-end="400"><span>Main story</span></span>
+                <span class="section" data-start="400" data-end="552"><span>Closing</span></span>
+                @foreach (var range in ranges)
+                {
+                    <span class="blk" data-state="@states[range.Id]" data-part="@range.Part" data-start="@Seconds(range.Start)" data-length="@Seconds(range.Length)"></span>
+                }
+            </div>
+        </div>
+    </section>
+    <div class="review-compact review-nav" role="tablist" aria-label="Approval views">
+        <button type="button" role="tab" id="tab-cuts" data-pane-tab="cuts" aria-controls="pane-cuts" aria-selected="true" tabindex="0">
+            <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5h12M8 12h12M8 19h12M4 5h.01M4 12h.01M4 19h.01" /></svg>Cuts
+        </button>
+        <button type="button" role="tab" id="tab-approve" data-pane-tab="approve" aria-controls="pane-approve" aria-selected="false" tabindex="-1">
+            <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5L20 7" /></svg>Approve
+        </button>
+        <button type="button" role="tab" id="tab-timeline" data-pane-tab="timeline" aria-controls="pane-timeline" aria-selected="false" tabindex="-1">
+            <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18M3 10v9h7v-9zM14 10v9h7v-9z" /></svg>Timeline
+        </button>
+    </div>
+</div>

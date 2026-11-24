@@ -1,0 +1,30 @@
+@{
+    ViewData["Title"] = "Directions";
+    (string Id, string Name, string Read)[] directions =
+    [
+        ("d1", "D1 Lined Script", "Production paperwork instead of a SaaS dashboard. The transcript is the script, each take is a line in its margin, and each plan revision gets its own page colour."),
+        ("d2", "D2 Edit Bay", "A warm, dark edit console: two monitors to compare takes and a tally light on every decision."),
+        ("d3", "D3 Decision List", "A Swiss poster that works as a tool. Every cut is a numbered decision in heavy type, and orange marks only what still needs you."),
+        ("d4", "D4 Workspace", "A review workspace with one player, take-by-take evidence, and a cut timeline that follows your decisions."),
+    ];
+    (string Id, string Name)[] screens = [("first", "First screen"), ("review", "Review"), ("approve", "Approve and export")];
+}
+<main class="sbx-index">
+    <h1>Cutlist design sandbox</h1>
+    <p class="sbx-lede">Compare the first, review and approval screens in each direction. Everything here is sample data; nothing is saved.</p>
+    <ol class="sbx-directions">
+        @foreach (var d in directions)
+        {
+            <li>
+                <h2>@d.Name</h2>
+                <p>@d.Read</p>
+                <p class="sbx-links">
+                    @foreach (var s in screens)
+                    {
+                        <a href="/_design-sandbox/@d.Id/@s.Id">@s.Name</a>
+                    }
+                </p>
+            </li>
+        }
+    </ol>
+</main>

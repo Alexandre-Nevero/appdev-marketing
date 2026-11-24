@@ -1,0 +1,159 @@
+@{
+    ViewData["Title"] = "D2 Edit Bay · Review";
+    const string ExampleOnly = "Example frames only. Playback needs a real recording.";
+    // [Example] audio levels from 01:29.0 to 01:37.0 in 0.25 s steps; "in" marks the proposed quiet range.
+    (int H, bool In)[] levels =
+    [
+        (78, false), (64, false), (82, false), (58, false), (70, false), (46, false), (30, false), (14, false),
+        (9, true), (11, true), (8, true), (10, true), (12, true), (9, true), (7, true), (11, true),
+        (10, true), (8, true), (9, true), (13, true), (10, true), (8, true), (11, true), (9, true),
+        (12, true), (18, false), (52, false), (74, false), (66, false), (81, false), (59, false), (72, false),
+    ];
+}
+<header class="console">
+    <a class="wordmark" href="/_design-sandbox/d2/first">Cutlist</a>
+    <nav aria-label="Main">
+        <a href="/_design-sandbox/d2/first">Projects</a>
+        <a href="/_design-sandbox/d2/review" aria-current="page">Review</a>
+        <a href="/_design-sandbox/d2/approve">Approve</a>
+    </nav>
+    <div class="tallies">
+        <span class="tally"><span class="led led-green"></span>Source <b>ready</b></span>
+        <span class="tally"><span class="led led-green"></span>Transcript <b>ready</b></span>
+        <span class="tally"><span class="led led-amber"></span>Plan 3 <b data-plan-state>draft</b></span>
+    </div>
+</header>
+
+<main class="review">
+    <section class="stage" aria-label="Compare takes">
+        <div class="ab" role="group" aria-label="Show one take">
+            <button class="key" type="button" data-show-take="1" aria-pressed="false">Take 1</button>
+            <button class="key" type="button" data-show-take="2" aria-pressed="true">Take 2</button>
+        </div>
+        <div class="monitors" data-take="2">
+            <figure class="mon-1" data-id="c3" data-state="pending">
+                <div class="mon-head"><span class="led led-state"></span><h2>Take 1</h2><span class="mono">02:47.0–02:52.4</span></div>
+                <div class="monitor">
+                    <img src="/sandbox/img/take-1.jpg" alt="[Example] frame from take 1: the speaker glances down at his notes" width="760" height="428" />
+                    <span class="mon-tag">[Example] frame</span>
+                </div>
+                <figcaption class="mon-cap">Factorial of three is three times factorial of... sorry, wrong order.</figcaption>
+            </figure>
+            <figure class="mon-2">
+                <div class="mon-head"><span class="led led-green"></span><h2>Take 2</h2><span class="mono">02:53.0–03:05.2</span></div>
+                <div class="monitor">
+                    <img src="/sandbox/img/take-2.jpg" alt="[Example] frame from take 2: the speaker looks into the camera and explains" width="760" height="428" />
+                    <span class="mon-tag">[Example] frame</span>
+                </div>
+                <figcaption class="mon-cap">Factorial of three is three times factorial of two, and factorial of two is two times factorial of one.</figcaption>
+            </figure>
+        </div>
+
+        <div class="compare">
+            <button class="key" type="button" data-play="@ExampleOnly" data-key="1"><svg class="i" aria-hidden="true"><use href="/sandbox/icons.svg#ph-play" /></svg>Play take 1 <kbd>1</kbd></button>
+            <button class="key" type="button" data-play="@ExampleOnly" data-key="2"><svg class="i" aria-hidden="true"><use href="/sandbox/icons.svg#ph-play" /></svg>Play take 2 <kbd>2</kbd></button>
+            <button class="key" type="button" data-play="@ExampleOnly">Play the full section</button>
+            <p class="mon-msg" role="status" data-player-msg hidden></p>
+        </div>
+
+        <section class="panel transcript" aria-labelledby="transcript-title">
+            <h2 id="transcript-title" class="label">[Example] transcript around 02:47</h2>
+            <p><span class="tc">02:40.8</span><span>Each call returns a value to the one that called it.</span></p>
+            <p class="cand" data-id="c3" data-state="pending"><span class="tc">02:47.0</span><span><span class="range">Factorial of three is three times factorial of... sorry, wrong order.</span><span class="word" data-state-word data-for="c3">pending</span></span></p>
+            <p><span class="tc">02:53.0</span><span>Factorial of three is three times factorial of two, and factorial of two is two times factorial of one.</span></p>
+            <p><span class="tc">03:06.1</span><span>Each call waits for the one below it, then multiplies on the way back up.</span></p>
+        </section>
+    </section>
+
+    <aside class="rail">
+        <section class="panel" aria-labelledby="decisions-title">
+            <div class="rail-head">
+                <h2 id="decisions-title" class="label">Decisions · Plan 3</h2>
+                <p class="mono"><b data-count="pending">2</b> pending</p>
+            </div>
+            <ol class="decisions">
+                <li data-id="c1" data-state="removed"><button class="drow" type="button" data-select="c1" aria-current="false"><span class="led led-state"></span><span class="no">01</span><span class="what"><b>Repeated take</b><span>00:58.0–01:03.2 · 5.2 s</span></span><span class="word" data-state-word data-for="c1">removed</span></button></li>
+                <li data-id="c2" data-state="pending"><button class="drow" type="button" data-select="c2" aria-current="false"><span class="led led-state"></span><span class="no">02</span><span class="what"><b>Quiet section</b><span>01:31.0–01:35.1 · 4.1 s</span></span><span class="word" data-state-word data-for="c2">pending</span></button></li>
+                <li data-id="c3" data-state="pending"><button class="drow" type="button" data-select="c3" aria-current="true"><span class="led led-state"></span><span class="no">03</span><span class="what"><b>Repeated take</b><span>02:47.0–02:52.4 · 5.4 s</span></span><span class="word" data-state-word data-for="c3">pending</span></button></li>
+                <li data-id="c4" data-state="kept"><button class="drow" type="button" data-select="c4" aria-current="false"><span class="led led-state"></span><span class="no">04</span><span class="what"><b>Quiet section</b><span>04:36.0–04:40.9 · 4.9 s</span></span><span class="word" data-state-word data-for="c4">kept</span></button></li>
+            </ol>
+        </section>
+
+        <section class="panel detail" data-detail="c1" hidden aria-label="Decision 01">
+            <h2>Repeated take · take 1 of 2</h2>
+            <dl class="facts">
+                <dt>Take 1</dt><dd>00:58.0–01:03.2 · 5.2 s</dd>
+                <dt>Take 2</dt><dd>01:03.9–01:14.6 · 10.7 s</dd>
+                <dt>Suggests</dt><dd>remove take 1</dd>
+            </dl>
+            <p class="caution">Take 1 stops mid-sentence. Hear both takes before you decide.</p>
+            <div class="decide">
+                <button class="key key-keep" type="button" data-set="kept" data-for="c1" aria-pressed="false"><svg class="i" aria-hidden="true"><use href="/sandbox/icons.svg#ph-check" /></svg>Keep</button>
+                <button class="key key-remove" type="button" data-set="removed" data-for="c1" aria-pressed="true"><svg class="i" aria-hidden="true"><use href="/sandbox/icons.svg#ph-x" /></svg>Remove</button>
+            </div>
+            <p class="said" data-said data-for="c1" data-kept="Kept. Both takes stay in your cut." data-removed="Removed. 5.2 s comes out when you approve the plan." data-pending="">Removed. 5.2 s comes out when you approve the plan.</p>
+        </section>
+
+        <section class="panel detail" data-detail="c2" hidden aria-label="Decision 02">
+            <h2>Quiet section</h2>
+            <div class="meter" role="img" aria-label="[Example] audio level from 01:29 to 01:37. The level stays below −40 dBFS from 01:30.7 to 01:35.4.">
+                @foreach (var l in levels)
+                {
+                    <i class="@(l.In ? "in" : null)" style="--h: @(l.H)%"></i>
+                }
+                <span class="threshold"></span>
+            </div>
+            <p class="meter-legend"><span>01:29.0</span><span>−40 dBFS</span><span>01:37.0</span></p>
+            <dl class="facts">
+                <dt>Measured</dt><dd>01:30.7–01:35.4 · 4.7 s</dd>
+                <dt>Proposed</dt><dd>01:31.0–01:35.1 · 4.1 s</dd>
+                <dt>Handles</dt><dd>300 ms each side</dd>
+            </dl>
+            <p class="caution">A quiet word may be inside it. Listen before you decide.</p>
+            <div class="decide">
+                <button class="key key-keep" type="button" data-set="kept" data-for="c2" aria-pressed="false"><svg class="i" aria-hidden="true"><use href="/sandbox/icons.svg#ph-check" /></svg>Keep</button>
+                <button class="key key-remove" type="button" data-set="removed" data-for="c2" aria-pressed="false"><svg class="i" aria-hidden="true"><use href="/sandbox/icons.svg#ph-x" /></svg>Remove</button>
+            </div>
+            <p class="said" data-said data-for="c2" data-kept="Kept. The pause stays in your cut." data-removed="Removed. 4.1 s comes out when you approve the plan." data-pending=""></p>
+        </section>
+
+        <section class="panel detail" data-detail="c3" aria-label="Decision 03">
+            <h2>Repeated take · take 1 of 2</h2>
+            <dl class="facts">
+                <dt>Take 1</dt><dd>02:47.0–02:52.4 · 5.4 s</dd>
+                <dt>Take 2</dt><dd>02:53.0–03:05.2 · 12.2 s</dd>
+                <dt>Suggests</dt><dd>remove take 1</dd>
+            </dl>
+            <p class="caution">The wording differs: take 1 ends with "sorry, wrong order". Hear both takes before you decide.</p>
+            <div class="decide">
+                <button class="key key-keep" type="button" data-set="kept" data-for="c3" aria-pressed="false"><svg class="i" aria-hidden="true"><use href="/sandbox/icons.svg#ph-check" /></svg>Keep</button>
+                <button class="key key-remove" type="button" data-set="removed" data-for="c3" aria-pressed="false"><svg class="i" aria-hidden="true"><use href="/sandbox/icons.svg#ph-x" /></svg>Remove</button>
+            </div>
+            <p class="said" data-said data-for="c3" data-kept="Kept. Both takes stay in your cut." data-removed="Removed. 5.4 s comes out when you approve the plan." data-pending=""></p>
+        </section>
+
+        <section class="panel detail" data-detail="c4" hidden aria-label="Decision 04">
+            <h2>Quiet section</h2>
+            <dl class="facts">
+                <dt>Measured</dt><dd>04:35.7–04:41.2 · 5.5 s</dd>
+                <dt>Proposed</dt><dd>04:36.0–04:40.9 · 4.9 s</dd>
+                <dt>Handles</dt><dd>300 ms each side</dd>
+            </dl>
+            <p class="caution">A quiet word may be inside it. Listen before you decide.</p>
+            <div class="decide">
+                <button class="key key-keep" type="button" data-set="kept" data-for="c4" aria-pressed="true"><svg class="i" aria-hidden="true"><use href="/sandbox/icons.svg#ph-check" /></svg>Keep</button>
+                <button class="key key-remove" type="button" data-set="removed" data-for="c4" aria-pressed="false"><svg class="i" aria-hidden="true"><use href="/sandbox/icons.svg#ph-x" /></svg>Remove</button>
+            </div>
+            <p class="said" data-said data-for="c4" data-kept="Kept. The pause stays in your cut." data-removed="Removed. 4.9 s comes out when you approve the plan." data-pending="">Kept. The pause stays in your cut.</p>
+        </section>
+
+        <p class="caution" data-when="open"><span data-count="pending">2</span> pending before Plan 3 can be approved.</p>
+        <a class="key key-ink key-lg" href="/_design-sandbox/d2/approve" data-when="done" hidden>Go to approval</a>
+    </aside>
+</main>
+
+<footer class="strip">
+    <span>Local</span>
+    <span>Original unchanged</span>
+    <span>1920×1080 · 30 fps · 06:42.0</span>
+</footer>

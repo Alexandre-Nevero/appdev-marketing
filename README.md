@@ -17,6 +17,7 @@
 </p>
 
 <p align="center">
+  <a href="#preview">Preview</a> &middot;
   <a href="#how-it-works">How it works</a> &middot;
   <a href="#run-locally">Run locally</a> &middot;
   <a href="#documentation">Documentation</a> &middot;
@@ -27,6 +28,39 @@
 Local transcription and candidate detection surface repeated takes and quiet pauses one suggestion at a time. Original speech and human approval stay in control: nothing comes out until you inspect the context and explicitly approve one exact plan revision.
 
 > **Project status:** draft specifications (`PRD` + `FRD`) and a guided ASP.NET Core MVC frontend (`.NET 10`) in `src/RoughCut.Web` with 57 passing xUnit view and timeline tests (`WebApplicationFactory`). The Development demo uses labelled sample media and does not probe, process, or export uploaded files. Backend persistence (SQLite/EF Core), the local job worker, FFmpeg and `whisper.cpp` execution, real-footage ASR evaluation, user study results, and instructor sign-off are not available yet. The earlier campaign-forensics proposal is no longer the selected product direction.
+
+## Preview
+
+All five screens of the guided workflow, captured from the `Development` preview using labelled sample media (`d4-scrub.mp4`):
+
+<p align="center">
+  <img src="assets/screenshots/welcome.png" alt="Cutlist welcome screen with one-MP4 video picker and interactive take-comparison practice card" width="100%">
+  <br>
+  <sub><b>Welcome &amp; practice</b> (<code>/</code>) — single-file MP4 intake alongside a labelled interactive take comparison before uploading.</sub>
+</p>
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="assets/screenshots/source-review.png" alt="Cutlist source review showing original video playback beside repeated-take choices and underlined word differences"><br>
+      <sub><b>Source review</b> (<code>/preview/source</code>) — one suggestion at a time with source playback, underlined word differences, and equal-weight decisions.</sub>
+    </td>
+    <td width="50%" valign="top">
+      <img src="assets/screenshots/cut-plan.png" alt="Cutlist cut-plan review with original vs planned runtime, proportional recording strip, join preview, and approval gate"><br>
+      <sub><b>Cut-plan review</b> (<code>/preview/plan</code>) — before-and-after runtime, proportional recording strip, join preview, and revision-bound approval.</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="assets/screenshots/export-ready.png" alt="Cutlist export screen showing completed sample rough cut preview and MP4 download action"><br>
+      <sub><b>Jobs &amp; export</b> (<code>/preview/export?state=ready</code>) — validated preview playback, MP4 download, and full package details.</sub>
+    </td>
+    <td width="50%" valign="top">
+      <img src="assets/screenshots/setup.png" alt="Cutlist local setup screen verifying FFmpeg, whisper.cpp, and local speech model readiness"><br>
+      <sub><b>Local setup</b> (<code>/preview/setup</code>) — one-time verification for FFmpeg, <code>whisper.cpp</code>, and the local speech model.</sub>
+    </td>
+  </tr>
+</table>
 
 ## Documentation
 

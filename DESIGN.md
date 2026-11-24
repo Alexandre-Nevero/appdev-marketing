@@ -158,9 +158,15 @@ The Cutlist mark pairs a rounded C with a play triangle on an orange tile. Use t
 - **Choice controls:** equally weighted outlines until selected. The chosen button is pressed and the outcome says what stays and what would come out.
 - **Steps:** label the current step using `aria-current="step"`. Completed steps can link backward. Future steps are not actionable.
 - **Recording strip:** ranges are proportional to source time. In Planned view removed ranges collapse to splice marks. Label stays, undecided ranges, and removals.
-- **Practice strip:** choosing a sample take closes its opposing range and updates the planned length. Reduce motion on request.
+- **Practice strip:** choosing a sample take closes its opposing range and updates the planned length.
 - **Approval:** keep the flagged acknowledgement next to its join. After all required confirmations, one explicit action approves; no countdown or inferred approval.
 - **Download:** show the MP4 action before example file details and processing history. Point to browser downloads without claiming the save finished.
+
+## Motion
+
+Use the Crisp FEEL profile in the shared layout. Controls respond on press. The practice strip closes the removed take without animating layout. Editing steps move forward or back while the masthead stays still. Suggestions, disclosures, and inline download feedback fade in without delaying the action.
+
+With Reduce Motion, dim controls instead of scaling them, crossfade pages instead of sliding, and update the practice strip without motion.
 
 ## Do's and Don'ts
 

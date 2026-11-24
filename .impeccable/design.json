@@ -21,7 +21,9 @@
       { "name": "paper", "value": "0 12px 30px rgb(26 23 16 / .07), 0 2px 5px rgb(26 23 16 / .05)", "purpose": "Shared elevation for cards and players." }
     ],
     "motion": [
-      { "name": "sample-splice", "value": "180ms ease-out", "purpose": "Closes the sample range when a choice is made. Disabled for reduced motion." }
+      { "name": "control-press", "value": "100ms", "purpose": "Confirms a press with a small scale change or a dim with Reduce Motion." },
+      { "name": "sample-splice", "value": "180ms ease-in-out", "purpose": "Closes the unused sample range with transforms. Snaps to the result with Reduce Motion." },
+      { "name": "editing-step", "value": "260ms ease-out", "purpose": "Moves the page toward the next or previous editing step, without moving navigation. Crossfades with Reduce Motion." }
     ],
     "breakpoints": [
       { "name": "tablet", "value": "max-width: 1020px", "purpose": "Reduce display size and horizontal padding." },

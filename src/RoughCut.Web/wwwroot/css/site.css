@@ -65,8 +65,10 @@ h2 { font-size: 1.6rem; font-weight: 900; letter-spacing: -.025em; }
 h3 { font-size: 1.15rem; font-weight: 900; }
 p, dd, li { overflow-wrap: anywhere; }
 a { color: inherit; text-underline-offset: .2em; }
-a:hover { text-decoration-thickness: 2px; }
-a:where(:not(.btn, .brand, .step-pill)):hover { color: var(--warm); }
+@media (hover: hover) and (pointer: fine) {
+  a:hover { text-decoration-thickness: 2px; }
+  a:where(:not(.btn, .brand, .step-pill)):hover { color: var(--warm); }
+}
 .icon { inline-size: 1.2em; block-size: 1.2em; flex: none; }
 
 .skip {
@@ -98,7 +100,10 @@ a:where(:not(.btn, .brand, .step-pill)):hover { color: var(--warm); }
   font-weight: 800;
   text-decoration: none;
 }
-.places a:hover, .places [aria-current="page"] { background: var(--paper); }
+.places [aria-current="page"] { background: var(--paper); }
+@media (hover: hover) and (pointer: fine) {
+  .places a:hover { background: var(--paper); }
+}
 
 .step-shell { padding: 20px 12px 0; }
 .steps {
@@ -134,7 +139,9 @@ a:where(:not(.btn, .brand, .step-pill)):hover { color: var(--warm); }
   background: var(--paper);
   font-variant-numeric: tabular-nums;
 }
-a.step-pill:hover { background: var(--paper); color: var(--ink); }
+@media (hover: hover) and (pointer: fine) {
+  a.step-pill:hover { background: var(--paper); color: var(--ink); }
+}
 .step-pill[aria-current="step"] { background: var(--warm-wash); color: var(--warm); border-color: var(--warm-line); }
 .step-pill[aria-current="step"] span { background: var(--warm); color: var(--paper); }
 
@@ -192,7 +199,10 @@ a.step-pill:hover { background: var(--paper); color: var(--ink); }
   text-align: center;
   text-decoration: none;
 }
-.btn:where(:hover, :focus-visible):not(:disabled) { background: var(--button-hover); text-decoration: none; }
+.btn:focus-visible:not(:disabled) { background: var(--button-hover); text-decoration: none; }
+@media (hover: hover) and (pointer: fine) {
+  .btn:hover:not(:disabled) { background: var(--button-hover); text-decoration: none; }
+}
 .btn-primary {
   --button-ground: var(--ink);
   --button-hover: #383739;
@@ -278,8 +288,10 @@ a.step-pill:hover { background: var(--paper); color: var(--ink); }
   text-decoration: underline;
   text-underline-offset: .2em;
 }
-.disclosure summary:hover { color: var(--warm); }
-.disclosure[open] > :not(summary) { margin-block-start: 8px; }
+@media (hover: hover) and (pointer: fine) {
+  .disclosure summary:hover { color: var(--warm); }
+}
+.disclosure > :not(summary) { margin-block-start: 8px; }
 .disclosure p + p { margin-block-start: 8px; }
 .extras { margin-block-start: 18px; padding: 12px 16px; background: var(--paper); border-radius: var(--radius); }
 .extras summary { font-size: 1rem; text-decoration: none; }
@@ -336,10 +348,31 @@ a.step-pill:hover { background: var(--paper); color: var(--ink); }
 .fate { color: var(--muted); font-size: .83rem; font-weight: 800; }
 [data-fate="stays"] .fate { color: var(--ok); }
 .practice-result { margin-block-start: 20px; }
-.practice-track { display: flex; block-size: 13px; gap: 3px; margin-block-end: 8px; border-radius: var(--pill); overflow: hidden; }
-.practice-track span { flex: 2 1 0; background: #d7d5cf; }
-.practice-track [data-practice-piece] { flex: 1 1 0; background: #da8055; transition: flex-grow .18s ease-out, opacity .18s ease-out; }
-.practice-track .piece-out { flex-grow: 0; opacity: 0; }
+/* Position the four sample pieces in source-time units. The gap stays fixed as they splice. */
+.practice-track {
+  --take-1: 1;
+  --take-2: 1;
+  --units: calc(4 + var(--take-1) + var(--take-2));
+  position: relative;
+  block-size: 13px;
+  margin-block-end: 8px;
+  border-radius: var(--pill);
+  overflow: hidden;
+}
+.practice-track:has([data-practice-piece="1"].piece-out) { --take-1: 0; }
+.practice-track:has([data-practice-piece="2"].piece-out) { --take-2: 0; }
+.practice-track > span {
+  position: absolute;
+  inset: 0 9px 0 0;
+  background: #d7d5cf;
+  transform-origin: left center;
+  transform: translateX(calc(100% * var(--start, 0) / var(--units) + var(--gap, 0px)))
+    scaleX(calc(var(--length, 2) / var(--units)));
+}
+.practice-track [data-practice-piece] { background: #da8055; }
+[data-practice-piece="1"] { --start: 2; --length: var(--take-1); --gap: 3px; }
+[data-practice-piece="2"] { --start: calc(2 + var(--take-1)); --length: var(--take-2); --gap: 6px; }
+.practice-track > span:last-child { --start: calc(2 + var(--take-1) + var(--take-2)); --gap: 9px; }
 .practice-time { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; font-size: .925rem; font-weight: 850; }
 .practice-time strong { font-size: 1.45rem; font-variant-numeric: tabular-nums; }
 .practice-result > p { min-block-size: 2.78rem; margin-block-start: 4px; }
@@ -409,7 +442,10 @@ a.step-pill:hover { background: var(--paper); color: var(--ink); }
   color: var(--ink);
   text-align: start;
 }
-.suggestion-row:where(:hover, [aria-current="true"]) { background: var(--inset); }
+.suggestion-row[aria-current="true"] { background: var(--inset); }
+@media (hover: hover) and (pointer: fine) {
+  .suggestion-row:hover { background: var(--inset); }
+}
 .extras > .btn { margin-block-end: 4px; }
 .transcript > li { display: flex; gap: 12px; flex-wrap: wrap; padding-block: 9px; }
 .transcript time { color: var(--muted); font-variant-numeric: tabular-nums; }
@@ -518,8 +554,4 @@ progress { display: block; inline-size: 100%; max-inline-size: 36rem; block-size
 
 @media (max-width: 365px) {
   .step-pill > span { display: none; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .practice-track [data-practice-piece] { transition: none; }
 }

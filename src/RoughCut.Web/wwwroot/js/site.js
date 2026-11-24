@@ -1,4 +1,6 @@
 (() => {
+  document.addEventListener('touchstart', () => {}, { passive: true });
+
   for (const hint of document.querySelectorAll('[data-first-hint]')) {
     try {
       const key = `cutlist.hint.${hint.dataset.firstHint}`;

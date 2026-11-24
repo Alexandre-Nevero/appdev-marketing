@@ -137,6 +137,7 @@
   }
 
   function select(index, focus = false) {
+    if (index !== active) cards[index].classList.add('decision-enter');
     active = index;
     const current = cards[active];
     for (const card of cards) card.hidden = card !== current;

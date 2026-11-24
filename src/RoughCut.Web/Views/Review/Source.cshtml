@@ -81,7 +81,7 @@
                     outcomes["kept"] = "Kept. The pause stays in your cut.";
                     outcomes["removed"] = $"Removed. {Timeline.Seconds(s.Range.Length)} comes out when you approve.";
                 }
-                <article class="card decision-card" data-detail="@s.Number" data-value="@value" data-start="@s.Range.Start"
+                <article class="card decision-card" data-feel="page" data-detail="@s.Number" data-value="@value" data-start="@s.Range.Start"
                          hidden="@(s != selected)" aria-labelledby="decision-heading-@s.Number">
                     <p class="hint">Suggestion @(i + 1) of @Model.Suggestions.Count · @Time(s.Range.Start) to @Time(s.Range.End)</p>
                     <h2 id="decision-heading-@s.Number" tabindex="-1">@(repeat ? "Which take do you want to keep?" : $"Keep this {Timeline.Seconds(s.Range.Length).Replace(" s", "-second")} pause?")</h2>

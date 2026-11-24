@@ -6,7 +6,7 @@
     var stepIndex = project is not null ? (int)project.Current : 0;
 }
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-feel-tone="crisp">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -15,6 +15,20 @@
     <link rel="icon" href="~/favicon.svg" type="image/svg+xml">
     <link rel="preload" href="~/fonts/nunito-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true">
+    <link rel="stylesheet" href="~/css/feel.css" asp-append-version="true">
+    <script>
+        addEventListener('pagereveal', ({ viewTransition }) => {
+            const from = window.navigation?.activation?.from?.url;
+            if (!viewTransition?.types || !from) return;
+            const steps = ['projects', 'source', 'plan', 'export'];
+            const step = (path) => steps.indexOf(path.toLowerCase().replace(/\/$/, '').replace(/^\/preview\//, '') || 'projects');
+            const previous = step(new URL(from).pathname);
+            const current = step(location.pathname);
+            if (previous >= 0 && current >= 0 && previous !== current) {
+                viewTransition.types.add(current > previous ? 'feel-forward' : 'feel-back');
+            }
+        });
+    </script>
     <script src="~/js/site.js" asp-append-version="true" defer></script>
     @await RenderSectionAsync("Scripts", required: false)
 </head>

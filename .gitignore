@@ -23,3 +23,4 @@ models/
 *.db-wal
 *.sqlite
 *.sqlite3
+.feel/

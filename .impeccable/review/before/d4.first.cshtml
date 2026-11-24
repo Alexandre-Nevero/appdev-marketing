@@ -1,0 +1,75 @@
+@{
+    ViewData["Title"] = "D4 Workspace · First screen";
+    const string NotRecorded = "Not recorded yet. The walkthrough plays here once it exists.";
+    (string Time, string Title)[] chapters =
+    [
+        ("00:00", "What Cutlist does"),
+        ("00:18", "Import one recording"),
+        ("00:42", "Review each suggestion"),
+        ("01:20", "Compare two takes"),
+        ("01:55", "Approve one plan"),
+        ("02:20", "Export the rough cut"),
+    ];
+}
+<div class="app">
+    <header class="topbar">
+        <a class="wordmark" href="/_design-sandbox/d4/first">Cutlist</a>
+        <span class="chip">Projects</span>
+        <span class="spacer"></span>
+        <p class="source-meta">Stays on this computer<span class="dot"></span>Works offline after setup</p>
+    </header>
+
+    <main class="start">
+        <div class="start-left">
+            <section class="panel" aria-labelledby="start-title">
+                <div class="intro">
+                    <h1 id="start-title">Your first rough cut</h1>
+                    <p>Cutlist finds repeated takes and quiet sections in one recording. You decide every cut, and nothing is removed until you approve the plan.</p>
+                </div>
+                <div class="walk" id="walkthrough">
+                    <div class="player">
+                        <span class="guides" aria-hidden="true"></span>
+                        <span class="player-tag">[Example] walkthrough · not recorded yet</span>
+                        <button class="play" type="button" data-play="@NotRecorded" aria-label="Play the walkthrough"><svg class="i" aria-hidden="true"><use href="/sandbox/icons.svg#ph-play" /></svg></button>
+                        <p class="player-msg" role="status" data-player-msg hidden></p>
+                        <div class="hud"><span class="tc">00:00 / 02:40</span></div>
+                    </div>
+                    <div class="walk-side">
+                        <button class="btn btn-primary btn-lg" type="button" data-play="@NotRecorded" data-scroll="walkthrough"><svg class="i" aria-hidden="true"><use href="/sandbox/icons.svg#ph-play" /></svg>Watch the walkthrough</button>
+                        <ol class="chapters" aria-label="Walkthrough chapters">
+                            @foreach (var c in chapters)
+                            {
+                                <li><button type="button" data-play="@NotRecorded"><span class="mono">@c.Time</span>@c.Title</button></li>
+                            }
+                        </ol>
+                        <p class="hint">[Example] chapter timings</p>
+                    </div>
+                </div>
+            </section>
+
+            <section class="panel" aria-labelledby="projects-title">
+                <div class="panel-head">
+                    <h2 id="projects-title" class="panel-title">Projects</h2>
+                    <span class="chip">0</span>
+                </div>
+                <div class="empty">
+                    <p>No projects yet. Each recording you import appears here with its state.</p>
+                    <p class="states">States: uploading, validating, ready, rejected</p>
+                </div>
+            </section>
+        </div>
+
+        <aside class="panel" aria-labelledby="import-title">
+            <div class="panel-head"><h2 id="import-title" class="panel-title">Import a recording</h2></div>
+            <div class="form">
+                <label class="field">Title<input class="input" type="text" autocomplete="off" /></label>
+                <label class="field">Recording<input type="file" accept=".mp4,video/mp4" /></label>
+                <p class="spec">MP4 · H.264 video · AAC audio<br />Up to 10 min and 1 GiB<br />Constant 30 fps · up to 1920×1080</p>
+                <label class="check"><input type="checkbox" /><span>I have permission to process this recording.</span></label>
+                <p class="hint">Stays on this computer. Cutlist keeps its own copy and never changes your original file.</p>
+                <p class="hint">This preview does not upload the selected file.</p>
+                <a class="btn btn-lg" href="/_design-sandbox/d4/review">Open sample review</a>
+            </div>
+        </aside>
+    </main>
+</div>

@@ -6,6 +6,7 @@
 2. Read [docs/index.md](docs/index.md) §0 and §0.5; open only the owner of the concern.
 3. PRD and FRD are the only build specs. Keep CEF scaffolding; do not expand the spec suite or add a pitch.
 4. `cef/` and `.cef-work/` are owner-local and ignored. Never expose the private factory.
+5. Before building or changing UI, read [DESIGN.md](DESIGN.md).
 
 ## Canonical Owners
 
@@ -17,7 +18,7 @@
 
 ## Build Boundaries
 
-No application exists yet. Proposed C# ASP.NET Core MVC, SQLite, local worker, FFmpeg and whisper.cpp; instructor mandate remains unconfirmed. No mandatory paid API, LLM, GPU or Python backend.
+A frontend scaffold exists: ASP.NET Core MVC on .NET 10 in `src/RoughCut.Web` (Razor views, plain CSS, no Bootstrap or jQuery). Backend work (SQLite, local worker, FFmpeg, whisper.cpp, upload streaming) belongs to another developer and is not built yet; instructor mandate remains unconfirmed. No mandatory paid API, LLM, GPU or Python backend.
 
 Preserve source files/speech. Suggestions never authorize removal or certify meaning. Approval binds an exact revision. Changed, cancelled or deleted work cannot publish. Reject unsupported media explicitly.
 
@@ -25,7 +26,7 @@ Use the simplest safe implementation. Before behavior changes: failing test, obs
 
 ## Verification and External Actions
 
-No app build/test command exists yet; verify installed dependencies before claiming runtime support. Use current official version-matched docs for changing libraries. Separate unit, real-media and browser evidence.
+Build and test with `dotnet test RoughCut.slnx` (xUnit view tests through `WebApplicationFactory`); verify installed dependencies before claiming runtime support. Use current official version-matched docs for changing libraries. Separate unit, real-media and browser evidence.
 
 Owner-local document checks:
 `python3 cef/tools/check-doc-status.py docs`

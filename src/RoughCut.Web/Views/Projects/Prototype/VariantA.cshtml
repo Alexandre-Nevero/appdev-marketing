@@ -1,0 +1,114 @@
+@model ProjectsPrototype
+@* PROTOTYPE (throwaway) A: every recording is a bar sized to its length on one minute scale. *@
+@{
+    ViewData["Title"] = "Projects";
+    var scale = Model.Scale;
+    static string Icon(SourceState state) => state switch
+    {
+        SourceState.Ready => "check-circle",
+        SourceState.Rejected => "x-circle",
+        SourceState.Uploading => "upload-simple",
+        _ => "circle-notch",
+    };
+}
+<link rel="stylesheet" href="~/css/projects-prototype.css" asp-append-version="true">
+
+<div class="workspace pa">
+    <section class="panel pa-list" aria-labelledby="pa-heading">
+        <div class="panel-head pa-head">
+            <h1 id="pa-heading">Projects</h1>
+            <p class="chip">@Model.Projects.Count @(Model.Projects.Count == 1 ? "recording" : "recordings")</p>
+            <ul class="proto-legend" aria-label="Bar key">
+                <li><span class="sw sw-stays"></span>Stays</li>
+                <li><span class="sw sw-out"></span>Comes out</li>
+                <li><span class="sw sw-pending"></span>To decide</li>
+            </ul>
+            <button class="button button-primary pa-import" type="button" data-sheet-open>
+                <svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#upload-simple"></use></svg>Import recording
+            </button>
+        </div>
+        <div class="panel-body">
+            <div class="pa-grid pa-ruler" aria-hidden="true">
+                <span></span><span></span>
+                <div class="pa-ticks">
+                    @for (var t = 0; t <= scale; t += 60)
+                    {
+                        <span style="--at: @ProjectsPrototype.Pct(t, scale)">@((t / 60).ToString("00")):00</span>
+                    }
+                </div>
+                <span></span><span></span>
+            </div>
+            <ol class="pa-rows">
+                @foreach (var project in Model.Projects)
+                {
+                    var state = project.State.ToString().ToLowerInvariant();
+                    var decisions = Model.For(project);
+                    var pending = decisions.Count(d => d.State == "pending");
+                    <li class="pa-grid pa-row">
+                        <p class="state state-@state">
+                            <svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#@Icon(project.State)"></use></svg>
+                            @project.State
+                        </p>
+                        <div class="pa-name">
+                            <h2>@project.Title</h2>
+                            @if (project.Media is { } media)
+                            {
+                                <p class="proto-mono">@media.VideoCodec, @media.AudioCodec, @media.FramesPerSecond fps, @(media.Width)×@(media.Height)</p>
+                            }
+                        </div>
+                        <div class="pa-bar">
+                            @if (project.State == SourceState.Ready && project.Media is { } timed)
+                            {
+                                var length = timed.Duration.TotalSeconds;
+                                <div class="proto-track" style="--len: @ProjectsPrototype.Pct(length, scale)" role="img"
+                                     aria-label="@decisions.Length suggestions: @decisions.Count(d => d.State == "removed") removed, @decisions.Count(d => d.State == "kept") kept, @pending to decide">
+                                    @foreach (var d in decisions)
+                                    {
+                                        <span class="cut" data-state="@d.State" style="--a: @ProjectsPrototype.Pct(d.Start, length); --w: @ProjectsPrototype.Pct(d.Length, length)"></span>
+                                    }
+                                </div>
+                            }
+                            else if (project.State == SourceState.Rejected)
+                            {
+                                <p class="pa-note">@project.RejectionReason</p>
+                            }
+                            else if (project.State == SourceState.Validating)
+                            {
+                                <p class="pa-note">Checking the format. Suggestions appear when it is ready.</p>
+                            }
+                            else
+                            {
+                                <p class="pa-note">Uploading.</p>
+                            }
+                        </div>
+                        <p class="pa-dur">@(project.Media?.Duration.ToString(@"mm\:ss"))</p>
+                        <div class="pa-action">
+                            @if (project.State == SourceState.Ready && pending > 0)
+                            {
+                                <a class="proto-btn" href="/_design-sandbox/d4/review">Review<span class="proto-count">@pending to decide</span></a>
+                            }
+                            else if (project.State == SourceState.Ready)
+                            {
+                                <a class="proto-btn" href="/_design-sandbox/d4/approve">Go to approval</a>
+                            }
+                            else if (project.State == SourceState.Rejected)
+                            {
+                                <button class="proto-btn" type="button" data-sheet-open>Import a new copy</button>
+                            }
+                        </div>
+                    </li>
+                }
+            </ol>
+        </div>
+    </section>
+</div>
+
+<dialog class="proto-sheet" id="import-sheet" aria-labelledby="sheet-heading" aria-describedby="import-facts">
+    <div class="proto-sheet-head">
+        <h2 id="sheet-heading">Import a recording</h2>
+        <form method="dialog"><button class="proto-btn" type="submit">Close</button></form>
+    </div>
+    <partial name="~/Views/Projects/Prototype/_ImportForm.cshtml" />
+</dialog>
+
+<partial name="~/Views/Projects/Prototype/_Switcher.cshtml" model="Model" />

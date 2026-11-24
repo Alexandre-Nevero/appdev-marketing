@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/RoughCut.Web/RoughCut.Web.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/RoughCut.Web.Tests/RoughCut.Web.Tests.csproj" />
+  </Folder>
+</Solution>

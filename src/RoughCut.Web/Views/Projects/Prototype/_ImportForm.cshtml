@@ -1,0 +1,23 @@
+@* PROTOTYPE (throwaway): the production import fields, posting to the Development-only demo import. *@
+<form class="import-form" method="post" action="/Projects/Import" enctype="multipart/form-data" asp-antiforgery="true">
+    <div class="field">
+        <label for="Title">Title</label>
+        <input id="Title" name="Title" type="text" required autocomplete="off">
+    </div>
+    <div class="field">
+        <label for="Recording">Recording</label>
+        <input id="Recording" name="Recording" type="file" accept=".mp4,video/mp4" required aria-describedby="recording-format">
+        <p id="recording-format" class="spec">
+            <span>MP4 with H.264 video and AAC audio</span>
+            <span>Up to 10 min and 1 GiB</span>
+            <span>Constant 30 fps, up to 1920×1080</span>
+            <span>No rotation</span>
+        </p>
+    </div>
+    <div class="field field-check">
+        <input id="Consent" name="Consent" type="checkbox" value="true" required>
+        <label for="Consent">I have permission to process this recording.</label>
+    </div>
+    <p class="import-facts" id="import-facts">Stays on this computer. Cutlist keeps its own copy and never changes your original file.</p>
+    <button type="submit" class="button button-primary">Import recording</button>
+</form>

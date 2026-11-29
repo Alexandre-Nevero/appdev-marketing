@@ -21,7 +21,17 @@ builder.Services.AddDbContext<RoughCut.Web.Data.RoughCutDb>((services, options) 
     options.UseSqlite($"Data Source={Path.Combine(storage.Root, "roughcut.db")}");
 });
 
-builder.Services.AddIdentityCore<IdentityUser>().AddEntityFrameworkStores<RoughCut.Web.Data.RoughCutDb>();
+builder.Services.AddIdentityCore<IdentityUser>()
+    .AddEntityFrameworkStores<RoughCut.Web.Data.RoughCutDb>()
+    .AddSignInManager();
+builder.Services.AddAuthentication(IdentityConstants.ApplicationScheme).AddIdentityCookies();
+builder.Services.ConfigureApplicationCookie(cookie =>
+{
+    cookie.LoginPath = "/Account/SignIn";
+    cookie.Cookie.HttpOnly = true;                     // page scripts cannot read the sign-in cookie
+    cookie.Cookie.SameSite = SameSiteMode.Strict;      // other sites cannot send it along
+});
+
 builder.Services.AddScoped<RoughCut.Web.Data.OwnerBootstrap>();
 builder.Services.AddScoped<RoughCut.Web.Data.ProjectList>();
 
@@ -77,7 +87,9 @@ if (!app.Environment.IsDevelopment())
 app.UseHttpsRedirection();
 app.UseRouting();
 
+app.UseAuthentication();
 app.UseAuthorization();
+
 
 app.MapStaticAssets();
 

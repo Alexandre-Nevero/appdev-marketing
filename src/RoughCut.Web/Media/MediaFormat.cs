@@ -13,7 +13,15 @@ public sealed record ProbedStream(string Type, string Codec)
 }
 
 // What ffprobe reported about the whole file.
-public sealed record ProbeReport(long Bytes, long DurationMs, IReadOnlyList<ProbedStream> Streams);
+public sealed record ProbeReport(long Bytes, long DurationMs, IReadOnlyList<ProbedStream> Streams)
+{
+    // The video stream's time base (e.g. 1/15360) and the timestamp of every video frame, in those ticks.
+    // FRD Q:input: judge the frame rate from these, not from the reported or average rate.
+    public long TimeBaseNum { get; init; } = 1;
+    public long TimeBaseDen { get; init; }
+    public IReadOnlyList<long> VideoFramePts { get; init; } = [];
+}
+
 
 // Either Facts (supported) or Rejection (the reason shown to the creator), never both.
 public sealed record FormatCheck(MediaFacts? Facts, string? Rejection)
@@ -52,6 +60,8 @@ public static class MediaFormat
         if (v.Rotation != 0) return Reject($"It is rotated {v.Rotation} degrees; only unrotated video is supported.");
         if (v.StartPts != 0 || audio[0].StartPts != 0) return Reject("It does not start at time zero.");
 
+
+        if (FrameRateProblem(probe) is { } problem) return Reject(problem);
         IReadOnlyList<string> notes = other.Count > 0 ? ["The subtitle stream is not kept in the rough cut."] : [];
         return new(new MediaFacts(TimeSpan.FromMilliseconds(probe.DurationMs), "H.264", "AAC", 30, v.Width, v.Height), null)
         {
@@ -59,6 +69,26 @@ public static class MediaFormat
         };
 
     }
+    // Constant 30 fps means every gap between frames is the same, and that gap is exactly 1/30 s.
+    static string? FrameRateProblem(ProbeReport probe)
+    {
+        var pts = probe.VideoFramePts.Order().ToList();   // frames can be listed out of order (B-frames)
+        if (pts.Count < 2 || probe.TimeBaseNum <= 0 || probe.TimeBaseDen <= 0 || pts[1] <= pts[0])
+            return "Its frame timing could not be read.";
+
+        var gap = pts[1] - pts[0];
+        for (var i = 2; i < pts.Count; i++)
+            if (pts[i] - pts[i - 1] != gap)
+                return "Variable frame rate detected. The supported format needs a constant 30 fps.";
+
+        if (gap * 30 * probe.TimeBaseNum != probe.TimeBaseDen)
+        {
+            var fps = probe.TimeBaseDen / (double)(gap * probe.TimeBaseNum);
+            return $"It runs at {fps:0.##} fps. The supported format needs a constant 30 fps.";
+        }
+        return null;
+    }
+
 
     static FormatCheck Reject(string why) => new(null, $"This recording is outside the supported format. {why}");
 

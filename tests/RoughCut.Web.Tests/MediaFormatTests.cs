@@ -7,11 +7,19 @@ namespace RoughCut.Web.Tests;
 public sealed class MediaFormatTests
 {
     // Matches what ffprobe reports for Fixtures/Media/valid.mp4.
+    // Matches what ffprobe reports for Fixtures/Media/valid.mp4.
     static ProbeReport Valid() => new(Bytes: 80_962, DurationMs: 2_000,
     [
         new ProbedStream("video", "h264") { Width = 320, Height = 180 },
         new ProbedStream("audio", "aac"),
-    ]);
+    ])
+    {
+        TimeBaseDen = 15_360,
+        VideoFramePts = Frames(60, gap: 512),
+    };
+
+    // count frames, evenly spaced: 0, gap, 2*gap, ...
+    static long[] Frames(int count, long gap) => [.. Enumerable.Range(0, count).Select(i => i * gap)];
 
     static void AssertRejected(ProbeReport probe, string mentions)
     {
@@ -176,6 +184,53 @@ public sealed class MediaFormatTests
         var probe = Valid() with { Streams = [.. Valid().Streams, new("data", "tmcd")] };
 
         AssertRejected(probe, "data stream");
+    }
+    [Fact]
+    public void Frames_listed_out_of_order_are_still_judged_by_their_times()
+    {
+        // ffprobe lists frames in decoding order, which differs from display order when B-frames are used.
+        var shuffled = Frames(60, gap: 512).Reverse().ToArray();
+
+        Assert.True(MediaFormat.Check(Valid() with { VideoFramePts = shuffled }).Supported);
+    }
+
+    [Fact]
+    public void Constant_25_fps_is_rejected()
+    {
+        // Fixtures/Media/fps-25.mp4: time base 1/12800, every gap 512 ticks.
+        AssertRejected(Valid() with { TimeBaseDen = 12_800, VideoFramePts = Frames(50, gap: 512) }, "25 fps");
+    }
+
+    [Fact]
+    public void Constant_29_97_fps_is_rejected()
+    {
+        // Common NTSC timing: time base 1/30000, every gap 1001 ticks.
+        AssertRejected(Valid() with { TimeBaseDen = 30_000, VideoFramePts = Frames(60, gap: 1_001) }, "29.97 fps");
+    }
+
+    [Fact]
+    public void Variable_frame_rate_is_rejected_even_when_it_starts_at_30_fps()
+    {
+        // Fixtures/Media/vfr.mp4: 30 frames 512 ticks apart, then 9 frames 1536 apart.
+        long[] pts = [.. Frames(31, gap: 512), .. Enumerable.Range(1, 9).Select(i => 15_360L + i * 1_536)];
+
+        AssertRejected(Valid() with { VideoFramePts = pts }, "Variable frame rate");
+    }
+
+    [Fact]
+    public void A_single_uneven_gap_is_enough_to_reject()
+    {
+        long[] pts = [.. Frames(30, gap: 512), 30 * 512 + 1, .. Enumerable.Range(31, 29).Select(i => i * 512L + 1)];
+
+        AssertRejected(Valid() with { VideoFramePts = pts }, "Variable frame rate");
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    public void Too_few_frames_to_judge_timing_is_rejected(int frames)
+    {
+        AssertRejected(Valid() with { VideoFramePts = Frames(frames, gap: 512) }, "frame timing");
     }
 
 

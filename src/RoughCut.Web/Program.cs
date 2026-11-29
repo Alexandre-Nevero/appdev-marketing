@@ -15,6 +15,19 @@ builder.Services.AddSingleton<RoughCut.Web.Controllers.DemoImports>();
 
 var app = builder.Build();
 
+// FRD §5.3: owner-local on loopback only. Refuse callers on other machines, even if the app
+// is bound to 0.0.0.0. In-process callers (like the test server) have no address, so they pass.
+app.Use((context, next) =>
+{
+    if (context.Connection.RemoteIpAddress is { } ip && !System.Net.IPAddress.IsLoopback(ip))
+    {
+        context.Response.StatusCode = StatusCodes.Status403Forbidden;
+        return Task.CompletedTask;
+    }
+    return next(context);
+});
+
+
 // Configure the HTTP request pipeline.
 if (!app.Environment.IsDevelopment())
 {

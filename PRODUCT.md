@@ -51,14 +51,14 @@ Local preparation with inspectable suggestions, original-source playback, and ap
 - Progress shows real stages and observed processed duration, otherwise indeterminate. Never invented percentages.
 - Browser scrubbing is approximate; approved numeric ranges and the rendered preview are the timing authority. No waveform editor or polished timeline is required.
 - Captions export (SRT) is deferred. LLM review, autopublishing and synthetic speech are out of scope.
-- New creators are offered a walkthrough of the workflow before their first import (user, 2026-11-23). It is not in the PRD yet; its closest home is the onboarding flow (PRD §6.3). No walkthrough recording exists, and its format is undecided.
-- Working product name is "Cutlist" (chosen 2026-11-22; trademark and domain unchecked). `assets/icon.svg` (pink "AM") is an obsolete placeholder from an earlier proposal; no icon is chosen.
+- New creators can try a labelled, interactive take comparison before importing (user, 2026-11-23; onboarding in PRD §6.3). No walkthrough recording exists.
+- Working product name is "Cutlist" (chosen 2026-11-22; trademark and domain unchecked). The app uses the orange cut mark in `src/RoughCut.Web/wwwroot/favicon.svg`. `assets/icon.svg` is an obsolete placeholder from an earlier proposal.
 
 ## Brand Commitments
 
 Chosen by the user on 2026-11-22 after a SuperMe advisor round (Matthew Scott, Eli Myers, Aleksandra Rasic, Ryan Vanderbilt, Guilherme Maueler) and three moodboards in `.impeccable/mocks/brand/`.
 
-Revised by the user on 2026-11-23. The name, promise and voice stay. The look and feel are reopened: the calm-authorship feeling and the visual system in DESIGN.md stop binding until a new direction is chosen.
+The name, promise and voice stayed through D4 Workspace and Wayfinding. After the beginner walkthrough, the user chose Friendly steps: a guided flow using familiar consumer-app controls, with Anim8, Keeby and Clucky as references. First-visit handwritten hints are in scope; mascots are not. See [DESIGN.md](DESIGN.md).
 
 - Promise: "See every cut before it happens."
 - Privacy appears as plain facts at import and export (where files live, what new file is created, that the original is unchanged), never as reassurance theatre.

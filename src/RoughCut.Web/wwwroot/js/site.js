@@ -1,52 +1,86 @@
-// Small screens show one Projects pane at a time, switched from the bottom tab bar.
-// The bar follows the WAI-ARIA tabs pattern: arrow keys, Home and End move between tabs.
-// Without this script every pane stays visible and the page scrolls.
 (() => {
-  const workspace = document.querySelector('[data-start-pane]');
-  if (!workspace) return;
-  const tabs = [...workspace.querySelectorAll('[role="tab"]')];
-  const compact = matchMedia('(max-width: 760px), (max-height: 500px) and (pointer: coarse)');
+  document.addEventListener('touchstart', () => {}, { passive: true });
 
-  function show(pane) {
-    workspace.dataset.pane = pane;
-    for (const tab of tabs) {
-      const selected = tab.dataset.paneTo === pane;
-      tab.setAttribute('aria-selected', String(selected));
-      tab.tabIndex = selected ? 0 : -1;
+  for (const hint of document.querySelectorAll('[data-first-hint]')) {
+    try {
+      const key = `cutlist.hint.${hint.dataset.firstHint}`;
+      if (localStorage.getItem(key)) continue;
+      localStorage.setItem(key, 'seen');
+    } catch {
+      // Storage can be disabled. The hint is still usable on this visit.
     }
+    hint.hidden = false;
   }
 
-  // The panes are tab panels only while the tab bar is showing.
-  function syncRoles() {
-    for (const tab of tabs) {
-      const panel = document.getElementById(tab.getAttribute('aria-controls'));
-      if (compact.matches) panel.setAttribute('role', 'tabpanel');
-      else panel.removeAttribute('role');
+  const form = document.querySelector('[data-import-form]');
+  if (form) {
+    const fileInput = form.querySelector('input[type="file"]');
+    const title = form.querySelector('[name="Title"]');
+    const fields = form.querySelector('[data-import-fields]');
+    const fileLabel = form.querySelector('[data-file-label]');
+    const fileName = form.querySelector('[data-file-name]');
+    function syncFile() {
+      const file = fileInput.files[0];
+      fields.hidden = !file && form.dataset.startOpen !== 'true';
+      fileLabel.textContent = file ? 'Choose a different video' : 'Choose a video';
+      fileName.hidden = !file;
+      fileName.textContent = file?.name ?? '';
+      if (file && !title.value.trim()) title.value = file.name.replace(/\.mp4$/i, '');
     }
-  }
-
-  for (const tab of tabs) {
-    tab.addEventListener('click', () => {
-      show(tab.dataset.paneTo);
-      document.getElementById(`${tab.dataset.paneTo}-heading`).focus();
-    });
-
-    tab.addEventListener('keydown', (event) => {
-      const i = tabs.indexOf(tab);
-      const next = {
-        ArrowRight: tabs[(i + 1) % tabs.length],
-        ArrowLeft: tabs[(i - 1 + tabs.length) % tabs.length],
-        Home: tabs[0],
-        End: tabs[tabs.length - 1],
-      }[event.key];
-      if (!next) return;
-      event.preventDefault();
-      show(next.dataset.paneTo);
-      next.focus();
+    syncFile();
+    window.addEventListener('pageshow', syncFile);
+    fileInput.addEventListener('change', () => {
+      syncFile();
+      if (!fileInput.files.length) return;
+      const hint = form.querySelector('[data-first-hint]');
+      if (hint) hint.hidden = true;
+      title.focus();
     });
   }
 
-  compact.addEventListener('change', syncRoles);
-  syncRoles();
-  show(workspace.dataset.startPane);
+  for (const link of document.querySelectorAll('a[href="#video-format"]')) {
+    link.addEventListener('click', () => { document.getElementById('video-format').open = true; });
+  }
+  for (const button of document.querySelectorAll('[data-copy-command]')) {
+    if (!navigator.clipboard?.writeText) continue;
+    button.hidden = false;
+    button.addEventListener('click', async () => {
+      const status = document.querySelector('[data-copy-status]');
+      try {
+        await navigator.clipboard.writeText(button.parentElement.querySelector('code').textContent.trim());
+        status.textContent = 'Command copied.';
+      } catch {
+        status.textContent = 'Could not copy. Select the command and copy it manually.';
+      }
+    });
+  }
+  document.querySelector('[data-download]')?.addEventListener('click', (event) => {
+    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    document.querySelector('[data-download-status]').hidden = false;
+  });
+
+  const practice = document.querySelector('[data-practice]');
+  if (practice) {
+    const results = {
+      '1': ['09:05.4', 'Take 1 stays. Take 2 would come out when you approve.'],
+      '2': ['09:06.2', 'Take 2 stays. Take 1 would come out when you approve.'],
+      both: ['09:12.0', 'Both takes stay. Nothing comes out here.'],
+    };
+    const buttons = [...practice.querySelectorAll('[data-practice-choice]')];
+    for (const button of buttons) {
+      button.addEventListener('click', () => {
+        const choice = button.dataset.practiceChoice;
+        for (const other of buttons) other.setAttribute('aria-pressed', String(other === button));
+        for (const take of practice.querySelectorAll('[data-practice-take]')) {
+          take.dataset.fate = choice === 'both' || choice === take.dataset.practiceTake ? 'stays' : 'out';
+        }
+        for (const piece of practice.querySelectorAll('[data-practice-piece]')) {
+          piece.classList.toggle('piece-out', choice !== 'both' && choice !== piece.dataset.practicePiece);
+        }
+        const [time, text] = results[choice];
+        practice.querySelector('[data-practice-time]').textContent = time;
+        practice.querySelector('[data-practice-result]').textContent = text;
+      });
+    }
+  }
 })();

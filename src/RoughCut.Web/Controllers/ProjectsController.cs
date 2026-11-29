@@ -12,6 +12,7 @@ public class ProjectsController(IWebHostEnvironment env, DemoImports demo) : Con
     {
         IReadOnlyList<ProjectSummary> projects = env.IsDevelopment() ? demo.All : [];
         ViewData["Sample"] = projects.Count > 0;
+        if (env.IsDevelopment()) ViewData["DemoImportedTitle"] = TempData["DemoImportedTitle"];
         return View(new ProjectsViewModel { Projects = projects });
     }
 }

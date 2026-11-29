@@ -82,38 +82,6 @@ public sealed class ProjectsPageTests(WebApplicationFactory<Program> factory)
     }
 
     [Fact]
-    public async Task On_small_screens_a_refused_import_opens_on_the_import_form()
-    {
-        var refused = await Load(Probe(c =>
-        {
-            c.ModelState.AddModelError("Recording", "This recording is outside the supported format.");
-            return c.View(ProjectsView, new ProjectsViewModel());
-        }), ProbePath);
-        var fresh = await Load(factory.CreateClient(), "/");
-
-        Assert.Equal("import", refused.QuerySelector("[data-start-pane]")?.GetAttribute("data-start-pane"));
-        Assert.Equal("projects", fresh.QuerySelector("[data-start-pane]")?.GetAttribute("data-start-pane"));
-    }
-
-    [Fact]
-    public async Task Small_screen_pane_bar_is_a_tab_list_with_one_tab_per_pane()
-    {
-        var page = await Load(factory.CreateClient(), "/");
-
-        var tablist = page.QuerySelector("[data-start-pane] [role=tablist]");
-        Assert.NotNull(tablist);
-        Assert.False(string.IsNullOrWhiteSpace(tablist.GetAttribute("aria-label")));
-        var tabs = tablist.QuerySelectorAll("button");
-        Assert.Equal(2, tabs.Length);
-        Assert.All(tabs, tab =>
-        {
-            Assert.Equal("tab", tab.GetAttribute("role"));
-            Assert.NotNull(tab.GetAttribute("aria-selected"));
-            Assert.NotNull(page.GetElementById(tab.GetAttribute("aria-controls") ?? ""));
-        });
-    }
-
-    [Fact]
     public async Task Sample_preview_is_not_served_outside_development()
     {
         var client = factory.WithWebHostBuilder(b => b.UseEnvironment("Production")).CreateClient();

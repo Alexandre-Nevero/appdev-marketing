@@ -1,14 +1,143 @@
-# Raw-Takes Rough-Cut Assistant
+<p align="center">
+  <img src="src/RoughCut.Web/wwwroot/favicon.svg" width="112" height="112" alt="Cutlist mark">
+</p>
 
-Turn one talking-head recording into a reviewable edit plan and approved rough cut. Local transcription and candidate discovery assist the creator; original speech and human approval remain in control.
+<h1 align="center">Cutlist</h1>
 
-**Status:** draft specifications plus an early frontend scaffold in `src/RoughCut.Web` (ASP.NET Core MVC, .NET 10). Backend processing is not built yet; no ASR accuracy result or user-study result is claimed. Run `dotnet test RoughCut.slnx`; in Development, `/preview/projects` shows the Projects screen with labeled sample data. Turn on the shared pre-commit checks once per clone with `git config core.hooksPath hooks` (see [hooks/README.md](hooks/README.md)).
+<p align="center">
+  <b>Raw-Takes Rough-Cut Assistant</b><br>
+  See every cut before it happens. Turn one talking-head recording into a reviewable edit plan and an approved rough cut on your own computer.
+</p>
 
-- Start with the [CEF index](docs/index.md); build specs are [PRD](docs/prd.md) and [FRD](docs/frd.md).
-- [Research](research/2026-11-16-rough-cut-local-automation.md) covers free/OSS options, competitors, limitations and the limited FFmpeg spike.
+<p align="center">
+  <img alt="Runtime: .NET 10" src="https://img.shields.io/badge/Runtime-.NET%2010-1d1d1f?logo=dotnet&amp;logoColor=white">
+  <img alt="Web: ASP.NET Core MVC" src="https://img.shields.io/badge/Web-ASP.NET%20Core%20MVC-c2410c?logo=dotnet&amp;logoColor=white">
+  <img alt="UI: Razor and Plain CSS" src="https://img.shields.io/badge/UI-Razor%20%2B%20Plain%20CSS-c2410c">
+  <img alt="Processing: Local Only" src="https://img.shields.io/badge/Processing-Local%20Only-156344">
+</p>
 
-Proposed stack: C# ASP.NET Core MVC, SQLite, a durable local worker, separately installed whisper.cpp and FFmpeg. No mandatory cloud/API subscription; setup, hardware, storage and licensing still matter.
+<p align="center">
+  <a href="#preview">Preview</a> &middot;
+  <a href="#how-it-works">How it works</a> &middot;
+  <a href="#run-locally">Run locally</a> &middot;
+  <a href="#documentation">Documentation</a> &middot;
+  <a href="#scope-moscow">Scope</a> &middot;
+  <a href="#ground-rules">Ground rules</a>
+</p>
 
-Initial format is intentionally narrow. No claim of guaranteed meaning preservation, professional finishing or universal phone-video support. The original campaign-forensics proposal is no longer the selected product direction.
+Local transcription and candidate detection surface repeated takes and quiet pauses one suggestion at a time. Original speech and human approval stay in control: nothing comes out until you inspect the context and explicitly approve one exact plan revision.
 
-Product specifications are limited to PRD and FRD. Technical constraints and acceptance checks are included in FRD. CEF scaffolding remains: index, context, decision records, documentation workflow, agent guidance, hooks and issue templates. No pitch or expanded specification suite. Local CEF factory and scratch files remain ignored.
+> **Project status:** draft specifications (`PRD` + `FRD`) and a guided ASP.NET Core MVC frontend (`.NET 10`) in `src/RoughCut.Web` with 57 passing xUnit view and timeline tests (`WebApplicationFactory`). The Development demo uses labelled sample media and does not probe, process, or export uploaded files. Backend persistence (SQLite/EF Core), the local job worker, FFmpeg and `whisper.cpp` execution, real-footage ASR evaluation, user study results, and instructor sign-off are not available yet. The earlier campaign-forensics proposal is no longer the selected product direction.
+
+## Preview
+
+All five screens of the guided workflow, captured from the `Development` preview using labelled sample media (`d4-scrub.mp4`):
+
+<p align="center">
+  <img src="assets/screenshots/welcome.png" alt="Cutlist welcome screen with one-MP4 video picker and interactive take-comparison practice card" width="100%">
+  <br>
+  <sub><b>Welcome &amp; practice</b> (<code>/</code>) — single-file MP4 intake alongside a labelled interactive take comparison before uploading.</sub>
+</p>
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="assets/screenshots/source-review.png" alt="Cutlist source review showing original video playback beside repeated-take choices and underlined word differences"><br>
+      <sub><b>Source review</b> (<code>/preview/source</code>) — one suggestion at a time with source playback, underlined word differences, and equal-weight decisions.</sub>
+    </td>
+    <td width="50%" valign="top">
+      <img src="assets/screenshots/cut-plan.png" alt="Cutlist cut-plan review with original vs planned runtime, proportional recording strip, join preview, and approval gate"><br>
+      <sub><b>Cut-plan review</b> (<code>/preview/plan</code>) — before-and-after runtime, proportional recording strip, join preview, and revision-bound approval.</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="assets/screenshots/export-ready.png" alt="Cutlist export screen showing completed sample rough cut preview and MP4 download action"><br>
+      <sub><b>Jobs &amp; export</b> (<code>/preview/export?state=ready</code>) — validated preview playback, MP4 download, and full package details.</sub>
+    </td>
+    <td width="50%" valign="top">
+      <img src="assets/screenshots/setup.png" alt="Cutlist local setup screen verifying FFmpeg, whisper.cpp, and local speech model readiness"><br>
+      <sub><b>Local setup</b> (<code>/preview/setup</code>) — one-time verification for FFmpeg, <code>whisper.cpp</code>, and the local speech model.</sub>
+    </td>
+  </tr>
+</table>
+
+## Documentation
+
+| Document | Purpose |
+|---|---|
+| [Documentation index](docs/index.md) | Source-of-truth map and active decision overlays. |
+| [Product requirements (PRD)](docs/prd.md) | Users, scope, `F` features, `US` stories, `BR` rules, outcomes, and app flow. |
+| [Functional requirements (FRD)](docs/frd.md) | Mechanics, errors (`ERR-001` to `ERR-010`), limits (§5), calculations (§6), and acceptance checks (§7). |
+| [Design system](DESIGN.md) | Friendly steps tokens, typography, components, FEEL motion, and brand mark. |
+| [Product design context](PRODUCT.md) | Brand commitments, frontend/backend seam, and non-goals. |
+| [ADR 0001](docs/adr/ADR-0001-local-review-first.md) & [Decision ledger](docs/decision-ledger.md) | Proposed local review-first architecture rationale and immutable identifiers. |
+| [Context](docs/context.md) | Intake, confirmed inputs, frontend seams, and open unknowns. |
+| [Research](research/2026-11-16-rough-cut-local-automation.md) | Free/OSS options, competitors, licensing, and limited synthetic FFmpeg spike. |
+| [Commit hooks](hooks/README.md) | Optional per-clone pre-commit guards (`git diff --cached --check`, `dotnet test`). |
+
+Product specifications are intentionally limited to PRD and FRD (lean CEF profile). Framework scaffolding stays in place; owner-local factory and scratch directories remain ignored.
+
+## How it works
+
+```text
+Import one MP4 → inspect & transcribe locally → review suggestions one at a time
+  → compare takes & adjust cuts → approve exact revision → render & download rough cut
+```
+
+- **Projects & import (`/`)** — first-run interactive take-comparison practice card, one-MP4 intake with explicit permission check, and visible format refusal instead of silent conversion.
+- **Source review (`/preview/source`)** — one pending suggestion at a time (repeated takes with word-level diff highlights or quiet sections), original-source playback, equal-weight Keep and Remove controls, and manual review fallback when transcription fails.
+- **Cut-plan review (`/preview/plan`)** — original vs. planned runtime, proportional recording strip (closing removed ranges into splice marks in Planned view), join preview playback, required acknowledgement of flagged joins, and revision-bound approval.
+- **Jobs & export (`/preview/export`)** — honest job states (`queued`, `running`, `cancel_requested`, `cancelled`, `succeeded`, `failed`), real processed-duration progress (no invented percentages), and a private MP4 plus manifest, transcript, and edit summary package.
+- **Setup (`/preview/setup`)** — verifies FFmpeg (`6.0+`), `whisper.cpp`, and model readiness with OS-specific install commands and explicit manual-mode disclosure when ASR is missing.
+
+## Run locally
+
+```sh
+dotnet test RoughCut.slnx
+dotnet run --project src/RoughCut.Web
+```
+
+In `Development`, open `/` for the guided flow or inspect individual sample screens directly (outside `Development`, preview and demo-import routes return `404`):
+
+| Route | Screen | Example states (`?state=...`) |
+|---|---|---|
+| `/preview/projects` | Projects & import | `empty`, `errors` |
+| `/preview/source` | Source review | `asr-failed`, `no-suggestions`, `uncertain`, `edited` |
+| `/preview/plan` | Cut-plan review | `stale`, `conflict`, `no-kept`, `approved` |
+| `/preview/export` | Jobs & export | `ready`, `running`, `failed`, `interrupted`, `cancelled`, `stale`, `cleanup`, `deleted` |
+| `/preview/setup` | Setup | `missing`, `unsupported`, `no-model`, `manual` |
+
+## Look and stack
+
+- **Interface:** Friendly steps ([DESIGN.md](DESIGN.md)) — warm soft grey ground (`#f2f2f0`), crisp white cards (`#ffffff`), burnt-orange attention cues (`#a7350b` / `#c2410c`), self-hosted `Nunito`, `Literata`, and `Gochi Hand`, and the Crisp FEEL motion profile with `prefers-reduced-motion` fallbacks.
+- **Frontend (implemented):** ASP.NET Core MVC on `.NET 10`, server-rendered Razor views, plain CSS, minimal vanilla JavaScript, and Phosphor icons. Bootstrap and jQuery are removed; no SPA framework or component library.
+- **Backend (proposed, separate developer):** EF Core with SQLite, loopback-only ASP.NET Core Identity cookie sign-in, a durable database-backed local worker, and separately installed FFmpeg and `whisper.cpp`. No mandatory cloud account, paid API, GPU, LLM, or Python service.
+
+## Scope (MoSCoW)
+
+| Priority | Features |
+|---|---|
+| **Must** | Private project & original-media import (`F-001`) · Local timestamped transcript with manual fallback (`F-002`) · Low-volume & possible-repeat suggestions (`F-003`) · Source-linked take comparison & cut-plan editing (`F-004`) · Revision-bound human approval (`F-005`) · Local rough-cut render & export package (`F-006`) · Durable jobs, cancellation & recovery (`F-007`) · Project deletion & private artifact cleanup (`F-008`) |
+| **Could** | Output-mapped SRT captions (`F-009`, deferred) |
+| **Won't** | LLM semantic review or autonomous best-take selection (`F-010`) · Social autopublishing, synthetic speech, or full timeline editor (`F-011`) |
+
+## Ground rules
+
+- **BR-001 Keep by default:** A suggested removal is pending, never permission to cut. Bulk actions may keep suggestions, never approve all removals.
+- **BR-002 No semantic certificate:** Transcript text, lexical similarity, and absent warnings cannot prove equivalent meaning. Preserve numbers, negation, caveats, word order, and correction context.
+- **BR-003 Original/source order:** Never overwrite originals, generate speech, reorder retained ranges, or auto-select the latest take.
+- **BR-004 Versioned authority:** Any edit to transcript, boundaries, grouping, settings, or decisions revokes prior approval. Cancelled, deleted, or revoked work cannot publish.
+- **BR-005 Local baseline:** After one-time setup, paid keys, internet, GPU, and LLMs are unnecessary. Missing ASR reduces automation without blocking manual review or export.
+- **BR-006 Honest completion:** Exit code alone is insufficient. Failed, partial, or cancelled output is never exposed as a completed download.
+
+## Dependencies
+
+- `.NET 10` SDK to build and run the MVC frontend and xUnit tests.
+- Separately installed `FFmpeg` (`6.0+`) and `ffprobe` for planned backend probing and rendering.
+- Optional `whisper.cpp` and an explicitly downloaded local Whisper model for automatic transcription (manual review works without them).
+- Initial recording envelope (`Q:input`, proposed in [FRD §5.2](docs/frd.md#52-numeric-policy)): one MP4 up to `1 GiB` (`10` minutes), H.264 video, AAC audio, constant `30 fps`, up to `1920×1080`, zero rotation, and zero starting timestamps.
+
+## Open questions
+
+Instructor approval of this replacement direction, final COMP 019 rubric and deadline, deployment constraints, team roles and availability, target-machine performance budgets, dependency distribution licenses, and consented multi-speaker footage evaluation remain unresolved. See [`docs/prd.md` §8](docs/prd.md#8-dependencies--open-questions).

@@ -1,33 +1,84 @@
-﻿<!DOCTYPE html>
-<html lang="en">
+﻿@inject IWebHostEnvironment Env
+@{
+    var sample = ViewData["Sample"] is true;
+    var project = ViewData["Project"] as ProjectContext;
+    var place = ViewData["Place"] as string;
+    var stepIndex = project is not null ? (int)project.Current : 0;
+}
+<!DOCTYPE html>
+<html lang="en" data-feel-tone="crisp">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-    <meta name="theme-color" content="#f2f2f2">
+    <meta name="theme-color" content="#f2f2f0">
     <title>@ViewData["Title"] · Cutlist</title>
-    <link rel="preload" href="~/fonts/geist-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="icon" href="~/favicon.svg" type="image/svg+xml">
+    <link rel="preload" href="~/fonts/nunito-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true">
+    <link rel="stylesheet" href="~/css/feel.css" asp-append-version="true">
+    <script>
+        addEventListener('pagereveal', ({ viewTransition }) => {
+            const from = window.navigation?.activation?.from?.url;
+            if (!viewTransition?.types || !from) return;
+            const steps = ['projects', 'source', 'plan', 'export'];
+            const step = (path) => steps.indexOf(path.toLowerCase().replace(/\/$/, '').replace(/^\/preview\//, '') || 'projects');
+            const previous = step(new URL(from).pathname);
+            const current = step(location.pathname);
+            if (previous >= 0 && current >= 0 && previous !== current) {
+                viewTransition.types.add(current > previous ? 'feel-forward' : 'feel-back');
+            }
+        });
+    </script>
     <script src="~/js/site.js" asp-append-version="true" defer></script>
+    @await RenderSectionAsync("Scripts", required: false)
 </head>
 <body>
-    <header class="app-bar">
-        <a class="brand" href="/">
-            <svg class="brand-mark" viewBox="0 0 12 16" aria-hidden="true"><rect x="1" y="1" width="3" height="14" rx="1"/><rect x="8" y="1" width="3" height="14" rx="1"/></svg>
-            Cutlist
-        </a>
-        <nav class="app-nav" aria-label="Main">
-            <a href="/" aria-current="page">Projects</a>
-        </nav>
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="masthead">
+        <div class="masthead-inner">
+            <a class="brand" href="/" aria-label="Cutlist, projects">
+                <img src="/favicon.svg" width="34" height="34" alt="">
+                Cutlist
+            </a>
+            <nav class="places" aria-label="Main">
+                <a href="/" aria-current="@(place == "projects" ? "page" : null)">Projects</a>
+                @if (Env.IsDevelopment())
+                {
+                    <a href="/preview/setup" aria-current="@(place == "setup" ? "page" : null)">Setup</a>
+                }
+            </nav>
+        </div>
     </header>
-    @if (ViewData["Sample"] is true)
+    @if (project is not null || place == "projects")
     {
-        <p class="sample-note" role="note">
-            <svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#info"></use></svg>
-            Sample data for design preview. The backend is not connected.
-        </p>
+        var steps = new (string Label, string? Href)[] { ("Add video", "/#add-video"), ("Review", project?.SourceHref), ("Your cut", project?.PlanHref), ("Download", null) };
+        <nav class="step-shell" aria-label="Editing steps">
+            <ol class="steps">
+                @for (var i = 0; i < steps.Length; i++)
+                {
+                    var step = steps[i];
+                    <li>
+                        @if (i < stepIndex && step.Href is not null)
+                        {
+                            <a class="step-pill" href="@step.Href"><span>@(i + 1)</span>@step.Label</a>
+                        }
+                        else
+                        {
+                            <span class="step-pill" aria-current="@(i == stepIndex ? "step" : null)"><span>@(i + 1)</span>@step.Label</span>
+                        }
+                    </li>
+                }
+            </ol>
+        </nav>
     }
-    <main class="page">
-        @RenderBody()
-    </main>
+    @if (sample)
+    {
+        <p class="sample-note" role="note">@(place == "setup" ? "Design preview. These are example setup results." : "Design preview. Review and export use sample media, not your video.")</p>
+    }
+    @if (project is not null)
+    {
+        <p class="project-context"><svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#video-camera"></use></svg>@project.Title</p>
+    }
+    @RenderBody()
 </body>
 </html>

@@ -34,8 +34,10 @@ public class DemoImportController(IWebHostEnvironment env, DemoImports imports) 
             return View("~/Views/Projects/Index.cshtml", new ProjectsViewModel { Projects = imports.All, Title = title, Consent = consent });
         }
 
-        // The file is not stored or probed, so the row has no media facts. Review opens the sandbox's sample review.
-        imports.Add(new ProjectSummary(title!.Trim(), SourceState.Ready, DateTimeOffset.Now, ReviewUrl: "/_design-sandbox/d4/review"));
+        // The file is not stored or probed, so the row has no media facts. Review opens the sample source review.
+        var importedTitle = title!.Trim();
+        imports.Add(new ProjectSummary(importedTitle, SourceState.Ready, DateTimeOffset.Now, ReviewUrl: "/preview/source?fresh=true"));
+        TempData["DemoImportedTitle"] = importedTitle;
         return Redirect("/");
     }
 }

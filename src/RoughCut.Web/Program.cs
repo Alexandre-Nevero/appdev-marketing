@@ -23,6 +23,8 @@ builder.Services.AddDbContext<RoughCut.Web.Data.RoughCutDb>((services, options) 
 
 builder.Services.AddIdentityCore<IdentityUser>().AddEntityFrameworkStores<RoughCut.Web.Data.RoughCutDb>();
 builder.Services.AddScoped<RoughCut.Web.Data.OwnerBootstrap>();
+builder.Services.AddScoped<RoughCut.Web.Data.ProjectList>();
+
 
 // F-001 import: ffprobe runner and the import service.
 builder.Services.AddSingleton<RoughCut.Web.Media.MediaProbe>();

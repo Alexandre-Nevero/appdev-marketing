@@ -1,0 +1,118 @@
+﻿using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using RoughCut.Web.Data;
+using RoughCut.Web.Models;
+
+namespace RoughCut.Web.Tests;
+
+// F-001 Projects list: the owner's projects as the rows Bennett's Projects page shows (ProjectSummary).
+public sealed class ProjectListTests : IDisposable
+{
+    readonly SqliteConnection connection = new("Data Source=:memory:");
+
+    public ProjectListTests()
+    {
+        connection.Open();
+        using var db = NewDb();
+        db.Database.Migrate();
+        db.Users.AddRange(
+            new IdentityUser { Id = "owner-1", UserName = "one", NormalizedUserName = "ONE" },
+            new IdentityUser { Id = "owner-2", UserName = "two", NormalizedUserName = "TWO" });
+        db.SaveChanges();
+    }
+
+    public void Dispose() => connection.Dispose();
+
+    RoughCutDb NewDb() => new(new DbContextOptionsBuilder<RoughCutDb>().UseSqlite(connection).Options);
+
+    void Add(string owner, string title, SourceState state, DateTime createdUtc, Action<Source>? source = null)
+    {
+        using var db = NewDb();
+        var project = new Project { OwnerId = owner, Title = title, State = state, CreatedAtUtc = createdUtc };
+        var row = new Source { ProjectId = project.Id, DisplayName = "lesson.mp4", Sha256 = "ab12" };
+        source?.Invoke(row);
+        db.Projects.Add(project);
+        db.Sources.Add(row);
+        db.SaveChanges();
+    }
+
+    async Task<IReadOnlyList<ProjectSummary>> List(string owner)
+    {
+        using var db = NewDb();
+        return await new ProjectList(db).ForOwnerAsync(owner);
+    }
+
+    static DateTime Utc(int day, int hour) => new(2026, 11, day, hour, 0, 0, DateTimeKind.Utc);
+
+    [Fact]
+    public async Task An_owner_without_projects_gets_an_empty_list()
+    {
+        Assert.Empty(await List("owner-1"));
+    }
+
+    [Fact]
+    public async Task Only_the_owners_own_projects_are_listed()
+    {
+        Add("owner-1", "Mine", SourceState.Ready, Utc(20, 9));
+        Add("owner-2", "Someone else's", SourceState.Ready, Utc(21, 9));
+
+        var rows = await List("owner-1");
+
+        Assert.Equal("Mine", Assert.Single(rows).Title);
+    }
+
+    [Fact]
+    public async Task Newest_projects_come_first()
+    {
+        Add("owner-1", "Oldest", SourceState.Ready, Utc(18, 11));
+        Add("owner-1", "Newest", SourceState.Ready, Utc(22, 10));
+        Add("owner-1", "Middle", SourceState.Rejected, Utc(20, 17));
+
+        var rows = await List("owner-1");
+
+        Assert.Equal(["Newest", "Middle", "Oldest"], rows.Select(r => r.Title));
+    }
+
+    [Fact]
+    public async Task A_ready_project_shows_its_media_facts_and_import_time()
+    {
+        Add("owner-1", "Lesson 4", SourceState.Ready, Utc(21, 14), s =>
+        {
+            (s.DurationMs, s.VideoCodec, s.AudioCodec) = (402_000, "H.264", "AAC");
+            (s.Width, s.Height, s.FramesPerSecond) = (1920, 1080, 30);
+        });
+
+        var row = Assert.Single(await List("owner-1"));
+
+        Assert.Equal(SourceState.Ready, row.State);
+        Assert.Equal(new DateTimeOffset(2026, 11, 21, 14, 0, 0, TimeSpan.Zero), row.ImportedAt);
+        Assert.Equal(new MediaFacts(TimeSpan.FromSeconds(402), "H.264", "AAC", 30, 1920, 1080), row.Media);
+        Assert.Null(row.RejectionReason);
+    }
+
+    [Fact]
+    public async Task A_rejected_project_shows_its_reason_and_no_media()
+    {
+        const string reason = "This recording is outside the supported format. Variable frame rate detected. The supported format needs a constant 30 fps.";
+        Add("owner-1", "Q&A batch 2", SourceState.Rejected, Utc(20, 17), s => s.Rejection = reason);
+
+        var row = Assert.Single(await List("owner-1"));
+
+        Assert.Equal(SourceState.Rejected, row.State);
+        Assert.Equal(reason, row.RejectionReason);
+        Assert.Null(row.Media);
+    }
+
+    [Fact]
+    public void The_app_provides_the_project_list()
+    {
+        using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(b => b.UseEnvironment("Test"));
+        using var scope = factory.Services.CreateScope();
+
+        Assert.NotNull(scope.ServiceProvider.GetRequiredService<ProjectList>());
+    }
+}

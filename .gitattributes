@@ -1,7 +1,2 @@
 # Hook scripts run under sh, which fails on CRLF line endings (Windows checkouts with core.autocrlf).
 /hooks/* text eol=lf
-
-# Media fixtures are binary; never convert line endings.
-*.mp4 binary
-# Shell scripts run under sh too.
-*.sh text eol=lf

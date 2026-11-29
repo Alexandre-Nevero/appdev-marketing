@@ -69,4 +69,38 @@ public sealed class MediaFormatTests
 
         AssertRejected(Valid() with { Streams = streams }, "one audio stream");
     }
+    [Fact]
+    public void A_file_of_exactly_1_GiB_is_accepted()
+    {
+        Assert.True(MediaFormat.Check(Valid() with { Bytes = 1_073_741_824 }).Supported);
+    }
+
+    [Fact]
+    public void A_file_one_byte_over_1_GiB_is_rejected()
+    {
+        AssertRejected(Valid() with { Bytes = 1_073_741_825 }, "1 GiB");
+    }
+
+    [Fact]
+    public void A_recording_of_exactly_10_minutes_is_accepted()
+    {
+        Assert.True(MediaFormat.Check(Valid() with { DurationMs = 600_000 }).Supported);
+    }
+
+    [Theory]
+    [InlineData(600_001)]     // one millisecond over
+    [InlineData(601_000)]     // Fixtures/Media/over-10-minutes.mp4
+    public void A_recording_longer_than_10_minutes_is_rejected(long durationMs)
+    {
+        AssertRejected(Valid() with { DurationMs = durationMs }, "10 minutes");
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    public void A_recording_with_no_duration_is_rejected(long durationMs)
+    {
+        AssertRejected(Valid() with { DurationMs = durationMs }, "no usable duration");
+    }
+
 }

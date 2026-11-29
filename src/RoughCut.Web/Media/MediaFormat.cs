@@ -22,6 +22,13 @@ public static class MediaFormat
 {
     public static FormatCheck Check(ProbeReport probe)
     {
+        const long MaxBytes = 1_073_741_824;   // FRD Q:input: 1 GiB
+        const long MaxDurationMs = 600_000;    // FRD Q:input: 10 minutes
+
+        if (probe.Bytes > MaxBytes) return Reject("It is larger than 1 GiB.");
+        if (probe.DurationMs <= 0) return Reject("It has no usable duration.");
+        if (probe.DurationMs > MaxDurationMs) return Reject("It is longer than 10 minutes.");
+
         var video = probe.Streams.Where(s => s.Type == "video").ToList();
         var audio = probe.Streams.Where(s => s.Type == "audio").ToList();
 

@@ -1,4 +1,6 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.Identity;
+
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
@@ -19,10 +21,30 @@ builder.Services.AddDbContext<RoughCut.Web.Data.RoughCutDb>((services, options) 
     options.UseSqlite($"Data Source={Path.Combine(storage.Root, "roughcut.db")}");
 });
 
+builder.Services.AddIdentityCore<IdentityUser>().AddEntityFrameworkStores<RoughCut.Web.Data.RoughCutDb>();
+builder.Services.AddScoped<RoughCut.Web.Data.OwnerBootstrap>();
+
 // Development-only demo import; delete with Controllers/DemoImportController.cs when the backend lands.
 builder.Services.AddSingleton<RoughCut.Web.Controllers.DemoImports>();
 
 var app = builder.Build();
+
+
+// One-time setup, no sign-up page (FRD §5.3):  dotnet run --project src/RoughCut.Web -- create-owner you@example.com
+if (args is ["create-owner", var ownerEmail, ..])
+{
+    using var scope = app.Services.CreateScope();
+    scope.ServiceProvider.GetRequiredService<RoughCut.Web.Data.RoughCutDb>().Database.Migrate();
+    Console.Write("Password for the owner account: ");
+    var result = await scope.ServiceProvider.GetRequiredService<RoughCut.Web.Data.OwnerBootstrap>()
+        .CreateAsync(ownerEmail, ReadPassword());
+    Console.WriteLine(result.Succeeded
+        ? $"Owner account created for {ownerEmail}."
+        : "Not created: " + string.Join(" ", result.Errors));
+    Environment.ExitCode = result.Succeeded ? 0 : 1;
+    return;
+}
+
 
 // FRD §5.3: owner-local on loopback only. Refuse callers on other machines, even if the app
 // is bound to 0.0.0.0. In-process callers (like the test server) have no address, so they pass.
@@ -59,3 +81,19 @@ app.MapControllerRoute(
 
 
 app.Run();
+
+
+// Reads a password without showing it. Piped input (scripts) is read as one plain line.
+static string ReadPassword()
+{
+    if (Console.IsInputRedirected) return Console.ReadLine() ?? "";
+    var password = new System.Text.StringBuilder();
+    for (var key = Console.ReadKey(intercept: true); key.Key != ConsoleKey.Enter; key = Console.ReadKey(intercept: true))
+    {
+        if (key.Key == ConsoleKey.Backspace) { if (password.Length > 0) password.Length--; }
+        else if (!char.IsControl(key.KeyChar)) password.Append(key.KeyChar);
+    }
+    Console.WriteLine();
+    return password.ToString();
+}
+

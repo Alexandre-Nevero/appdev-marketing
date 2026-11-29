@@ -34,6 +34,8 @@ builder.Services.ConfigureApplicationCookie(cookie =>
 
 builder.Services.AddScoped<RoughCut.Web.Data.OwnerBootstrap>();
 builder.Services.AddScoped<RoughCut.Web.Data.ProjectList>();
+builder.Services.AddScoped<RoughCut.Web.Media.SetupCheck>();
+
 
 
 // F-001 import: ffprobe runner and the import service.

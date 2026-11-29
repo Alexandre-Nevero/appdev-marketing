@@ -9,4 +9,10 @@ static class TestTools
             .Select(dir => Path.Combine(dir, OperatingSystem.IsWindows() ? "ffprobe.exe" : "ffprobe"))
             .FirstOrDefault(File.Exists)
         ?? throw new InvalidOperationException("Real-media tests need ffprobe: set FFPROBE or put it on PATH.");
+
+
+    // FFmpeg sits next to ffprobe in every normal install.
+    public static string Ffmpeg() =>
+        Path.Combine(Path.GetDirectoryName(Ffprobe())!, OperatingSystem.IsWindows() ? "ffmpeg.exe" : "ffmpeg");
+
 }

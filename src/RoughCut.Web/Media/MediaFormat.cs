@@ -7,6 +7,9 @@ public sealed record ProbedStream(string Type, string Codec)
 {
     public int Width { get; init; }
     public int Height { get; init; }
+    public int Rotation { get; init; }
+    public long StartPts { get; init; }
+
 }
 
 // What ffprobe reported about the whole file.
@@ -16,6 +19,8 @@ public sealed record ProbeReport(long Bytes, long DurationMs, IReadOnlyList<Prob
 public sealed record FormatCheck(MediaFacts? Facts, string? Rejection)
 {
     public bool Supported => Rejection is null;
+    // Things the creator should know about a supported file, e.g. a subtitle stream that is not kept.
+    public IReadOnlyList<string> Notes { get; init; } = [];
 }
 
 public static class MediaFormat
@@ -37,10 +42,25 @@ public static class MediaFormat
         if (audio.Count != 1) return Reject($"It needs exactly one audio stream; this file has {audio.Count}.");
         if (audio[0].Codec != "aac") return Reject($"The audio must be AAC; this file uses {audio[0].Codec}.");
 
+        var other = probe.Streams.Where(s => s.Type is not ("video" or "audio")).ToList();
+        if (other.FirstOrDefault(s => s.Type != "subtitle") is { } extra)
+            return Reject($"It has an extra {extra.Type} stream, which is not supported.");
+
         var v = video[0];
-        return new(new MediaFacts(TimeSpan.FromMilliseconds(probe.DurationMs), "H.264", "AAC", 30, v.Width, v.Height), null);
+        if (Math.Max(v.Width, v.Height) > 1920 || Math.Min(v.Width, v.Height) > 1080)
+            return Reject($"Its picture is {v.Width}x{v.Height}; the largest supported size is 1920x1080.");
+        if (v.Rotation != 0) return Reject($"It is rotated {v.Rotation} degrees; only unrotated video is supported.");
+        if (v.StartPts != 0 || audio[0].StartPts != 0) return Reject("It does not start at time zero.");
+
+        IReadOnlyList<string> notes = other.Count > 0 ? ["The subtitle stream is not kept in the rough cut."] : [];
+        return new(new MediaFacts(TimeSpan.FromMilliseconds(probe.DurationMs), "H.264", "AAC", 30, v.Width, v.Height), null)
+        {
+            Notes = notes,
+        };
+
     }
 
     static FormatCheck Reject(string why) => new(null, $"This recording is outside the supported format. {why}");
+
 }
 

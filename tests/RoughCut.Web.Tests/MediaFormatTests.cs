@@ -102,5 +102,81 @@ public sealed class MediaFormatTests
     {
         AssertRejected(Valid() with { DurationMs = durationMs }, "no usable duration");
     }
+    [Theory]
+    [InlineData(1920, 1080)]   // landscape at the limit
+    [InlineData(1080, 1920)]   // portrait at the limit
+    [InlineData(1280, 720)]
+    public void Pictures_up_to_1920_by_1080_in_either_orientation_are_accepted(int width, int height)
+    {
+        var probe = Valid() with { Streams = [new("video", "h264") { Width = width, Height = height }, new("audio", "aac")] };
+
+        Assert.True(MediaFormat.Check(probe).Supported);
+    }
+
+    [Theory]
+    [InlineData(1921, 1080)]
+    [InlineData(1920, 1081)]
+    [InlineData(1081, 1920)]
+    [InlineData(2560, 1440)]   // Fixtures/Media/res-1440p.mp4
+    public void Larger_pictures_are_rejected(int width, int height)
+    {
+        var probe = Valid() with { Streams = [new("video", "h264") { Width = width, Height = height }, new("audio", "aac")] };
+
+        AssertRejected(probe, "1920x1080");
+    }
+
+    [Theory]
+    [InlineData(90)]           // Fixtures/Media/rotated-90.mp4
+    [InlineData(-90)]
+    [InlineData(180)]
+    public void Rotated_video_is_rejected(int degrees)
+    {
+        var probe = Valid() with { Streams = [new("video", "h264") { Width = 320, Height = 180, Rotation = degrees }, new("audio", "aac")] };
+
+        AssertRejected(probe, "rotated");
+    }
+
+    [Fact]
+    public void Video_that_does_not_start_at_zero_is_rejected()
+    {
+        // Fixtures/Media/start-offset.mp4: video starts at 1 s = 15360 ticks of 1/15360.
+        var probe = Valid() with { Streams = [new("video", "h264") { Width = 320, Height = 180, StartPts = 15_360 }, new("audio", "aac")] };
+
+        AssertRejected(probe, "time zero");
+    }
+
+    [Fact]
+    public void Audio_that_does_not_start_at_zero_is_rejected()
+    {
+        var probe = Valid() with { Streams = [new("video", "h264") { Width = 320, Height = 180 }, new("audio", "aac") { StartPts = -1_024 }] };
+
+        AssertRejected(probe, "time zero");
+    }
+
+    [Fact]
+    public void A_subtitle_stream_is_accepted_and_reported_as_not_kept()
+    {
+        var probe = Valid() with { Streams = [.. Valid().Streams, new("subtitle", "mov_text")] };
+
+        var result = MediaFormat.Check(probe);
+
+        Assert.True(result.Supported);
+        Assert.Contains("subtitle", Assert.Single(result.Notes));
+    }
+
+    [Fact]
+    public void A_plain_supported_file_has_no_notes()
+    {
+        Assert.Empty(MediaFormat.Check(Valid()).Notes);
+    }
+
+    [Fact]
+    public void Any_other_extra_stream_is_rejected()
+    {
+        var probe = Valid() with { Streams = [.. Valid().Streams, new("data", "tmcd")] };
+
+        AssertRejected(probe, "data stream");
+    }
+
 
 }

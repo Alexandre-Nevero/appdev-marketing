@@ -10,6 +10,8 @@ public sealed class RoughCutDb(DbContextOptions<RoughCutDb> options) : IdentityD
 {
     public DbSet<Project> Projects => Set<Project>();
     public DbSet<Source> Sources => Set<Source>();
+    public DbSet<AppEvent> Events => Set<AppEvent>();
+    public DbSet<JobRecord> Jobs => Set<JobRecord>();
 
 
     protected override void OnModelCreating(ModelBuilder model)
@@ -25,6 +27,20 @@ public sealed class RoughCutDb(DbContextOptions<RoughCutDb> options) : IdentityD
             project.HasIndex(p => p.OwnerId);
         });
 
+
+        model.Entity<AppEvent>(e => e.Property(x => x.Kind).HasConversion<string>());
+
+        model.Entity<JobRecord>(job =>
+        {
+            job.Property(j => j.Type).HasConversion<string>();
+            job.Property(j => j.State).HasConversion<string>();
+            job.Property(j => j.Revision).IsConcurrencyToken();
+            job.HasOne<Project>().WithMany().HasForeignKey(j => j.ProjectId).OnDelete(DeleteBehavior.Restrict);
+            // FRD §4: at most one active job per exact input; a duplicate submit gets the existing one.
+            job.HasIndex(j => new { j.ProjectId, j.Type, j.RequestKey }).IsUnique()
+                .HasFilter("\"State\" IN ('Queued', 'Running', 'CancelRequested')");
+            job.HasIndex(j => new { j.State, j.CreatedAtUtc });
+        });
 
         model.Entity<Source>(source =>
         {
@@ -52,6 +68,8 @@ public sealed class RoughCutDb(DbContextOptions<RoughCutDb> options) : IdentityD
     void RaiseRevisions()
     {
         foreach (var entry in ChangeTracker.Entries<Project>().Where(e => e.State == EntityState.Modified))
+            entry.Entity.Revision++;
+        foreach (var entry in ChangeTracker.Entries<JobRecord>().Where(e => e.State == EntityState.Modified))
             entry.Entity.Revision++;
     }
 }

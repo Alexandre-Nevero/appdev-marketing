@@ -38,6 +38,7 @@ public sealed class ImportService(RoughCutDb db, PrivateStorage storage, MediaPr
             return Refused([StorageUnavailable]);
         }
 
+        var started = System.Diagnostics.Stopwatch.StartNew();
         try
         {
             var copied = await CopyAndHashAsync(upload, staging, cancellation);
@@ -83,6 +84,14 @@ public sealed class ImportService(RoughCutDb db, PrivateStorage storage, MediaPr
 
             db.Projects.Add(project);
             db.Sources.Add(source);
+            // PRD §6.5: saved together with the project, so the event and the project never disagree.
+            db.Events.Add(new AppEvent
+            {
+                Kind = check.Supported ? EventKind.ImportValidated : EventKind.ImportRejected,
+                OwnerId = ownerId,
+                ProjectId = project.Id,
+                DurationMs = started.ElapsedMilliseconds,
+            });
             await db.SaveChangesAsync(cancellation);
             return new ImportResult(project.Id, []);
         }

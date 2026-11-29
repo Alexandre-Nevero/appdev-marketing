@@ -1,0 +1,106 @@
+using Microsoft.EntityFrameworkCore;
+using RoughCut.Web.Data;
+using RoughCut.Web.Models;
+
+namespace RoughCut.Web.Jobs;
+
+// F-007 for the owner: submit, cancel and list jobs. The background worker runs them (JobRunner).
+public sealed class JobQueue(RoughCutDb db)
+{
+    public const int MaxQueuedPerOwner = 5;   // FRD Q:jobs
+
+    const string NotYours = "Sign in or open a project you own.";                // ERR-004
+    const string QueueFull = "Processing queue is full. Wait or cancel a job.";  // ERR-007
+
+    public async Task<SubmitResult> SubmitAsync(string ownerId, Guid projectId, JobType type, string requestKey,
+        CancellationToken cancellation = default)
+    {
+        var owned = await db.Projects.AnyAsync(
+            p => p.Id == projectId && p.OwnerId == ownerId && p.State == SourceState.Ready, cancellation);
+        if (!owned) return new(null, NotYours);
+
+        // FRD §4: the same input again returns the job that is running or already done.
+        var existing = await SameInput(projectId, type, requestKey).FirstOrDefaultAsync(cancellation);
+        if (existing is not null) return new(existing, null);
+
+        var waiting = await db.Jobs.CountAsync(j => j.OwnerId == ownerId && j.State == JobState.Queued, cancellation);
+        if (waiting >= MaxQueuedPerOwner) return new(null, QueueFull);
+
+        var job = new JobRecord { ProjectId = projectId, OwnerId = ownerId, Type = type, RequestKey = requestKey };
+        db.Jobs.Add(job);
+        try
+        {
+            await db.SaveChangesAsync(cancellation);
+            return new(job, null);
+        }
+        catch (DbUpdateException)
+        {
+            // Two submits raced; the unique index let only one in. Return that one.
+            db.ChangeTracker.Clear();
+            var winner = await SameInput(projectId, type, requestKey).FirstOrDefaultAsync(cancellation);
+            return winner is not null ? new(winner, null) : throw new InvalidOperationException("Job could not be saved.");
+        }
+    }
+
+    // Returns null when the job does not exist or is not the owner's (ERR-004 without revealing which).
+    public async Task<JobRecord?> CancelAsync(string ownerId, Guid jobId, CancellationToken cancellation = default)
+    {
+        for (var attempt = 0; attempt < 3; attempt++)
+        {
+            db.ChangeTracker.Clear();
+            var job = await db.Jobs.SingleOrDefaultAsync(j => j.Id == jobId && j.OwnerId == ownerId, cancellation);
+            if (job is null) return null;
+
+            switch (job.State)
+            {
+                case JobState.Queued:
+                    (job.State, job.FinishedAtUtc) = (JobState.Cancelled, DateTime.UtcNow);
+                    break;
+                case JobState.Running:
+                    job.State = JobState.CancelRequested;   // saved first; the worker stops the tool next
+                    break;
+                default:
+                    return job;                             // already stopping or finished: repeat cancel is harmless
+            }
+
+            try
+            {
+                await db.SaveChangesAsync(cancellation);
+                return job;
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                // The worker changed the job at the same moment (for example it just started it). Look again.
+            }
+        }
+        throw new InvalidOperationException("The job kept changing; try again.");
+    }
+
+    // Rows for the frontend's Jobs/export screen (Models.Job), newest first, owner only.
+    public async Task<IReadOnlyList<Job>> ForProjectAsync(string ownerId, Guid projectId, CancellationToken cancellation = default)
+    {
+        var jobs = await db.Jobs.AsNoTracking()
+            .Where(j => j.ProjectId == projectId && j.OwnerId == ownerId)
+            .OrderByDescending(j => j.CreatedAtUtc)
+            .ToListAsync(cancellation);
+
+        return [.. jobs.Select(j => new Job(
+            Name(j.Type),
+            j.State,
+            j.Error ?? j.Stage ?? "",
+            new DateTimeOffset(DateTime.SpecifyKind(j.FinishedAtUtc ?? j.StartedAtUtc ?? j.CreatedAtUtc, DateTimeKind.Utc))))];
+    }
+
+    static string Name(JobType type) => type switch
+    {
+        JobType.Transcribe => "Transcription",
+        JobType.Analyze => "Suggestions",
+        JobType.Render => "Render",
+        _ => type.ToString(),
+    };
+
+    IQueryable<JobRecord> SameInput(Guid projectId, JobType type, string requestKey) =>
+        db.Jobs.Where(j => j.ProjectId == projectId && j.Type == type && j.RequestKey == requestKey
+            && (j.State == JobState.Queued || j.State == JobState.Running
+                || j.State == JobState.CancelRequested || j.State == JobState.Succeeded));
+}

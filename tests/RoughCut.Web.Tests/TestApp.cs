@@ -10,7 +10,8 @@ using RoughCut.Web.Data;
 namespace RoughCut.Web.Tests;
 
 // The whole app with its own temporary private storage and database, so tests never touch App_Data.
-public sealed class TestApp : WebApplicationFactory<Program>
+// Extra services (for example test job handlers) can be added through the constructor.
+public sealed class TestApp(Action<IServiceCollection>? services = null) : WebApplicationFactory<Program>
 {
     readonly string root = Directory.CreateTempSubdirectory("roughcut-app-").FullName;
 
@@ -19,6 +20,7 @@ public sealed class TestApp : WebApplicationFactory<Program>
         builder.UseEnvironment("Test");
         builder.ConfigureAppConfiguration((_, config) =>
             config.AddInMemoryCollection(new Dictionary<string, string?> { ["Storage:Root"] = root }));
+        if (services is not null) builder.ConfigureServices(services);
     }
 
     public async Task CreateOwnerAsync(string email, string password)

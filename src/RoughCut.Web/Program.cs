@@ -1,4 +1,4 @@
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Identity;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -35,6 +35,11 @@ builder.Services.ConfigureApplicationCookie(cookie =>
 builder.Services.AddScoped<RoughCut.Web.Data.OwnerBootstrap>();
 builder.Services.AddScoped<RoughCut.Web.Data.ProjectList>();
 builder.Services.AddScoped<RoughCut.Web.Media.SetupCheck>();
+
+// F-007 background jobs: queue, runner and the single background worker.
+builder.Services.AddScoped<RoughCut.Web.Jobs.JobQueue>();
+builder.Services.AddScoped<RoughCut.Web.Jobs.JobRunner>();
+builder.Services.AddHostedService<RoughCut.Web.Jobs.JobWorker>();
 
 
 

@@ -3,7 +3,13 @@ var builder = WebApplication.CreateBuilder(args);
 // Add services to the container.
 builder.Services.AddControllersWithViews();
 builder.Services.Configure<RoughCut.Web.Media.LocalToolsOptions>(
+
 builder.Configuration.GetSection(RoughCut.Web.Media.LocalToolsOptions.Section));
+builder.Services.AddSingleton(_ => new RoughCut.Web.Media.PrivateStorage(
+    builder.Configuration["Storage:Root"] ?? "App_Data",
+    builder.Environment.ContentRootPath,
+    builder.Environment.WebRootPath));
+
 // Development-only demo import; delete with Controllers/DemoImportController.cs when the backend lands.
 builder.Services.AddSingleton<RoughCut.Web.Controllers.DemoImports>();
 

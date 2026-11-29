@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
@@ -9,6 +10,14 @@ builder.Services.AddSingleton(_ => new RoughCut.Web.Media.PrivateStorage(
     builder.Configuration["Storage:Root"] ?? "App_Data",
     builder.Environment.ContentRootPath,
     builder.Environment.WebRootPath));
+
+// FRD §5.1: SQLite database file inside private storage, never under wwwroot.
+builder.Services.AddDbContext<RoughCut.Web.Data.RoughCutDb>((services, options) =>
+{
+    var storage = services.GetRequiredService<RoughCut.Web.Media.PrivateStorage>();
+    Directory.CreateDirectory(storage.Root);
+    options.UseSqlite($"Data Source={Path.Combine(storage.Root, "roughcut.db")}");
+});
 
 // Development-only demo import; delete with Controllers/DemoImportController.cs when the backend lands.
 builder.Services.AddSingleton<RoughCut.Web.Controllers.DemoImports>();

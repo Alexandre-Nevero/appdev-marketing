@@ -9,6 +9,8 @@ namespace RoughCut.Web.Data;
 public sealed class RoughCutDb(DbContextOptions<RoughCutDb> options) : IdentityDbContext<IdentityUser>(options)
 {
     public DbSet<Project> Projects => Set<Project>();
+    public DbSet<Source> Sources => Set<Source>();
+
 
     protected override void OnModelCreating(ModelBuilder model)
     {
@@ -22,6 +24,14 @@ public sealed class RoughCutDb(DbContextOptions<RoughCutDb> options) : IdentityD
             project.Property(p => p.Revision).IsConcurrencyToken();   // UPDATE ... WHERE Revision = <the one we loaded>
             project.HasIndex(p => p.OwnerId);
         });
+
+
+        model.Entity<Source>(source =>
+        {
+            // One original per project; deleting a project is the deliberate cleanup in F-008.
+            source.HasOne<Project>().WithOne().HasForeignKey<Source>(s => s.ProjectId).OnDelete(DeleteBehavior.Restrict);
+        });
+
     }
 
 

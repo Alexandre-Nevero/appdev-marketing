@@ -24,6 +24,11 @@ builder.Services.AddDbContext<RoughCut.Web.Data.RoughCutDb>((services, options) 
 builder.Services.AddIdentityCore<IdentityUser>().AddEntityFrameworkStores<RoughCut.Web.Data.RoughCutDb>();
 builder.Services.AddScoped<RoughCut.Web.Data.OwnerBootstrap>();
 
+// F-001 import: ffprobe runner and the import service.
+builder.Services.AddSingleton<RoughCut.Web.Media.MediaProbe>();
+builder.Services.AddScoped<RoughCut.Web.Media.ImportService>();
+
+
 // Development-only demo import; delete with Controllers/DemoImportController.cs when the backend lands.
 builder.Services.AddSingleton<RoughCut.Web.Controllers.DemoImports>();
 

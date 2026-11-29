@@ -1,21 +1,29 @@
-﻿using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
+
 
 namespace RoughCut.Web.Data;
 
 // The app's SQLite database (FRD §5.1, §6.3).
-public sealed class RoughCutDb(DbContextOptions<RoughCutDb> options) : DbContext(options)
+public sealed class RoughCutDb(DbContextOptions<RoughCutDb> options) : IdentityDbContext<IdentityUser>(options)
 {
     public DbSet<Project> Projects => Set<Project>();
 
     protected override void OnModelCreating(ModelBuilder model)
     {
+        base.OnModelCreating(model);   // Identity's own tables and keys; must come first
+
         model.Entity<Project>(project =>
         {
+            // Every project belongs to a real account. Removing an account never silently deletes projects.
+            project.HasOne<IdentityUser>().WithMany().HasForeignKey(p => p.OwnerId).OnDelete(DeleteBehavior.Restrict);
             project.Property(p => p.State).HasConversion<string>();   // readable in the database: "Ready", not 2
             project.Property(p => p.Revision).IsConcurrencyToken();   // UPDATE ... WHERE Revision = <the one we loaded>
             project.HasIndex(p => p.OwnerId);
         });
     }
+
 
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {

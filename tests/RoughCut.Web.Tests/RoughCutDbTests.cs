@@ -1,4 +1,5 @@
-﻿using Microsoft.AspNetCore.Hosting;
+﻿using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
@@ -19,6 +20,9 @@ public sealed class RoughCutDbTests : IDisposable
         connection.Open();                     // the in-memory database lives as long as this connection
         using var db = NewContext();
         db.Database.Migrate();                 // proves the migrations create the schema
+        db.Users.Add(new IdentityUser { Id = "owner-1", UserName = "owner", NormalizedUserName = "OWNER" });
+        db.SaveChanges();
+
     }
 
     public void Dispose() => connection.Dispose();
@@ -97,4 +101,25 @@ public sealed class RoughCutDbTests : IDisposable
 
         Assert.Equal($"Data Source={Path.Combine(storage.Root, "roughcut.db")}", db.Database.GetConnectionString());
     }
+
+    [Fact]
+    public void A_project_for_an_account_that_does_not_exist_is_refused()
+    {
+        using var db = NewContext();
+        db.Projects.Add(new Project { OwnerId = "nobody", Title = "Orphan" });
+
+        Assert.Throws<DbUpdateException>(() => db.SaveChanges());
+    }
+
+    [Fact]
+    public void An_account_that_owns_projects_cannot_be_deleted_by_accident()
+    {
+        AddProject();
+        using var db = NewContext();
+        db.Users.Remove(db.Users.Single(u => u.Id == "owner-1"));
+
+        // Deleting a project is a deliberate cleanup (F-008), never a side effect of removing an account.
+        Assert.Throws<DbUpdateException>(() => db.SaveChanges());
+    }
+
 }

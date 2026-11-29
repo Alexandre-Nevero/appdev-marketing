@@ -19,8 +19,13 @@
   <ItemGroup>
     <Using Include="Xunit" />
   </ItemGroup>
+	
+	<ItemGroup>
+		<None Include="Fixtures\Media\*.mp4" CopyToOutputDirectory="PreserveNewest" />
+	</ItemGroup>
 
-  <ItemGroup>
+
+	<ItemGroup>
     <ProjectReference Include="..\..\src\RoughCut.Web\RoughCut.Web.csproj" />
   </ItemGroup>
 

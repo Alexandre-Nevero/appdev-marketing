@@ -1,24 +1,31 @@
 ﻿@model SignInViewModel
 @{
     ViewData["Title"] = "Sign in";
+    var invalid = !ViewData.ModelState.IsValid;
 }
-@* PLACEHOLDER from the backend so the sign-in contract works and is tested.
-   Frontend: restyle freely, but keep the action, the field names (Email, Password, ReturnUrl)
-   and the antiforgery token. The error text comes from the server (ModelState). *@
-<section class="panel" aria-labelledby="sign-in-heading">
-    <h1 id="sign-in-heading">Sign in</h1>
-    <form method="post" action="/Account/SignIn">
-        @Html.AntiForgeryToken()
-        <div asp-validation-summary="ModelOnly" class="notice notice-error" role="alert"></div>
-        <input type="hidden" name="ReturnUrl" value="@Model.ReturnUrl">
-        <div class="field">
-            <label for="Email">Email</label>
-            <input id="Email" name="Email" type="email" autocomplete="username" required value="@Model.Email">
-        </div>
-        <div class="field">
-            <label for="Password">Password</label>
-            <input id="Password" name="Password" type="password" autocomplete="current-password" required>
-        </div>
-        <button class="btn btn-primary" type="submit">Sign in</button>
-    </form>
-</section>
+@* The form is the whole contract: action, field names (Email, Password, ReturnUrl), the antiforgery
+   token, and error text that comes from the server (ModelState). Restyle freely around it. *@
+<main id="main" class="workspace workspace-auth">
+    <section class="card auth-card" aria-labelledby="sign-in-heading">
+        <header class="auth-header">
+            <h1 id="sign-in-heading">Sign in</h1>
+            <p class="auth-note">Local owner access. Your recordings stay on this computer.</p>
+        </header>
+        <form class="auth-form" method="post" action="/Account/SignIn">
+            @Html.AntiForgeryToken()
+            <div asp-validation-summary="ModelOnly" class="notice notice-error" role="alert"></div>
+            <input type="hidden" name="ReturnUrl" value="@Model.ReturnUrl">
+            <div class="field">
+                <label for="Email">Email</label>
+                <input id="Email" name="Email" type="email" autocomplete="username" required value="@Model.Email"
+                       aria-invalid="@(invalid ? "true" : null)">
+            </div>
+            <div class="field">
+                <label for="Password">Password</label>
+                <input id="Password" name="Password" type="password" autocomplete="current-password" required
+                       aria-invalid="@(invalid ? "true" : null)">
+            </div>
+            <button class="btn btn-primary" type="submit">Sign in</button>
+        </form>
+    </section>
+</main>

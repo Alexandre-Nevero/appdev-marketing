@@ -16,12 +16,14 @@ namespace RoughCut.Web.Rendering;
 // F-006 render job. Renders only the current approved snapshot, checks the result, packages it in private
 // staging, and publishes it in the job's success save only if the approval is still current then.
 public sealed partial class RenderHandler(
-    IOptions<LocalToolsOptions> tools, PrivateStorage storage, MediaProbe probe, IServiceScopeFactory scopes) : IJobHandler
+    IOptions<LocalToolsOptions> tools, PrivateStorage storage, MediaProbe probe, DiskSpace disk, IServiceScopeFactory scopes)
+    : IJobHandler
 {
     const string CheckFields = "Check the highlighted fields or time ranges.";                       // ERR-001
     const string Changed = "This project changed. Review the current version.";                      // ERR-005
     const string Unavailable = "A local processing dependency is unavailable. Check setup.";        // ERR-006
     const string DidNotFinish = "Processing did not finish. No new completed export is available."; // ERR-009
+    const string StorageUnavailable = "Storage is unavailable. Your original has not been replaced."; // ERR-003
 
     static readonly JsonSerializerOptions Indented = new() { WriteIndented = true };
 
@@ -42,6 +44,10 @@ public sealed partial class RenderHandler(
         if (input.SourcePath is null || !File.Exists(input.SourcePath)
             || await HashAsync(input.SourcePath, cancellation) != facts.SourceSha256)
             return JobOutcome.Failure(Changed, retryable: false);
+
+        // ERR-003 before writing: room for the rough cut and its package copy, each at most about the source's size.
+        var sourceBytes = new FileInfo(input.SourcePath).Length;
+        if (!disk.HasRoomFor(storage.Root, 2 * sourceBytes)) return JobOutcome.Failure(StorageUnavailable, retryable: false);
 
         var work = Path.Combine(storage.Root, "jobs", run.JobId.ToString("N"));
         var staged = Path.Combine(storage.Root, "exports", ".staging", run.JobId.ToString("N"));

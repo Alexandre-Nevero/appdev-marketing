@@ -15,6 +15,9 @@ public sealed class TestApp(Action<IServiceCollection>? services = null) : WebAp
 {
     readonly string root = Directory.CreateTempSubdirectory("roughcut-app-").FullName;
 
+    // The private storage folder, known before the app starts (tests can seed files there first).
+    public string Root => root;
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Test");

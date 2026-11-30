@@ -1,0 +1,164 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using RoughCut.Web.Data;
+using RoughCut.Web.Jobs;
+using RoughCut.Web.Models;
+
+namespace RoughCut.Web.Tests;
+
+// F-007 and F-008 after a crash: on start, before any job runs, unfinished deletions are retried and
+// private folders that no record owns any more are removed. Folders still in use are kept.
+public sealed class StartupCleanupTests : IAsyncLifetime
+{
+    TestApp app = null!;
+    string owner = "";
+    string root = "";
+
+    public async Task InitializeAsync()
+    {
+        // No background worker: each test runs the clean-up itself, except the one that checks the worker.
+        app = new TestApp(services => services.Remove(services.Single(d => d.ImplementationType == typeof(JobWorker))));
+        await app.CreateOwnerAsync("owner@example.com", "Correct-horse-9");
+        app.WithDb(db => owner = db.Users.Single().Id);
+        root = app.Root;
+    }
+
+    public Task DisposeAsync()
+    {
+        app.Dispose();
+        return Task.CompletedTask;
+    }
+
+    string Folder(params string[] parts)
+    {
+        var path = Path.Combine([root, .. parts]);
+        Directory.CreateDirectory(path);
+        File.WriteAllText(Path.Combine(path, "file.bin"), "private");
+        return path;
+    }
+
+    string StagingFile(TimeSpan age)
+    {
+        var path = Path.Combine(Folder("staging"), Guid.NewGuid().ToString("N"));
+        File.WriteAllText(path, "upload");
+        File.SetLastWriteTimeUtc(path, DateTime.UtcNow - age);
+        return path;
+    }
+
+    Task<CleanupReport> RunAsync()
+    {
+        using var scope = app.Services.CreateScope();
+        return scope.ServiceProvider.GetRequiredService<StartupCleanup>().RunAsync();
+    }
+
+    Guid Project(ProjectLifecycle lifecycle, string? stored = null)
+    {
+        var id = Guid.NewGuid();
+        app.WithDb(db =>
+        {
+            db.Projects.Add(new Project { Id = id, OwnerId = owner, Title = "Lesson", State = SourceState.Ready, Lifecycle = lifecycle });
+            db.Sources.Add(new Source { ProjectId = id, DisplayName = "a.mp4", Sha256 = new string('a', 64), StoredPath = stored });
+            db.SaveChanges();
+        });
+        return id;
+    }
+
+    [Fact]
+    public async Task Work_and_staging_folders_left_by_a_crash_are_removed()
+    {
+        var work = Folder("jobs", Guid.NewGuid().ToString("N"));
+        var staged = Folder("exports", ".staging", Guid.NewGuid().ToString("N"));
+
+        var report = await RunAsync();
+
+        Assert.False(Directory.Exists(work));
+        Assert.False(Directory.Exists(staged));
+        Assert.Equal(2, report.Removed);
+    }
+
+    [Fact]
+    public async Task An_export_folder_without_a_record_is_removed_and_a_published_one_is_kept()
+    {
+        var project = Project(ProjectLifecycle.Active);
+        var orphan = Folder("exports", Guid.NewGuid().ToString("N"));
+        var published = Folder("exports", Guid.NewGuid().ToString("N"));
+        app.WithDb(db =>
+        {
+            var approval = new Approval { ProjectId = project, Digest = "d", Snapshot = "{}", ApproverId = owner };
+            db.Approvals.Add(approval);
+            db.Exports.Add(new ExportRecord { ProjectId = project, JobId = Guid.NewGuid(), ApprovalId = approval.Id, Digest = "d", Folder = published });
+            db.SaveChanges();
+        });
+
+        await RunAsync();
+
+        Assert.False(Directory.Exists(orphan));
+        Assert.True(Directory.Exists(published));
+    }
+
+    [Fact]
+    public async Task An_original_without_a_project_is_removed_and_a_kept_original_stays()
+    {
+        var kept = Folder("sources", Guid.NewGuid().ToString("N"));
+        Project(ProjectLifecycle.Active, Path.Combine(kept, "original.mp4"));
+        var orphan = Folder("sources", Guid.NewGuid().ToString("N"));   // moved into place, then the save never happened
+
+        await RunAsync();
+
+        Assert.False(Directory.Exists(orphan));
+        Assert.True(Directory.Exists(kept));
+    }
+
+    [Fact]
+    public async Task Old_upload_staging_files_go_and_recent_ones_stay_for_an_import_in_progress()
+    {
+        var old = StagingFile(TimeSpan.FromHours(2));
+        var recent = StagingFile(TimeSpan.FromMinutes(1));
+
+        await RunAsync();
+
+        Assert.False(File.Exists(old));
+        Assert.True(File.Exists(recent));
+    }
+
+    [Fact]
+    public async Task An_unfinished_deletion_is_retried_and_completed()
+    {
+        var folder = Folder("sources", Guid.NewGuid().ToString("N"));
+        var project = Project(ProjectLifecycle.CleanupFailed, Path.Combine(folder, "original.mp4"));
+        File.WriteAllText(Path.Combine(folder, "original.mp4"), "bytes");
+
+        var report = await RunAsync();
+
+        Assert.Equal(1, report.DeletionsFinished);
+        Assert.False(Directory.Exists(folder));
+        app.WithDb(db => Assert.Equal(ProjectLifecycle.Deleted, db.Projects.AsNoTracking().Single(p => p.Id == project).Lifecycle));
+    }
+
+    [Fact]
+    public async Task Files_outside_the_managed_folders_are_never_touched()
+    {
+        var mine = Path.Combine(root, "notes.txt");
+        File.WriteAllText(mine, "not managed");
+        var odd = Folder("jobs", "not-a-job-id");
+
+        await RunAsync();
+
+        Assert.True(File.Exists(mine));
+        Assert.True(Directory.Exists(odd));
+    }
+
+    [Fact]
+    public async Task The_worker_cleans_up_once_when_the_app_starts()
+    {
+        app.Dispose();
+        app = new TestApp();
+        var work = Path.Combine(app.Root, "jobs", Guid.NewGuid().ToString("N"));   // before the app starts
+        Directory.CreateDirectory(work);
+
+        await app.CreateOwnerAsync("owner@example.com", "Correct-horse-9");   // starts the app and its worker
+        for (var i = 0; i < 100 && Directory.Exists(work); i++) await Task.Delay(100);
+
+        Assert.False(Directory.Exists(work));
+    }
+}

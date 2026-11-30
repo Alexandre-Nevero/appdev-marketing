@@ -1,6 +1,23 @@
-# CEF factory — owner-local; do not commit
+# Local tooling and workspace artifacts
 cef/
 .cef-work/
+.gstack/
+.impeccable/
+.codex/
+.freebuff/
+.claude/
+.cursor/
+.agents/
+.opencode/
+.skills/
+skills/
+AGENTS.md
+CLAUDE.md
+PRODUCT.md
+hooks/
+research_notes/
+reports/
+.feel/
 
 # Local configuration, credentials and generated application artifacts
 .env
@@ -23,4 +40,3 @@ models/
 *.db-wal
 *.sqlite
 *.sqlite3
-.feel/

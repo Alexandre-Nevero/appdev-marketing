@@ -28,8 +28,7 @@ public sealed class ExportService(RoughCutDb db, JobQueue queue, PlanService pla
     public async Task<SubmitResult> RequestAsync(string ownerId, Guid projectId, Guid approvalId,
         CancellationToken cancellation = default)
     {
-        if (!await db.Projects.AnyAsync(p => p.Id == projectId && p.OwnerId == ownerId, cancellation))
-            return new(null, NotYours);
+        if (!await Owns(ownerId, projectId, cancellation)) return new(null, NotYours);
         var approval = await plans.ApprovedSnapshotAsync(projectId, cancellation);
         if (approval is null || approval.Id != approvalId) return new(null, Changed);
 
@@ -42,7 +41,7 @@ public sealed class ExportService(RoughCutDb db, JobQueue queue, PlanService pla
 
     public async Task<IReadOnlyList<ExportView>> ListAsync(string ownerId, Guid projectId, CancellationToken cancellation = default)
     {
-        if (!await db.Projects.AnyAsync(p => p.Id == projectId && p.OwnerId == ownerId, cancellation)) return [];
+        if (!await Owns(ownerId, projectId, cancellation)) return [];
         var current = (await plans.ApprovedSnapshotAsync(projectId, cancellation))?.Id;
         var exports = await db.Exports.AsNoTracking().Where(e => e.ProjectId == projectId).ToListAsync(cancellation);
         return [.. exports.OrderByDescending(e => e.CreatedAtUtc)
@@ -55,7 +54,7 @@ public sealed class ExportService(RoughCutDb db, JobQueue queue, PlanService pla
     {
         var export = await (from e in db.Exports.AsNoTracking()
                             join p in db.Projects on e.ProjectId equals p.Id
-                            where e.Id == exportId && p.OwnerId == ownerId
+                            where e.Id == exportId && p.OwnerId == ownerId && p.Lifecycle == ProjectLifecycle.Active
                             select e).SingleOrDefaultAsync(cancellation);
         if (export is null) return new(null, null, null, NotYours);
         if ((await plans.ApprovedSnapshotAsync(export.ProjectId, cancellation))?.Id != export.ApprovalId)
@@ -65,4 +64,8 @@ public sealed class ExportService(RoughCutDb db, JobQueue queue, PlanService pla
         var path = Path.Combine(export.Folder, name);
         return File.Exists(path) ? new(path, name, type, null) : new(null, null, null, DidNotFinish);
     }
+
+    Task<bool> Owns(string ownerId, Guid projectId, CancellationToken cancellation) =>
+        db.Projects.AnyAsync(p => p.Id == projectId && p.OwnerId == ownerId && p.Lifecycle == ProjectLifecycle.Active,
+            cancellation);
 }

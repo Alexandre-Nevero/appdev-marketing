@@ -40,7 +40,11 @@ builder.Services.AddScoped<RoughCut.Web.Media.SetupCheck>();
 // F-007 background jobs: queue, runner and the single background worker.
 builder.Services.AddScoped<RoughCut.Web.Jobs.JobQueue>();
 builder.Services.AddScoped<RoughCut.Web.Jobs.JobRunner>();
+builder.Services.AddSingleton<RoughCut.Web.Jobs.ActiveRuns>();   // which jobs are running right now, in this process
 builder.Services.AddHostedService<RoughCut.Web.Jobs.JobWorker>();
+
+// F-008 project deletion and cleanup.
+builder.Services.AddScoped<RoughCut.Web.Data.ProjectDeletion>();
 
 // F-002 transcription: the job handler and the owner-facing service.
 builder.Services.AddSingleton<RoughCut.Web.Jobs.IJobHandler, RoughCut.Web.Transcription.TranscribeHandler>();

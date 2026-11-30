@@ -79,7 +79,8 @@ public sealed partial class RenderHandler(
             }
 
             keepStaged = true;
-            var final = Path.Combine(storage.Root, "exports", exportId.ToString("N"));
+            // Named after the job, so deletion can find it even if a crash interrupted publication (F-008).
+            var final = Path.Combine(storage.Root, "exports", run.JobId.ToString("N"));
             return JobOutcome.Success(
                 publish: db => PublishAsync(db, run, input.Approval, exportId, expectedMs, staged, final),
                 discard: () => { Delete(staged); Delete(final); return Task.CompletedTask; });

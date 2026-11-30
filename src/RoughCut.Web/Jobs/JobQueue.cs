@@ -16,7 +16,8 @@ public sealed class JobQueue(RoughCutDb db)
         CancellationToken cancellation = default)
     {
         var owned = await db.Projects.AnyAsync(
-            p => p.Id == projectId && p.OwnerId == ownerId && p.State == SourceState.Ready, cancellation);
+            p => p.Id == projectId && p.OwnerId == ownerId && p.State == SourceState.Ready
+                 && p.Lifecycle == ProjectLifecycle.Active, cancellation);
         if (!owned) return new(null, NotYours);
 
         // FRD §4: the same input again returns the job that is running or already done.

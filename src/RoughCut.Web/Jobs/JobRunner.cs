@@ -7,7 +7,8 @@ namespace RoughCut.Web.Jobs;
 // Runs queued jobs one at a time (FRD F-007, §4, Q:jobs, Q:recovery).
 // Every run holds a generation number; only a run whose number is still current may publish its result.
 public sealed class JobRunner(
-    RoughCutDb db, IEnumerable<IJobHandler> handlers, IServiceScopeFactory scopes, ILogger<JobRunner> logger)
+    RoughCutDb db, IEnumerable<IJobHandler> handlers, IServiceScopeFactory scopes, ActiveRuns active,
+    ILogger<JobRunner> logger)
 {
     public const int MaxAttempts = 2;   // Q:recovery: at most one automatic retry
 
@@ -23,6 +24,19 @@ public sealed class JobRunner(
         if (claim is null) return false;
 
         var job = await db.Jobs.AsNoTracking().SingleAsync(j => j.Id == claim.JobId, stopping);
+        active.Start(claim.JobId, job.ProjectId);
+        try
+        {
+            return await RunClaimedAsync(claim, job, stopping);
+        }
+        finally
+        {
+            active.Finish(claim.JobId);   // only after the tool has exited and staged files are discarded
+        }
+    }
+
+    async Task<bool> RunClaimedAsync(JobClaim claim, JobRecord job, CancellationToken stopping)
+    {
         var log = new CappedLog();
         // Like other .NET services, the last registered handler for a type wins (tests can replace one).
         var handler = handlers.LastOrDefault(h => h.Type == job.Type);
@@ -126,6 +140,12 @@ public sealed class JobRunner(
             else if (job.State != JobState.Running)
             {
                 return false;
+            }
+            else if (outcome.Succeeded && !await db.Projects.AnyAsync(
+                         p => p.Id == job.ProjectId && p.Lifecycle == ProjectLifecycle.Active, cancellation))
+            {
+                // F-008: the project started deleting while this run worked; nothing of it may be published.
+                (job.State, job.FinishedAtUtc) = (JobState.Cancelled, DateTime.UtcNow);
             }
             else if (outcome.Succeeded)
             {

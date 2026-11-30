@@ -207,10 +207,11 @@ public sealed class RenderTests : IAsyncLifetime
     [Fact]
     public async Task Nothing_is_left_in_the_private_work_or_staging_folders()
     {
-        var (_, export) = await RenderAsync();
+        var (job, _) = await RenderAsync();
 
         Assert.Empty(Directory.Exists(Path.Combine(root, "jobs")) ? Directory.GetFileSystemEntries(Path.Combine(root, "jobs")) : []);
-        Assert.Equal([export.Id.ToString("N")],
+        // The published folder is named after its job, so deletion can find it even after a crash (F-008).
+        Assert.Equal([job.Id.ToString("N")],
             Directory.GetDirectories(Path.Combine(root, "exports")).Select(Path.GetFileName).Where(n => n != ".staging"));
         var staging = Path.Combine(root, "exports", ".staging");
         Assert.Empty(Directory.Exists(staging) ? Directory.GetFileSystemEntries(staging) : []);

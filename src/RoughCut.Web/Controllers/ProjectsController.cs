@@ -49,4 +49,17 @@ public class ProjectsController(ProjectList projects, ImportService import, User
         };
         return View(nameof(Index), model);
     }
+
+    // F-008: deliberate, confirmed, antiforgery-checked. Deleting again retries an unfinished cleanup.
+    [HttpPost("/Projects/{id:guid}/Delete")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Delete(Guid id, bool confirm, [FromServices] ProjectDeletion deletion,
+        CancellationToken cancellation)
+    {
+        if (!confirm) return BadRequest("Confirm that you want to delete this project.");
+        var result = await deletion.DeleteAsync(Owner, id, cancellation);
+        if (result.State is null) return NotFound();                           // ERR-004, nothing disclosed
+        if (result.State == ProjectLifecycle.CleanupFailed) return Conflict(result.Error);   // ERR-010, retryable
+        return Redirect("/");
+    }
 }

@@ -71,5 +71,6 @@ public sealed class SectionService(RoughCutDb db)
         (from project in db.Projects
          join source in db.Sources on project.Id equals source.ProjectId
          where project.Id == projectId && project.OwnerId == ownerId && project.State == SourceState.Ready
+               && project.Lifecycle == ProjectLifecycle.Active
          select (long?)source.DurationMs).SingleOrDefaultAsync(cancellation);
 }

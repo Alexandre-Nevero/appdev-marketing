@@ -11,7 +11,7 @@ public sealed class ProjectList(RoughCutDb db)
     {
         var rows = await (
             from project in db.Projects
-            where project.OwnerId == ownerId
+            where project.OwnerId == ownerId && project.Lifecycle == ProjectLifecycle.Active   // F-008
             join source in db.Sources on project.Id equals source.ProjectId
             orderby project.CreatedAtUtc descending
             select new { project, source }

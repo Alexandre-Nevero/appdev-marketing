@@ -108,6 +108,27 @@ public sealed class JobRunnerTests : IDisposable
     }
 
     [Fact]
+    public async Task A_run_whose_project_started_deleting_publishes_nothing()
+    {
+        // F-008: a worker finishing during deletion must fail its publication check.
+        var job = (await bed.Submit()).Job!;
+        handler.Behaviour = (_, _) =>
+        {
+            bed.WithDb(db =>
+            {
+                db.Projects.Single(p => p.Id == bed.Project).Lifecycle = ProjectLifecycle.Deleting;
+                db.SaveChanges();
+            });
+            return Task.FromResult(JobOutcome.Success(PublishEvent()));
+        };
+
+        await RunNext();
+
+        Assert.Equal(JobState.Cancelled, bed.Load(job.Id).State);
+        Assert.Equal(0, Events());
+    }
+
+    [Fact]
     public async Task Staged_results_are_discarded_when_they_are_not_published()
     {
         var discarded = 0;

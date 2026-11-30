@@ -30,6 +30,7 @@ public sealed class RoughCutDb(DbContextOptions<RoughCutDb> options) : IdentityD
             // Every project belongs to a real account. Removing an account never silently deletes projects.
             project.HasOne<IdentityUser>().WithMany().HasForeignKey(p => p.OwnerId).OnDelete(DeleteBehavior.Restrict);
             project.Property(p => p.State).HasConversion<string>();   // readable in the database: "Ready", not 2
+            project.Property(p => p.Lifecycle).HasConversion<string>();
             project.Property(p => p.Revision).IsConcurrencyToken();   // UPDATE ... WHERE Revision = <the one we loaded>
             project.HasIndex(p => p.OwnerId);
         });

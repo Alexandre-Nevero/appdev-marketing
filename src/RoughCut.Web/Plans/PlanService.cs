@@ -334,7 +334,8 @@ public sealed class PlanService(RoughCutDb db)
     Task<SourceFacts?> SourceAsync(Guid projectId, string? ownerId, CancellationToken cancellation) =>
         (from project in db.Projects
          join source in db.Sources on project.Id equals source.ProjectId
-         where project.Id == projectId && project.State == SourceState.Ready && (ownerId == null || project.OwnerId == ownerId)
+         where project.Id == projectId && project.State == SourceState.Ready && project.Lifecycle == ProjectLifecycle.Active
+               && (ownerId == null || project.OwnerId == ownerId)
          select new SourceFacts(source.Sha256, source.DurationMs)).SingleOrDefaultAsync(cancellation);
 
     static async Task<Revision> LatestAsync(RoughCutDb db, Guid projectId, CancellationToken cancellation)

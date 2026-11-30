@@ -24,6 +24,7 @@ public sealed class JobTestBed : IDisposable
         services.AddDbContext<RoughCutDb>(o => o.UseSqlite(connection));
         services.AddScoped<JobQueue>();
         services.AddScoped<JobRunner>();
+        services.AddSingleton<ActiveRuns>();
         foreach (var handler in handlers) services.AddSingleton(handler);
         Services = services.BuildServiceProvider();
 

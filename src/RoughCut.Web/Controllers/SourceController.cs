@@ -19,6 +19,7 @@ public sealed class SourceController(RoughCutDb db, UserManager<IdentityUser> us
         var path = await (
             from project in db.Projects
             where project.Id == id && project.OwnerId == owner && project.State == SourceState.Ready
+                  && project.Lifecycle == ProjectLifecycle.Active
             join source in db.Sources on project.Id equals source.ProjectId
             select source.StoredPath
         ).FirstOrDefaultAsync(cancellation);

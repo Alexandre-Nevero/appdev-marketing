@@ -102,7 +102,8 @@ public sealed class TranscriptService(RoughCutDb db, JobQueue queue, IOptions<Lo
     }
 
     Task<bool> Owns(string ownerId, Guid projectId, CancellationToken cancellation) =>
-        db.Projects.AnyAsync(p => p.Id == projectId && p.OwnerId == ownerId, cancellation);
+        db.Projects.AnyAsync(p => p.Id == projectId && p.OwnerId == ownerId && p.Lifecycle == ProjectLifecycle.Active,
+            cancellation);
 
     IQueryable<TranscriptRevision> Latest(Guid projectId) =>
         db.TranscriptRevisions.Include(r => r.Lines).Where(r => r.ProjectId == projectId).OrderByDescending(r => r.Number);

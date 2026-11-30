@@ -239,6 +239,46 @@ namespace RoughCut.Web.Data.Migrations
                     b.ToTable("Events");
                 });
 
+            modelBuilder.Entity("RoughCut.Web.Data.Approval", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("ApprovedAtUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ApproverId")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Digest")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("PlanRevision")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("RevokedAtUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Snapshot")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("TranscriptRevision")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProjectId");
+
+                    b.ToTable("Approvals");
+                });
+
             modelBuilder.Entity("RoughCut.Web.Data.JobRecord", b =>
                 {
                     b.Property<Guid>("Id")
@@ -304,6 +344,58 @@ namespace RoughCut.Web.Data.Migrations
                         .HasFilter("\"State\" IN ('Queued', 'Running', 'CancelRequested')");
 
                     b.ToTable("Jobs");
+                });
+
+            modelBuilder.Entity("RoughCut.Web.Data.PlanCut", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("EndMs")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Index")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid>("RevisionId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("StartMs")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RevisionId", "Index")
+                        .IsUnique();
+
+                    b.ToTable("PlanCut");
+                });
+
+            modelBuilder.Entity("RoughCut.Web.Data.PlanRevision", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("BasedOn")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Number")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProjectId", "Number")
+                        .IsUnique();
+
+                    b.ToTable("PlanRevisions");
                 });
 
             modelBuilder.Entity("RoughCut.Web.Data.Project", b =>
@@ -539,7 +631,34 @@ namespace RoughCut.Web.Data.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("RoughCut.Web.Data.Approval", b =>
+                {
+                    b.HasOne("RoughCut.Web.Data.Project", null)
+                        .WithMany()
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("RoughCut.Web.Data.JobRecord", b =>
+                {
+                    b.HasOne("RoughCut.Web.Data.Project", null)
+                        .WithMany()
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("RoughCut.Web.Data.PlanCut", b =>
+                {
+                    b.HasOne("RoughCut.Web.Data.PlanRevision", null)
+                        .WithMany("Removed")
+                        .HasForeignKey("RevisionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("RoughCut.Web.Data.PlanRevision", b =>
                 {
                     b.HasOne("RoughCut.Web.Data.Project", null)
                         .WithMany()
@@ -582,6 +701,11 @@ namespace RoughCut.Web.Data.Migrations
                         .HasForeignKey("ProjectId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("RoughCut.Web.Data.PlanRevision", b =>
+                {
+                    b.Navigation("Removed");
                 });
 
             modelBuilder.Entity("RoughCut.Web.Data.TranscriptRevision", b =>

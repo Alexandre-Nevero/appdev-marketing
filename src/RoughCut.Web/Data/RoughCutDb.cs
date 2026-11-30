@@ -13,6 +13,8 @@ public sealed class RoughCutDb(DbContextOptions<RoughCutDb> options) : IdentityD
     public DbSet<AppEvent> Events => Set<AppEvent>();
     public DbSet<JobRecord> Jobs => Set<JobRecord>();
     public DbSet<TranscriptRevision> TranscriptRevisions => Set<TranscriptRevision>();
+    public DbSet<PlanRevision> PlanRevisions => Set<PlanRevision>();
+    public DbSet<Approval> Approvals => Set<Approval>();
 
 
     protected override void OnModelCreating(ModelBuilder model)
@@ -50,6 +52,20 @@ public sealed class RoughCutDb(DbContextOptions<RoughCutDb> options) : IdentityD
             revision.HasMany(r => r.Lines).WithOne().HasForeignKey(l => l.RevisionId).OnDelete(DeleteBehavior.Cascade);
         });
         model.Entity<TranscriptLine>().HasIndex(l => new { l.RevisionId, l.Index }).IsUnique();
+
+        model.Entity<PlanRevision>(revision =>
+        {
+            revision.HasOne<Project>().WithMany().HasForeignKey(r => r.ProjectId).OnDelete(DeleteBehavior.Restrict);
+            revision.HasIndex(r => new { r.ProjectId, r.Number }).IsUnique();   // two edits from one revision cannot both win
+            revision.HasMany(r => r.Removed).WithOne().HasForeignKey(c => c.RevisionId).OnDelete(DeleteBehavior.Cascade);
+        });
+        model.Entity<PlanCut>().HasIndex(c => new { c.RevisionId, c.Index }).IsUnique();
+
+        model.Entity<Approval>(approval =>
+        {
+            approval.HasOne<Project>().WithMany().HasForeignKey(a => a.ProjectId).OnDelete(DeleteBehavior.Restrict);
+            approval.HasIndex(a => a.ProjectId);
+        });
 
         model.Entity<Source>(source =>
         {

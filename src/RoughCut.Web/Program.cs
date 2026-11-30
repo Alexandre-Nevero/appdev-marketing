@@ -46,6 +46,9 @@ builder.Services.AddHostedService<RoughCut.Web.Jobs.JobWorker>();
 builder.Services.AddSingleton<RoughCut.Web.Jobs.IJobHandler, RoughCut.Web.Transcription.TranscribeHandler>();
 builder.Services.AddScoped<RoughCut.Web.Transcription.TranscriptService>();
 
+// F-004 plan editing and F-005 approval.
+builder.Services.AddScoped<RoughCut.Web.Plans.PlanService>();
+
 
 
 // F-001 import: ffprobe runner and the import service.

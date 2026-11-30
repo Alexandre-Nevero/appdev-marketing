@@ -84,6 +84,7 @@ public sealed class TranscriptService(RoughCutDb db, JobQueue queue, IOptions<Lo
             })],
         };
         db.TranscriptRevisions.Add(next);
+        await Plans.PlanService.RevokeApprovalsAsync(db, projectId, cancellation);   // text edits revoke approval (F-005)
         try
         {
             await db.SaveChangesAsync(cancellation);

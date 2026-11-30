@@ -11,11 +11,15 @@ public sealed record ProjectSummary(
     MediaFacts? Media = null,
     string? RejectionReason = null,
     string? ReviewUrl = null,
-    int? Pending = null);
+    int? Pending = null,
+    Guid Id = default);
 
 public sealed class ProjectsViewModel
 {
     public IReadOnlyList<ProjectSummary> Projects { get; init; } = [];
+
+    // F-008 deletions that stopped before cleanup finished; each offers a retry.
+    public IReadOnlyList<RoughCut.Web.Data.UnfinishedDeletion> UnfinishedDeletions { get; init; } = [];
 
     // Import form fields; the backend sets them again when it refuses an import so typed text survives.
     public string? Title { get; set; }

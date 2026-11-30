@@ -9,14 +9,19 @@ namespace RoughCut.Web.Controllers;
 
 // F-001 Projects page: the signed-in owner's projects and the real import. Owner only (FRD §5.3).
 [Authorize]
-public class ProjectsController(ProjectList projects, ImportService import, UserManager<IdentityUser> users) : Controller
+public class ProjectsController(ProjectList projects, ImportService import, UserManager<IdentityUser> users,
+    ProjectDeletion deletion) : Controller
 {
     const long FormBytes = 1_073_741_824 + 1_048_576;   // FRD Q:input 1 GiB file, plus room for the other fields
 
     string Owner => users.GetUserId(User)!;
 
     public async Task<IActionResult> Index(CancellationToken cancellation) =>
-        View(new ProjectsViewModel { Projects = await projects.ForOwnerAsync(Owner, cancellation) });
+        View(new ProjectsViewModel
+        {
+            Projects = await projects.ForOwnerAsync(Owner, cancellation),
+            UnfinishedDeletions = await deletion.UnfinishedAsync(Owner, cancellation),
+        });
 
     [HttpPost("/Projects/Import")]
     [ValidateAntiForgeryToken]
@@ -44,6 +49,7 @@ public class ProjectsController(ProjectList projects, ImportService import, User
         var model = new ProjectsViewModel
         {
             Projects = await projects.ForOwnerAsync(Owner, cancellation),
+            UnfinishedDeletions = await deletion.UnfinishedAsync(Owner, cancellation),
             Title = title,
             Consent = consent,
         };
@@ -53,8 +59,7 @@ public class ProjectsController(ProjectList projects, ImportService import, User
     // F-008: deliberate, confirmed, antiforgery-checked. Deleting again retries an unfinished cleanup.
     [HttpPost("/Projects/{id:guid}/Delete")]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Delete(Guid id, bool confirm, [FromServices] ProjectDeletion deletion,
-        CancellationToken cancellation)
+    public async Task<IActionResult> Delete(Guid id, bool confirm, CancellationToken cancellation)
     {
         if (!confirm) return BadRequest("Confirm that you want to delete this project.");
         var result = await deletion.DeleteAsync(Owner, id, cancellation);

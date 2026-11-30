@@ -12,6 +12,20 @@
 }
 
 <main id="main" class="workspace">
+    @if (Model.UnfinishedDeletions.Count > 0)
+    {
+        <section class="card notice notice-error" aria-labelledby="unfinished-heading">
+            <h2 id="unfinished-heading">Cleanup needs a retry</h2>
+            @foreach (var item in Model.UnfinishedDeletions)
+            {
+                <p>Access is blocked, but cleanup is not finished. Retry cleanup.</p>
+                <form method="post" action="/Projects/@item.ProjectId/Delete" asp-antiforgery="true">
+                    <input type="hidden" name="confirm" value="true">
+                    <button type="submit" class="btn">Retry cleanup</button>
+                </form>
+            }
+        </section>
+    }
     @if (!empty)
     {
         <section aria-labelledby="projects-heading">
@@ -60,6 +74,16 @@
                             else if (project.Pending == 0)
                             {
                                 <p class="hint">Ready to check your cut.</p>
+                            }
+                            @if (project.Id != Guid.Empty)
+                            {
+                                <details class="disclosure">
+                                    <summary>Delete this project</summary>
+                                    <form method="post" action="/Projects/@project.Id/Delete" asp-antiforgery="true">
+                                        <label class="check"><input type="checkbox" name="confirm" value="true" required> I understand this removes the recording and its files.</label>
+                                        <button type="submit" class="btn">Delete project</button>
+                                    </form>
+                                </details>
                             }
                         </div>
                         @if (project.ReviewUrl is { } review)

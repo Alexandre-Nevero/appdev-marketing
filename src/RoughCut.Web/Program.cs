@@ -48,8 +48,6 @@ builder.Services.AddSingleton<RoughCut.Web.Media.MediaProbe>();
 builder.Services.AddScoped<RoughCut.Web.Media.ImportService>();
 
 
-// Development-only demo import; delete with Controllers/DemoImportController.cs when the backend lands.
-builder.Services.AddSingleton<RoughCut.Web.Controllers.DemoImports>();
 
 var app = builder.Build();
 

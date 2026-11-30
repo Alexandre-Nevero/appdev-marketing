@@ -23,9 +23,7 @@ public sealed class ImportService(RoughCutDb db, PrivateStorage storage, MediaPr
         Stream upload, CancellationToken cancellation = default)
     {
         // ERR-001: check the form before touching the file.
-        var errors = new List<ImportError>();
-        if (string.IsNullOrWhiteSpace(title)) errors.Add(new("Title", "Enter a title."));
-        if (!consent) errors.Add(new("Consent", "Confirm you have permission to process this recording."));
+        var errors = CheckForm(title, consent);
         if (errors.Count > 0) return Refused(errors);
 
         string staging;
@@ -107,6 +105,15 @@ public sealed class ImportService(RoughCutDb db, PrivateStorage storage, MediaPr
         {
             if (File.Exists(staging)) File.Delete(staging);   // rejected, refused, failed or interrupted
         }
+    }
+
+    // The title and consent rules on their own, so the page can report them even when no file was chosen.
+    public static List<ImportError> CheckForm(string? title, bool consent)
+    {
+        var errors = new List<ImportError>();
+        if (string.IsNullOrWhiteSpace(title)) errors.Add(new("Title", "Enter a title."));
+        if (!consent) errors.Add(new("Consent", "Confirm you have permission to process this recording."));
+        return errors;
     }
 
     static readonly ImportError StorageUnavailable = new("", "Storage is unavailable. Your original has not been replaced.");   // ERR-003

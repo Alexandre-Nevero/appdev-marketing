@@ -8,6 +8,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace RoughCut.Web.Tests;
 
 // FRD §5.3: owner-local operation on loopback only; no public or LAN access.
+// Uses the sign-in page because it is the one page anyone may open; Projects itself needs sign-in.
 public sealed class LoopbackOnlyTests(WebApplicationFactory<Program> factory)
     : IClassFixture<WebApplicationFactory<Program>>
 {
@@ -17,7 +18,7 @@ public sealed class LoopbackOnlyTests(WebApplicationFactory<Program> factory)
     [InlineData("::ffff:127.0.0.1")]
     public async Task Requests_from_this_computer_are_served(string ip)
     {
-        var response = await From(ip).GetAsync("/");
+        var response = await From(ip).GetAsync("/Account/SignIn");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
     }
@@ -29,7 +30,7 @@ public sealed class LoopbackOnlyTests(WebApplicationFactory<Program> factory)
     [InlineData("fe80::1")]
     public async Task Requests_from_another_machine_are_refused(string ip)
     {
-        var response = await From(ip).GetAsync("/");
+        var response = await From(ip).GetAsync("/Account/SignIn");
 
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
     }
@@ -39,7 +40,7 @@ public sealed class LoopbackOnlyTests(WebApplicationFactory<Program> factory)
     [InlineData("192.168.1.5:5110")]
     public async Task Requests_naming_a_non_local_host_are_refused(string host)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Get, "/");
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/Account/SignIn");
         request.Headers.Host = host;
 
         var response = await From("127.0.0.1").SendAsync(request);
@@ -53,7 +54,7 @@ public sealed class LoopbackOnlyTests(WebApplicationFactory<Program> factory)
     [InlineData("[::1]:5110")]
     public async Task Local_host_names_are_accepted(string host)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Get, "/");
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/Account/SignIn");
         request.Headers.Host = host;
 
         var response = await From("127.0.0.1").SendAsync(request);

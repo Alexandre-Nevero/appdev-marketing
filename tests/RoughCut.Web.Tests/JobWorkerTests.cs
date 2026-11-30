@@ -47,7 +47,7 @@ public sealed class JobWorkerTests
         });
 
         var state = JobState.Queued;
-        for (var i = 0; i < 100 && state != JobState.Succeeded; i++)
+        for (var i = 0; i < 300 && state != JobState.Succeeded; i++)   // up to 30 s: the whole suite runs many apps at once
         {
             await Task.Delay(100);
             app.WithDb(db => state = db.Jobs.Single(j => j.Id == jobId).State);

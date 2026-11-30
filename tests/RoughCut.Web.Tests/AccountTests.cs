@@ -86,7 +86,13 @@ public sealed class AccountTests : IAsyncLifetime
     public async Task Five_wrong_passwords_lock_the_account_even_against_the_right_one()
     {
         var client = Client();
-        for (var i = 0; i < 5; i++) await SignIn(client, Email, "Wrong-horse-9");
+        for (var i = 0; i < 5; i++)
+        {
+            var wrong = await SignIn(client, Email, "Wrong-horse-9");
+            var text = (await Page(wrong)).Body!.TextContent;
+            Assert.True(wrong.StatusCode == HttpStatusCode.OK && (text.Contains("incorrect") || text.Contains("Too many attempts")),
+                $"wrong attempt {i + 1} was not refused normally: {(int)wrong.StatusCode}");
+        }
 
         var response = await SignIn(client, Email, Password);
 

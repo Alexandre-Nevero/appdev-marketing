@@ -144,6 +144,7 @@ public sealed class AccountTests : IAsyncLifetime
     public async Task There_is_no_registration_page()
     {
         var client = Client();
+        await SignIn(client, Email, Password);   // sign in first: the fallback policy sends everyone else to the form
 
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/Account/Register")).StatusCode);
     }

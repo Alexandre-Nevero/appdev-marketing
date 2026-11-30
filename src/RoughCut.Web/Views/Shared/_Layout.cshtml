@@ -1,5 +1,4 @@
-﻿@inject IWebHostEnvironment Env
-@{
+﻿@{
     var sample = ViewData["Sample"] is true;
     var project = ViewData["Project"] as ProjectContext;
     var place = ViewData["Place"] as string;
@@ -42,10 +41,7 @@
             </a>
             <nav class="places" aria-label="Main">
                 <a href="/" aria-current="@(place == "projects" ? "page" : null)">Projects</a>
-                @if (Env.IsDevelopment())
-                {
-                    <a href="/preview/setup" aria-current="@(place == "setup" ? "page" : null)">Setup</a>
-                }
+                <a href="/Setup" aria-current="@(place == "setup" ? "page" : null)">Setup</a>
             </nav>
         </div>
     </header>

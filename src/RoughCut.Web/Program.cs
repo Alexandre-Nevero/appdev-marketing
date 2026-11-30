@@ -1,4 +1,5 @@
 ﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -32,6 +33,13 @@ builder.Services.ConfigureApplicationCookie(cookie =>
     cookie.Cookie.HttpOnly = true;                     // page scripts cannot read the sign-in cookie
     cookie.Cookie.SameSite = SameSiteMode.Strict;      // other sites cannot send it along
 });
+
+// FRD §5.3: the whole app is the owner's. Every endpoint needs a signed-in user unless it is
+// explicitly marked [AllowAnonymous] (only the sign-in and sign-out actions).
+builder.Services.AddAuthorizationBuilder()
+    .SetFallbackPolicy(new AuthorizationPolicyBuilder()
+        .RequireAuthenticatedUser()
+        .Build());
 
 builder.Services.AddScoped<RoughCut.Web.Data.OwnerBootstrap>();
 builder.Services.AddScoped<RoughCut.Web.Data.ProjectList>();
@@ -123,7 +131,8 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 
-app.MapStaticAssets();
+// Static files are not owner data: the sign-in page needs its stylesheet and fonts before sign-in.
+app.MapStaticAssets().AllowAnonymous();
 
 app.MapControllerRoute(
     name: "default",

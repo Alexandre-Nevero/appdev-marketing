@@ -20,7 +20,10 @@ public sealed class InterrogateRegressionTests : IAsyncLifetime
     const string Password = "Correct-horse-9";
     const string SecondEmail = "second@example.com";
 
-    readonly TestApp app = new();
+    // The background worker is removed so seeded Running/Queued jobs stay deterministic: its startup
+    // recovery would otherwise race SeedJob and mark a freshly seeded Running job Failed.
+    readonly TestApp app = new(services =>
+        services.Remove(services.Single(d => d.ImplementationType == typeof(JobWorker))));
     HttpClient client = null!;
     string owner = "";
 

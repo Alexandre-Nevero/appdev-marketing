@@ -75,7 +75,7 @@ public sealed class ProjectList(RoughCutDb db)
                 source.FramesPerSecond, source.Width, source.Height)
             : null,
         RejectionReason: source.Rejection,
-        ReviewUrl: project.State == SourceState.Ready ? $"/Projects/{project.Id}/Source" : null,
+        ReviewUrl: project.State == SourceState.Ready ? $"/Projects/{project.Id}/Review" : null,
         Pending: pending,
         Id: project.Id);
 }

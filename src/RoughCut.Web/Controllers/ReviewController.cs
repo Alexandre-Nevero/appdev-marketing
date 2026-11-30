@@ -21,10 +21,10 @@ public sealed class ReviewController(PlanService plans, TranscriptService transc
 
     string Owner => users.GetUserId(User)!;
 
-    string SourcePath(Guid id) => $"/Projects/{id}/Source";
+    string SourcePath(Guid id) => $"/Projects/{id}/Review";
     string PlanPath(Guid id) => $"/Projects/{id}/Plan";
 
-    [HttpGet("/Projects/{id:guid}/Source")]
+    [HttpGet("/Projects/{id:guid}/Review")]
     public async Task<IActionResult> Source(Guid id, CancellationToken cancellation)
     {
         var screen = await ScreenAsync(Owner, id, cancellation);

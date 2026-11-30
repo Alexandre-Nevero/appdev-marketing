@@ -43,10 +43,10 @@ public static class ReviewScreenBuilder
             ProjectId = project.Id,
             ApprovalId = plan.ApprovalId,
             ManualRemoved = Timeline.Normalize(manual),
-            SourceHref = $"/Projects/{project.Id}/Source",
+            SourceHref = $"/Projects/{project.Id}/Review",
             PlanHref = $"/Projects/{project.Id}/Plan",
             ExportHref = $"/Projects/{project.Id}/Export",
-            VideoUrl = $"/Projects/{project.Id}/Source/Media",
+            VideoUrl = $"/Projects/{project.Id}/source",
             RevokedBecause = plan.Approval == ApprovalState.Revoked
                 ? "The plan, transcript, or sections changed after the previous approval."
                 : null,

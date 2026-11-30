@@ -12,7 +12,7 @@ namespace RoughCut.Web.Controllers;
 [Authorize]
 public sealed class SourceController(RoughCutDb db, UserManager<IdentityUser> users) : Controller
 {
-    [HttpGet("/Projects/{id:guid}/Source/Media")]
+    [HttpGet("/Projects/{id:guid}/source")]
     public async Task<IActionResult> Original(Guid id, CancellationToken cancellation)
     {
         var owner = users.GetUserId(User);

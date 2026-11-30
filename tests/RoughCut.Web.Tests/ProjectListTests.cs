@@ -141,7 +141,7 @@ public sealed class ProjectListTests : IDisposable
         var row = Assert.Single(await List("owner-1"));
 
         Assert.Equal(id, row.Id);
-        Assert.Equal($"/Projects/{id}/Source", row.ReviewUrl);
+        Assert.Equal($"/Projects/{id}/Review", row.ReviewUrl);
     }
 
     [Fact]

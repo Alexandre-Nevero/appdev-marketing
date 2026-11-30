@@ -66,7 +66,7 @@ public sealed class SourcePlaybackTests : IAsyncLifetime
 
     static async Task<HttpResponseMessage> Get(HttpClient client, Guid id, RangeHeaderValue? range = null)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Get, $"/Projects/{id}/Source/Media");
+        using var request = new HttpRequestMessage(HttpMethod.Get, $"/Projects/{id}/source");
         request.Headers.Range = range;
         return await client.SendAsync(request);
     }

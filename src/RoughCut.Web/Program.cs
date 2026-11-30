@@ -1,11 +1,106 @@
+﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.Identity;
+
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
 builder.Services.AddControllersWithViews();
-// Development-only demo import; delete with Controllers/DemoImportController.cs when the backend lands.
-builder.Services.AddSingleton<RoughCut.Web.Controllers.DemoImports>();
+builder.Services.Configure<RoughCut.Web.Media.LocalToolsOptions>(
+
+builder.Configuration.GetSection(RoughCut.Web.Media.LocalToolsOptions.Section));
+builder.Services.AddSingleton(_ => new RoughCut.Web.Media.PrivateStorage(
+    builder.Configuration["Storage:Root"] ?? "App_Data",
+    builder.Environment.ContentRootPath,
+    builder.Environment.WebRootPath));
+
+// FRD §5.1: SQLite database file inside private storage, never under wwwroot.
+builder.Services.AddDbContext<RoughCut.Web.Data.RoughCutDb>((services, options) =>
+{
+    var storage = services.GetRequiredService<RoughCut.Web.Media.PrivateStorage>();
+    Directory.CreateDirectory(storage.Root);
+    options.UseSqlite($"Data Source={Path.Combine(storage.Root, "roughcut.db")}")
+        .AddInterceptors(new RoughCut.Web.Data.SqliteBusyTimeout());   // wait for a busy database, do not fail
+});
+
+builder.Services.AddIdentityCore<IdentityUser>()
+    .AddEntityFrameworkStores<RoughCut.Web.Data.RoughCutDb>()
+    .AddSignInManager();
+builder.Services.AddAuthentication(IdentityConstants.ApplicationScheme).AddIdentityCookies();
+builder.Services.ConfigureApplicationCookie(cookie =>
+{
+    cookie.LoginPath = "/Account/SignIn";
+    cookie.Cookie.HttpOnly = true;                     // page scripts cannot read the sign-in cookie
+    cookie.Cookie.SameSite = SameSiteMode.Strict;      // other sites cannot send it along
+});
+
+builder.Services.AddScoped<RoughCut.Web.Data.OwnerBootstrap>();
+builder.Services.AddScoped<RoughCut.Web.Data.ProjectList>();
+builder.Services.AddScoped<RoughCut.Web.Media.SetupCheck>();
+
+// F-007 background jobs: queue, runner and the single background worker.
+builder.Services.AddScoped<RoughCut.Web.Jobs.JobQueue>();
+builder.Services.AddScoped<RoughCut.Web.Jobs.JobRunner>();
+builder.Services.AddSingleton<RoughCut.Web.Jobs.ActiveRuns>();   // which jobs are running right now, in this process
+builder.Services.AddHostedService<RoughCut.Web.Jobs.JobWorker>();
+
+// F-008 project deletion and cleanup.
+builder.Services.AddScoped<RoughCut.Web.Data.ProjectDeletion>();
+
+// F-002 transcription: the job handler and the owner-facing service.
+builder.Services.AddSingleton<RoughCut.Web.Jobs.IJobHandler, RoughCut.Web.Transcription.TranscribeHandler>();
+builder.Services.AddScoped<RoughCut.Web.Transcription.TranscriptService>();
+
+// F-004 plan editing and F-005 approval.
+builder.Services.AddScoped<RoughCut.Web.Plans.PlanService>();
+
+// F-006 render and export.
+builder.Services.AddSingleton<RoughCut.Web.Jobs.IJobHandler, RoughCut.Web.Rendering.RenderHandler>();
+builder.Services.AddScoped<RoughCut.Web.Rendering.ExportService>();
+
+// F-003 suggestions: confirmed sections and the analysis request.
+builder.Services.AddScoped<RoughCut.Web.Analysis.SectionService>();
+builder.Services.AddScoped<RoughCut.Web.Analysis.AnalysisService>();
+builder.Services.AddSingleton<RoughCut.Web.Jobs.IJobHandler, RoughCut.Web.Analysis.AnalysisHandler>();
+
+
+
+// F-001 import: ffprobe runner and the import service.
+builder.Services.AddSingleton<RoughCut.Web.Media.MediaProbe>();
+builder.Services.AddScoped<RoughCut.Web.Media.ImportService>();
+
+
 
 var app = builder.Build();
+
+
+// One-time setup, no sign-up page (FRD §5.3):  dotnet run --project src/RoughCut.Web -- create-owner you@example.com
+if (args is ["create-owner", var ownerEmail, ..])
+{
+    using var scope = app.Services.CreateScope();
+    scope.ServiceProvider.GetRequiredService<RoughCut.Web.Data.RoughCutDb>().Database.Migrate();
+    Console.Write("Password for the owner account: ");
+    var result = await scope.ServiceProvider.GetRequiredService<RoughCut.Web.Data.OwnerBootstrap>()
+        .CreateAsync(ownerEmail, ReadPassword());
+    Console.WriteLine(result.Succeeded
+        ? $"Owner account created for {ownerEmail}."
+        : "Not created: " + string.Join(" ", result.Errors));
+    Environment.ExitCode = result.Succeeded ? 0 : 1;
+    return;
+}
+
+
+// FRD §5.3: owner-local on loopback only. Refuse callers on other machines, even if the app
+// is bound to 0.0.0.0. In-process callers (like the test server) have no address, so they pass.
+app.Use((context, next) =>
+{
+    if (context.Connection.RemoteIpAddress is { } ip && !System.Net.IPAddress.IsLoopback(ip))
+    {
+        context.Response.StatusCode = StatusCodes.Status403Forbidden;
+        return Task.CompletedTask;
+    }
+    return next(context);
+});
+
 
 // Configure the HTTP request pipeline.
 if (!app.Environment.IsDevelopment())
@@ -18,7 +113,9 @@ if (!app.Environment.IsDevelopment())
 app.UseHttpsRedirection();
 app.UseRouting();
 
+app.UseAuthentication();
 app.UseAuthorization();
+
 
 app.MapStaticAssets();
 
@@ -29,3 +126,19 @@ app.MapControllerRoute(
 
 
 app.Run();
+
+
+// Reads a password without showing it. Piped input (scripts) is read as one plain line.
+static string ReadPassword()
+{
+    if (Console.IsInputRedirected) return Console.ReadLine() ?? "";
+    var password = new System.Text.StringBuilder();
+    for (var key = Console.ReadKey(intercept: true); key.Key != ConsoleKey.Enter; key = Console.ReadKey(intercept: true))
+    {
+        if (key.Key == ConsoleKey.Backspace) { if (password.Length > 0) password.Length--; }
+        else if (!char.IsControl(key.KeyChar)) password.Append(key.KeyChar);
+    }
+    Console.WriteLine();
+    return password.ToString();
+}
+

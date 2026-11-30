@@ -1,0 +1,247 @@
+using Microsoft.EntityFrameworkCore;
+using RoughCut.Web.Data;
+using RoughCut.Web.Models;
+
+namespace RoughCut.Web.Jobs;
+
+// Runs queued jobs one at a time (FRD F-007, §4, Q:jobs, Q:recovery).
+// Every run holds a generation number; only a run whose number is still current may publish its result.
+public sealed class JobRunner(
+    RoughCutDb db, IEnumerable<IJobHandler> handlers, IServiceScopeFactory scopes, ActiveRuns active,
+    ILogger<JobRunner> logger)
+{
+    public const int MaxAttempts = 2;   // Q:recovery: at most one automatic retry
+
+    const string DidNotFinish = "Processing did not finish. No new completed export is available.";   // ERR-009
+
+    public TimeSpan Timeout { get; set; } = TimeSpan.FromSeconds(900);       // Q:jobs: per child process
+    public TimeSpan CancelCheck { get; set; } = TimeSpan.FromMilliseconds(250);
+
+    // Claims and runs the oldest queued job. Returns false when there was nothing to run.
+    public async Task<bool> RunNextAsync(CancellationToken stopping)
+    {
+        var claim = await ClaimNextAsync(stopping);
+        if (claim is null) return false;
+
+        var job = await db.Jobs.AsNoTracking().SingleAsync(j => j.Id == claim.JobId, stopping);
+        active.Start(claim.JobId, job.ProjectId);
+        try
+        {
+            return await RunClaimedAsync(claim, job, stopping);
+        }
+        finally
+        {
+            active.Finish(claim.JobId);   // only after the tool has exited and staged files are discarded
+        }
+    }
+
+    async Task<bool> RunClaimedAsync(JobClaim claim, JobRecord job, CancellationToken stopping)
+    {
+        var log = new CappedLog();
+        // Like other .NET services, the last registered handler for a type wins (tests can replace one).
+        var handler = handlers.LastOrDefault(h => h.Type == job.Type);
+        JobOutcome outcome;
+
+        if (handler is null)
+        {
+            log.Append($"No handler is installed for {job.Type} jobs.");
+            outcome = JobOutcome.Failure(DidNotFinish, retryable: false);
+        }
+        else
+        {
+            using var timeLimit = new CancellationTokenSource(Timeout);
+            using var cancelRequested = new CancellationTokenSource();
+            using var stop = CancellationTokenSource.CreateLinkedTokenSource(stopping, timeLimit.Token, cancelRequested.Token);
+            var watcher = WatchForCancelAsync(claim, cancelRequested, stop.Token);
+            var run = new JobRun(claim.JobId, job.ProjectId, claim.Generation, log, (stage, ms) => ReportAsync(claim, stage, ms));
+            try
+            {
+                outcome = await handler.RunAsync(run, stop.Token);
+            }
+            catch (OperationCanceledException) when (stopping.IsCancellationRequested)
+            {
+                return true;   // the app is shutting down: leave it Running, recovery requeues it on the next start
+            }
+            catch (OperationCanceledException) when (cancelRequested.IsCancellationRequested)
+            {
+                outcome = JobOutcome.Failure("Cancelled.", retryable: false);   // FinishAsync records Cancelled
+            }
+            catch (OperationCanceledException) when (timeLimit.IsCancellationRequested)
+            {
+                log.Append($"Stopped: the {Timeout.TotalSeconds:0} second time limit was reached.");
+                outcome = JobOutcome.Failure(DidNotFinish, retryable: false);
+            }
+            catch (Exception error)
+            {
+                // Only the error type is kept: messages can contain private paths (FRD §5.3).
+                log.Append($"The handler failed with {error.GetType().Name}.");
+                logger.LogWarning("Job {JobId} handler failed with {ErrorType}", claim.JobId, error.GetType().Name);
+                outcome = JobOutcome.Failure(DidNotFinish, retryable: false);
+            }
+            finally
+            {
+                await cancelRequested.CancelAsync();
+                await watcher;
+            }
+        }
+
+        var published = await FinishAsync(claim.JobId, claim.Generation, outcome, log.ToString(), CancellationToken.None);
+        if (!published && outcome.Discard is not null) await outcome.Discard();   // cancelled, fenced or refused
+        return true;
+    }
+
+    // Hands the oldest queued job to a new run. The concurrency check makes sure only one run can win it.
+    public async Task<JobClaim?> ClaimNextAsync(CancellationToken cancellation = default)
+    {
+        for (var attempt = 0; attempt < 3; attempt++)
+        {
+            db.ChangeTracker.Clear();
+            var job = await db.Jobs.Where(j => j.State == JobState.Queued)
+                .OrderBy(j => j.CreatedAtUtc).FirstOrDefaultAsync(cancellation);
+            if (job is null) return null;
+
+            job.State = JobState.Running;   // saved before any tool starts (F-007)
+            job.Generation++;
+            job.Attempts++;
+            job.StartedAtUtc = DateTime.UtcNow;
+            try
+            {
+                await db.SaveChangesAsync(cancellation);
+                return new JobClaim(job.Id, job.Generation);
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                // Cancelled or claimed at the same moment; look again.
+            }
+        }
+        return null;
+    }
+
+    // Publishes a run's result, but only if the run still holds the job's current generation.
+    // Returns true only when the job succeeded and the result counts.
+    public async Task<bool> FinishAsync(Guid jobId, int generation, JobOutcome outcome, string? log,
+        CancellationToken cancellation = default)
+    {
+        for (var attempt = 0; attempt < 3; attempt++)
+        {
+            db.ChangeTracker.Clear();
+            var job = await db.Jobs.SingleOrDefaultAsync(j => j.Id == jobId, cancellation);
+            if (job is null || job.Generation != generation) return false;   // fenced: a newer run owns it
+
+            // One write transaction: a Publish step's checks (for example "is the approval still current?")
+            // and the saved result cannot be split by an edit made in between.
+            await using var transaction = await db.Database.BeginTransactionAsync(cancellation);
+            job.Log = log;
+            var published = false;
+            if (job.State == JobState.CancelRequested)
+            {
+                (job.State, job.FinishedAtUtc) = (JobState.Cancelled, DateTime.UtcNow);   // output is discarded
+            }
+            else if (job.State != JobState.Running)
+            {
+                return false;
+            }
+            else if (outcome.Succeeded && !await db.Projects.AnyAsync(
+                         p => p.Id == job.ProjectId && p.Lifecycle == ProjectLifecycle.Active, cancellation))
+            {
+                // F-008: the project started deleting while this run worked; nothing of it may be published.
+                (job.State, job.FinishedAtUtc) = (JobState.Cancelled, DateTime.UtcNow);
+            }
+            else if (outcome.Succeeded)
+            {
+                // Results and success go into the same save: the job row's concurrency check makes a
+                // cancel that arrives at the same moment win, and then nothing of this run is saved.
+                try
+                {
+                    if (outcome.Publish is not null) await outcome.Publish(db);
+                    (job.State, job.FinishedAtUtc) = (JobState.Succeeded, DateTime.UtcNow);
+                    published = true;
+                }
+                catch (PublishRefusedException refused)
+                {
+                    foreach (var added in db.ChangeTracker.Entries().Where(e => e.State == EntityState.Added).ToList())
+                        added.State = EntityState.Detached;   // none of the run's results are saved
+                    (job.State, job.Error, job.FinishedAtUtc) = (JobState.Failed, refused.Message, DateTime.UtcNow);
+                }
+            }
+            else
+            {
+                job.Error = outcome.Error;   // kept even when the job is retried
+                if (outcome.Retryable && job.Attempts < MaxAttempts)
+                    (job.State, job.StartedAtUtc) = (JobState.Queued, null);
+                else
+                    (job.State, job.FinishedAtUtc) = (JobState.Failed, DateTime.UtcNow);
+            }
+
+            try
+            {
+                await db.SaveChangesAsync(cancellation);
+                await transaction.CommitAsync(cancellation);
+                return published;
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                // Cancel arrived at the same moment; read the job again and decide again.
+            }
+        }
+        return false;
+    }
+
+    // On start-up, before any new run: jobs left Running by a crash or shutdown are fenced (their old
+    // run can never publish), then retried once or failed; jobs waiting to be cancelled become Cancelled.
+    // Only safe while this app holds the single-instance lock, so no other run is alive.
+    public async Task RecoverAsync(CancellationToken cancellation = default)
+    {
+        db.ChangeTracker.Clear();
+        var orphans = await db.Jobs
+            .Where(j => j.State == JobState.Running || j.State == JobState.CancelRequested)
+            .ToListAsync(cancellation);
+
+        foreach (var job in orphans)
+        {
+            job.Generation++;
+            if (job.State == JobState.CancelRequested)
+                (job.State, job.FinishedAtUtc) = (JobState.Cancelled, DateTime.UtcNow);
+            else if (job.Attempts < MaxAttempts)
+                (job.State, job.StartedAtUtc) = (JobState.Queued, null);
+            else
+                (job.State, job.Error, job.FinishedAtUtc) = (JobState.Failed, DidNotFinish, DateTime.UtcNow);
+        }
+        await db.SaveChangesAsync(cancellation);
+    }
+
+    // Stops the handler as soon as the job is no longer this run's: cancel was requested or it was fenced.
+    async Task WatchForCancelAsync(JobClaim claim, CancellationTokenSource cancelRequested, CancellationToken stop)
+    {
+        try
+        {
+            while (!stop.IsCancellationRequested)
+            {
+                await Task.Delay(CancelCheck, stop);
+                using var scope = scopes.CreateScope();
+                var fresh = scope.ServiceProvider.GetRequiredService<RoughCutDb>();
+                var current = await fresh.Jobs.AsNoTracking().Where(j => j.Id == claim.JobId)
+                    .Select(j => new { j.State, j.Generation }).SingleAsync(stop);
+                if (current.State != JobState.Running || current.Generation != claim.Generation)
+                {
+                    await cancelRequested.CancelAsync();
+                    return;
+                }
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // The run ended first.
+        }
+    }
+
+    // Saves real progress, but only for the run that still owns the job.
+    async Task ReportAsync(JobClaim claim, string stage, long? processedMs)
+    {
+        using var scope = scopes.CreateScope();
+        var fresh = scope.ServiceProvider.GetRequiredService<RoughCutDb>();
+        await fresh.Jobs
+            .Where(j => j.Id == claim.JobId && j.Generation == claim.Generation && j.State == JobState.Running)
+            .ExecuteUpdateAsync(set => set.SetProperty(j => j.Stage, stage).SetProperty(j => j.ProcessedMs, processedMs));
+    }
+}

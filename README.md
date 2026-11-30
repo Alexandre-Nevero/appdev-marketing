@@ -138,6 +138,24 @@ In `Development`, open `/` for the guided flow or inspect individual sample scre
 - Optional `whisper.cpp` and an explicitly downloaded local Whisper model for automatic transcription (manual review works without them).
 - Initial recording envelope (`Q:input`, proposed in [FRD §5.2](docs/frd.md#52-numeric-policy)): one MP4 up to `1 GiB` (`10` minutes), H.264 video, AAC audio, constant `30 fps`, up to `1920×1080`, zero rotation, and zero starting timestamps.
 
+### Dependency inventory
+
+Required by [FRD §5.1](docs/frd.md#51-minimal-architecture-and-free-dependencies): source, version, license and how each dependency is used. Versions are the ones verified on the backend developer's machine on 2026-11-30.
+
+| Dependency | Version | Source | License | Use | Shipped with the app? |
+|---|---|---|---|---|---|
+| FFmpeg + ffprobe | 9.1 `full_build` (Windows) | gyan.dev via `winget install Gyan.FFmpeg` | **GPL v3** (built with `--enable-gpl --enable-version3`) | Probing and rendering, run as a separate process | No, installed separately |
+| whisper.cpp `whisper-cli` | 1.9.5 (release `b5454`, CPU x64) | github.com/ggml-org/whisper.cpp releases | MIT | Local transcription, run as a separate process | No, installed separately |
+| Whisper model `ggml-base.bin` | multilingual base, 147,951,465 bytes, SHA-256 `60ed5bc3…2efe` | huggingface.co/ggerganov/whisper.cpp | MIT (OpenAI Whisper weights) | Speech model for whisper.cpp; checksum checked by Setup | No, downloaded once during setup |
+| Microsoft.EntityFrameworkCore.Sqlite | 10.0.15 | NuGet | MIT | Database access (SQLite) | Yes, as a NuGet package |
+| SQLitePCLRaw (bundle, e_sqlite3) | 2.1.13 | NuGet, via EF Core Sqlite | Apache-2.0 | Native SQLite library | Yes, as a NuGet package |
+| Microsoft.AspNetCore.Identity.EntityFrameworkCore | 10.0.15 | NuGet | MIT | Owner account and cookie sign-in | Yes, as a NuGet package |
+| Microsoft.EntityFrameworkCore.Design, `dotnet-ef` tool | 10.0.15 | NuGet | MIT | Migrations at development time only | No |
+| xUnit, xunit.runner.visualstudio | 2.9.3, 3.1.4 | NuGet | Apache-2.0 | Tests only | No |
+| Microsoft.AspNetCore.Mvc.Testing, Microsoft.NET.Test.Sdk, coverlet.collector, AngleSharp | 10.0.15, 17.14.1, 6.0.4, 1.10.5 | NuGet | MIT | Tests only | No |
+
+The app only starts FFmpeg and whisper.cpp as separate programs at paths the owner configures; it does not bundle or redistribute them. Distributing the FFmpeg build above would bring GPL v3 obligations, so any future bundling needs a license review first ([FRD §5.1](docs/frd.md#51-minimal-architecture-and-free-dependencies)). Frontend fonts and icons carry their own license files under `src/RoughCut.Web/wwwroot`.
+
 ## Open questions
 
 Instructor approval of this replacement direction, final COMP 019 rubric and deadline, deployment constraints, team roles and availability, target-machine performance budgets, dependency distribution licenses, and consented multi-speaker footage evaluation remain unresolved. See [`docs/prd.md` §8](docs/prd.md#8-dependencies--open-questions).

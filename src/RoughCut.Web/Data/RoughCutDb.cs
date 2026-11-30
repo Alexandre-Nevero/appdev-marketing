@@ -15,6 +15,7 @@ public sealed class RoughCutDb(DbContextOptions<RoughCutDb> options) : IdentityD
     public DbSet<TranscriptRevision> TranscriptRevisions => Set<TranscriptRevision>();
     public DbSet<PlanRevision> PlanRevisions => Set<PlanRevision>();
     public DbSet<Approval> Approvals => Set<Approval>();
+    public DbSet<ExportRecord> Exports => Set<ExportRecord>();
 
 
     protected override void OnModelCreating(ModelBuilder model)
@@ -65,6 +66,14 @@ public sealed class RoughCutDb(DbContextOptions<RoughCutDb> options) : IdentityD
         {
             approval.HasOne<Project>().WithMany().HasForeignKey(a => a.ProjectId).OnDelete(DeleteBehavior.Restrict);
             approval.HasIndex(a => a.ProjectId);
+        });
+
+        model.Entity<ExportRecord>(export =>
+        {
+            export.HasOne<Project>().WithMany().HasForeignKey(e => e.ProjectId).OnDelete(DeleteBehavior.Restrict);
+            export.HasOne<Approval>().WithMany().HasForeignKey(e => e.ApprovalId).OnDelete(DeleteBehavior.Restrict);
+            export.HasIndex(e => e.JobId).IsUnique();   // one visible artifact per job (FRD §4)
+            export.HasIndex(e => e.ProjectId);
         });
 
         model.Entity<Source>(source =>

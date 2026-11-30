@@ -49,6 +49,10 @@ builder.Services.AddScoped<RoughCut.Web.Transcription.TranscriptService>();
 // F-004 plan editing and F-005 approval.
 builder.Services.AddScoped<RoughCut.Web.Plans.PlanService>();
 
+// F-006 render and export.
+builder.Services.AddSingleton<RoughCut.Web.Jobs.IJobHandler, RoughCut.Web.Rendering.RenderHandler>();
+builder.Services.AddScoped<RoughCut.Web.Rendering.ExportService>();
+
 
 
 // F-001 import: ffprobe runner and the import service.

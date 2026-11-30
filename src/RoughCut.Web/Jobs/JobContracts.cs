@@ -18,9 +18,12 @@ public sealed record JobRun(Guid JobId, Guid ProjectId, int Generation, CappedLo
 // How a run ended. Retryable failures (an interruption) may be retried once; invalid input never is.
 // Publish adds the run's results (for example a transcript). The runner calls it only while saving the job
 // as succeeded, in one concurrency-checked save, so a cancelled or fenced run can never leave results behind.
-public sealed record JobOutcome(bool Succeeded, string? Error, bool Retryable, Func<RoughCutDb, Task>? Publish = null)
+// Discard removes staged files (for example a rendered video) when the result is not published after all.
+public sealed record JobOutcome(bool Succeeded, string? Error, bool Retryable,
+    Func<RoughCutDb, Task>? Publish = null, Func<Task>? Discard = null)
 {
-    public static JobOutcome Success(Func<RoughCutDb, Task>? publish = null) => new(true, null, false, publish);
+    public static JobOutcome Success(Func<RoughCutDb, Task>? publish = null, Func<Task>? discard = null) =>
+        new(true, null, false, publish, discard);
     public static JobOutcome Failure(string error, bool retryable) => new(false, error, retryable);
 }
 
@@ -34,3 +37,7 @@ public interface IJobHandler
 
 // The run a worker was handed: which job, and the generation it must still hold to publish.
 public sealed record JobClaim(Guid JobId, int Generation);
+
+// Thrown by a Publish step that finds its result is no longer valid (for example a revoked approval).
+// The job fails with this safe message and nothing of the run is saved.
+public sealed class PublishRefusedException(string error) : Exception(error);

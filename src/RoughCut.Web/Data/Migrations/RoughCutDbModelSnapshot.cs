@@ -279,6 +279,50 @@ namespace RoughCut.Web.Data.Migrations
                     b.ToTable("Approvals");
                 });
 
+            modelBuilder.Entity("RoughCut.Web.Data.ExportRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("ApprovalId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Digest")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Folder")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("JobId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("OutputMs")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("PlanRevision")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ApprovalId");
+
+                    b.HasIndex("JobId")
+                        .IsUnique();
+
+                    b.HasIndex("ProjectId");
+
+                    b.ToTable("Exports");
+                });
+
             modelBuilder.Entity("RoughCut.Web.Data.JobRecord", b =>
                 {
                     b.Property<Guid>("Id")
@@ -633,6 +677,21 @@ namespace RoughCut.Web.Data.Migrations
 
             modelBuilder.Entity("RoughCut.Web.Data.Approval", b =>
                 {
+                    b.HasOne("RoughCut.Web.Data.Project", null)
+                        .WithMany()
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("RoughCut.Web.Data.ExportRecord", b =>
+                {
+                    b.HasOne("RoughCut.Web.Data.Approval", null)
+                        .WithMany()
+                        .HasForeignKey("ApprovalId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("RoughCut.Web.Data.Project", null)
                         .WithMany()
                         .HasForeignKey("ProjectId")

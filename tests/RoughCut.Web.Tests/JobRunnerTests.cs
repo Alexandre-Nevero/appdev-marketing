@@ -89,6 +89,56 @@ public sealed class JobRunnerTests : IDisposable
     }
 
     [Fact]
+    public async Task A_publish_that_refuses_fails_the_job_with_its_message_and_saves_nothing()
+    {
+        // For example a render whose approval was revoked while it ran (F-006, ERR-005).
+        handler.Behaviour = (_, _) => Task.FromResult(JobOutcome.Success(async db =>
+        {
+            await PublishEvent()(db);
+            throw new PublishRefusedException("This project changed. Review the current version.");
+        }));
+        var job = (await bed.Submit()).Job!;
+
+        await RunNext();
+
+        var finished = bed.Load(job.Id);
+        Assert.Equal(JobState.Failed, finished.State);
+        Assert.Equal("This project changed. Review the current version.", finished.Error);
+        Assert.Equal(0, Events());
+    }
+
+    [Fact]
+    public async Task Staged_results_are_discarded_when_they_are_not_published()
+    {
+        var discarded = 0;
+        var job = (await bed.Submit()).Job!;
+        handler.Behaviour = async (_, _) =>
+        {
+            await bed.UseAsync(s => s.GetRequiredService<JobQueue>().CancelAsync("owner-1", job.Id));
+            return JobOutcome.Success(PublishEvent(), discard: () => { discarded++; return Task.CompletedTask; });
+        };
+
+        await RunNext();
+
+        Assert.Equal(JobState.Cancelled, bed.Load(job.Id).State);
+        Assert.Equal(1, discarded);
+    }
+
+    [Fact]
+    public async Task Published_results_are_not_discarded()
+    {
+        var discarded = 0;
+        handler.Behaviour = (_, _) => Task.FromResult(
+            JobOutcome.Success(PublishEvent(), discard: () => { discarded++; return Task.CompletedTask; }));
+        await bed.Submit();
+
+        await RunNext();
+
+        Assert.Equal(0, discarded);
+        Assert.Equal(1, Events());
+    }
+
+    [Fact]
     public async Task The_job_is_marked_running_before_the_handler_starts()
     {
         JobState? seen = null;

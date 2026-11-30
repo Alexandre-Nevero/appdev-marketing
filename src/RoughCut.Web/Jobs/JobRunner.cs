@@ -71,7 +71,8 @@ public sealed class JobRunner(
             }
         }
 
-        await FinishAsync(claim.JobId, claim.Generation, outcome, log.ToString(), CancellationToken.None);
+        var published = await FinishAsync(claim.JobId, claim.Generation, outcome, log.ToString(), CancellationToken.None);
+        if (!published && outcome.Discard is not null) await outcome.Discard();   // cancelled, fenced or refused
         return true;
     }
 
@@ -113,6 +114,9 @@ public sealed class JobRunner(
             var job = await db.Jobs.SingleOrDefaultAsync(j => j.Id == jobId, cancellation);
             if (job is null || job.Generation != generation) return false;   // fenced: a newer run owns it
 
+            // One write transaction: a Publish step's checks (for example "is the approval still current?")
+            // and the saved result cannot be split by an edit made in between.
+            await using var transaction = await db.Database.BeginTransactionAsync(cancellation);
             job.Log = log;
             var published = false;
             if (job.State == JobState.CancelRequested)
@@ -127,9 +131,18 @@ public sealed class JobRunner(
             {
                 // Results and success go into the same save: the job row's concurrency check makes a
                 // cancel that arrives at the same moment win, and then nothing of this run is saved.
-                if (outcome.Publish is not null) await outcome.Publish(db);
-                (job.State, job.FinishedAtUtc) = (JobState.Succeeded, DateTime.UtcNow);
-                published = true;
+                try
+                {
+                    if (outcome.Publish is not null) await outcome.Publish(db);
+                    (job.State, job.FinishedAtUtc) = (JobState.Succeeded, DateTime.UtcNow);
+                    published = true;
+                }
+                catch (PublishRefusedException refused)
+                {
+                    foreach (var added in db.ChangeTracker.Entries().Where(e => e.State == EntityState.Added).ToList())
+                        added.State = EntityState.Detached;   // none of the run's results are saved
+                    (job.State, job.Error, job.FinishedAtUtc) = (JobState.Failed, refused.Message, DateTime.UtcNow);
+                }
             }
             else
             {
@@ -143,6 +156,7 @@ public sealed class JobRunner(
             try
             {
                 await db.SaveChangesAsync(cancellation);
+                await transaction.CommitAsync(cancellation);
                 return published;
             }
             catch (DbUpdateConcurrencyException)

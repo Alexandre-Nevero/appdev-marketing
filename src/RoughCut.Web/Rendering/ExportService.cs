@@ -1,0 +1,68 @@
+using Microsoft.EntityFrameworkCore;
+using RoughCut.Web.Data;
+using RoughCut.Web.Jobs;
+using RoughCut.Web.Plans;
+
+namespace RoughCut.Web.Rendering;
+
+public enum ExportFileKind { Video, Package }
+
+// Current is false once a later edit or approval superseded the snapshot this export was made from.
+public sealed record ExportView(Guid Id, Guid JobId, int PlanRevision, long OutputMs, DateTime CreatedAtUtc, bool Current);
+
+public sealed record ExportFileResult(string? Path, string? DownloadName, string? ContentType, string? Error);
+
+// F-006 for the owner: ask for a render of the current approval, list exports, download a current one.
+public sealed class ExportService(RoughCutDb db, JobQueue queue, PlanService plans)
+{
+    public const string VideoName = "rough-cut.mp4";
+    public const string PackageName = "rough-cut-package.zip";
+
+    const string NotYours = "Sign in or open a project you own.";                                   // ERR-004
+    const string Changed = "This project changed. Review the current version.";                     // ERR-005
+    const string DidNotFinish = "Processing did not finish. No new completed export is available."; // ERR-009
+
+    public static string RequestKey(string digest) => $"render:{digest}";
+
+    // Only the current, valid approval can be rendered. The same approval again returns the same job.
+    public async Task<SubmitResult> RequestAsync(string ownerId, Guid projectId, Guid approvalId,
+        CancellationToken cancellation = default)
+    {
+        if (!await db.Projects.AnyAsync(p => p.Id == projectId && p.OwnerId == ownerId, cancellation))
+            return new(null, NotYours);
+        var approval = await plans.ApprovedSnapshotAsync(projectId, cancellation);
+        if (approval is null || approval.Id != approvalId) return new(null, Changed);
+
+        var done = await db.Exports.AsNoTracking().Where(e => e.ApprovalId == approvalId)
+            .Join(db.Jobs.AsNoTracking(), e => e.JobId, j => j.Id, (_, job) => job).FirstOrDefaultAsync(cancellation);
+        if (done is not null) return new(done, null);
+
+        return await queue.SubmitAsync(ownerId, projectId, JobType.Render, RequestKey(approval.Digest), cancellation);
+    }
+
+    public async Task<IReadOnlyList<ExportView>> ListAsync(string ownerId, Guid projectId, CancellationToken cancellation = default)
+    {
+        if (!await db.Projects.AnyAsync(p => p.Id == projectId && p.OwnerId == ownerId, cancellation)) return [];
+        var current = (await plans.ApprovedSnapshotAsync(projectId, cancellation))?.Id;
+        var exports = await db.Exports.AsNoTracking().Where(e => e.ProjectId == projectId).ToListAsync(cancellation);
+        return [.. exports.OrderByDescending(e => e.CreatedAtUtc)
+            .Select(e => new ExportView(e.Id, e.JobId, e.PlanRevision, e.OutputMs, e.CreatedAtUtc, e.ApprovalId == current))];
+    }
+
+    // A superseded export is history: it is listed, but not offered as a current download.
+    public async Task<ExportFileResult> FileAsync(string ownerId, Guid exportId, ExportFileKind kind,
+        CancellationToken cancellation = default)
+    {
+        var export = await (from e in db.Exports.AsNoTracking()
+                            join p in db.Projects on e.ProjectId equals p.Id
+                            where e.Id == exportId && p.OwnerId == ownerId
+                            select e).SingleOrDefaultAsync(cancellation);
+        if (export is null) return new(null, null, null, NotYours);
+        if ((await plans.ApprovedSnapshotAsync(export.ProjectId, cancellation))?.Id != export.ApprovalId)
+            return new(null, null, null, Changed);
+
+        var (name, type) = kind == ExportFileKind.Video ? (VideoName, "video/mp4") : (PackageName, "application/zip");
+        var path = Path.Combine(export.Folder, name);
+        return File.Exists(path) ? new(path, name, type, null) : new(null, null, null, DidNotFinish);
+    }
+}

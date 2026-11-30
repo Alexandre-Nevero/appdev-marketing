@@ -7,6 +7,9 @@ namespace RoughCut.Web.Plans;
 // FRD §6.2: the exact thing an approval binds to. Version 1 of a deterministic serialization: compact UTF-8
 // JSON written field by field in this fixed order, so the same plan always gives the same bytes and digest.
 // Settings and candidate decisions are empty until F-003 suggestions exist; adding them is a new version.
+public sealed record SnapshotFacts(string SourceSha256, long SourceMs, int? TranscriptRevision, int PlanRevision,
+    IReadOnlyList<PlanRange> Removed, IReadOnlyList<PlanRange> Kept);
+
 public static class PlanSnapshot
 {
     public const string Format = "roughcut-approval/1";
@@ -51,6 +54,27 @@ public static class PlanSnapshot
         }
         return Encoding.UTF8.GetString(buffer.ToArray());
     }
+
+    // Reads back a snapshot this app wrote and saved with an approval (never client input).
+    public static SnapshotFacts Read(string canonical)
+    {
+        using var document = JsonDocument.Parse(canonical);
+        var root = document.RootElement;
+        if (root.GetProperty("format").GetString() != Format)
+            throw new FormatException("Unknown approval snapshot format.");
+        var transcript = root.GetProperty("transcript");
+        var plan = root.GetProperty("plan");
+        return new SnapshotFacts(
+            root.GetProperty("source").GetProperty("sha256").GetString()!,
+            root.GetProperty("source").GetProperty("durationMs").GetInt64(),
+            transcript.TryGetProperty("revision", out var revision) ? revision.GetInt32() : null,
+            plan.GetProperty("revision").GetInt32(),
+            ReadRanges(plan.GetProperty("removed")),
+            ReadRanges(plan.GetProperty("kept")));
+    }
+
+    static List<PlanRange> ReadRanges(JsonElement ranges) =>
+        [.. ranges.EnumerateArray().Select(r => new PlanRange(r[0].GetInt64(), r[1].GetInt64()))];
 
     public static string Digest(string canonical) =>
         Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(canonical)));

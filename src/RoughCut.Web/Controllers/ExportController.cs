@@ -47,10 +47,14 @@ public sealed class ExportController(RoughCutDb db, UserManager<IdentityUser> us
 
         var exportList = await exports.ListAsync(owner, id, cancellation);
         var jobList = await jobs.ForProjectAsync(owner, id, cancellation);
-        var latestRender = await db.Jobs.AsNoTracking()
-            .Where(j => j.ProjectId == id && j.OwnerId == owner && j.Type == JobType.Render)
-            .OrderByDescending(j => j.CreatedAtUtc)
-            .FirstOrDefaultAsync(cancellation);
+        // Only the current approval's render describes this page's state: an older approval's job is history.
+        var latestRender = plan.Approval == ApprovalState.Approved
+            ? await db.Jobs.AsNoTracking()
+                .Where(j => j.ProjectId == id && j.OwnerId == owner && j.Type == JobType.Render
+                    && j.RequestKey == ExportService.RequestKey(plan.Digest))
+                .OrderByDescending(j => j.CreatedAtUtc)
+                .FirstOrDefaultAsync(cancellation)
+            : null;
 
         var currentExport = exportList.FirstOrDefault(e => e.Current);
         var activeJob = latestRender is { State: JobState.Queued or JobState.Running or JobState.CancelRequested }
@@ -108,7 +112,14 @@ public sealed class ExportController(RoughCutDb db, UserManager<IdentityUser> us
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Cancel(Guid id, Guid jobId, CancellationToken cancellation)
     {
-        if (await jobs.CancelAsync(Owner, jobId, cancellation) is null) return NotFound();
+        var owner = Owner;
+        // The job must belong to this Active project and owner; another project's job is a plain 404.
+        var matches = await db.Jobs.AsNoTracking()
+            .Join(db.Projects.AsNoTracking(), j => j.ProjectId, p => p.Id, (j, p) => new { j, p })
+            .AnyAsync(x => x.j.Id == jobId && x.j.ProjectId == id && x.j.OwnerId == owner
+                           && x.p.OwnerId == owner && x.p.Lifecycle == ProjectLifecycle.Active, cancellation);
+        if (!matches) return NotFound();
+        if (await jobs.CancelAsync(owner, jobId, cancellation) is null) return NotFound();
         return Redirect($"/Projects/{id}/Export");
     }
 

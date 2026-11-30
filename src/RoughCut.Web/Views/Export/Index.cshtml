@@ -9,11 +9,11 @@
     var blocked = cleanup || Model.State == "deleted";
     ViewData["Project"] = blocked ? null : plan.Context(Step.Export);
     var approved = plan.Approval == ApprovalState.Approved;
-    var done = approved && Model.Render == JobState.Succeeded && !blocked;
+    var done = approved && Model.Render == JobState.Succeeded && !blocked && (sample || Model.VideoDownloadUrl is not null);
     var running = approved && Model.Render == JobState.Running;
     var live = !sample && Model.ProjectId is not null;
     var projectId = Model.ProjectId ?? Guid.Empty;
-    var preview = sample ? plan.VideoUrl : Model.VideoDownloadUrl ?? plan.VideoUrl;
+    var preview = sample ? plan.VideoUrl : Model.VideoDownloadUrl;
     var downloadName = sample ? "sample-rough-cut.mp4" : plan.ExportName;
     string Fixture(string state) => Microsoft.AspNetCore.WebUtilities.QueryHelpers.AddQueryString(plan.ExportHref, "state", state);
     static string Word(JobState state) => state == JobState.CancelRequested ? "cancel_requested" : state.ToString().ToLowerInvariant();

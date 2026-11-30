@@ -45,6 +45,12 @@ builder.Services.AddHostedService<RoughCut.Web.Jobs.JobWorker>();
 
 // F-008 project deletion and cleanup.
 builder.Services.AddScoped<RoughCut.Web.Data.ProjectDeletion>();
+builder.Services.AddScoped<RoughCut.Web.Data.StartupCleanup>();
+
+// Free-space reserve before import and render (ERR-003). The FRD leaves the real figure to be measured on
+// the target machine; 1 GiB is a team assumption, set Storage:ReserveBytes to change it.
+builder.Services.AddSingleton(new RoughCut.Web.Media.DiskSpace(
+    builder.Configuration.GetValue<long?>("Storage:ReserveBytes") ?? 1_073_741_824));
 
 // F-002 transcription: the job handler and the owner-facing service.
 builder.Services.AddSingleton<RoughCut.Web.Jobs.IJobHandler, RoughCut.Web.Transcription.TranscribeHandler>();

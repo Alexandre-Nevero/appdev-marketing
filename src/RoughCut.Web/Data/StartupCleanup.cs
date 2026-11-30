@@ -1,0 +1,82 @@
+using Microsoft.EntityFrameworkCore;
+using RoughCut.Web.Media;
+
+namespace RoughCut.Web.Data;
+
+// Removed = leftover folders and files deleted; DeletionsFinished = unfinished project deletions completed.
+public sealed record CleanupReport(int Removed, int DeletionsFinished);
+
+// Runs once when the worker starts, after job recovery and before any job runs (F-007, F-008): a crash can
+// leave private files that no record owns. Only the app's own generated folders are touched, and only
+// names it generated (job, project and file IDs); anything else in storage is left alone.
+public sealed class StartupCleanup(RoughCutDb db, PrivateStorage storage, ProjectDeletion deletion)
+{
+    // An import still uploading writes to staging; only files untouched this long are leftovers.
+    public static readonly TimeSpan StagingAge = TimeSpan.FromHours(1);
+
+    public async Task<CleanupReport> RunAsync(CancellationToken cancellation = default)
+    {
+        // 1. Deletions a crash or a locked file interrupted. Nothing runs yet, so each can finish now.
+        var unfinished = await db.Projects.AsNoTracking()
+            .Where(p => p.Lifecycle == ProjectLifecycle.Deleting || p.Lifecycle == ProjectLifecycle.CleanupFailed)
+            .Select(p => new { p.Id, p.OwnerId }).ToListAsync(cancellation);
+        var finished = 0;
+        foreach (var project in unfinished)
+            if ((await deletion.DeleteAsync(project.OwnerId, project.Id, cancellation)).State == ProjectLifecycle.Deleted)
+                finished++;
+
+        var removed = 0;
+
+        // 2. Work and staging folders of jobs: no job is running yet, so every one is a leftover.
+        removed += RemoveFolders(Path.Combine(storage.Root, "jobs"), _ => true);
+        removed += RemoveFolders(Path.Combine(storage.Root, "exports", ".staging"), _ => true);
+
+        // 3. Export folders no published export points to (a crash between moving the folder and saving).
+        var published = (await db.Exports.AsNoTracking().Select(e => e.Folder).ToListAsync(cancellation))
+            .Select(Normalize).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        removed += RemoveFolders(Path.Combine(storage.Root, "exports"), folder => !published.Contains(Normalize(folder)));
+
+        // 4. Original folders no source points to (a crash between moving the upload and saving the project).
+        var originals = (await db.Sources.AsNoTracking().Where(s => s.StoredPath != null).Select(s => s.StoredPath!)
+                .ToListAsync(cancellation))
+            .Select(path => Normalize(Path.GetDirectoryName(path)!)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        removed += RemoveFolders(Path.Combine(storage.Root, "sources"), folder => !originals.Contains(Normalize(folder)));
+
+        // 5. Upload staging files old enough that no import can still be writing them.
+        if (Directory.Exists(storage.Staging))
+            foreach (var file in Directory.GetFiles(storage.Staging))
+                if (Guid.TryParseExact(Path.GetFileName(file), "N", out _)
+                    && DateTime.UtcNow - File.GetLastWriteTimeUtc(file) > StagingAge && TryDelete(() => File.Delete(file)))
+                    removed++;
+
+        return new(removed, finished);
+    }
+
+    // Removes the subfolders of `parent` that carry a generated ID name and that `leftover` says nobody owns.
+    static int RemoveFolders(string parent, Func<string, bool> leftover)
+    {
+        if (!Directory.Exists(parent)) return 0;
+        var removed = 0;
+        foreach (var folder in Directory.GetDirectories(parent))
+            if (Guid.TryParseExact(Path.GetFileName(folder), "N", out _) && leftover(folder)
+                && TryDelete(() => Directory.Delete(folder, recursive: true)))
+                removed++;
+        return removed;
+    }
+
+    // A file still held open is left for the next start; it is private and never served.
+    static bool TryDelete(Action delete)
+    {
+        try
+        {
+            delete();
+            return true;
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
+    static string Normalize(string path) => Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
+}

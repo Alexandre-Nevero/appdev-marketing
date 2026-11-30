@@ -43,7 +43,7 @@ public sealed class DeletionTests : IAsyncLifetime
         return Task.CompletedTask;
     }
 
-    string Original => Path.Combine(root, "originals", $"{project:N}.mp4");
+    string Original => Path.Combine(root, "sources", project.ToString("N"), "original.mp4");
     string ExportFolder => Path.Combine(root, "exports", oldJob.ToString("N"));
     string WorkFolder => Path.Combine(root, "jobs", oldJob.ToString("N"));
     string StagingFolder => Path.Combine(root, "exports", ".staging", oldJob.ToString("N"));
@@ -60,7 +60,7 @@ public sealed class DeletionTests : IAsyncLifetime
             db.Sources.Add(new Source
             {
                 ProjectId = id, DisplayName = "private-name.mp4", Sha256 = new string('a', 64), DurationMs = 6000,
-                StoredPath = Path.Combine(root, "originals", $"{id:N}.mp4"),
+                StoredPath = Path.Combine(root, "sources", id.ToString("N"), "original.mp4"),
             });
             db.TranscriptRevisions.Add(new TranscriptRevision
             {
@@ -87,7 +87,7 @@ public sealed class DeletionTests : IAsyncLifetime
             });
             db.SaveChanges();
         });
-        var original = Path.Combine(root, "originals", $"{id:N}.mp4");
+        var original = Path.Combine(root, "sources", id.ToString("N"), "original.mp4");
         Directory.CreateDirectory(Path.GetDirectoryName(original)!);
         File.WriteAllText(original, "original bytes");
         foreach (var folder in new[] { Path.Combine(root, "exports", oldJob.ToString("N")), Path.Combine(root, "jobs", oldJob.ToString("N")),
@@ -143,6 +143,7 @@ public sealed class DeletionTests : IAsyncLifetime
         Assert.Equal(ProjectLifecycle.Deleted, result.State);
         Assert.Null(result.Error);
         Assert.False(File.Exists(Original));
+        Assert.False(Directory.Exists(Path.GetDirectoryName(Original)));   // its private folder goes too
         Assert.False(Directory.Exists(ExportFolder));
         Assert.False(Directory.Exists(WorkFolder));
         Assert.False(Directory.Exists(StagingFolder));

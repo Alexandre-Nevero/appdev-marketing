@@ -12,12 +12,12 @@ public sealed record ImportError(string Field, string Message);
 public sealed record ImportResult(Guid? ProjectId, IReadOnlyList<ImportError> Errors);
 
 // F-001: stream the upload into private staging, hash it, probe it, check it, then keep or discard it.
-public sealed class ImportService(RoughCutDb db, PrivateStorage storage, MediaProbe probe)
+public sealed class ImportService(RoughCutDb db, PrivateStorage storage, MediaProbe probe, DiskSpace? disk = null)
 {
     public long MaxBytes { get; private init; } = 1_073_741_824;   // FRD Q:input: 1 GiB
 
     // Tests use a small cap instead of writing a gigabyte to disk.
-    public ImportService WithMaxBytes(long maxBytes) => new(db, storage, probe) { MaxBytes = maxBytes };
+    public ImportService WithMaxBytes(long maxBytes) => new(db, storage, probe, disk) { MaxBytes = maxBytes };
 
     public async Task<ImportResult> ImportAsync(string ownerId, string? title, bool consent, string fileName,
         Stream upload, CancellationToken cancellation = default)
@@ -25,6 +25,10 @@ public sealed class ImportService(RoughCutDb db, PrivateStorage storage, MediaPr
         // ERR-001: check the form before touching the file.
         var errors = CheckForm(title, consent);
         if (errors.Count > 0) return Refused(errors);
+
+        // ERR-003 before writing anything: room for the whole upload (its size, or the 1 GiB cap if unknown).
+        var expected = upload.CanSeek ? upload.Length - upload.Position : MaxBytes;
+        if (disk is not null && !disk.HasRoomFor(storage.Root, expected)) return Refused([StorageUnavailable]);
 
         string staging;
         try

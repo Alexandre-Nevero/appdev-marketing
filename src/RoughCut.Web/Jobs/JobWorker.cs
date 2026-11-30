@@ -2,7 +2,7 @@ using RoughCut.Web.Media;
 
 namespace RoughCut.Web.Jobs;
 
-// The app's one background worker (FRD §5.1): recovers interrupted jobs once, then runs queued jobs
+// The app's one background worker (FRD §5.1): recovers interrupted jobs and cleans up once, then runs queued jobs
 // one at a time. It never stops the app: a failed pass (for example before the database exists) is logged
 // and tried again.
 public sealed class JobWorker(IServiceScopeFactory scopes, PrivateStorage storage, ILogger<JobWorker> logger)
@@ -30,6 +30,11 @@ public sealed class JobWorker(IServiceScopeFactory scopes, PrivateStorage storag
                 if (!recovered)
                 {
                     await runner.RecoverAsync(stopping);
+                    // After recovery and before any run: retry unfinished deletions, remove crash leftovers.
+                    var report = await scope.ServiceProvider.GetRequiredService<RoughCut.Web.Data.StartupCleanup>().RunAsync(stopping);
+                    if (report.Removed > 0 || report.DeletionsFinished > 0)
+                        logger.LogInformation("Start-up cleanup removed {Removed} leftover items and finished {Deletions} deletions.",
+                            report.Removed, report.DeletionsFinished);
                     recovered = true;
                 }
                 ran = await runner.RunNextAsync(stopping);

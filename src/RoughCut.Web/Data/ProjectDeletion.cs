@@ -119,6 +119,16 @@ public sealed class ProjectDeletion(RoughCutDb db, PrivateStorage storage, Activ
         {
             removed = false;
         }
+        try
+        {
+            // The original's own generated folder, sources/<project>, goes with it.
+            var folder = Path.Combine(storage.Root, "sources", projectId.ToString("N"));
+            if (removed && Directory.Exists(folder)) Directory.Delete(folder, recursive: true);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            removed = false;
+        }
         foreach (var folder in folders)
         {
             try

@@ -106,6 +106,14 @@ public sealed record ExportScreen
     public IReadOnlyList<ExportFile> Files { get; init; } = [];
     public IReadOnlyList<Job> Jobs { get; init; } = [];
     public string? State { get; init; }
+
+    // Live screen only: the project and approval it acts on, the job that can be cancelled, and downloads.
+    public Guid? ProjectId { get; init; }
+    public Guid? ApprovalId { get; init; }
+    public Guid? ActiveJobId { get; init; }
+    public string? VideoDownloadUrl { get; init; }
+    public string? PackageDownloadUrl { get; init; }
+    public string? Error { get; init; }
 }
 
 public enum ToolState { Ready, Missing, Unsupported }

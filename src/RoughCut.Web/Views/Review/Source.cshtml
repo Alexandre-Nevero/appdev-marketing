@@ -23,9 +23,12 @@
         "edited" => "The transcript was edited and the suggestion was checked again. The recorded speech did not change.",
         _ => null,
     };
+    // Live screens post to the backend; the preview keeps its decisions in the URL (plan.js).
+    var live = ViewData["Sample"] is not true && Model.ProjectId is not null;
+    var projectId = Model.ProjectId ?? Guid.Empty;
 }
 
-<main id="main" class="workspace" data-plan data-source-ms="@Model.SourceMs">
+<main id="main" class="workspace" data-plan data-source-ms="@Model.SourceMs" data-live="@(live ? "true" : null)">
     <div class="page-heading">
         <div>
             <h1>Review suggestions</h1>
@@ -33,6 +36,10 @@
         </div>
         <span class="step-count" data-pending-count role="status">@Model.Pending left</span>
     </div>
+    @if (TempData["ReviewError"] is string reviewError)
+    {
+        <div class="notice notice-error" role="alert"><strong>@reviewError</strong></div>
+    }
     @if (Model.Transcript == TranscriptState.Failed)
     {
         <div class="notice notice-warm" role="status">
@@ -111,10 +118,13 @@
                                         <span class="hint">@Timeline.Seconds(take.Range.Length)</span>
                                     </div>
                                     <p class="speech">@Html.Raw(Diff(take.Words, s.Takes.FirstOrDefault(t => t != take)?.Words))</p>
-                                    <div class="take-heading">
-                                        <button class="btn" type="button" data-decide="t@(take.Number)" aria-pressed="@(value == $"t{take.Number}" ? "true" : "false")">Use take @take.Number</button>
-                                        <span class="fate" data-fate-word>@(fate == "stays" ? "Stays" : fate == "out" ? "Comes out" : "")</span>
-                                    </div>
+                                    @if (!live)
+                                    {
+                                        <div class="take-heading">
+                                            <button class="btn" type="button" data-decide="t@(take.Number)" aria-pressed="@(value == $"t{take.Number}" ? "true" : "false")">Use take @take.Number</button>
+                                            <span class="fate" data-fate-word>@(fate == "stays" ? "Stays" : fate == "out" ? "Comes out" : "")</span>
+                                        </div>
+                                    }
                                 </div>
                             }
                         </div>
@@ -125,7 +135,27 @@
                                 Listen first
                             </span>
                         }
-                        <button class="btn" type="button" data-decide="kept" aria-pressed="@(value == "kept" ? "true" : "false")">Keep both</button>
+                        @if (live)
+                        {
+                            <form class="actions" method="post" action="/Projects/@projectId/Plan/Decide" asp-antiforgery="true" role="group" aria-label="Choose which take to keep">
+                                <input type="hidden" name="expectedRevision" value="@Model.Plan" />
+                                <input type="hidden" name="candidateId" value="@s.CandidateId" />
+                                <input type="hidden" name="returnUrl" value="@Model.SourceHref" />
+                                @if (s.Flag is not null)
+                                {
+                                    <label class="check"><input type="checkbox" name="acknowledgeFlags" value="true" @(s.FlagsAcknowledged ? "checked" : null)> I reviewed this join and the difference between the takes.</label>
+                                }
+                                @foreach (var take in s.Takes)
+                                {
+                                    <button class="btn" type="submit" name="choice" value="@(take.Number == 1 ? "RemoveLaterTake" : "RemoveEarlierTake")" aria-pressed="@(value == $"t{take.Number}" ? "true" : "false")">Use take @take.Number</button>
+                                }
+                                <button class="btn" type="submit" name="choice" value="Keep" aria-pressed="@(value == "kept" ? "true" : "false")">Keep both</button>
+                            </form>
+                        }
+                        else
+                        {
+                            <button class="btn" type="button" data-decide="kept" aria-pressed="@(value == "kept" ? "true" : "false")">Keep both</button>
+                        }
                     }
                     else
                     {
@@ -135,8 +165,25 @@
                             </button>
                         </div>
                         <div class="actions" role="group" aria-label="Decide whether to keep the pause">
-                            <button class="btn" type="button" data-decide="kept" aria-pressed="@(value == "kept" ? "true" : "false")">Keep pause</button>
-                            <button class="btn" type="button" data-decide="removed" aria-pressed="@(value == "removed" ? "true" : "false")">Remove pause</button>
+                            @if (live)
+                            {
+                                <form method="post" action="/Projects/@projectId/Plan/Decide" asp-antiforgery="true" role="group" aria-label="Decide whether to keep the pause">
+                                    <input type="hidden" name="expectedRevision" value="@Model.Plan" />
+                                    <input type="hidden" name="candidateId" value="@s.CandidateId" />
+                                    <input type="hidden" name="returnUrl" value="@Model.SourceHref" />
+                                    @if (s.Flag is not null)
+                                    {
+                                        <label class="check"><input type="checkbox" name="acknowledgeFlags" value="true" @(s.FlagsAcknowledged ? "checked" : null)> I reviewed this part before removing it.</label>
+                                    }
+                                    <button class="btn" type="submit" name="choice" value="Keep" aria-pressed="@(value == "kept" ? "true" : "false")">Keep pause</button>
+                                    <button class="btn" type="submit" name="choice" value="Remove" aria-pressed="@(value == "removed" ? "true" : "false")">Remove pause</button>
+                                </form>
+                            }
+                            else
+                            {
+                                <button class="btn" type="button" data-decide="kept" aria-pressed="@(value == "kept" ? "true" : "false")">Keep pause</button>
+                                <button class="btn" type="button" data-decide="removed" aria-pressed="@(value == "removed" ? "true" : "false")">Remove pause</button>
+                            }
                         </div>
                     }
                     <p class="outcome" data-outcome data-says="@System.Text.Json.JsonSerializer.Serialize(outcomes)" aria-live="polite">@outcomes[value]</p>
@@ -184,7 +231,17 @@
                 </button></li>
             }
         </ol>
-        <button class="btn" type="button" data-keep-rest hidden="@(Model.Pending == 0)">Keep remaining sections</button>
+        @if (live)
+        {
+            <form method="post" action="/Projects/@projectId/Plan/KeepPending" asp-antiforgery="true">
+                <input type="hidden" name="expectedRevision" value="@Model.Plan" />
+                <button class="btn" type="submit">Keep remaining sections</button>
+            </form>
+        }
+        else
+        {
+            <button class="btn" type="button" data-keep-rest hidden="@(Model.Pending == 0)">Keep remaining sections</button>
+        }
     </details>
     @if (Model.Segments.Count > 0)
     {
@@ -197,9 +254,66 @@
                         <time>@Time(segment.Range.Start)</time> <span class="speech">@segment.Words</span>
                         @if (segment.Uncertain) { <span class="tag">Timing uncertain</span> }
                         @if (segment.Edited) { <span class="tag">Edited</span> }
+                        @if (live && segment.LineIndex is { } lineIndex)
+                        {
+                            <form class="actions" method="post" action="/Projects/@projectId/Source/Transcript/Correct" asp-antiforgery="true">
+                                <input type="hidden" name="expectedRevision" value="@Model.TranscriptRevision" />
+                                <input type="hidden" name="lineIndex" value="@lineIndex" />
+                                <label class="hint">Correct line @(lineIndex + 1)
+                                    <input type="text" name="text" value="@segment.Words" required />
+                                </label>
+                                <button class="btn" type="submit">Save words</button>
+                            </form>
+                        }
                     </li>
                 }
             </ol>
+        </details>
+    }
+    @if (live)
+    {
+        <details class="disclosure extras">
+            <summary>Source tools</summary>
+            <div class="actions">
+                <form method="post" action="/Projects/@projectId/Source/Transcribe" asp-antiforgery="true">
+                    <button class="btn" type="submit">Transcribe</button>
+                </form>
+                <form class="actions" method="post" action="/Projects/@projectId/Source/Analyze" asp-antiforgery="true">
+                    <label class="hint">Threshold dBFS <input type="number" name="thresholdDbfs" step="0.1" min="-60" max="-20" placeholder="-40" /></label>
+                    <label class="hint">Minimum quiet ms <input type="number" name="minimumMs" min="500" max="5000" /></label>
+                    <label class="hint">Kept padding ms <input type="number" name="handleMs" min="100" max="1000" /></label>
+                    <button class="btn" type="submit">Find suggestions</button>
+                </form>
+            </div>
+            <h3>Sections</h3>
+            @if (Model.Sections.Count == 0)
+            {
+                <p class="hint">No section confirmed yet. Group two takes of the same passage to compare them.</p>
+            }
+            else
+            {
+                <ul class="rows">
+                    @foreach (var part in Model.Sections)
+                    {
+                        <li>
+                            <span>@part.Name · @Time(part.Range.Start) to @Time(part.Range.End)</span>
+                            @if (part.Id is { } sectionId)
+                            {
+                                <form method="post" action="/Projects/@projectId/Source/Sections/@sectionId/Remove" asp-antiforgery="true">
+                                    <button class="btn" type="submit">Remove section</button>
+                                </form>
+                            }
+                        </li>
+                    }
+                </ul>
+            }
+            <form class="actions" method="post" action="/Projects/@projectId/Source/Sections" asp-antiforgery="true">
+                <label class="hint">Take 1 start ms <input type="number" name="startMs" min="0" required /></label>
+                <label class="hint">Take 1 end ms <input type="number" name="endMs" min="0" required /></label>
+                <label class="hint">Take 2 start ms <input type="number" name="startMs" min="0" required /></label>
+                <label class="hint">Take 2 end ms <input type="number" name="endMs" min="0" required /></label>
+                <button class="btn" type="submit">Confirm takes</button>
+            </form>
         </details>
     }
 </main>

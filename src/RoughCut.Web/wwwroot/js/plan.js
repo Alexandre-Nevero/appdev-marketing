@@ -94,10 +94,11 @@
     previous.hidden = active === 0;
     next.hidden = remaining === 0 || pending(cards[active]);
     review.hidden = remaining > 0;
-    keepRest.hidden = remaining === 0;
+    if (keepRest) keepRest.hidden = remaining === 0;
   }
 
   function storeDecisions() {
+    if (root.dataset.live === 'true') return;
     const here = new URL(location.href);
     const plan = new URL(review.href);
     for (const card of cards) {
@@ -168,7 +169,7 @@
     const after = cards.findIndex((card, i) => i > active && pending(card));
     select(after < 0 ? cards.findIndex(pending) : after, true);
   });
-  keepRest.addEventListener('click', () => {
+  keepRest?.addEventListener('click', () => {
     for (const card of cards) if (pending(card)) setDecision(card, 'kept');
     storeDecisions();
     refreshNavigation();

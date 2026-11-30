@@ -1,0 +1,187 @@
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using RoughCut.Web.Analysis;
+using RoughCut.Web.Data;
+using RoughCut.Web.Models;
+using RoughCut.Web.Plans;
+using RoughCut.Web.Transcription;
+
+namespace RoughCut.Web.Controllers;
+
+// F-002/F-003/F-004/F-005 live review screens for the signed-in owner. Every unowned, missing, non-Ready or
+// deleting project is a plain 404 (ERR-004), so the screens never reveal whether it exists.
+[Authorize]
+public sealed class ReviewController(PlanService plans, TranscriptService transcripts, SectionService sections,
+    AnalysisService analysis, RoughCutDb db, UserManager<IdentityUser> users) : Controller
+{
+    const string NotYours = "Sign in or open a project you own.";              // ERR-004
+    const string CheckFields = "Check the highlighted fields or time ranges."; // ERR-001
+
+    string Owner => users.GetUserId(User)!;
+
+    string SourcePath(Guid id) => $"/Projects/{id}/Source";
+    string PlanPath(Guid id) => $"/Projects/{id}/Plan";
+
+    [HttpGet("/Projects/{id:guid}/Source")]
+    public async Task<IActionResult> Source(Guid id, CancellationToken cancellation)
+    {
+        var screen = await ScreenAsync(Owner, id, cancellation);
+        return screen is null ? NotFound() : View("~/Views/Review/Source.cshtml", screen);
+    }
+
+    [HttpPost("/Projects/{id:guid}/Source/Transcribe")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Transcribe(Guid id, CancellationToken cancellation)
+    {
+        var result = await transcripts.RequestAsync(Owner, id, cancellation);
+        if (result.Error == NotYours) return NotFound();
+        if (result.Error is not null) TempData["ReviewError"] = result.Error;
+        return Redirect(SourcePath(id));
+    }
+
+    [HttpPost("/Projects/{id:guid}/Source/Transcript/Correct")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Correct(Guid id, int expectedRevision, int lineIndex, string? text,
+        CancellationToken cancellation)
+    {
+        var result = await transcripts.CorrectAsync(Owner, id, expectedRevision, lineIndex, text ?? "", cancellation);
+        if (result.Error == NotYours) return NotFound();
+        if (result.Error is not null) TempData["ReviewError"] = result.Error;
+        return Redirect(SourcePath(id));
+    }
+
+    [HttpPost("/Projects/{id:guid}/Source/Sections")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ConfirmSections(Guid id, long[]? startMs, long[]? endMs, CancellationToken cancellation)
+    {
+        var takes = (startMs ?? []).Zip(endMs ?? []).Select(pair => new PlanRange(pair.First, pair.Second)).ToList();
+        var result = await sections.ConfirmAsync(Owner, id, takes, cancellation);
+        if (result.Error == NotYours) return NotFound();
+        if (result.Error is not null) TempData["ReviewError"] = result.Error;
+        return Redirect(SourcePath(id));
+    }
+
+    [HttpPost("/Projects/{id:guid}/Source/Sections/{sectionId:guid}/Remove")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> RemoveSection(Guid id, Guid sectionId, CancellationToken cancellation)
+    {
+        var error = await sections.RemoveAsync(Owner, id, sectionId, cancellation);
+        if (error == NotYours) return NotFound();
+        if (error is not null) TempData["ReviewError"] = error;
+        return Redirect(SourcePath(id));
+    }
+
+    [HttpPost("/Projects/{id:guid}/Source/Analyze")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Analyze(Guid id, double? thresholdDbfs, long? minimumMs, long? handleMs,
+        CancellationToken cancellation)
+    {
+        var defaults = DetectorSettings.Default;
+        var settings = new DetectorSettings(thresholdDbfs ?? defaults.ThresholdDbfs, minimumMs ?? defaults.MinimumMs,
+            handleMs ?? defaults.HandleMs);
+        var result = await analysis.RequestAsync(Owner, id, settings, cancellation);
+        if (result.Error == NotYours) return NotFound();
+        if (result.Error is not null) TempData["ReviewError"] = result.Error;
+        return Redirect(SourcePath(id));
+    }
+
+    [HttpPost("/Projects/{id:guid}/Plan/Decide")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Decide(Guid id, int expectedRevision, Guid candidateId, string? choice,
+        bool acknowledgeFlags, string? returnUrl, CancellationToken cancellation)
+    {
+        if (!Enum.TryParse<DecisionChoice>(choice, ignoreCase: true, out var decision))
+        {
+            TempData["ReviewError"] = CheckFields;
+            return Redirect(SourcePath(id));
+        }
+
+        var result = await plans.DecideAsync(Owner, id, expectedRevision, candidateId, decision, acknowledgeFlags,
+            cancellation);
+        if (result.Error == NotYours) return NotFound();
+        if (result.Error is not null) TempData["ReviewError"] = result.Error;
+        return Redirect(returnUrl is not null && Url.IsLocalUrl(returnUrl) ? returnUrl : SourcePath(id));
+    }
+
+    [HttpPost("/Projects/{id:guid}/Plan/KeepPending")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> KeepPending(Guid id, int expectedRevision, CancellationToken cancellation)
+    {
+        var result = await plans.KeepPendingAsync(Owner, id, expectedRevision, cancellation);
+        if (result.Error == NotYours) return NotFound();
+        if (result.Error is not null) TempData["ReviewError"] = result.Error;
+        return Redirect(SourcePath(id));
+    }
+
+    [HttpGet("/Projects/{id:guid}/Plan")]
+    public async Task<IActionResult> Plan(Guid id, CancellationToken cancellation)
+    {
+        var screen = await ScreenAsync(Owner, id, cancellation);
+        return screen is null ? NotFound() : View("~/Views/Review/Plan.cshtml", screen);
+    }
+
+    [HttpPost("/Projects/{id:guid}/Plan/Remove")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Remove(Guid id, int expectedRevision, long startMs, long endMs,
+        CancellationToken cancellation)
+    {
+        var result = await plans.RemoveAsync(Owner, id, expectedRevision, startMs, endMs, cancellation);
+        if (result.Error == NotYours) return NotFound();
+        if (result.Error is not null) TempData["ApprovalError"] = result.Error;
+        return Redirect(PlanPath(id));
+    }
+
+    [HttpPost("/Projects/{id:guid}/Plan/Restore")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Restore(Guid id, int expectedRevision, long startMs, long endMs,
+        CancellationToken cancellation)
+    {
+        var result = await plans.RestoreAsync(Owner, id, expectedRevision, startMs, endMs, cancellation);
+        if (result.Error == NotYours) return NotFound();
+        if (result.Error is not null) TempData["ApprovalError"] = result.Error;
+        return Redirect(PlanPath(id));
+    }
+
+    [HttpPost("/Projects/{id:guid}/Plan")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Approve(Guid id, int expectedRevision, string? digest, bool reviewed,
+        CancellationToken cancellation)
+    {
+        var result = await plans.ApproveAsync(Owner, id, expectedRevision, digest ?? "", reviewed, cancellation);
+        if (result.Error == NotYours) return NotFound();
+        if (result.Error is not null)
+        {
+            var screen = await ScreenAsync(Owner, id, cancellation);
+            if (screen is null) return NotFound();
+            ViewData["ApprovalError"] = result.Error;
+            return View("~/Views/Review/Plan.cshtml", screen);
+        }
+        return Redirect(PlanPath(id));
+    }
+
+    // The one place the screens are loaded; null means "do not reveal this project exists".
+    async Task<ReviewScreen?> ScreenAsync(string owner, Guid id, CancellationToken cancellation)
+    {
+        var plan = await plans.CurrentAsync(owner, id, cancellation);
+        if (plan is null) return null;
+
+        var project = await db.Projects.AsNoTracking().SingleOrDefaultAsync(p => p.Id == id && p.OwnerId == owner
+            && p.State == SourceState.Ready && p.Lifecycle == ProjectLifecycle.Active, cancellation);
+        if (project is null) return null;
+        var source = await db.Sources.AsNoTracking().SingleOrDefaultAsync(s => s.ProjectId == id, cancellation);
+        if (source is null) return null;
+
+        var transcript = await transcripts.CurrentAsync(owner, id, cancellation);
+        if (transcript is null) return null;
+        var sectionList = await sections.ListAsync(owner, id, cancellation);
+
+        DateTime? approvedAt = plan.ApprovalId is { } approvalId
+            ? await db.Approvals.AsNoTracking().Where(a => a.Id == approvalId)
+                .Select(a => (DateTime?)a.ApprovedAtUtc).SingleOrDefaultAsync(cancellation)
+            : null;
+
+        return ReviewScreenBuilder.Build(project, source, plan, transcript, sectionList, approvedAt);
+    }
+}

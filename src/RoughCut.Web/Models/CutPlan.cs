@@ -18,6 +18,10 @@ public sealed record Suggestion(int Number, SuggestionKind Kind, TimeRange Range
     public IReadOnlyList<Take> Takes { get; init; } = [];
     public int? UsedTake { get; init; }
 
+    // The backend candidate this suggestion displays, and whether its flags were acknowledged when removed.
+    public Guid? CandidateId { get; init; }
+    public bool FlagsAcknowledged { get; init; }
+
     // FRD F-003 hint such as "Numbers differ: three, four". A hint, never a verdict.
     public string? Flag { get; init; }
 
@@ -29,6 +33,21 @@ public sealed record Suggestion(int Number, SuggestionKind Kind, TimeRange Range
 
 public static class Timeline
 {
+    // Sorted, nonoverlapping ranges; touching or overlapping ranges become one. Same rule as PlanMath.Union,
+    // kept here so the screens can merge manual and suggestion removals before calling Kept.
+    public static IReadOnlyList<TimeRange> Normalize(IEnumerable<TimeRange> ranges)
+    {
+        var merged = new List<TimeRange>();
+        foreach (var range in ranges.OrderBy(r => r.Start))
+        {
+            if (merged.Count > 0 && range.Start <= merged[^1].End)
+                merged[^1] = merged[^1] with { End = Math.Max(merged[^1].End, range.End) };
+            else
+                merged.Add(range);
+        }
+        return merged;
+    }
+
     // Normalizes the union of removals, then returns the kept complement in source order.
     public static IReadOnlyList<TimeRange> Kept(int sourceMs, IEnumerable<TimeRange> removed)
     {

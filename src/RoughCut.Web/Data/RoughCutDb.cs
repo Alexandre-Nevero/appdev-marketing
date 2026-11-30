@@ -16,6 +16,9 @@ public sealed class RoughCutDb(DbContextOptions<RoughCutDb> options) : IdentityD
     public DbSet<PlanRevision> PlanRevisions => Set<PlanRevision>();
     public DbSet<Approval> Approvals => Set<Approval>();
     public DbSet<ExportRecord> Exports => Set<ExportRecord>();
+    public DbSet<TakeSection> Sections => Set<TakeSection>();
+    public DbSet<AnalysisRun> AnalysisRuns => Set<AnalysisRun>();
+    public DbSet<Candidate> Candidates => Set<Candidate>();
 
 
     protected override void OnModelCreating(ModelBuilder model)
@@ -61,6 +64,31 @@ public sealed class RoughCutDb(DbContextOptions<RoughCutDb> options) : IdentityD
             revision.HasMany(r => r.Removed).WithOne().HasForeignKey(c => c.RevisionId).OnDelete(DeleteBehavior.Cascade);
         });
         model.Entity<PlanCut>().HasIndex(c => new { c.RevisionId, c.Index }).IsUnique();
+        model.Entity<PlanRevision>().HasMany(r => r.Decisions).WithOne().HasForeignKey(d => d.RevisionId)
+            .OnDelete(DeleteBehavior.Cascade);
+        model.Entity<PlanDecision>(decision =>
+        {
+            decision.Property(d => d.Choice).HasConversion<string>();
+            decision.HasIndex(d => new { d.RevisionId, d.CandidateId }).IsUnique();   // one decision per candidate
+        });
+
+        model.Entity<TakeSection>(section =>
+        {
+            section.HasOne<Project>().WithMany().HasForeignKey(s => s.ProjectId).OnDelete(DeleteBehavior.Restrict);
+            section.HasMany(s => s.Takes).WithOne().HasForeignKey(t => t.SectionId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        model.Entity<AnalysisRun>(run =>
+        {
+            run.HasOne<Project>().WithMany().HasForeignKey(r => r.ProjectId).OnDelete(DeleteBehavior.Restrict);
+            run.HasIndex(r => new { r.ProjectId, r.Number }).IsUnique();
+            run.HasMany(r => r.Candidates).WithOne().HasForeignKey(c => c.RunId).OnDelete(DeleteBehavior.Cascade);
+        });
+        model.Entity<Candidate>(candidate =>
+        {
+            candidate.Property(c => c.Kind).HasConversion<string>();
+            candidate.HasIndex(c => new { c.ProjectId, c.Superseded });
+        });
 
         model.Entity<Approval>(approval =>
         {

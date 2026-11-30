@@ -9,7 +9,8 @@ public sealed class PlanRevision
     public int Number { get; set; }              // 1, 2, 3 ... per project
     public int BasedOn { get; set; }             // the revision this edit was made from
     public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
-    public List<PlanCut> Removed { get; set; } = [];   // normalized: sorted, merged, in source bounds
+    public List<PlanCut> Removed { get; set; } = [];   // manual removals: sorted, merged, in source bounds
+    public List<PlanDecision> Decisions { get; set; } = [];   // decisions on current candidates (F-003, F-004)
 }
 
 // One removed source range, integer milliseconds, half-open [Start, End).

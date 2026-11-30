@@ -53,6 +53,11 @@ builder.Services.AddScoped<RoughCut.Web.Plans.PlanService>();
 builder.Services.AddSingleton<RoughCut.Web.Jobs.IJobHandler, RoughCut.Web.Rendering.RenderHandler>();
 builder.Services.AddScoped<RoughCut.Web.Rendering.ExportService>();
 
+// F-003 suggestions: confirmed sections and the analysis request.
+builder.Services.AddScoped<RoughCut.Web.Analysis.SectionService>();
+builder.Services.AddScoped<RoughCut.Web.Analysis.AnalysisService>();
+builder.Services.AddSingleton<RoughCut.Web.Jobs.IJobHandler, RoughCut.Web.Analysis.AnalysisHandler>();
+
 
 
 // F-001 import: ffprobe runner and the import service.

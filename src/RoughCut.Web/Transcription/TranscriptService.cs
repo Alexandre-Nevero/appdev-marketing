@@ -85,6 +85,11 @@ public sealed class TranscriptService(RoughCutDb db, JobQueue queue, IOptions<Lo
         };
         db.TranscriptRevisions.Add(next);
         await Plans.PlanService.RevokeApprovalsAsync(db, projectId, cancellation);   // text edits revoke approval (F-005)
+        // Repeated-take suggestions compared the old words: they are superseded, not silently kept (F-002).
+        var repeats = await db.Candidates
+            .Where(c => c.ProjectId == projectId && !c.Superseded && c.Kind == CandidateKind.Repeat)
+            .Select(c => c.Id).ToListAsync(cancellation);
+        await Plans.PlanService.SupersedeAsync(db, projectId, repeats, cancellation);
         try
         {
             await db.SaveChangesAsync(cancellation);

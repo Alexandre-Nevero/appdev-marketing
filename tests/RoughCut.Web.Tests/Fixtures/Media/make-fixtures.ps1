@@ -26,6 +26,10 @@ try {
         -f lavfi -i "aevalsrc='if(lt(mod(t\,1)\,1/30)\,sin(2*PI*1000*t)\,0)':s=48000" `
         -t 6 @h264 @aac @exact -movflags +faststart render-6s.mp4
 
+    # 6 s low-volume source (F-003): a tone, digital silence from exactly 1 s to 4 s, then the tone again
+    Invoke-Ffmpeg -f lavfi -i $video -f lavfi -i "aevalsrc='if(between(t\,1\,4)\,0\,0.5*sin(2*PI*440*t))':s=48000" `
+        -t 6 @h264 @aac @exact -movflags +faststart quiet-gap.mp4
+
     # Allowed, but the subtitle stream is reported and not kept
     $srt = Join-Path $tmp 'cap.srt'
     Set-Content -Path $srt -Value "1`n00:00:00,000 --> 00:00:01,500`nSample caption`n" -NoNewline

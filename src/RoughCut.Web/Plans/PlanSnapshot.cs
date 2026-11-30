@@ -4,18 +4,24 @@ using System.Text.Json;
 
 namespace RoughCut.Web.Plans;
 
-// FRD §6.2: the exact thing an approval binds to. Version 1 of a deterministic serialization: compact UTF-8
-// JSON written field by field in this fixed order, so the same plan always gives the same bytes and digest.
-// Settings and candidate decisions are empty until F-003 suggestions exist; adding them is a new version.
+public sealed record SnapshotSettings(int Analysis, double ThresholdDbfs, long MinimumMs, long HandleMs);
+
+public sealed record SnapshotDecision(Guid Candidate, string Kind, string Choice, IReadOnlyList<PlanRange> Removed,
+    bool FlagsAcknowledged);
+
 public sealed record SnapshotFacts(string SourceSha256, long SourceMs, int? TranscriptRevision, int PlanRevision,
     IReadOnlyList<PlanRange> Removed, IReadOnlyList<PlanRange> Kept);
 
+// FRD §6.2: the exact thing an approval binds to. Version 1 of a deterministic serialization: compact UTF-8
+// JSON written field by field in this fixed order, so the same plan always gives the same bytes and digest.
+// Settings and decisions are written only when an analysis exists; before that they are {} and [].
 public static class PlanSnapshot
 {
     public const string Format = "roughcut-approval/1";
 
     public static string Canonical(string sourceSha256, long sourceMs, int? transcriptRevision, int planRevision,
-        IReadOnlyList<PlanRange> removed, IReadOnlyList<PlanRange> kept)
+        IReadOnlyList<PlanRange> removed, IReadOnlyList<PlanRange> kept,
+        SnapshotSettings? settings = null, IReadOnlyList<SnapshotDecision>? decisions = null)
     {
         using var buffer = new MemoryStream();
         using (var json = new Utf8JsonWriter(buffer))
@@ -34,9 +40,29 @@ public static class PlanSnapshot
             if (transcriptRevision is { } number) json.WriteNumber("revision", number);
             json.WriteEndObject();
 
+            // The detector settings of the analysis whose suggestions were decided; {} before any analysis.
             json.WriteStartObject("settings");
+            if (settings is not null)
+            {
+                json.WriteNumber("analysis", settings.Analysis);
+                json.WriteNumber("thresholdDbfs", settings.ThresholdDbfs);
+                json.WriteNumber("minimumMs", settings.MinimumMs);
+                json.WriteNumber("handleMs", settings.HandleMs);
+            }
             json.WriteEndObject();
+
+            // Every decision on a current suggestion, ordered by suggestion ID.
             json.WriteStartArray("decisions");
+            foreach (var decision in (decisions ?? []).OrderBy(d => d.Candidate.ToString(), StringComparer.Ordinal))
+            {
+                json.WriteStartObject();
+                json.WriteString("candidate", decision.Candidate.ToString());
+                json.WriteString("kind", decision.Kind);
+                json.WriteString("choice", decision.Choice);
+                Ranges(json, "removed", decision.Removed);
+                json.WriteBoolean("flagsAcknowledged", decision.FlagsAcknowledged);
+                json.WriteEndObject();
+            }
             json.WriteEndArray();
 
             json.WriteStartObject("plan");

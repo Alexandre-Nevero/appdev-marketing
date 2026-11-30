@@ -66,6 +66,11 @@ public sealed partial class TranscribeHandler(
     static async Task PublishAsync(RoughCutDb db, JobRun run, WhisperResult parsed, string? version, LocalToolsOptions options)
     {
         var last = await db.TranscriptRevisions.Where(r => r.ProjectId == run.ProjectId).MaxAsync(r => (int?)r.Number) ?? 0;
+        // A new transcript replaces the words repeated-take suggestions compared.
+        var repeats = await db.Candidates
+            .Where(c => c.ProjectId == run.ProjectId && !c.Superseded && c.Kind == CandidateKind.Repeat)
+            .Select(c => c.Id).ToListAsync();
+        await Plans.PlanService.SupersedeAsync(db, run.ProjectId, repeats);
         db.TranscriptRevisions.Add(new TranscriptRevision
         {
             ProjectId = run.ProjectId,

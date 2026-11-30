@@ -18,7 +18,8 @@ builder.Services.AddDbContext<RoughCut.Web.Data.RoughCutDb>((services, options) 
 {
     var storage = services.GetRequiredService<RoughCut.Web.Media.PrivateStorage>();
     Directory.CreateDirectory(storage.Root);
-    options.UseSqlite($"Data Source={Path.Combine(storage.Root, "roughcut.db")}");
+    options.UseSqlite($"Data Source={Path.Combine(storage.Root, "roughcut.db")}")
+        .AddInterceptors(new RoughCut.Web.Data.SqliteBusyTimeout());   // wait for a busy database, do not fail
 });
 
 builder.Services.AddIdentityCore<IdentityUser>()
@@ -40,6 +41,10 @@ builder.Services.AddScoped<RoughCut.Web.Media.SetupCheck>();
 builder.Services.AddScoped<RoughCut.Web.Jobs.JobQueue>();
 builder.Services.AddScoped<RoughCut.Web.Jobs.JobRunner>();
 builder.Services.AddHostedService<RoughCut.Web.Jobs.JobWorker>();
+
+// F-002 transcription: the job handler and the owner-facing service.
+builder.Services.AddSingleton<RoughCut.Web.Jobs.IJobHandler, RoughCut.Web.Transcription.TranscribeHandler>();
+builder.Services.AddScoped<RoughCut.Web.Transcription.TranscriptService>();
 
 
 

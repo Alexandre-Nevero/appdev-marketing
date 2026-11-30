@@ -24,7 +24,8 @@ public sealed class JobRunner(
 
         var job = await db.Jobs.AsNoTracking().SingleAsync(j => j.Id == claim.JobId, stopping);
         var log = new CappedLog();
-        var handler = handlers.FirstOrDefault(h => h.Type == job.Type);
+        // Like other .NET services, the last registered handler for a type wins (tests can replace one).
+        var handler = handlers.LastOrDefault(h => h.Type == job.Type);
         JobOutcome outcome;
 
         if (handler is null)
@@ -124,6 +125,9 @@ public sealed class JobRunner(
             }
             else if (outcome.Succeeded)
             {
+                // Results and success go into the same save: the job row's concurrency check makes a
+                // cancel that arrives at the same moment win, and then nothing of this run is saved.
+                if (outcome.Publish is not null) await outcome.Publish(db);
                 (job.State, job.FinishedAtUtc) = (JobState.Succeeded, DateTime.UtcNow);
                 published = true;
             }

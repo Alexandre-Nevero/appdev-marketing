@@ -49,6 +49,17 @@ try {
     Invoke-Ffmpeg -f lavfi -i 'color=c=gray:size=64x36:rate=30' -f lavfi -i 'anullsrc=r=48000:cl=mono' -t 601 `
         @h264 '-c:a' aac '-b:a' 16k @exact over-10-minutes.mp4
 
+    # Spoken test recording for transcription (F-002): Windows' built-in synthetic voice, no real person.
+    # Two takes of the same line, like a creator recording a retake.
+    Add-Type -AssemblyName System.Speech
+    $voice = New-Object System.Speech.Synthesis.SpeechSynthesizer
+    $voice.Rate = -1
+    $speech = Join-Path $tmp 'speech.wav'
+    $voice.SetOutputToWaveFile($speech)
+    $voice.Speak('Hello, this is take one. Today we learn about recursion. Hello, this is take two. Today we learn about recursion, step by step.')
+    $voice.Dispose()
+    Invoke-Ffmpeg -f lavfi -i 'color=c=gray:size=320x180:rate=30' -i $speech -shortest @h264 @aac @exact -movflags +faststart speech.mp4
+
     # Not usable media
     Set-Content -Path not-media.mp4 -Value 'This is a text file with an .mp4 name.' -NoNewline
     # Index at the end (no faststart); keeping only the first 4 KiB leaves no usable index

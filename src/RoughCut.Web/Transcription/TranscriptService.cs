@@ -1,0 +1,103 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
+using RoughCut.Web.Data;
+using RoughCut.Web.Jobs;
+using RoughCut.Web.Media;
+using RoughCut.Web.Models;
+
+namespace RoughCut.Web.Transcription;
+
+// What the review screens need: state, revision and lines (with nullable times, never invented zeros).
+public sealed record TranscriptView(TranscriptState State, int? Revision, IReadOnlyList<TranscriptLine> Lines, string? Detail);
+
+public sealed record CorrectionResult(int? Revision, string? Error);
+
+// F-002 for the owner: ask for a transcript, read the current one, correct its words (US-002, US-003).
+public sealed class TranscriptService(RoughCutDb db, JobQueue queue, IOptions<LocalToolsOptions> tools)
+{
+    const string NotYours = "Sign in or open a project you own.";                 // ERR-004
+    const string Changed = "This project changed. Review the current version.";   // ERR-005
+    const string CheckFields = "Check the highlighted fields or time ranges.";    // ERR-001
+
+    // Queues transcription. The same source, model and language again returns the same job (FRD §4).
+    public async Task<SubmitResult> RequestAsync(string ownerId, Guid projectId, CancellationToken cancellation = default)
+    {
+        var sha = await db.Sources.Where(s => s.ProjectId == projectId).Select(s => s.Sha256).SingleOrDefaultAsync(cancellation);
+        if (sha is null) return new(null, NotYours);
+        var key = $"transcribe:{sha}:{tools.Value.WhisperModelSha256 ?? "unrecorded-model"}:{TranscribeHandler.Language}";
+        return await queue.SubmitAsync(ownerId, projectId, JobType.Transcribe, key, cancellation);
+    }
+
+    // Null when the project is not the owner's (ERR-004 without revealing whether it exists).
+    public async Task<TranscriptView?> CurrentAsync(string ownerId, Guid projectId, CancellationToken cancellation = default)
+    {
+        if (!await Owns(ownerId, projectId, cancellation)) return null;
+
+        var revision = await Latest(projectId).AsNoTracking().FirstOrDefaultAsync(cancellation);
+        if (revision is not null)
+            return new(TranscriptState.Ready, revision.Number, [.. revision.Lines.OrderBy(l => l.Index)], null);
+
+        var job = await db.Jobs.AsNoTracking()
+            .Where(j => j.ProjectId == projectId && j.Type == JobType.Transcribe)
+            .OrderByDescending(j => j.CreatedAtUtc).FirstOrDefaultAsync(cancellation);
+        return job?.State switch
+        {
+            JobState.Queued => new(TranscriptState.Queued, null, [], job.Stage),
+            JobState.Running or JobState.CancelRequested => new(TranscriptState.Running, null, [], job.Stage),
+            JobState.Failed => new(TranscriptState.Failed, null, [], job.Error),
+            _ => new(TranscriptState.Unavailable, null, [], null),   // never asked, or cancelled
+        };
+    }
+
+    // A correction never changes a saved revision: it saves a new one with the edited words (US-002).
+    // The recognised words (RawText) and the source times stay exactly as they were.
+    public async Task<CorrectionResult> CorrectAsync(string ownerId, Guid projectId, int expectedRevision, int lineIndex,
+        string text, CancellationToken cancellation = default)
+    {
+        if (!await Owns(ownerId, projectId, cancellation)) return new(null, NotYours);
+        if (string.IsNullOrWhiteSpace(text)) return new(null, CheckFields);
+
+        var current = await Latest(projectId).AsNoTracking().FirstOrDefaultAsync(cancellation);
+        if (current is null || current.Number != expectedRevision) return new(null, Changed);
+        if (current.Lines.All(l => l.Index != lineIndex)) return new(null, CheckFields);
+
+        var next = new TranscriptRevision
+        {
+            ProjectId = projectId,
+            Number = current.Number + 1,
+            CorrectionOf = current.Number,
+            Tool = current.Tool,
+            ToolVersion = current.ToolVersion,
+            Model = current.Model,
+            ModelSha256 = current.ModelSha256,
+            Language = current.Language,
+            Timing = current.Timing,
+            Lines = [.. current.Lines.OrderBy(l => l.Index).Select(l => new TranscriptLine
+            {
+                Index = l.Index,
+                StartMs = l.StartMs,
+                EndMs = l.EndMs,
+                Available = l.Available,
+                RawText = l.RawText,
+                Text = l.Index == lineIndex ? text.Trim() : l.Text,
+                Edited = l.Edited || l.Index == lineIndex,
+            })],
+        };
+        db.TranscriptRevisions.Add(next);
+        try
+        {
+            await db.SaveChangesAsync(cancellation);
+            return new(next.Number, null);
+        }
+        catch (DbUpdateException)
+        {
+            return new(null, Changed);   // another correction saved this revision number first
+        }
+    }
+
+    Task<bool> Owns(string ownerId, Guid projectId, CancellationToken cancellation) =>
+        db.Projects.AnyAsync(p => p.Id == projectId && p.OwnerId == ownerId, cancellation);
+
+    IQueryable<TranscriptRevision> Latest(Guid projectId) =>
+        db.TranscriptRevisions.Include(r => r.Lines).Where(r => r.ProjectId == projectId).OrderByDescending(r => r.Number);
+}

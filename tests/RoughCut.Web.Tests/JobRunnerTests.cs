@@ -51,6 +51,43 @@ public sealed class JobRunnerTests : IDisposable
         Assert.NotNull(done.FinishedAtUtc);
     }
 
+    // A result a handler wants saved, for example a transcript. Here: one event row.
+    Func<RoughCutDb, Task> PublishEvent() => db =>
+    {
+        db.Events.Add(new AppEvent { Kind = EventKind.AnalysisCompleted, ProjectId = bed.Project });
+        return Task.CompletedTask;
+    };
+
+    int Events() => bed.Use(s => s.GetRequiredService<RoughCutDb>().Events.Count());
+
+    [Fact]
+    public async Task A_successful_run_saves_its_results_together_with_success()
+    {
+        handler.Behaviour = (_, _) => Task.FromResult(JobOutcome.Success(PublishEvent()));
+        var job = (await bed.Submit()).Job!;
+
+        await RunNext();
+
+        Assert.Equal(JobState.Succeeded, bed.Load(job.Id).State);
+        Assert.Equal(1, Events());
+    }
+
+    [Fact]
+    public async Task A_run_cancelled_while_it_worked_saves_none_of_its_results()
+    {
+        var job = (await bed.Submit()).Job!;
+        handler.Behaviour = async (_, _) =>
+        {
+            await bed.UseAsync(s => s.GetRequiredService<JobQueue>().CancelAsync("owner-1", job.Id));
+            return JobOutcome.Success(PublishEvent());
+        };
+
+        await RunNext();
+
+        Assert.Equal(JobState.Cancelled, bed.Load(job.Id).State);
+        Assert.Equal(0, Events());
+    }
+
     [Fact]
     public async Task The_job_is_marked_running_before_the_handler_starts()
     {

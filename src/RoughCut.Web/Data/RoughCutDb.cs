@@ -12,6 +12,7 @@ public sealed class RoughCutDb(DbContextOptions<RoughCutDb> options) : IdentityD
     public DbSet<Source> Sources => Set<Source>();
     public DbSet<AppEvent> Events => Set<AppEvent>();
     public DbSet<JobRecord> Jobs => Set<JobRecord>();
+    public DbSet<TranscriptRevision> TranscriptRevisions => Set<TranscriptRevision>();
 
 
     protected override void OnModelCreating(ModelBuilder model)
@@ -41,6 +42,14 @@ public sealed class RoughCutDb(DbContextOptions<RoughCutDb> options) : IdentityD
                 .HasFilter("\"State\" IN ('Queued', 'Running', 'CancelRequested')");
             job.HasIndex(j => new { j.State, j.CreatedAtUtc });
         });
+
+        model.Entity<TranscriptRevision>(revision =>
+        {
+            revision.HasOne<Project>().WithMany().HasForeignKey(r => r.ProjectId).OnDelete(DeleteBehavior.Restrict);
+            revision.HasIndex(r => new { r.ProjectId, r.Number }).IsUnique();   // two saves of "revision 3" cannot both win
+            revision.HasMany(r => r.Lines).WithOne().HasForeignKey(l => l.RevisionId).OnDelete(DeleteBehavior.Cascade);
+        });
+        model.Entity<TranscriptLine>().HasIndex(l => new { l.RevisionId, l.Index }).IsUnique();
 
         model.Entity<Source>(source =>
         {

@@ -1,4 +1,4 @@
-using RoughCut.Web.Data;
+﻿using RoughCut.Web.Data;
 
 namespace RoughCut.Web.Jobs;
 
@@ -16,9 +16,11 @@ public sealed record JobRun(Guid JobId, Guid ProjectId, int Generation, CappedLo
 }
 
 // How a run ended. Retryable failures (an interruption) may be retried once; invalid input never is.
-public sealed record JobOutcome(bool Succeeded, string? Error, bool Retryable)
+// Publish adds the run's results (for example a transcript). The runner calls it only while saving the job
+// as succeeded, in one concurrency-checked save, so a cancelled or fenced run can never leave results behind.
+public sealed record JobOutcome(bool Succeeded, string? Error, bool Retryable, Func<RoughCutDb, Task>? Publish = null)
 {
-    public static JobOutcome Success() => new(true, null, false);
+    public static JobOutcome Success(Func<RoughCutDb, Task>? publish = null) => new(true, null, false, publish);
     public static JobOutcome Failure(string error, bool retryable) => new(false, error, retryable);
 }
 

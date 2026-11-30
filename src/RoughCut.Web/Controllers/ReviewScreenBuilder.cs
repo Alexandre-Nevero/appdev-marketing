@@ -97,11 +97,12 @@ public static class ReviewScreenBuilder
             new((int)s.Takes.Min(t => t.Range.StartMs), (int)s.Takes.Max(t => t.Range.EndMs)), s.Id))];
     }
 
-    // Lines with no usable source range never become segments; the words stay in the transcript record.
+    // Every line stays readable: a line with unusable times has no range, never an invented zero.
     static IReadOnlyList<TranscriptSegment> MapSegments(IReadOnlyList<TranscriptLine> lines) =>
-        [.. lines.Where(l => l.StartMs is { } start && l.EndMs is { } end && end > start)
-            .Select(l => new TranscriptSegment(new((int)l.StartMs!.Value, (int)l.EndMs!.Value), l.Text,
-                Uncertain: false, Edited: l.Edited, LineIndex: l.Index))];
+        [.. lines.Select(l => l.StartMs is { } start && l.EndMs is { } end && end > start
+            ? new TranscriptSegment(new((int)start, (int)end), l.Text, Uncertain: !l.Available,
+                Edited: l.Edited, LineIndex: l.Index)
+            : new TranscriptSegment(null, l.Text, Uncertain: true, Edited: l.Edited, LineIndex: l.Index))];
 
     // The parts of one removed range that no suggestion removal covers: the owner's own cuts.
     static IEnumerable<TimeRange> Uncovered(TimeRange range, IReadOnlyList<TimeRange> covered)

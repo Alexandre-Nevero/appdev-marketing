@@ -9,7 +9,7 @@ public sealed record ProjectContext(string Title, Step Current, string SourceHre
 
 public sealed record Section(string Name, TimeRange Range, Guid? Id = null);
 
-public sealed record TranscriptSegment(TimeRange Range, string Words, bool Uncertain = false, bool Edited = false,
+public sealed record TranscriptSegment(TimeRange? Range, string Words, bool Uncertain = false, bool Edited = false,
     int? LineIndex = null);
 
 // FRD F-002 transcription states.
@@ -55,15 +55,19 @@ public sealed record ReviewScreen
 
     public ProjectContext Context(Step step) => new(Title, step, SourceHref, PlanHref);
 
-    // The recording drawn to scale: plain material between suggestion pieces, split where sections start.
+    // The recording drawn to scale: plain material between suggestion and manual-cut pieces, split where
+    // sections start. Overlapping marks are clipped so the whole strip always adds up to the source.
     public IReadOnlyList<StripPiece> Pieces()
     {
-        var marks = Suggestions
+        var suggestionMarks = Suggestions
             .SelectMany(s => s.Kind == SuggestionKind.QuietSection
                 ? [new StripPiece(s.Range, s, null, Word(s.Decision))]
                 : s.Takes.Select(t => new StripPiece(t.Range, s, t.Number,
-                    s.Decision == Decision.Removed ? (t.Number == s.UsedTake ? "kept" : "removed") : Word(s.Decision))))
-            .OrderBy(p => p.Range.Start);
+                    s.Decision == Decision.Removed ? (t.Number == s.UsedTake ? "kept" : "removed") : Word(s.Decision))));
+        var marks = suggestionMarks
+            .Concat(ManualRemoved.Select(r => new StripPiece(r, null, null, "removed")))
+            .OrderBy(p => p.Range.Start)
+            .ThenBy(p => p.Range.End);
         var starts = Sections.Select(x => x.Range.Start).Where(x => x > 0).ToHashSet();
         var pieces = new List<StripPiece>();
         var at = 0;
@@ -77,9 +81,12 @@ public sealed record ReviewScreen
         }
         foreach (var mark in marks)
         {
-            Material(mark.Range.Start);
-            pieces.Add(mark with { SectionStart = starts.Contains(mark.Range.Start) });
-            at = Math.Max(at, mark.Range.End);
+            var start = Math.Max(at, mark.Range.Start);
+            var end = Math.Min(SourceMs, mark.Range.End);
+            if (end <= start) continue;   // already covered by an earlier mark
+            Material(start);
+            pieces.Add(mark with { Range = new(start, end), SectionStart = starts.Contains(start) });
+            at = end;
         }
         Material(SourceMs);
         return pieces;

@@ -64,7 +64,16 @@ public class ProjectsController(ProjectList projects, ImportService import, User
         if (!confirm) return BadRequest("Confirm that you want to delete this project.");
         var result = await deletion.DeleteAsync(Owner, id, cancellation);
         if (result.State is null) return NotFound();                           // ERR-004, nothing disclosed
-        if (result.State == ProjectLifecycle.CleanupFailed) return Conflict(result.Error);   // ERR-010, retryable
+        if (result.State == ProjectLifecycle.CleanupFailed)
+        {
+            // ERR-010: a real page that shows the exact message and the "Retry cleanup" form, with 409.
+            Response.StatusCode = StatusCodes.Status409Conflict;
+            return View(nameof(Index), new ProjectsViewModel
+            {
+                Projects = await projects.ForOwnerAsync(Owner, cancellation),
+                UnfinishedDeletions = await deletion.UnfinishedAsync(Owner, cancellation),
+            });
+        }
         return Redirect("/");
     }
 }

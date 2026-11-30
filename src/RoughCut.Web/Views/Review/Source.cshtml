@@ -191,16 +191,16 @@
                         <summary>Why am I seeing this?</summary>
                         <p>@(repeat ? "These passages start with similar words. Similar wording does not mean they say the same thing." : s.Reason)</p>
                         @{
-                            var before = Model.Segments.LastOrDefault(x => x.Range.End <= s.Range.Start);
-                            var after = Model.Segments.FirstOrDefault(x => x.Range.Start >= s.Range.End);
+                            var before = Model.Segments.LastOrDefault(x => x.Range is { } r && r.End <= s.Range.Start);
+                            var after = Model.Segments.FirstOrDefault(x => x.Range is { } r && r.Start >= s.Range.End);
                         }
-                        @if (before is not null)
+                        @if (before?.Range is { } beforeRange)
                         {
-                            <p><strong>Before, @Time(before.Range.Start):</strong> @before.Words</p>
+                            <p><strong>Before, @Time(beforeRange.Start):</strong> @before!.Words</p>
                         }
-                        @if (after is not null)
+                        @if (after?.Range is { } afterRange)
                         {
-                            <p><strong>After, @Time(after.Range.Start):</strong> @after.Words</p>
+                            <p><strong>After, @Time(afterRange.Start):</strong> @after!.Words</p>
                         }
                     </details>
                 </article>
@@ -251,7 +251,8 @@
                 @foreach (var segment in Model.Segments)
                 {
                     <li>
-                        <time>@Time(segment.Range.Start)</time> <span class="speech">@segment.Words</span>
+                        @if (segment.Range is { } segRange) { <time>@Time(segRange.Start)</time> } else { <time>Timing unavailable</time> }
+                        <span class="speech">@segment.Words</span>
                         @if (segment.Uncertain) { <span class="tag">Timing uncertain</span> }
                         @if (segment.Edited) { <span class="tag">Edited</span> }
                         @if (live && segment.LineIndex is { } lineIndex)

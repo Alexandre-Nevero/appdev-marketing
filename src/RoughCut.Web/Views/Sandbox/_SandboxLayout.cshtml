@@ -1,0 +1,43 @@
+@{
+    var direction = ViewData["Direction"] as string;
+    var screen = ViewData["Screen"] as string;
+    (string Id, string Name)[] directions = [("d1", "D1 Lined Script"), ("d2", "D2 Edit Bay"), ("d3", "D3 Decision List"), ("d4", "D4 Workspace")];
+    (string Id, string Name)[] screens = [("first", "First screen"), ("review", "Review"), ("approve", "Approve and export")];
+}
+<!DOCTYPE html>
+<html lang="en" data-direction="@direction">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>@ViewData["Title"] · Cutlist design sandbox</title>
+    <link rel="stylesheet" href="~/sandbox/sandbox.css" asp-append-version="true" />
+    @if (direction is not null)
+    {
+        <link rel="stylesheet" href="~/sandbox/@(direction).css" asp-append-version="true" />
+    }
+    <script src="~/sandbox/sandbox.js" asp-append-version="true" defer></script>
+</head>
+<body>
+    <nav class="sbx" aria-label="Design sandbox">
+        <a class="sbx-home" href="/_design-sandbox">Cutlist sandbox</a>
+        <span class="sbx-group">
+            @foreach (var d in directions)
+            {
+                <a href="/_design-sandbox/@d.Id/@(screen ?? "first")" aria-current="@(d.Id == direction ? "page" : null)">@d.Name</a>
+            }
+        </span>
+        @if (direction is not null)
+        {
+            <span class="sbx-group">
+                @foreach (var s in screens)
+                {
+                    <a href="/_design-sandbox/@direction/@s.Id" aria-current="@(s.Id == screen ? "page" : null)">@s.Name</a>
+                }
+            </span>
+        }
+        <span class="sbx-note">Sample data, not a real recording</span>
+    </nav>
+    @RenderBody()
+</body>
+</html>

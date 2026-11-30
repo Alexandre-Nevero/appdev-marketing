@@ -1,0 +1,17 @@
+﻿@model ErrorViewModel
+@{
+    ViewData["Title"] = "Error";
+}
+
+<main id="main" class="workspace workspace-narrow">
+    <section class="card standalone" aria-labelledby="error-title">
+        <svg class="icon error-icon" aria-hidden="true"><use href="/icons/icons.svg#warning-circle"></use></svg>
+        <h1 id="error-title">This page did not load.</h1>
+        <p class="lede">Go back to Projects and try opening the page again.</p>
+        @if (Model.ShowRequestId)
+        {
+            <p class="hint">If it happens again, note this request ID: <code>@Model.RequestId</code></p>
+        }
+        <a class="btn btn-primary" href="/">Go to Projects</a>
+    </section>
+</main>

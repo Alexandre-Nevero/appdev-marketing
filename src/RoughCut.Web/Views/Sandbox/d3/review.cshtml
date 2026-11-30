@@ -1,0 +1,121 @@
+@{
+    ViewData["Title"] = "D3 Decision List · Review";
+    const string ExampleOnly = "Example frame only. Playback needs a real recording.";
+    (string Id, string No, string Range, string Why, string State)[] decisions =
+    [
+        ("c1", "01", "00:58.0–01:03.2", "Repeated take, take 1 of 2 · 5.2 s", "removed"),
+        ("c2", "02", "01:31.0–01:35.1", "Quiet section · 4.1 s", "pending"),
+        ("c3", "03", "02:47.0–02:52.4", "Repeated take, take 1 of 2 · 5.4 s", "pending"),
+        ("c4", "04", "04:36.0–04:40.9", "Quiet section · 4.9 s", "kept"),
+    ];
+}
+<header class="mast">
+    <a class="wordmark" href="/_design-sandbox/d3/first">Cutlist</a>
+    <nav aria-label="Main">
+        <a href="/_design-sandbox/d3/first">Projects</a>
+        <a href="/_design-sandbox/d3/review" aria-current="page">Review</a>
+        <a href="/_design-sandbox/d3/approve">Approve</a>
+    </nav>
+    <p class="plan">Plan 3 · <span data-plan-state>draft</span></p>
+</header>
+
+<main class="listing">
+    <section aria-labelledby="list-title">
+        <header class="list-head">
+            <h1 id="list-title">Lesson 4 - Recursion explained</h1>
+            <dl class="tally">
+                <dt>Decisions</dt><dd class="num">4</dd>
+                <dt>Pending</dt><dd class="num open" data-count="pending">2</dd>
+                <dt>Source</dt><dd class="num">06:42.0</dd>
+            </dl>
+        </header>
+
+        <ol class="decisions">
+            @foreach (var d in decisions)
+            {
+                <li class="dec" data-id="@d.Id" data-state="@d.State">
+                    <span class="no num" aria-hidden="true">@d.No</span>
+                    <button class="pick" type="button" data-select="@d.Id" aria-current="@(d.Id == "c3" ? "true" : "false")">
+                        <span class="range" id="r-@d.Id">@d.Range</span>
+                        <span class="why">@d.Why</span>
+                    </button>
+                    <div class="state">
+                        <span class="pending-block">Pending</span>
+                        <span class="state-word" data-state-word data-for="@d.Id">@d.State</span>
+                        <button class="b b-sm" type="button" data-set="kept" data-for="@d.Id" aria-describedby="r-@d.Id" aria-pressed="@(d.State == "kept" ? "true" : "false")"><svg class="i" aria-hidden="true"><use href="/sandbox/icons.svg#ph-check" /></svg>Keep</button>
+                        <button class="b b-sm" type="button" data-set="removed" data-for="@d.Id" aria-describedby="r-@d.Id" aria-pressed="@(d.State == "removed" ? "true" : "false")"><svg class="i" aria-hidden="true"><use href="/sandbox/icons.svg#ph-x" /></svg>Remove</button>
+                    </div>
+                </li>
+            }
+        </ol>
+        <p class="colophon">Stays on this computer. Nothing is removed until you approve Plan 3.</p>
+    </section>
+
+    <aside class="detail" aria-label="Selected decision">
+        <section data-detail="c1" hidden data-id="c1" data-state="removed">
+            <figure class="frame"><img src="/sandbox/img/take-1.jpg" alt="[Example] frame from take 1" width="760" height="428" /><figcaption>[Example] frame · take 1</figcaption></figure>
+            <h2>Repeated take</h2>
+            <div class="context">
+                <p><span class="tc">00:58.0 · take 1</span><span class="cand">So the base case is, um, the part that... no, let me start that again.</span></p>
+                <p><span class="tc">01:03.9 · take 2</span>So the base case is what stops the recursion. Without it, the function calls itself forever.</p>
+            </div>
+            <p class="hint">Take 1 stops mid-sentence. Hear both takes before you decide.</p>
+            <div class="row">
+                <button class="b b-sm" type="button" data-play="@ExampleOnly"><svg class="i" aria-hidden="true"><use href="/sandbox/icons.svg#ph-play" /></svg>Play take 1</button>
+                <button class="b b-sm" type="button" data-play="@ExampleOnly"><svg class="i" aria-hidden="true"><use href="/sandbox/icons.svg#ph-play" /></svg>Play take 2</button>
+            </div>
+            <p class="said" data-said data-for="c1" data-kept="Kept. Both takes stay in your cut." data-removed="Removed. 5.2 s comes out when you approve the plan." data-pending="">Removed. 5.2 s comes out when you approve the plan.</p>
+        </section>
+
+        <section data-detail="c2" hidden data-id="c2" data-state="pending">
+            <figure class="frame"><img src="/sandbox/img/take-2.jpg" alt="[Example] frame near 01:31" width="760" height="428" /><figcaption>[Example] frame · 01:31</figcaption></figure>
+            <h2>Quiet section</h2>
+            <dl class="facts-list">
+                <dt>Measured</dt><dd>01:30.7–01:35.4 · 4.7 s below −40 dBFS</dd>
+                <dt>Proposed</dt><dd>01:31.0–01:35.1 · 4.1 s</dd>
+                <dt>Handles</dt><dd>300 ms each side</dd>
+            </dl>
+            <p class="hint">A quiet word may be inside it. Listen before you decide.</p>
+            <div class="row">
+                <button class="b b-sm" type="button" data-play="@ExampleOnly"><svg class="i" aria-hidden="true"><use href="/sandbox/icons.svg#ph-play" /></svg>Play this range</button>
+                <button class="b b-sm" type="button" data-play="@ExampleOnly">Play with 3 s around it</button>
+            </div>
+            <p class="said" data-said data-for="c2" data-kept="Kept. The pause stays in your cut." data-removed="Removed. 4.1 s comes out when you approve the plan." data-pending=""></p>
+        </section>
+
+        <section data-detail="c3" data-id="c3" data-state="pending">
+            <figure class="frame"><img src="/sandbox/img/take-1.jpg" alt="[Example] frame from take 1: the speaker glances down at his notes" width="760" height="428" /><figcaption>[Example] frame · take 1</figcaption></figure>
+            <h2>Repeated take</h2>
+            <div class="context">
+                <p><span class="tc">02:47.0 · take 1</span><span class="cand">Factorial of three is three times factorial of... sorry, wrong order.</span></p>
+                <p><span class="tc">02:53.0 · take 2</span>Factorial of three is three times factorial of two, and factorial of two is two times factorial of one.</p>
+            </div>
+            <p class="hint">The wording differs: take 1 ends with "sorry, wrong order". Hear both takes before you decide.</p>
+            <div class="row">
+                <button class="b b-sm" type="button" data-play="@ExampleOnly"><svg class="i" aria-hidden="true"><use href="/sandbox/icons.svg#ph-play" /></svg>Play take 1</button>
+                <button class="b b-sm" type="button" data-play="@ExampleOnly"><svg class="i" aria-hidden="true"><use href="/sandbox/icons.svg#ph-play" /></svg>Play take 2</button>
+            </div>
+            <p class="said" data-said data-for="c3" data-kept="Kept. Both takes stay in your cut." data-removed="Removed. 5.4 s comes out when you approve the plan." data-pending=""></p>
+        </section>
+
+        <section data-detail="c4" hidden data-id="c4" data-state="kept">
+            <figure class="frame"><img src="/sandbox/img/take-2.jpg" alt="[Example] frame near 04:36" width="760" height="428" /><figcaption>[Example] frame · 04:36</figcaption></figure>
+            <h2>Quiet section</h2>
+            <dl class="facts-list">
+                <dt>Measured</dt><dd>04:35.7–04:41.2 · 5.5 s below −40 dBFS</dd>
+                <dt>Proposed</dt><dd>04:36.0–04:40.9 · 4.9 s</dd>
+                <dt>Handles</dt><dd>300 ms each side</dd>
+            </dl>
+            <p class="hint">A quiet word may be inside it. Listen before you decide.</p>
+            <div class="row">
+                <button class="b b-sm" type="button" data-play="@ExampleOnly"><svg class="i" aria-hidden="true"><use href="/sandbox/icons.svg#ph-play" /></svg>Play this range</button>
+                <button class="b b-sm" type="button" data-play="@ExampleOnly">Play with 3 s around it</button>
+            </div>
+            <p class="said" data-said data-for="c4" data-kept="Kept. The pause stays in your cut." data-removed="Removed. 4.9 s comes out when you approve the plan." data-pending="">Kept. The pause stays in your cut.</p>
+        </section>
+
+        <p class="said" role="status" data-player-msg hidden></p>
+        <p class="hint" data-when="open"><span data-count="pending">2</span> pending before Plan 3 can be approved.</p>
+        <a class="b b-orange" href="/_design-sandbox/d3/approve" data-when="done" hidden>Go to approval</a>
+    </aside>
+</main>

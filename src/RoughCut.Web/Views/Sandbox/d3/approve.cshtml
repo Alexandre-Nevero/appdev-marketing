@@ -1,0 +1,67 @@
+@{
+    ViewData["Title"] = "D3 Decision List · Approve and export";
+    (string No, string Range, string Why, bool Removed)[] decisions =
+    [
+        ("01", "00:58.0–01:03.2", "Repeated take, take 1 of 2 · 5.2 s", true),
+        ("02", "01:31.0–01:35.1", "Quiet section · 4.1 s", true),
+        ("03", "02:47.0–02:52.4", "Repeated take, take 1 of 2 · 5.4 s", true),
+        ("04", "04:36.0–04:40.9", "Quiet section · 4.9 s", false),
+    ];
+}
+<header class="mast">
+    <a class="wordmark" href="/_design-sandbox/d3/first">Cutlist</a>
+    <nav aria-label="Main">
+        <a href="/_design-sandbox/d3/first">Projects</a>
+        <a href="/_design-sandbox/d3/review">Review</a>
+        <a href="/_design-sandbox/d3/approve" aria-current="page">Approve</a>
+    </nav>
+    <p class="plan">Plan 3 · <span data-plan-state>draft</span></p>
+</header>
+
+<main>
+    <section class="band" aria-labelledby="ready-title">
+        <div class="band-in">
+            <h1 id="ready-title"><span data-before-approve>Plan 3 is ready.</span><span data-after-approve hidden>Plan 3 is approved.</span></h1>
+            <p class="runtime num" aria-label="Runtime goes from 06:42.0 to 06:27.3">
+                <span>06:42.0</span>
+                <svg class="i" aria-hidden="true"><use href="/sandbox/icons.svg#ph-arrow-right" /></svg>
+                <span>06:27.3</span>
+            </p>
+            <p class="sum">14.7 s comes out in 3 cuts. 1 suggestion stays.</p>
+
+            <div class="band-actions" data-before-approve>
+                <button class="b b-ink b-lg" type="button" data-approve data-confirm="Press again to approve Plan 3">
+                    <svg class="i" aria-hidden="true"><use href="/sandbox/icons.svg#ph-lock-simple" /></svg>
+                    <span data-label>Approve Plan 3</span>
+                </button>
+                <a class="b b-lg b-ghost" href="/_design-sandbox/d3/review">Review again</a>
+            </div>
+
+            <div class="after" data-after-approve hidden tabindex="-1" role="status">
+                <p>Render queued. It keeps running if you leave this page.</p>
+                <p>Snapshot 9f3a 61c2 … c21e. Any later edit revokes this approval.</p>
+            </div>
+        </div>
+    </section>
+
+    <section class="final" aria-labelledby="final-title">
+        <h2 id="final-title">Decisions in Plan 3</h2>
+        <ol class="decisions compact">
+            @foreach (var d in decisions)
+            {
+                <li class="dec" data-state="@(d.Removed ? "removed" : "kept")">
+                    <span class="no num" aria-hidden="true">@d.No</span>
+                    <span class="pick">
+                        <span class="range">@d.Range</span>
+                        <span class="why">@d.Why</span>
+                    </span>
+                    <span class="word">
+                        <svg class="i" aria-hidden="true"><use href="/sandbox/icons.svg#ph-@(d.Removed ? "x" : "check")" /></svg>
+                        @(d.Removed ? "removed" : "kept")
+                    </span>
+                </li>
+            }
+        </ol>
+        <p class="colophon">Cutlist writes a new file, lesson-4-rough-cut.mp4, on this computer. Your original stays untouched.</p>
+    </section>
+</main>

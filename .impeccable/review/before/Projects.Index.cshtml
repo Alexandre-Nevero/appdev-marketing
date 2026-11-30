@@ -1,0 +1,118 @@
+@model ProjectsViewModel
+@{
+    ViewData["Title"] = "Projects";
+    string? Invalid(string key) => ViewData.ModelState[key]?.Errors.Count > 0 ? "true" : null;
+    static string Icon(SourceState state) => state switch
+    {
+        SourceState.Ready => "check-circle",
+        SourceState.Rejected => "x-circle",
+        SourceState.Uploading => "upload-simple",
+        _ => "circle-notch",
+    };
+    // On small screens one pane shows at a time; a refused import reopens on the form.
+    var startPane = ViewData.ModelState.ErrorCount > 0 ? "import" : "projects";
+}
+
+<div class="workspace" data-start-pane="@startPane">
+    <section id="projects-pane" class="panel projects" aria-labelledby="projects-heading">
+        <div class="panel-head">
+            <h1 id="projects-heading" tabindex="-1">Projects</h1>
+            @if (Model.Projects.Count > 0)
+            {
+                <p class="chip">@Model.Projects.Count @(Model.Projects.Count == 1 ? "recording" : "recordings")</p>
+            }
+        </div>
+        <div class="panel-body">
+            @if (Model.Projects.Count > 0)
+            {
+                <ol id="project-list" class="ledger">
+                    @foreach (var project in Model.Projects)
+                    {
+                        var state = project.State.ToString().ToLowerInvariant();
+                        <li class="ledger-row" data-state="@state">
+                            <p class="state state-@state">
+                                <svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#@Icon(project.State)"></use></svg>
+                                @project.State
+                            </p>
+                            <div class="ledger-main">
+                                <h2 class="ledger-title">@project.Title</h2>
+                                @if (project.Media is { } media)
+                                {
+                                    <p class="ledger-facts">@media.VideoCodec · @media.AudioCodec · @media.FramesPerSecond fps · @(media.Width)×@(media.Height)</p>
+                                }
+                                @if (project.RejectionReason is { } reason)
+                                {
+                                    <p class="ledger-reason">@reason</p>
+                                }
+                            </div>
+                            @if (project.Media is { } timed)
+                            {
+                                <p class="ledger-duration"><span class="visually-hidden">Duration </span>@timed.Duration.ToString(@"mm\:ss")</p>
+                            }
+                            <p class="ledger-imported">
+                                <span class="visually-hidden">Imported </span><time datetime="@project.ImportedAt.ToString("O")">@project.ImportedAt.ToLocalTime().ToString("d MMM yyyy, HH:mm")</time>
+                            </p>
+                        </li>
+                    }
+                </ol>
+            }
+            else
+            {
+                <div class="empty">
+                    <h2>No recordings yet</h2>
+                    <ol class="steps">
+                        <li>Import one MP4 recording.</li>
+                        <li>Review each suggested cut. Nothing is removed until you approve.</li>
+                        <li>Cutlist makes a new rough-cut file. Your original stays as it is.</li>
+                    </ol>
+                </div>
+            }
+        </div>
+    </section>
+
+    <section id="import-pane" class="panel import" aria-labelledby="import-heading">
+        <div class="panel-head">
+            <h2 id="import-heading" tabindex="-1">Import a recording</h2>
+        </div>
+        <form class="panel-body import-form" method="post" action="/Projects/Import" enctype="multipart/form-data" asp-antiforgery="true">
+            <div asp-validation-summary="ModelOnly" class="form-alert" role="alert"></div>
+
+            <div class="field">
+                <label asp-for="Title">Title</label>
+                <input asp-for="Title" required autocomplete="off" aria-describedby="title-error" aria-invalid="@Invalid("Title")">
+                <span asp-validation-for="Title" id="title-error" class="field-error"></span>
+            </div>
+
+            <div class="field">
+                <label for="Recording">Recording</label>
+                <input id="Recording" name="Recording" type="file" accept=".mp4,video/mp4" required
+                       aria-describedby="recording-format recording-error" aria-invalid="@Invalid("Recording")">
+                <p id="recording-format" class="spec">
+                    <span>MP4 · H.264 video · AAC audio</span>
+                    <span>Up to 10 min and 1 GiB</span>
+                    <span>Constant 30 fps · up to 1920×1080</span>
+                    <span>No rotation</span>
+                </p>
+                <span id="recording-error" class="field-error">@Html.ValidationMessage("Recording")</span>
+            </div>
+
+            <div class="field field-check">
+                <input asp-for="Consent" required aria-describedby="consent-error" aria-invalid="@Invalid("Consent")">
+                <label asp-for="Consent">I have permission to process this recording.</label>
+                <span asp-validation-for="Consent" id="consent-error" class="field-error"></span>
+            </div>
+
+            <p class="import-facts">Stays on this computer. Cutlist keeps its own copy and never changes your original file.</p>
+            <button type="submit" class="button button-primary">Import recording</button>
+        </form>
+    </section>
+
+    <nav class="pane-tabs" aria-label="Projects views">
+        <button type="button" data-pane-to="projects" aria-controls="projects-pane" aria-pressed="false">
+            <svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#list-bullets"></use></svg>Projects
+        </button>
+        <button type="button" data-pane-to="import" aria-controls="import-pane" aria-pressed="false">
+            <svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#upload-simple"></use></svg>Import
+        </button>
+    </nav>
+</div>

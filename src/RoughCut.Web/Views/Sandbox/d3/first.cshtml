@@ -1,0 +1,62 @@
+@{
+    ViewData["Title"] = "D3 Decision List · First screen";
+    const string NotRecorded = "Not recorded yet. The walkthrough plays here once it exists.";
+    (string Time, string Title)[] chapters =
+    [
+        ("00:00", "What Cutlist does"),
+        ("00:18", "Import one recording"),
+        ("00:42", "Review each suggestion"),
+        ("01:20", "Compare two takes"),
+        ("01:55", "Approve one plan"),
+        ("02:20", "Export the rough cut"),
+    ];
+}
+<header class="mast">
+    <a class="wordmark" href="/_design-sandbox/d3/first">Cutlist</a>
+    <nav aria-label="Main">
+        <a href="/_design-sandbox/d3/first" aria-current="page">Projects</a>
+        <a href="/_design-sandbox/d3/review">Review</a>
+        <a href="/_design-sandbox/d3/approve">Approve</a>
+    </nav>
+    <p class="plan">Stays on this computer</p>
+</header>
+
+<main class="poster">
+    <h1 class="mega">See every cut before it happens.</h1>
+
+    <ol class="steps" aria-label="How it works">
+        <li><span class="circ" aria-hidden="true">1</span><span><b>Watch the walkthrough</b><span class="d">See how review works, start to finish.</span></span></li>
+        <li><span class="circ" aria-hidden="true">2</span><span><b>Import one recording</b><span class="d">One MP4, up to 10 minutes.</span></span></li>
+        <li><span class="circ" aria-hidden="true">3</span><span><b>Approve your cut</b><span class="d">Nothing is removed until you do.</span></span></li>
+    </ol>
+
+    <div class="actions">
+        <button class="b b-orange b-lg" type="button" data-play="@NotRecorded" data-scroll="walkthrough">
+            <svg class="i" aria-hidden="true"><use href="/sandbox/icons.svg#ph-play" /></svg>
+            Watch the walkthrough
+        </button>
+        <a class="b b-lg" href="/_design-sandbox/d3/review">Import a recording</a>
+    </div>
+
+    <section class="walk" id="walkthrough" aria-labelledby="walk-title">
+        <div class="player">
+            <button class="play" type="button" data-play="@NotRecorded" aria-label="Play the walkthrough">
+                <svg class="i" aria-hidden="true"><use href="/sandbox/icons.svg#ph-play" /></svg>
+            </button>
+            <p class="ex">[Example] walkthrough recording, not recorded yet</p>
+            <p class="player-msg" role="status" data-player-msg hidden></p>
+        </div>
+        <div class="chap">
+            <h2 id="walk-title">Walkthrough</h2>
+            <p class="ex">[Example] chapter timings</p>
+            <ol aria-label="Chapters, example timings">
+                @foreach (var c in chapters)
+                {
+                    <li><button type="button" data-play="@NotRecorded"><span>@c.Title</span><span class="num">@c.Time</span></button></li>
+                }
+            </ol>
+        </div>
+    </section>
+
+    <p class="facts">MP4 · H.264 · AAC · constant 30 fps · up to 1920×1080 · up to 10 min and 1 GiB · your original is never changed</p>
+</main>

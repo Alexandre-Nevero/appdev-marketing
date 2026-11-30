@@ -1,0 +1,94 @@
+@{
+    ViewData["Title"] = "D2 Edit Bay · First screen";
+    const string NotRecorded = "Not recorded yet. The walkthrough plays here once it exists.";
+    (string At, string Time, string Title)[] chapters =
+    [
+        ("0%", "00:00", "What Cutlist does"),
+        ("11.25%", "00:18", "Import one recording"),
+        ("26.25%", "00:42", "Review each suggestion"),
+        ("50%", "01:20", "Compare two takes"),
+        ("71.9%", "01:55", "Approve one plan"),
+        ("87.5%", "02:20", "Export the rough cut"),
+    ];
+}
+<header class="console">
+    <a class="wordmark" href="/_design-sandbox/d2/first">Cutlist</a>
+    <nav aria-label="Main">
+        <a href="/_design-sandbox/d2/first" aria-current="page">Projects</a>
+        <a href="/_design-sandbox/d2/review">Review</a>
+        <a href="/_design-sandbox/d2/approve">Approve</a>
+    </nav>
+    <div class="tallies">
+        <span class="tally"><span class="led led-green"></span>Local <b>offline ready</b></span>
+    </div>
+</header>
+
+<main class="first">
+    <section aria-labelledby="first-title">
+        <header class="first-head">
+            <h1 id="first-title">See every cut before it happens.</h1>
+            <p>Cutlist finds repeated takes and quiet sections in one recording and lines them up for you to judge. Nothing is removed until you approve the plan.</p>
+            <div class="keys">
+                <button class="key key-ink key-lg" type="button" data-play="@NotRecorded" data-scroll="walkthrough">
+                    <svg class="i" aria-hidden="true"><use href="/sandbox/icons.svg#ph-play" /></svg>
+                    Watch the walkthrough
+                </button>
+                <a class="key key-lg" href="/_design-sandbox/d2/review">Import a recording</a>
+            </div>
+            <p class="facts-line">MP4 · H.264 · AAC · constant 30 fps · up to 1920×1080 · up to 10 min and 1 GiB</p>
+        </header>
+
+        <div class="program" id="walkthrough">
+            <div class="mon-head">
+                <span class="led"></span>
+                <h2>Program · Walkthrough</h2>
+                <span class="mono">00:00.0 / 02:40.0</span>
+            </div>
+            <div class="monitor walk-screen">
+                <p class="slate">Walkthrough</p>
+                <button class="play-key" type="button" data-play="@NotRecorded" aria-label="Play the walkthrough">
+                    <svg class="i" aria-hidden="true"><use href="/sandbox/icons.svg#ph-play" /></svg>
+                </button>
+                <p class="mon-note">6 chapters · 02:40 · [Example] recording, not recorded yet</p>
+                <p class="mon-msg" role="status" data-player-msg hidden></p>
+            </div>
+            <div class="scrub" aria-hidden="true">
+                @foreach (var c in chapters)
+                {
+                    <i style="--at: @c.At"></i>
+                }
+            </div>
+        </div>
+    </section>
+
+    <aside class="rail">
+        <section class="panel" aria-labelledby="chapters-title">
+            <h2 id="chapters-title" class="label">In this walkthrough</h2>
+            <p class="mon-note">[Example] chapter timings</p>
+            <ol class="chapters">
+                @foreach (var c in chapters)
+                {
+                    <li><button type="button" data-play="@NotRecorded"><span class="led"></span><span class="mono">@c.Time</span>@c.Title</button></li>
+                }
+            </ol>
+        </section>
+        <section class="panel" aria-labelledby="files-title">
+            <h2 id="files-title" class="label">Where your files live</h2>
+            <p>Stays on this computer. Cutlist keeps its own copy and never changes your original file.</p>
+        </section>
+        <section class="panel" aria-labelledby="lights-title">
+            <h2 id="lights-title" class="label">Every decision has a light</h2>
+            <ul class="legend">
+                <li><span class="led led-amber"></span><b>pending</b> waits for you</li>
+                <li><span class="led led-green"></span><b>kept</b> stays in your cut</li>
+                <li><span class="led led-red"></span><b>removed</b> comes out when you approve</li>
+            </ul>
+        </section>
+    </aside>
+</main>
+
+<footer class="strip">
+    <span>Local</span>
+    <span>Original unchanged</span>
+    <span>Works offline after setup</span>
+</footer>

@@ -1,0 +1,101 @@
+@{
+    ViewData["Title"] = "D2 Edit Bay · Approve and export";
+    const string ExampleOnly = "Example frame only. Playback needs a real recording.";
+}
+<header class="console">
+    <a class="wordmark" href="/_design-sandbox/d2/first">Cutlist</a>
+    <nav aria-label="Main">
+        <a href="/_design-sandbox/d2/first">Projects</a>
+        <a href="/_design-sandbox/d2/review">Review</a>
+        <a href="/_design-sandbox/d2/approve" aria-current="page">Approve</a>
+    </nav>
+    <div class="tallies">
+        <span class="tally"><span class="led led-green"></span>Source <b>ready</b></span>
+        <span class="tally"><span class="led led-amber" data-plan-led></span>Plan 3 <b data-plan-state>draft</b></span>
+    </div>
+</header>
+
+<main class="approve">
+    <section class="stage" aria-labelledby="program-title">
+        <div class="mon-head">
+            <span class="led"></span>
+            <h1 id="program-title">Program · Plan 3 preview</h1>
+            <span class="mono">06:27.3</span>
+        </div>
+        <div class="monitor">
+            <img src="/sandbox/img/take-2.jpg" alt="[Example] frame from the planned cut" width="760" height="428" />
+            <span class="mon-tag">[Example] frame</span>
+        </div>
+
+        <div class="cutmap" role="img" aria-label="Cut map of Plan 3: three removed ranges at 00:58, 01:31 and 02:47, one kept quiet section at 04:36">
+            <span class="cut" style="--a: 14.43%; --w: 1.29%"></span>
+            <span class="cut" style="--a: 22.64%; --w: 1.02%"></span>
+            <span class="cut" style="--a: 41.54%; --w: 1.34%"></span>
+            <span class="keep" style="--a: 68.66%; --w: 1.22%"></span>
+        </div>
+        <p class="ruler mono" aria-hidden="true"><span>00:00</span><span>01:40</span><span>03:20</span><span>05:00</span><span>06:42</span></p>
+        <ul class="map-legend">
+            <li><span class="swatch swatch-kept"></span>stays in the cut</li>
+            <li><span class="swatch swatch-cut"></span>removed</li>
+            <li><span class="swatch swatch-keep"></span>suggestion you kept</li>
+        </ul>
+
+        <div class="compare">
+            <button class="key" type="button" data-play="@ExampleOnly"><svg class="i" aria-hidden="true"><use href="/sandbox/icons.svg#ph-play" /></svg>Play the planned cut</button>
+            <button class="key" type="button" data-play="@ExampleOnly">Play each join</button>
+            <p class="mon-msg" role="status" data-player-msg hidden></p>
+        </div>
+    </section>
+
+    <aside class="rail">
+        <section class="panel" aria-labelledby="runtime-title">
+            <h2 id="runtime-title" class="label">Runtime</h2>
+            <p class="runtime mono" aria-label="Runtime goes from 06:42.0 to 06:27.3">
+                <span class="was">06:42.0</span>
+                <svg class="i" aria-hidden="true"><use href="/sandbox/icons.svg#ph-arrow-right" /></svg>
+                <span>06:27.3</span>
+            </p>
+            <dl class="sum">
+                <dt>Removed</dt><dd>3 · 14.7 s</dd>
+                <dt>Kept suggestions</dt><dd>1</dd>
+                <dt>Pending</dt><dd>0</dd>
+            </dl>
+        </section>
+
+        <section class="panel" aria-labelledby="final-title">
+            <h2 id="final-title" class="label">Decisions</h2>
+            <ol class="mini">
+                <li data-state="removed"><span class="led led-state"></span><span>Repeated take <span class="mono">00:58.0</span></span><span class="word">removed</span></li>
+                <li data-state="removed"><span class="led led-state"></span><span>Quiet section <span class="mono">01:31.0</span></span><span class="word">removed</span></li>
+                <li data-state="removed"><span class="led led-state"></span><span>Repeated take <span class="mono">02:47.0</span></span><span class="word">removed</span></li>
+                <li data-state="kept"><span class="led led-state"></span><span>Quiet section <span class="mono">04:36.0</span></span><span class="word">kept</span></li>
+            </ol>
+        </section>
+
+        <section class="panel" aria-labelledby="export-title">
+            <h2 id="export-title" class="label">Export</h2>
+            <p>Cutlist writes a new file, lesson-4-rough-cut.mp4, on this computer. Your original stays untouched.</p>
+        </section>
+
+        <div class="approve-keys" data-before-approve>
+            <button class="key key-ink key-xl" type="button" data-approve data-confirm="Press again to approve Plan 3">
+                <svg class="i" aria-hidden="true"><use href="/sandbox/icons.svg#ph-lock-simple" /></svg>
+                <span data-label>Approve Plan 3</span>
+            </button>
+            <p class="caution">Approval covers this exact plan. Any later edit revokes it.</p>
+            <a class="key" href="/_design-sandbox/d2/review">Back to review</a>
+        </div>
+
+        <section class="panel after" data-after-approve hidden tabindex="-1" role="status" aria-label="Approval result">
+            <p class="tally"><span class="led led-green"></span>Plan 3 <b>approved</b></p>
+            <p class="tally"><span class="led led-amber"></span>Render <b>queued</b></p>
+            <p class="caution">Snapshot 9f3a 61c2 … c21e. The render keeps running if you leave this page. Any later edit revokes this approval.</p>
+        </section>
+    </aside>
+</main>
+
+<footer class="strip">
+    <span>Local</span>
+    <span>Original unchanged</span>
+    <span>Approval covers this exact plan</span>
+</footer>

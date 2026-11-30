@@ -1,0 +1,64 @@
+@{
+    ViewData["Title"] = "D1 Lined Script · Approve and export";
+}
+<header class="bar">
+    <a class="wordmark" href="/_design-sandbox/d1/first">CUTLIST</a>
+    <nav aria-label="Main">
+        <a href="/_design-sandbox/d1/first">Projects</a>
+        <a href="/_design-sandbox/d1/review">Review</a>
+        <a href="/_design-sandbox/d1/approve" aria-current="page">Approve</a>
+    </nav>
+    <p class="rev"><span class="rev-chip">Pink rev.</span><span class="rev-state">Plan 3 · <span data-plan-state>draft</span></span></p>
+</header>
+
+<main class="approve">
+    <article class="rev-sheet" aria-labelledby="rev-title">
+        <header class="rev-head">
+            <p>Pink revision · Plan 3</p>
+            <p>State: <span data-plan-state>draft</span></p>
+        </header>
+        <h1 id="rev-title" class="rev-title">Lesson 4 - Recursion explained</h1>
+
+        <p class="runtime" aria-label="Runtime goes from 6 minutes 42.0 seconds to 6 minutes 27.3 seconds">
+            <span class="was">06:42.0</span>
+            <svg class="i" aria-hidden="true"><use href="/sandbox/icons.svg#ph-arrow-right" /></svg>
+            <span>06:27.3</span>
+        </p>
+        <p class="rev-sum">14.7 s comes out in 3 cuts. 1 suggestion stays.</p>
+
+        <table class="changes">
+            <thead>
+                <tr><th scope="col">No.</th><th scope="col">Range</th><th scope="col">Reason</th><th scope="col">Decision</th><th scope="col" class="mark"><span class="visually-hidden">Changed</span></th></tr>
+            </thead>
+            <tbody>
+                <tr><td>1</td><td class="removed">00:58.0–01:03.2</td><td>Repeated take, take 1 of 2</td><td>removed</td><td class="mark"></td></tr>
+                <tr><td>2</td><td class="removed">01:31.0–01:35.1</td><td>Quiet section, 4.1 s</td><td>removed</td><td class="mark">*</td></tr>
+                <tr><td>3</td><td class="removed">02:47.0–02:52.4</td><td>Repeated take, take 1 of 2</td><td>removed</td><td class="mark">*</td></tr>
+                <tr><td>4</td><td>04:36.0–04:40.9</td><td>Quiet section, 4.9 s</td><td class="kept">kept</td><td class="mark"></td></tr>
+            </tbody>
+        </table>
+        <p class="legend">* Changed since the Blue revision.</p>
+
+        <p class="export-facts">Cutlist writes a new file, lesson-4-rough-cut.mp4, on this computer. Your original stays untouched.</p>
+
+        <div class="rev-actions" data-before-approve>
+            <button class="btn btn-ink btn-lg" type="button" data-approve data-confirm="Confirm: approve the Pink revision">
+                <svg class="i" aria-hidden="true"><use href="/sandbox/icons.svg#ph-lock-simple" /></svg>
+                <span data-label>Approve the Pink revision</span>
+            </button>
+            <a class="btn btn-line btn-lg" href="/_design-sandbox/d1/review">Back to review</a>
+        </div>
+
+        <div class="after" data-after-approve hidden tabindex="-1" role="status">
+            <p class="job">Render <span>queued</span></p>
+            <p>Approved by you. Snapshot 9f3a 61c2 … c21e.</p>
+            <p>The render keeps running if you leave this page. Any later edit starts the Yellow revision and revokes this approval.</p>
+        </div>
+    </article>
+</main>
+
+<footer class="foot">
+    <span>Stays on this computer</span>
+    <span>Original unchanged</span>
+    <span>Approval covers this exact revision only</span>
+</footer>

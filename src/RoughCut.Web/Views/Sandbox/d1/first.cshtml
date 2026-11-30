@@ -1,0 +1,61 @@
+@{
+    ViewData["Title"] = "D1 Lined Script · First screen";
+    const string NotRecorded = "Not recorded yet. The walkthrough plays here once it exists.";
+}
+<header class="bar">
+    <a class="wordmark" href="/_design-sandbox/d1/first">CUTLIST</a>
+    <nav aria-label="Main">
+        <a href="/_design-sandbox/d1/first" aria-current="page">Projects</a>
+        <a href="/_design-sandbox/d1/review">Review</a>
+        <a href="/_design-sandbox/d1/approve">Approve</a>
+    </nav>
+</header>
+
+<main class="desk">
+    <article class="sheet title-page" aria-labelledby="tp-title">
+        <div class="tp-center">
+            <h1 id="tp-title" class="tp-title">CUTLIST</h1>
+            <p class="tp-promise">See every cut before it happens.</p>
+            <p class="tp-summary">Finds repeated takes and quiet sections in one recording. You decide every cut.</p>
+            <p class="tp-credit">Cut by<br /><span>you</span></p>
+            <div class="tp-actions">
+                <button class="btn btn-ink btn-lg" type="button" data-play="@NotRecorded" data-scroll="walkthrough">
+                    <svg class="i" aria-hidden="true"><use href="/sandbox/icons.svg#ph-play" /></svg>
+                    Watch the walkthrough
+                </button>
+                <a class="btn btn-line btn-lg" href="/_design-sandbox/d1/review">Import a recording</a>
+            </div>
+        </div>
+        <footer class="tp-foot">
+            <p>MP4 · H.264 video · AAC audio<br />Constant 30 fps · up to 1920×1080<br />Up to 10 min and 1 GiB</p>
+            <p>Stays on this computer.<br />Cutlist keeps its own copy<br />and never changes your original file.</p>
+        </footer>
+    </article>
+
+    <aside class="sheet walk" id="walkthrough" aria-labelledby="walk-title">
+        <h2 id="walk-title" class="label">Walkthrough</h2>
+        <div class="player">
+            <button class="play" type="button" data-play="@NotRecorded" aria-label="Play the walkthrough">
+                <svg class="i" aria-hidden="true"><use href="/sandbox/icons.svg#ph-play" /></svg>
+            </button>
+            <p class="example">[Example] walkthrough recording, not recorded yet</p>
+            <p class="player-msg" role="status" data-player-msg hidden></p>
+        </div>
+        <ol class="chapters" aria-label="Walkthrough chapters, example timings">
+            <li><button class="chapter" type="button" data-play="@NotRecorded"><span class="tc">00:00</span>What Cutlist does</button></li>
+            <li><button class="chapter" type="button" data-play="@NotRecorded"><span class="tc">00:18</span>Import one recording</button></li>
+            <li><button class="chapter" type="button" data-play="@NotRecorded"><span class="tc">00:42</span>Review each suggestion</button></li>
+            <li><button class="chapter" type="button" data-play="@NotRecorded"><span class="tc">01:20</span>Compare two takes</button></li>
+            <li><button class="chapter" type="button" data-play="@NotRecorded"><span class="tc">01:55</span>Approve one plan</button></li>
+            <li><button class="chapter" type="button" data-play="@NotRecorded"><span class="tc">02:20</span>Export the rough cut</button></li>
+        </ol>
+        <p class="example">[Example] chapter timings</p>
+        <p class="walk-note">A suggestion is a question, not permission to cut. Nothing leaves your recording until you approve the plan.</p>
+    </aside>
+</main>
+
+<footer class="foot">
+    <span>Stays on this computer</span>
+    <span>Original unchanged</span>
+    <span>Works offline after setup</span>
+</footer>

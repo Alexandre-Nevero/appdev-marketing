@@ -1,0 +1,96 @@
+@model SetupScreen
+@{
+    ViewData["Title"] = "Setup";
+    ViewData["Place"] = "setup";
+    var ffmpeg = Model.Tools.FirstOrDefault(t => t.Name == "FFmpeg");
+    var needsFfmpeg = ffmpeg is { State: not ToolState.Ready };
+    var outdated = ffmpeg?.State == ToolState.Unsupported;
+    static string Word(ToolState state) => state switch
+    {
+        ToolState.Ready => "Ready",
+        ToolState.Missing => "Missing",
+        _ => "Unsupported version",
+    };
+}
+
+<main id="main" class="workspace workspace-narrow">
+    <div class="page-heading">
+        <div>
+            <h1>Set up Cutlist</h1>
+            <p class="lede">Set up the tools once. After that, editing stays on this computer.</p>
+        </div>
+    </div>
+    @if (needsFfmpeg)
+    {
+        <div class="notice notice-error" role="alert">
+            <strong>A local processing dependency is unavailable. Check setup.</strong>
+            <p>@(outdated ? "Update FFmpeg before adding a video." : "Install FFmpeg before adding a video.") Cutlist needs version 6 or later.</p>
+        </div>
+    }
+    @if (Model.ManualMode)
+    {
+        <div class="notice notice-warm" role="status">
+            <strong>The transcript is off</strong>
+            <p>Without whisper.cpp or its speech model, manual review still works. Listen to the recording to decide what stays.</p>
+        </div>
+    }
+    <ul class="card rows tool-list">
+        @foreach (var tool in Model.Tools)
+        {
+            <li class="tool-row">
+                <div class="tool-title">
+                    <div>
+                        <h2>@tool.Name</h2>
+                        <p class="hint">@tool.Role</p>
+                    </div>
+                    <span class="state" data-state="@(tool.State == ToolState.Ready ? "ready" : "rejected")">@Word(tool.State)</span>
+                </div>
+                @if (tool.State != ToolState.Ready)
+                {
+                    <p>@tool.Detail</p>
+                    @if (tool == ffmpeg)
+                    {
+                        <details class="disclosure" open>
+                            <summary>@(outdated ? "How to update FFmpeg" : "How to install FFmpeg")</summary>
+                            <div class="setup-steps">
+                                <p><strong>Windows:</strong> Open Terminal, paste the command below, then follow the prompts.</p>
+                                <div class="command"><code>@(outdated ? "winget upgrade --id Gyan.FFmpeg -e" : "winget install --id Gyan.FFmpeg -e")</code><button class="btn" type="button" data-copy-command hidden aria-label="Copy Windows command">Copy</button></div>
+                                <p><strong>Mac with Homebrew:</strong> Open Terminal and run this command.</p>
+                                <div class="command"><code>@(outdated ? "brew upgrade ffmpeg" : "brew install ffmpeg")</code><button class="btn" type="button" data-copy-command hidden aria-label="Copy Mac command">Copy</button></div>
+                                <p class="hint" data-copy-status role="status"></p>
+                                <p><a href="https://ffmpeg.org/download.html">Other ways to get FFmpeg</a>. After installing, close and reopen Cutlist so it can find the tools.</p>
+                            </div>
+                        </details>
+                    }
+                    else if (tool.Name == "whisper.cpp")
+                    {
+                        <a href="https://github.com/ggml-org/whisper.cpp/releases">Get whisper.cpp</a>
+                    }
+                    else
+                    {
+                        <a class="btn" href="https://github.com/ggml-org/whisper.cpp#quick-start">Download the model: instructions</a>
+                        <p class="hint">No download starts automatically.</p>
+                    }
+                }
+                else
+                {
+                    <details class="disclosure"><summary>Version details</summary><p>@tool.Detail</p></details>
+                }
+            </li>
+        }
+    </ul>
+    <div class="actions">
+        @if (!needsFfmpeg)
+        {
+            <a class="btn btn-primary" href="/#add-video">Add a video <svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#arrow-right"></use></svg></a>
+        }
+        else
+        {
+            <a class="btn" href="/">Back to Projects</a>
+        }
+    </div>
+    <details class="disclosure extras">
+        <summary>Owner access</summary>
+        <p>Signed in as @Model.Owner. Projects, source files and exports are for the owner only.</p>
+    </details>
+</main>

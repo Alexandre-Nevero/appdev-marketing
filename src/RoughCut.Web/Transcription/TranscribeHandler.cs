@@ -44,7 +44,7 @@ public sealed partial class TranscribeHandler(
             await run.ReportAsync("Transcribing");
             var output = Path.Combine(work, "transcript");
             var transcribed = await ToolProcess.RunAsync(options.WhisperCliPath!,
-                ["-m", options.WhisperModelPath!, "-f", audio, "-l", Language, "-oj", "-of", output, "-np"],
+                ["-m", options.WhisperModelPath!, "-f", audio, "-l", Language, "-ojf", "-of", output, "-np"],   // -ojf adds word scores
                 run.Log, cancellation);
             if (transcribed != 0 || !File.Exists(output + ".json")) return JobOutcome.Failure(DidNotFinish, retryable: false);
 
@@ -90,6 +90,7 @@ public sealed partial class TranscribeHandler(
                 Available = line.Available,
                 RawText = line.Text,
                 Text = line.Text,
+                LowConfidence = line.LowConfidence,
             })],
         });
     }

@@ -33,4 +33,5 @@ public sealed class TranscriptLine
     public required string RawText { get; set; } // what the tool recognised; never changed
     public required string Text { get; set; }    // what the creator sees, after any corrections
     public bool Edited { get; set; }
+    public bool? LowConfidence { get; set; }
 }

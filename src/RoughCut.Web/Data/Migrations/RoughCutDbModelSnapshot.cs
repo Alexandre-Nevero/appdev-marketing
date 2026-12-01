@@ -757,6 +757,9 @@ namespace RoughCut.Web.Data.Migrations
                     b.Property<int>("Index")
                         .HasColumnType("INTEGER");
 
+                    b.Property<bool?>("LowConfidence")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("RawText")
                         .IsRequired()
                         .HasColumnType("TEXT");

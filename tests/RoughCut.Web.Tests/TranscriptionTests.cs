@@ -85,7 +85,8 @@ public sealed class TranscriptionTests : IAsyncLifetime
         Assert.Equal(TranscriptState.Unavailable, (await Transcripts(t => t.CurrentAsync(owner, project)))!.State);
 
         var job = (await Transcripts(t => t.RequestAsync(owner, project))).Job!;
-        Assert.Equal(JobState.Succeeded, (await UntilFinished(job.Id)).State);
+        var finished = await UntilFinished(job.Id);
+        Assert.True(finished.State == JobState.Succeeded, $"{finished.State}: {finished.Error}\n{finished.Log}");
 
         var view = (await Transcripts(t => t.CurrentAsync(owner, project)))!;
         Assert.Equal((TranscriptState.Ready, 1), (view.State, view.Revision));
@@ -98,6 +99,7 @@ public sealed class TranscriptionTests : IAsyncLifetime
         });
         Assert.Equal(view.Lines.OrderBy(l => l.StartMs).Select(l => l.Index), view.Lines.Select(l => l.Index));
         Assert.Contains("recursion", string.Join(" ", view.Lines.Select(l => l.Text)), StringComparison.OrdinalIgnoreCase);
+        Assert.All(view.Lines, l => Assert.NotNull(l.LowConfidence));   // whisper's word scores were read for every line
 
         TranscriptRevision revision = null!;
         app.WithDb(db => revision = db.TranscriptRevisions.AsNoTracking().Single(r => r.ProjectId == project));
@@ -139,6 +141,7 @@ public sealed class TranscriptionTests : IAsyncLifetime
         var after = (await Transcripts(t => t.CurrentAsync(owner, project)))!;
         Assert.Equal((2, "Hello, this is take one.", true), (after.Revision, after.Lines[0].Text, after.Lines[0].Edited));
         Assert.Equal(before.Lines[0].RawText, after.Lines[0].RawText);              // what whisper heard is kept
+        Assert.Equal(before.Lines.Select(l => l.LowConfidence), after.Lines.Select(l => l.LowConfidence));   // and how sure it was
         Assert.Equal((before.Lines[0].StartMs, before.Lines[0].EndMs), (after.Lines[0].StartMs, after.Lines[0].EndMs));
         Assert.Equal(before.Lines.Skip(1).Select(l => l.Text), after.Lines.Skip(1).Select(l => l.Text));
         Assert.All(after.Lines.Skip(1), l => Assert.False(l.Edited));

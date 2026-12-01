@@ -72,6 +72,58 @@ public sealed class WhisperTranscriptTests
         Assert.Empty(parsed.Lines);
     }
 
+    // ---- word confidence (PRD F-002 "uncertainty", BR-002: show uncertainty, never a safety percentage) ----
+
+    // One timed segment with these tokens, shaped like whisper-cli -ojf output (text and p per token).
+    static string Scored(params (string Text, double P)[] tokens) =>
+        $$"""{ "result": { "language": "en" }, "transcription": [ { "offsets": { "from": 0, "to": 3000 }, "text": " Words.", "tokens": [ {{string.Join(", ", tokens.Select(t => $$"""{ "text": "{{t.Text}}", "p": {{t.P.ToString(System.Globalization.CultureInfo.InvariantCulture)}} }"""))}} ] } ] }""";
+
+    static bool? LowConfidence(string json) => Assert.Single(WhisperTranscript.Parse(json, 13_100)!.Lines).LowConfidence;
+
+    [Fact]
+    public void A_word_heard_with_a_score_below_one_half_marks_its_line_low_confidence()
+    {
+        // From the real speech.mp4 run: " 1" in "Take 1" scored 0.496548.
+        Assert.True(LowConfidence(Scored(("[_BEG_]", 0.97), (" Take", 0.9), (" 1", 0.496548), (".", 0.69))));
+    }
+
+    [Fact]
+    public void Low_scores_on_punctuation_and_whisper_markers_do_not_mark_a_line()
+    {
+        // A word at exactly one half is not below it; "," and the [_TT_...] marker score low but are not words.
+        Assert.False(LowConfidence(Scored(("[_BEG_]", 0.97), (" Hello", 0.5), (",", 0.1), (" there", 0.99), ("[_TT_150]", 0.036))));
+    }
+
+    [Fact]
+    public void A_word_piece_with_a_low_score_marks_the_line()
+    {
+        // whisper splits some words: " recurs" + "ion". Either piece being unsure makes the line unsure.
+        Assert.True(LowConfidence(Scored((" recurs", 0.98), ("ion", 0.2))));
+    }
+
+    [Theory]
+    [InlineData("\"offsets\": { \"from\": 0, \"to\": 500 },")]                                                  // no tokens at all
+    [InlineData("\"offsets\": { \"from\": 0, \"to\": 500 }, \"tokens\": [ { \"text\": \".\", \"p\": 0.9 } ],")]     // no word tokens
+    [InlineData("\"offsets\": { \"from\": 0, \"to\": 500 }, \"tokens\": [ { \"text\": \" Hi\" } ],")]               // a word without a score
+    [InlineData("\"offsets\": { \"from\": 0, \"to\": 500 }, \"tokens\": [ { \"text\": \" Hi\", \"p\": \"0.9\" } ],")] // a score that is not a number
+    public void Without_word_scores_confidence_is_unknown_rather_than_assumed(string segment)
+    {
+        Assert.Null(LowConfidence(One(segment)));
+    }
+
+    [Fact]
+    public void One_unscored_word_does_not_hide_another_word_that_scored_low()
+    {
+        Assert.True(LowConfidence(One("\"offsets\": { \"from\": 0, \"to\": 500 }, \"tokens\": [ { \"text\": \" Hi\" }, { \"text\": \" you\", \"p\": 0.1 } ],")));
+    }
+
+    [Fact]
+    public void One_unscored_word_leaves_an_otherwise_confident_line_unknown()
+    {
+        // Confident means every word was scored at or above one half; a word with no score is not known to be fine.
+        Assert.Null(LowConfidence(One("\"offsets\": { \"from\": 0, \"to\": 500 }, \"tokens\": [ { \"text\": \" Hi\" }, { \"text\": \" you\", \"p\": 0.9 } ],")));
+    }
+
     [Theory]
     [InlineData("not json")]
     [InlineData("{ \"result\": { \"language\": \"en\" } }")]

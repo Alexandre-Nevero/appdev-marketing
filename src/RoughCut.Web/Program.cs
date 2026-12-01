@@ -4,6 +4,13 @@ using Microsoft.AspNetCore.Identity;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// The build output keeps the compressed .css/.svg/.js variants (and the endpoints manifest) under
+// obj/Debug/net10.0/compressed, and only Development loads that manifest by default. A browser sends
+// "Accept-Encoding: gzip, deflate, br" in every environment, so map the endpoint without the files
+// behind it and the response is 200 OK with zero bytes and no content type. Load the manifest in
+// every environment; a published app has no manifest and keeps serving the plain files from wwwroot.
+builder.WebHost.UseStaticWebAssets();
+
 // Add services to the container.
 builder.Services.AddControllersWithViews();
 builder.Services.Configure<RoughCut.Web.Media.LocalToolsOptions>(

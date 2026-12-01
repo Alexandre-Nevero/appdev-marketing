@@ -1,176 +1,213 @@
 ---
 name: Cutlist
-description: One clear step at a time, from an original recording to a cut the creator approves.
+description: A small, honest field recorder. One clear step at a time, from an original recording to a cut the creator approves.
 colors:
-  ground: "#f2f2f0"
-  paper: "#ffffff"
-  inset: "#f7f7f5"
-  ink: "#1d1d1f"
-  primary-hover: "#383739"
-  neutral-hover: "#eeede9"
-  muted: "#595854"
-  line: "#dfded8"
-  control: "#9c9990"
-  warm: "#a7350b"
-  warm-wash: "#fff0e4"
-  warm-line: "#e8b19b"
-  warm-ink: "#722f17"
-  warm-hover: "#ffe1ce"
-  selection: "#f8cfb8"
-  difference: "#f8e3d4"
-  app-mark: "#c2410c"
+  body: "#c3c0b8"
+  plate: "#e6e4df"
+  plate-hi: "#f1f0ec"
+  key: "#f6f5f1"
+  key-hover: "#fbfaf7"
+  skirt: "#b2afa7"
+  seam: "#bcb9b1"
+  ink: "#171716"
+  ink-2: "#47463f"
+  ink-3: "#5d5b55"
+  oled: "#121311"
+  oled-line: "#2c2d29"
+  px: "#f2f0e9"
+  px-2: "#aaa79d"
+  orange: "#ff5a1f"
+  orange-hover: "#ff6d38"
+  orange-skirt: "#bd3c0b"
   ok: "#156344"
-  ok-wash: "#e6f4ec"
+  ok-wash: "#dfeee4"
   error: "#a12631"
-  error-wash: "#fbecee"
-  player: "#232124"
-  strip-kept: "#c4c1b9"
-  strip-pending: "#d5774a"
-  strip-out-dark: "#514e48"
-  strip-out-light: "#ddd9cf"
-  sample-kept: "#d7d5cf"
-  sample-pending: "#da8055"
+  error-wash: "#f9e1df"
+  strip-kept: "#9c9990"
+  strip-pending: "#f2f0e9"
+  strip-out-dark: "#4a4944"
+  strip-out-light: "#161614"
 typography:
   display:
-    fontFamily: "Nunito, system-ui, sans-serif"
-    fontSize: "4.05rem"
-    fontWeight: 950
-    lineHeight: 1.01
+    fontFamily: "Instrument Sans, system-ui, sans-serif"
+    fontSize: "clamp(46px, 6vw, 82px)"
+    fontWeight: 650
+    lineHeight: .96
     letterSpacing: "-0.04em"
   title:
-    fontFamily: "Nunito, system-ui, sans-serif"
-    fontSize: "2.75rem"
-    fontWeight: 950
-    lineHeight: 1.08
+    fontFamily: "Instrument Sans, system-ui, sans-serif"
+    fontSize: "2.35rem"
+    fontWeight: 650
+    lineHeight: 1.12
   heading:
-    fontFamily: "Nunito, system-ui, sans-serif"
-    fontSize: "1.6rem"
-    fontWeight: 900
-  subheading:
-    fontFamily: "Nunito, system-ui, sans-serif"
-    fontSize: "1.15rem"
-    fontWeight: 900
+    fontFamily: "Instrument Sans, system-ui, sans-serif"
+    fontSize: "1.5rem"
+    fontWeight: 650
   body:
-    fontFamily: "Nunito, system-ui, sans-serif"
+    fontFamily: "Instrument Sans, system-ui, sans-serif"
     fontSize: "1rem"
-    fontWeight: 600
+    fontWeight: 450
     lineHeight: 1.5
   label:
-    fontFamily: "Nunito, system-ui, sans-serif"
+    fontFamily: "Instrument Sans, system-ui, sans-serif"
     fontSize: "0.875rem"
-    fontWeight: 850
-  runtime:
-    fontFamily: "Nunito, system-ui, sans-serif"
-    fontSize: "2.05rem"
-    fontWeight: 900
+    fontWeight: 600
+  readout:
+    fontFamily: "Doto, ui-monospace, monospace"
+    fontSize: "2rem"
+    fontWeight: 800
+    fontVariant: "tabular-nums"
+    letterSpacing: "0.02em"
   speech:
     fontFamily: "Literata, Georgia, serif"
-    fontSize: "1.12rem"
+    fontSize: "1.08rem"
     fontWeight: 500
     lineHeight: 1.5
   first-visit:
     fontFamily: "Gochi Hand, cursive"
-    fontSize: "1.35rem"
+    fontSize: "1.2rem"
     fontWeight: 400
 rounded:
-  field: "10px"
-  notice: "12px"
-  card: "16px"
-  pill: "999px"
+  key: "11px"
+  plate: "18px"
+  display: "18px"
+  chip: "7px"
 spacing:
   group: "8px"
-  section: "22px"
-  card: "28px"
+  section: "20px"
+  card: "26px"
   phone-card: "16px"
 components:
-  button-primary:
-    backgroundColor: "{colors.ink}"
-    textColor: "{colors.paper}"
-    rounded: "{rounded.pill}"
-    height: "48px"
-    padding: "8px 21px"
-  button-primary-hover:
-    backgroundColor: "{colors.primary-hover}"
-    textColor: "{colors.paper}"
-  button-choice:
-    backgroundColor: "{colors.paper}"
+  key:
+    backgroundColor: "{colors.key}"
     textColor: "{colors.ink}"
-    rounded: "{rounded.pill}"
-    height: "44px"
-    padding: "8px 17px"
-  current-step:
-    backgroundColor: "{colors.warm-wash}"
-    textColor: "{colors.warm}"
-    rounded: "{rounded.pill}"
-  card:
-    backgroundColor: "{colors.paper}"
-    rounded: "{rounded.card}"
+    rounded: "{rounded.key}"
+    height: "46px"
+    padding: "0 18px"
+  key-primary:
+    backgroundColor: "#242422"
+    textColor: "{colors.px}"
+    rounded: "{rounded.key}"
+    height: "48px"
+  key-orange:
+    backgroundColor: "{colors.orange}"
+    textColor: "#1b0b03"
+    rounded: "{rounded.key}"
+    height: "54px"
+  plate:
+    backgroundColor: "{colors.plate}"
+    rounded: "{rounded.plate}"
     padding: "{spacing.card}"
-  input-text:
-    backgroundColor: "{colors.paper}"
-    rounded: "{rounded.field}"
-    height: "44px"
-  ready:
-    backgroundColor: "{colors.ok-wash}"
-    textColor: "{colors.ok}"
-    rounded: "{rounded.pill}"
+  display:
+    backgroundColor: "{colors.oled}"
+    textColor: "{colors.px}"
+    rounded: "{rounded.display}"
+  chip:
+    backgroundColor: "#d6d3cc"
+    textColor: "{colors.ink-2}"
+    rounded: "{rounded.chip}"
+  ready-chip:
+    backgroundColor: "{colors.oled}"
+    textColor: "{colors.px}"
+    rounded: "{rounded.chip}"
 ---
 
 # Design System: Cutlist
 
 ## Overview
 
-**Creative North Star: "A friendly guide through one edit."**
+**Creative North Star: "A small, honest instrument."**
 
-Friendly steps replaces Wayfinding. The app gives creators a file picker, one suggestion at a time, a check of the proposed cut, and a download. The interface borrows a clear first action and an interactive example from Anim8, Keeby and Clucky without copying their branding or marketing structure.
+Cutlist looks like a field recorder made for one job: an aluminium chassis, a dark readout, and labelled keys. The recording is the subject. The interface never decorates a decision it cannot make.
+
+The shell is one shared device. The top plate holds the brand, the project and the step dial. Below it, one screen at a time shows the picture, the suggestion, the cut, or the finished file. Page-specific styles load after the shared sheet, so each screen can add its own panel layout without restyling the chassis.
 
 **Key Characteristics:**
 
-- Soft grey, readable ink, rounded headings, and black pills for continuing.
-- One visible suggestion with playback, comparable choices, and a plain consequence.
-- First-visit handwritten hints point to real controls. They never carry required instructions.
+- Aluminium ground, pale plates, hairlines that read as seams, and keys with real travel.
+- Dark OLED displays for time, playback state and outcomes. Doto appears at small sizes for numbers only.
+- Instrument Sans for every label, heading and sentence.
+- One orange key per screen: approve, make video, or download. Nothing else is solid orange.
+- Every state has words beside it. Colour never carries the meaning alone.
 
 ## Colors
 
-Use white cards on grey ground. Warm orange marks attention, current steps, selected decisions, and focus. Reserve green for success and red for blocked or rejected work. A removed recording range uses neutral hatching, not error red. Pair every state with words or another non-color cue.
+The chassis is grey aluminium. Plates are lighter than the body so groups read as inset panels, not floating cards. Seams are 1px lines with a highlight below them.
+
+The OLED is near black with a faint inner line. Timecodes, playback state, progress and consequence sentences sit on it in warm white. Secondary readout text is dimmer, never below 4.5:1 against the OLED.
+
+Orange is reserved for one action per screen (`--d5-orange`): approve, make video, or download. Pending suggestions use the pale readout colour, not orange, so the orange key stays the only thing that looks approved. Success uses green; a rejected import or failed job uses red. A removed range uses neutral hatching.
+
+All shared colours are CSS variables on `:root`: `--d5-body`, `--d5-plate`, `--d5-key`, `--d5-seam`, `--d5-ink`, `--d5-oled`, `--d5-orange`, `--d5-display-font`. Page CSS may add its own values but must not redefine these.
 
 ## Typography
 
-Use self-hosted Nunito for the interface, Literata for spoken excerpts and Gochi Hand only for first-visit hints. Use tabular numerals for durations and timecodes. Show visible labels alongside before-and-after lengths.
+Instrument Sans carries the interface: headings at 650, body at 450, labels at 600. It is self-hosted, with the licence beside it in `wwwroot/fonts`.
+
+Doto is the readout face, and only that. Use it for timecodes, planned length, progress numbers, step numerals inside the dial, and the small count on a chip. It never sets a sentence, a label, or a button. Weight 800 with `ROND 100` gives the rounded dot-matrix shape; keep it at 12px or larger.
+
+Literata holds spoken excerpts, as the product spec requires. Gochi Hand stays reserved for the first-visit hints, which never carry required instructions. Tabular numerals everywhere a time can change.
 
 ## Layout
 
-Steps stay at the top. Use one page scroll rather than scrolling panes. Desktop places the player beside the current decision and keeps approval beside the cut list. At 800px and below these columns stack. At 480px reduce card padding to 16px; at 365px and below omit decorative step numerals rather than hiding step names.
+The chassis is full width below 960px and a capped 1360px instrument above it, sitting on the aluminium ground with a 30px corner radius and a deep, soft shadow.
+
+The top plate holds the brand, a grille, the model line, the places, and the step dial. The step dial goes to its own full-width row below 800px. The project bar repeats the project title and the current step, and only appears once a project exists.
+
+Content sits in a workspace capped at 1120px with 28px inline padding. Review puts the player beside the decision; the plan puts the summary and cut list beside the approval column; download puts the finished picture beside the download key. Below 800px those columns stack, the approval column stops being sticky, and below 480px card padding drops to 16px.
 
 ## Elevation & Depth
 
-Use the shared offset shadow on paper cards and the player. Do not add a second elevation layer to the choices inside a card.
+Depth comes from the chassis, not from stacked cards. Plates use an inset highlight, a 1px outline, and a 1px lower edge. Keys sit on a visible skirt and travel down 3px when pressed. The OLED sits flush inside its plate with a thin frame.
+
+Do not add a third elevation. Don't put a shadowed card inside a shadowed card.
 
 ## Shapes
 
-Cards use 16px corners; text fields use 10px. Pills mark actions, steps and states. Controls retain native keyboard behavior with a visible 3px warm focus outline.
+Keys use 11px corners, plates and displays use 18px, small chips use 7px. There are no pills. The chassis uses 30px corners on desktop and none on a full-width phone layout.
 
-The Cutlist mark stacks two rounded recording-strip tracks on an orange squircle tile: an upper track cleanly split by a diagonal splice into kept white and trimmed warm-peach segments, above a shorter unified white rough-cut track. Use the same SVG for the browser tab, masthead, and welcome screen.
+Focus is a 2px ink outline with a 3px offset, and a 6px radius on the ring. On the OLED the ring switches to the pale readout colour.
 
 ## Components
 
-- **Primary action:** one ink button for the next available task. Its hover background stays dark and its label stays white.
-- **Choice controls:** equally weighted outlines until selected. The chosen button is pressed and the outcome says what stays and what would come out.
-- **Steps:** label the current step using `aria-current="step"`. Completed steps can link backward. Future steps are not actionable.
-- **Recording strip:** ranges are proportional to source time. In Planned view removed ranges collapse to splice marks. Label stays, undecided ranges, and removals.
-- **Practice strip:** choosing a sample take closes its opposing range and updates the planned length.
-- **Approval:** keep the flagged acknowledgement next to its join. After all required confirmations, one explicit action approves; no countdown or inferred approval.
-- **Download:** show the MP4 action before example file details and processing history. Point to browser downloads without claiming the save finished.
+- **Key (`.btn`):** the shared button. Light face, dark label, 1px outline, 4px skirt, 80ms press. `aria-pressed="true"` keeps the key down and inverts its face. Disabled keys keep a readable face instead of fading into the plate. This class is the contract used by every screen.
+- **Primary key (`.btn-primary`):** near-black face with a warm-white label for the next step. It is never orange.
+- **Orange key:** apply it with `data-approve` or `data-download`. These are the only solid orange surfaces in the product. The download key appears only for a finished render.
+- **Plate (`.card`):** the inset panel. One per group. It holds a single decision or a single summary.
+- **OLED (`.runtime`, `.outcome`, `.review-player`, `.player-caption`):** the readout. Doto numbers, dim labels, no colour except the orange progress sweep on a running render.
+- **Step dial (`.steps`, `.step-pill`):** the four steps in a recessed tray. The current step is the raised key, `aria-current="step"`; completed steps are links; future steps are not actionable. Below 640px the numerals are dropped, never the labels.
+- **State chip (`.state`):** a small plate key. Ready, uploading and validating read on the OLED; rejected reads in the error wash. Each carries the FRD word verbatim and an LED dot as a second cue.
+- **Recording strip (`.strip`):** proportional to source time on the OLED. Kept is grey, pending is readout white, removed is dark hatching. Planned view collapses removals to 3px splice marks.
+- **Check key (`.check input`):** the same travel and skirt as a key, with an indicator dot that goes dark when checked. Used for the consent box and the flagged-join acknowledgement.
+- **Approval:** the acknowledgement stays next to its join. The orange approve key stays disabled until every suggestion is decided, the review box is checked, and any flagged join is acknowledged. No timer, no inferred approval.
 
 ## Motion
 
-Use the Crisp FEEL profile in the shared layout. Controls respond on press. The practice strip closes the removed take without animating layout. Editing steps move forward or back while the masthead stays still. Suggestions, disclosures, and inline download feedback fade in without delaying the action.
+The chassis is still. Only the screen area changes: pages crossfade with a 18px direction shift, the top plate and step dial keep their positions.
 
-With Reduce Motion, dim controls instead of scaling them, crossfade pages instead of sliding, and update the practice strip without motion.
+Keys travel 3px on press and release in 240ms. Press is 80 to 90ms, so the key answers the finger. Disclosures fade in without delaying the action. The practice strip closes its removed take without animating layout.
+
+With Reduce Motion: no page shift, no key travel, no LED blink. Pressed keys dim instead, pages crossfade only, and every value changes without transition.
+
+## Screen CSS
+
+`site.css` owns the chassis and every shared component. `feel.css` owns press, reveal and page transition timing. Screen owners add one file per screen, named `wwwroot/css/d5-{page}.css`, and load it through the layout's optional `Styles` section:
+
+```cshtml
+@section Styles {
+    <link rel="stylesheet" href="~/css/d5-setup.css" asp-append-version="true">
+}
+```
+
+That section renders after `site.css` and `feel.css`, before the scripts, so later rules can refine a screen without touching the shared contract. A screen file scopes itself with one top-level class, for example `.d5-export` or `.d5-setup`, and reads the shared variables instead of repeating colour values.
 
 ## Do's and Don'ts
 
-- Show FRD state words and error text. Add practical recovery beside errors.
-- Keep samples labelled, and technical detail available on demand.
-- Do not invent progress, hide a competing decision, or make cutting the default.
-- Do not use mascots, glowing buttons, purple gradients, or Inter as the display face.
+- Do show FRD state words and error text. Add practical recovery beside errors.
+- Do keep the orange key unique on each screen, and say what it does.
+- Do label every LED state with a word.
+- Do keep the sample note visible on any screen that uses sample media.
+- Do not add rounded pills, glowing buttons, purple gradients, mascots or Inter.
+- Do not set body copy or headings in Doto.
+- Do not paint pending suggestions orange, and never make cutting the default.
+- Do not invent progress, hide a competing decision, or claim a download finished.

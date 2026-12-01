@@ -1,0 +1,236 @@
+/* D5 Field Recorder for the real Review screen.
+   The original player stays dark; one decision keeps its timecode beside it.
+   Layout only: keys, colours and motion come from site.css. Falls back to the
+   Cutlist tokens when the shared D5 layer is not applied. */
+
+.d5r {
+  --d5r-time: var(--d5-display-font, "Doto", ui-monospace, monospace);
+  --d5r-paper: var(--d5-plate-hi, #f1f0ec);
+  --d5r-plate: var(--d5-plate, #e6e4df);
+  --d5r-seam: var(--d5-seam, #bcb9b1);
+  --d5r-ink: var(--d5-ink, #171716);
+  --d5r-ink-2: var(--d5-ink-2, #47463f);
+  --d5r-ink-3: var(--d5-ink-3, #5d5b55);
+  font-variant-numeric: tabular-nums;
+}
+
+.d5r .tc { font-variant-numeric: tabular-nums; letter-spacing: .01em; }
+
+/* The player earns the wider column on desktop; columns stack below 800px. */
+@media (min-width: 801px) {
+  .d5r .review-grid { grid-template-columns: minmax(0, 1.24fr) minmax(340px, .96fr); }
+  .d5r .review-player { position: static; }
+}
+
+/* ---------- heading ---------- */
+
+.d5r-head { align-items: end; }
+.d5r-kicker {
+  color: var(--d5r-ink-3);
+  font-size: 12.5px;
+  font-weight: 650;
+  letter-spacing: .02em;
+}
+.d5r-head h1 { margin-block-start: 4px; }
+
+.d5r-notice { margin-block-end: 16px; }
+
+/* ---------- the bay: player, then the recording to scale ---------- */
+
+.d5r-bay { display: grid; gap: 14px; min-inline-size: 0; }
+
+.d5r-scope { padding: 16px 18px; }
+.d5r-scope .strip-wrap { min-inline-size: 0; }
+
+/* ---------- one decision ---------- */
+
+.d5r-card {
+  display: grid;
+  justify-items: stretch;
+  align-content: start;
+  gap: 12px;
+  padding: 26px;
+}
+
+/* Timecode sits beside the suggestion count, not under the player. */
+.d5r-where {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 14px;
+}
+.d5r-where .hint { color: var(--d5r-ink-3); font-size: 13px; font-weight: 600; }
+.d5r-time {
+  display: inline-flex;
+  align-items: baseline;
+  gap: .45em;
+  color: var(--d5r-ink);
+  font-family: var(--d5r-time);
+  font-size: 1.35rem;
+  font-weight: 800;
+  font-variation-settings: "ROND" 100;
+  letter-spacing: .015em;
+  line-height: 1;
+  white-space: nowrap;
+}
+.d5r-to {
+  color: var(--d5r-ink-3);
+  font-family: "Instrument Sans", system-ui, sans-serif;
+  font-size: .8rem;
+  font-weight: 650;
+  letter-spacing: 0;
+  font-variation-settings: normal;
+}
+
+.d5r-card h2 { margin-block-start: 2px; }
+
+.d5r-reason { color: var(--d5r-ink-2); }
+
+.d5r-flag { inline-size: 100%; }
+
+/* Equal weight: same box, same words, both passages readable. */
+.d5r-takes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  inline-size: 100%;
+}
+
+.d5r-take {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-inline-size: 0;
+  padding: 14px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--d5r-paper);
+  box-shadow: inset 0 0 0 1px #d0cdc6;
+}
+.d5r-takes .d5r-take + .d5r-take { border-inline-start: 0; }
+.d5r-takes .d5r-take:first-child,
+.d5r-takes .d5r-take:last-child { padding-inline: 14px; }
+
+.d5r-take-head {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 6px 12px;
+  flex-wrap: wrap;
+}
+.d5r-take-id { display: grid; gap: 2px; }
+.d5r-take-id b { font-size: 15.5px; font-weight: 650; line-height: 1.2; }
+.d5r-take-id .hint { font-size: 12.5px; }
+
+.d5r-take .fate { white-space: nowrap; }
+.d5r-take[data-fate="stays"] .fate { color: var(--d5r-ink); }
+.d5r-take[data-fate="out"] .fate { color: var(--d5r-ink-3); }
+
+.d5r-words { min-block-size: 0; margin: 0; font-size: 1.05rem; line-height: 1.5; }
+.d5r-take[data-fate="out"] .d5r-words { color: var(--d5r-ink-3); }
+
+.d5r-play { inline-size: 100%; margin-block-start: auto; }
+
+/* Decisions: one row of equal keys, so no choice reads as the recommendation. */
+.d5r-decide {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 10px;
+  inline-size: 100%;
+}
+.d5r-decide .btn { inline-size: 100%; min-block-size: 48px; padding-inline: 12px; }
+
+.d5r-outcome { min-block-size: 3.2em; }
+
+/* Context stays open beside the choice: what was said before and after. */
+.d5r-context {
+  display: grid;
+  gap: 9px;
+  inline-size: 100%;
+  padding: 13px 15px;
+  border-radius: 12px;
+  background: var(--d5r-paper);
+  box-shadow: inset 0 0 0 1px #d0cdc6;
+}
+.d5r-said { display: grid; gap: 2px; }
+.d5r-said b {
+  color: var(--d5r-ink-3);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: .03em;
+  text-transform: uppercase;
+}
+.d5r-said b .tc { font-size: inherit; font-weight: inherit; }
+.d5r-said q { quotes: none; color: var(--d5r-ink); font-size: .97rem; line-height: 1.45; }
+.d5r-gap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--d5r-ink-2);
+  font-size: 12.5px;
+  font-weight: 650;
+}
+.d5r-gap::before,
+.d5r-gap::after {
+  content: "";
+  flex: 1;
+  block-size: 9px;
+  border-radius: 3px;
+  background: repeating-linear-gradient(-55deg, #cbc8c0 0 2px, transparent 2px 5px);
+}
+
+.d5r-why { inline-size: 100%; }
+
+/* ---------- navigation keys keep their words and full size ---------- */
+
+.d5r-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.d5r-nav .btn { min-block-size: 48px; }
+.d5r-nav [data-review-plan] { margin-inline-start: auto; }
+
+/* ---------- foot ---------- */
+
+.d5r-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 18px;
+  margin-block-start: 20px;
+  padding: 18px 22px;
+}
+.d5r-foot .hint { color: var(--d5r-ink-2); }
+.d5r-foot [data-pending-text] { color: var(--d5r-ink); font-weight: 650; }
+
+/* ---------- lists ---------- */
+
+.d5r-extras { margin-block-start: 16px; }
+.d5r-extras .suggestion-row span { color: var(--d5r-ink-2); }
+
+/* ---------- narrow: player, then its strip, then the decision ---------- */
+
+@media (max-width: 800px) {
+  .d5r-card { padding: 20px; }
+  .d5r-time { font-size: 1.2rem; }
+  .d5r-nav [data-review-plan] { margin-inline-start: auto; }
+}
+
+@media (max-width: 560px) {
+  .d5r-takes { grid-template-columns: minmax(0, 1fr); }
+  .d5r-decide { grid-auto-flow: row; grid-auto-columns: auto; }
+  .d5r-card { padding: 16px; }
+  .d5r-scope { padding: 12px; }
+  .d5r-foot { padding: 14px 16px; }
+  .d5r-foot .btn { inline-size: 100%; }
+  .d5r-nav .btn { inline-size: 100%; }
+  .d5r-nav [data-review-plan] { margin-inline-start: 0; }
+}
+
+@media (max-width: 380px) {
+  .d5r-time { font-size: 1.1rem; }
+}

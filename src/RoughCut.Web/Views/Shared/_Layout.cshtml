@@ -3,18 +3,20 @@
     var project = ViewData["Project"] as ProjectContext;
     var place = ViewData["Place"] as string;
     var stepIndex = project is not null ? (int)project.Current : 0;
+    var stepWord = stepIndex switch { 1 => "Review", 2 => "Your cut", 3 => "Download", _ => "Add video" };
 }
 <!DOCTYPE html>
-<html lang="en" data-feel-tone="crisp">
+<html lang="en" data-feel-tone="crisp" data-design="d5">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-    <meta name="theme-color" content="#f2f2f0">
+    <meta name="theme-color" content="#c3c0b8">
     <title>@ViewData["Title"] · Cutlist</title>
     <link rel="icon" href="~/favicon.svg" type="image/svg+xml">
-    <link rel="preload" href="~/fonts/nunito-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="~/fonts/instrument-sans-latin-standard-normal.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true">
     <link rel="stylesheet" href="~/css/feel.css" asp-append-version="true">
+    @await RenderSectionAsync("Styles", required: false)
     <script>
         addEventListener('pagereveal', ({ viewTransition }) => {
             const from = window.navigation?.activation?.from?.url;
@@ -33,52 +35,61 @@
 </head>
 <body>
     <a class="skip" href="#main">Skip to content</a>
-    <header class="masthead">
-        <div class="masthead-inner">
-            <a class="brand" href="/" aria-label="Cutlist, projects">
-                <img src="/favicon.svg" width="34" height="34" alt="">
-                Cutlist
-            </a>
-            @* The places only exist inside the app; the sign-in screen has nowhere to go yet. *@
-            @if (User.Identity?.IsAuthenticated == true)
-            {
-                <nav class="places" aria-label="Main">
-                    <a href="/" aria-current="@(place == "projects" ? "page" : null)">Projects</a>
-                    <a href="/Setup" aria-current="@(place == "setup" ? "page" : null)">Setup</a>
-                </nav>
-            }
-        </div>
-    </header>
-    @if (project is not null || place == "projects")
-    {
-        var steps = new (string Label, string? Href)[] { ("Add video", "/#add-video"), ("Review", project?.SourceHref), ("Your cut", project?.PlanHref), ("Download", null) };
-        <nav class="step-shell" aria-label="Editing steps">
-            <ol class="steps">
-                @for (var i = 0; i < steps.Length; i++)
+    <div class="chassis">
+        <header class="masthead">
+            <div class="masthead-inner">
+                <a class="brand" href="/" aria-label="Cutlist, projects">
+                    <img src="/favicon.svg" width="34" height="34" alt="">
+                    Cutlist
+                </a>
+                <span class="grille" aria-hidden="true"></span>
+                <p class="model">Rough-cut assistant · runs on this computer</p>
+                @* The places only exist inside the app; the sign-in screen has nowhere to go yet. *@
+                @if (User.Identity?.IsAuthenticated == true)
                 {
-                    var step = steps[i];
-                    <li>
-                        @if (i < stepIndex && step.Href is not null)
-                        {
-                            <a class="step-pill" href="@step.Href"><span>@(i + 1)</span>@step.Label</a>
-                        }
-                        else
-                        {
-                            <span class="step-pill" aria-current="@(i == stepIndex ? "step" : null)"><span>@(i + 1)</span>@step.Label</span>
-                        }
-                    </li>
+                    <nav class="places" aria-label="Main">
+                        <a href="/" aria-current="@(place == "projects" ? "page" : null)">Projects</a>
+                        <a href="/Setup" aria-current="@(place == "setup" ? "page" : null)">Setup</a>
+                    </nav>
                 }
-            </ol>
-        </nav>
-    }
-    @if (sample)
-    {
-        <p class="sample-note" role="note">@(place == "setup" ? "Design preview. These are example setup results." : "Design preview. Review and export use sample media, not your video.")</p>
-    }
-    @if (project is not null)
-    {
-        <p class="project-context"><svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#video-camera"></use></svg>@project.Title</p>
-    }
-    @RenderBody()
+                @if (project is not null || place == "projects")
+                {
+                    var steps = new (string Label, string? Href)[] { ("Add video", "/#add-video"), ("Review", project?.SourceHref), ("Your cut", project?.PlanHref), ("Download", null) };
+                    <nav class="step-shell" aria-label="Editing steps">
+                        <ol class="steps">
+                            @for (var i = 0; i < steps.Length; i++)
+                            {
+                                var step = steps[i];
+                                <li>
+                                    @if (i < stepIndex && step.Href is not null)
+                                    {
+                                        <a class="step-pill" href="@step.Href"><span>@(i + 1)</span>@step.Label</a>
+                                    }
+                                    else
+                                    {
+                                        <span class="step-pill" aria-current="@(i == stepIndex ? "step" : null)"><span>@(i + 1)</span>@step.Label</span>
+                                    }
+                                </li>
+                            }
+                        </ol>
+                    </nav>
+                }
+            </div>
+        </header>
+        @if (sample)
+        {
+            <p class="sample-note" role="note">@(place == "setup" ? "Design preview. These are example setup results." : "Design preview. Review and export use sample media, not your video.")</p>
+        }
+        @if (project is not null)
+        {
+            <div class="project-bar">
+                <p class="project-context"><svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#video-camera"></use></svg>@project.Title</p>
+                <ul class="leds" aria-label="Where this project is">
+                    <li><span class="led" data-on="white" aria-hidden="true"></span>Step @(stepIndex + 1) of 4 · <b>@stepWord</b></li>
+                </ul>
+            </div>
+        }
+        @RenderBody()
+    </div>
 </body>
 </html>

@@ -175,7 +175,7 @@ a { color: inherit; text-underline-offset: .2em; }
 .model {
   font-size: 12.5px;
   font-weight: 600;
-  color: var(--d5-ink-3);
+  color: var(--d5-ink-2);
   letter-spacing: .02em;
 }
 
@@ -237,7 +237,7 @@ a { color: inherit; text-underline-offset: .2em; }
   min-inline-size: 1.6em;
   block-size: 1.6em;
   border-radius: 50%;
-  color: var(--d5-ink-3);
+  color: var(--d5-ink-2);
   font-size: 12.5px;
   font-weight: 800;
   font-variant-numeric: tabular-nums;

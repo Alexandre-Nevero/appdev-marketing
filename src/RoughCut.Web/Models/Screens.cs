@@ -7,9 +7,10 @@ public enum ApprovalState { Draft, Approved, Revoked }
 
 public sealed record ProjectContext(string Title, Step Current, string SourceHref, string PlanHref);
 
-public sealed record Section(string Name, TimeRange Range);
+public sealed record Section(string Name, TimeRange Range, Guid? Id = null);
 
-public sealed record TranscriptSegment(TimeRange Range, string Words, bool Uncertain = false, bool Edited = false);
+public sealed record TranscriptSegment(TimeRange? Range, string Words, bool Uncertain = false, bool Edited = false,
+    int? LineIndex = null);
 
 // FRD F-002 transcription states.
 public enum TranscriptState { Unavailable, Queued, Running, Ready, Failed }
@@ -31,6 +32,11 @@ public sealed record ReviewScreen
     public IReadOnlyList<Suggestion> Suggestions { get; init; } = [];
     public IReadOnlyList<TranscriptSegment> Segments { get; init; } = [];
 
+    // Live screens only: the project and approval they act on, and manual removals (not tied to a suggestion).
+    public Guid? ProjectId { get; init; }
+    public Guid? ApprovalId { get; init; }
+    public IReadOnlyList<TimeRange> ManualRemoved { get; init; } = [];
+
     // A non-happy state the screen must show (PRD 6.1), e.g. "asr-failed" or "stale".
     public string? State { get; init; }
     public string? RevokedBecause { get; init; }
@@ -42,21 +48,26 @@ public sealed record ReviewScreen
     public string? VideoUrl { get; init; }
 
     public int Pending => Suggestions.Count(s => s.Decision == Decision.Pending);
-    public IReadOnlyList<TimeRange> Removed => [.. Suggestions.SelectMany(s => s.RemovedRanges()).OrderBy(r => r.Start)];
+    public IReadOnlyList<TimeRange> Removed =>
+        Timeline.Normalize([.. Suggestions.SelectMany(s => s.RemovedRanges()), .. ManualRemoved]);
     public IReadOnlyList<TimeRange> Kept => Timeline.Kept(SourceMs, Removed);
     public int RuntimeMs => Kept.Sum(r => r.Length);
 
     public ProjectContext Context(Step step) => new(Title, step, SourceHref, PlanHref);
 
-    // The recording drawn to scale: plain material between suggestion pieces, split where sections start.
+    // The recording drawn to scale: plain material between suggestion and manual-cut pieces, split where
+    // sections start. Overlapping marks are clipped so the whole strip always adds up to the source.
     public IReadOnlyList<StripPiece> Pieces()
     {
-        var marks = Suggestions
+        var suggestionMarks = Suggestions
             .SelectMany(s => s.Kind == SuggestionKind.QuietSection
                 ? [new StripPiece(s.Range, s, null, Word(s.Decision))]
                 : s.Takes.Select(t => new StripPiece(t.Range, s, t.Number,
-                    s.Decision == Decision.Removed ? (t.Number == s.UsedTake ? "kept" : "removed") : Word(s.Decision))))
-            .OrderBy(p => p.Range.Start);
+                    s.Decision == Decision.Removed ? (t.Number == s.UsedTake ? "kept" : "removed") : Word(s.Decision))));
+        var marks = suggestionMarks
+            .Concat(ManualRemoved.Select(r => new StripPiece(r, null, null, "removed")))
+            .OrderBy(p => p.Range.Start)
+            .ThenBy(p => p.Range.End);
         var starts = Sections.Select(x => x.Range.Start).Where(x => x > 0).ToHashSet();
         var pieces = new List<StripPiece>();
         var at = 0;
@@ -70,9 +81,12 @@ public sealed record ReviewScreen
         }
         foreach (var mark in marks)
         {
-            Material(mark.Range.Start);
-            pieces.Add(mark with { SectionStart = starts.Contains(mark.Range.Start) });
-            at = mark.Range.End;
+            var start = Math.Max(at, mark.Range.Start);
+            var end = Math.Min(SourceMs, mark.Range.End);
+            if (end <= start) continue;   // already covered by an earlier mark
+            Material(start);
+            pieces.Add(mark with { Range = new(start, end), SectionStart = starts.Contains(start) });
+            at = end;
         }
         Material(SourceMs);
         return pieces;
@@ -99,6 +113,14 @@ public sealed record ExportScreen
     public IReadOnlyList<ExportFile> Files { get; init; } = [];
     public IReadOnlyList<Job> Jobs { get; init; } = [];
     public string? State { get; init; }
+
+    // Live screen only: the project and approval it acts on, the job that can be cancelled, and downloads.
+    public Guid? ProjectId { get; init; }
+    public Guid? ApprovalId { get; init; }
+    public Guid? ActiveJobId { get; init; }
+    public string? VideoDownloadUrl { get; init; }
+    public string? PackageDownloadUrl { get; init; }
+    public string? Error { get; init; }
 }
 
 public enum ToolState { Ready, Missing, Unsupported }

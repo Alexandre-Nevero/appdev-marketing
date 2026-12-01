@@ -1,7 +1,0 @@
-Two desktop app screens side by side for "First Pass", rendered edge to edge at 1536x1024 landscape, crisp readable text, no browser window or device frame.
-
-Left screen, a review queue: a top progress bar "8 of 12 reviewed"; a short queue list on the left (timestamps, short reasons, states Suggested, Kept, Removed); the open item "Quiet section · 01:31-01:35 · 4.1 s below -40 dBFS" with a video player showing a person speaking to camera at a desk and timecode "01:31.0 / 06:42.0"; transcript context before and after; two buttons of exactly equal size and weight, "Keep this section" and "Remove this section", each with a keycap hint "K" and "R"; under them the confirmed state "Kept. Next: repeated take at 02:10."
-
-Right screen, "Make your rough cut": a large volt field announcing "Plan ready · 44 s tighter"; runtime "06:42 → 05:58"; removed ranges listed with times ("00:58-01:03 repeated take", "02:47-02:52 quiet section"); "New file: Videos\Rough cuts\lesson-4-rough-cut.mp4"; "Your original stays untouched."; a link "Reopen any decision"; one big primary button "Approve and make rough cut", the strongest element on the screen.
-
-Visual law: white work area, carbon #121316 top bar and text, steel #6B6F78 secondary, one volt #D7FF3A field per screen with carbon text, kept #1F9D55 and removed #E2492F only as small glyphs with words. Bricolage Grotesque style headings with big numerals, Geist style interface text, Geist Mono style keycaps and timecodes, bold line icons. Flat, radii 8px, no gradients, no glow.

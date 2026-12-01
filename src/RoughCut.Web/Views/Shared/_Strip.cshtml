@@ -24,6 +24,10 @@
                 <span class="seg-cut@(sectionStart)" data-piece data-s="@suggestion.Number" data-take="@piece.Take"
                       data-decision="@piece.Decision" style="flex-grow: @piece.Range.Length"></span>
             }
+            else if (piece.Decision != "material")
+            {
+                <span class="seg-cut@(sectionStart)" data-decision="@piece.Decision" style="flex-grow: @piece.Range.Length"></span>
+            }
             else
             {
                 <span class="seg-kept@(sectionStart)" style="flex-grow: @piece.Range.Length"></span>

@@ -368,6 +368,78 @@ public sealed class SuggestionTests : IAsyncLifetime
         Assert.Equal(NotYours, (await Plans(p => p.KeepPendingAsync("someone-else", project, 0))).Error);
     }
 
+    // ---- proposed take markers (FRD F-003: proposed, then confirmed or adjusted by the owner) -----
+
+    // Lines 0 and 2 open with the same 3 words, so line 2 restarts the take that line 0 began.
+    void SeedRestart(bool restartTimed = true) => app.WithDb(db =>
+    {
+        TranscriptLine Line(int index, long? start, long? end, string text) =>
+            new() { Index = index, StartMs = start, EndMs = end, Available = start is not null, RawText = text, Text = text };
+        db.TranscriptRevisions.Add(new TranscriptRevision
+        {
+            ProjectId = project, Number = 1, Tool = "whisper.cpp", Model = "m", Language = "en", Timing = "approximate",
+            Lines =
+            [
+                Line(0, 0, 1000, "we need three steps"),
+                Line(1, 1000, 2000, "for this loop to work"),
+                restartTimed ? Line(2, 2500, 3500, "we need three steps here") : Line(2, null, null, "we need three steps here"),
+                Line(3, 3500, 4500, "and that is all"),
+            ],
+        });
+        db.SaveChanges();
+    });
+
+    Task<IReadOnlyList<IReadOnlyList<PlanRange>>> Proposals(string? who = null) =>
+        Sections(s => s.ProposeAsync(who ?? owner, project));
+
+    [Fact]
+    public async Task Take_markers_are_proposed_from_the_transcript_and_can_be_confirmed_as_they_are()
+    {
+        SeedRestart();
+
+        var proposal = Assert.Single(await Proposals());
+
+        Assert.Equal([R(0, 2500), R(2500, 4500)], proposal);
+        Assert.Empty(await Sections(s => s.ListAsync(owner, project)));   // proposing confirms nothing
+        Assert.Null((await Sections(s => s.ConfirmAsync(owner, project, proposal))).Error);
+    }
+
+    [Fact]
+    public async Task Proposals_follow_the_corrected_words()
+    {
+        SeedRestart();
+
+        await Use(s => s.GetRequiredService<TranscriptService>().CorrectAsync(owner, project, 1, 2, "then we stop here"));
+
+        Assert.Empty(await Proposals());
+    }
+
+    [Fact]
+    public async Task A_line_without_usable_times_proposes_no_marker()
+    {
+        SeedRestart(restartTimed: false);
+
+        Assert.Empty(await Proposals());
+    }
+
+    [Fact]
+    public async Task A_proposal_overlapping_a_confirmed_section_is_left_out()
+    {
+        SeedRestart();
+        await Sections(s => s.ConfirmAsync(owner, project, [R(4000, 5000), R(5000, 6000)]));
+
+        Assert.Empty(await Proposals());
+    }
+
+    [Fact]
+    public async Task Without_a_transcript_or_for_someone_else_nothing_is_proposed()
+    {
+        Assert.Empty(await Proposals());
+
+        SeedRestart();
+        Assert.Empty(await Proposals("someone-else"));
+    }
+
     // ---- requesting analysis ------------------------------------------------------------------
 
     [Fact]

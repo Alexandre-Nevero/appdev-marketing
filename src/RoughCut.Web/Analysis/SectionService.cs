@@ -39,6 +39,26 @@ public sealed class SectionService(RoughCutDb db)
         return new(section.Id, null);
     }
 
+    // Proposed sections from the current transcript's timed lines (TakeMarkers). Nothing is saved; the owner
+    // confirms or adjusts a proposal with ConfirmAsync. Proposals that would overlap a confirmed take are left out.
+    public async Task<IReadOnlyList<IReadOnlyList<PlanRange>>> ProposeAsync(string ownerId, Guid projectId,
+        CancellationToken cancellation = default)
+    {
+        if (await DurationAsync(ownerId, projectId, cancellation) is null) return [];
+        var revision = await db.TranscriptRevisions.AsNoTracking().Include(r => r.Lines)
+            .Where(r => r.ProjectId == projectId).OrderByDescending(r => r.Number).FirstOrDefaultAsync(cancellation);
+        if (revision is null) return [];
+
+        var lines = revision.Lines.Where(l => l.Available && l.StartMs is not null && l.EndMs is not null)
+            .OrderBy(l => l.StartMs).ThenBy(l => l.Index)
+            .Select(l => new MarkerLine(new PlanRange(l.StartMs!.Value, l.EndMs!.Value), l.Text)).ToList();
+        var confirmed = await db.Sections.AsNoTracking().Where(s => s.ProjectId == projectId)
+            .SelectMany(s => s.Takes).Select(t => new PlanRange(t.StartMs, t.EndMs)).ToListAsync(cancellation);
+
+        return [.. TakeMarkers.Propose(lines).Where(takes =>
+            !takes.Any(t => confirmed.Any(o => t.StartMs < o.EndMs && o.StartMs < t.EndMs)))];
+    }
+
     public async Task<IReadOnlyList<SectionView>> ListAsync(string ownerId, Guid projectId, CancellationToken cancellation = default)
     {
         if (await DurationAsync(ownerId, projectId, cancellation) is null) return [];

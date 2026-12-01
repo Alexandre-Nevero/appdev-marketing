@@ -6,8 +6,7 @@ using Microsoft.AspNetCore.Mvc.Testing;
 
 namespace RoughCut.Web.Tests;
 
-public sealed class ScreenTests(WebApplicationFactory<Program> factory)
-    : IClassFixture<WebApplicationFactory<Program>>
+public sealed class ScreenTests(SignedInApp dev) : IClassFixture<SignedInApp>
 {
     [Fact]
     public async Task Source_review_opens_the_first_undecided_suggestion_with_playback_and_choices_together()
@@ -107,7 +106,7 @@ public sealed class ScreenTests(WebApplicationFactory<Program> factory)
     [InlineData("2")]
     public async Task Approval_requires_the_flagged_removal_acknowledgement_and_preserves_the_reviewed_cut(string? acknowledged)
     {
-        using var client = factory.CreateClient();
+        var client = dev.Client;
         const string choices = "d1=kept&d2=t3&d3=kept&d4=removed";
         var draft = new HtmlParser().ParseDocument(await client.GetStringAsync($"/preview/plan?{choices}"));
         var form = draft.QuerySelector("form[data-approve-form]")!;
@@ -166,14 +165,57 @@ public sealed class ScreenTests(WebApplicationFactory<Program> factory)
     [InlineData("/preview/setup")]
     public async Task Previews_are_not_served_outside_development(string path)
     {
-        var client = factory.WithWebHostBuilder(b => b.UseEnvironment("Production")).CreateClient();
+        using var app = new TestApp(environment: "Production");
+        await app.CreateOwnerAsync(SignedInApp.Email, SignedInApp.Password);
+        var client = await app.SignedInClientAsync(SignedInApp.Email, SignedInApp.Password);
 
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync(path)).StatusCode);
     }
 
+    [Theory]
+    [InlineData("/Setup")]
+    [InlineData("/Home/Error")]
+    [InlineData("/preview/source")]
+    [InlineData("/_design-sandbox")]
+    public async Task Pages_need_sign_in_by_default(string path)
+    {
+        using var app = new TestApp(environment: "Development");
+        var client = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+
+        var response = await client.GetAsync(path);
+
+        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+        var location = response.Headers.Location!;
+        Assert.StartsWith("/Account/SignIn", location.IsAbsoluteUri ? location.PathAndQuery : location.OriginalString);
+    }
+
+    [Fact]
+    public async Task The_sign_in_page_keeps_its_stylesheet()
+    {
+        using var app = new TestApp(environment: "Development");
+        var client = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+
+        var response = await client.GetAsync("/css/site.css");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Setup_shows_the_real_tool_checks_for_the_owner()
+    {
+        var page = new HtmlParser().ParseDocument(await dev.Client.GetStringAsync("/Setup"));
+
+        var text = page.Body!.TextContent;
+        Assert.Contains("FFmpeg", text);
+        Assert.Contains("whisper.cpp", text);
+        Assert.Contains("Speech model", text);
+        Assert.Contains(SignedInApp.Email, text);
+        Assert.NotNull(page.QuerySelector("nav[aria-label='Main'] a[href='/Setup'][aria-current='page']"));
+    }
+
     async Task<IDocument> Load(string path)
     {
-        var response = await factory.CreateClient().GetAsync(path);
+        var response = await dev.Client.GetAsync(path);
         response.EnsureSuccessStatusCode();
         return new HtmlParser().ParseDocument(await response.Content.ReadAsStringAsync());
     }

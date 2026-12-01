@@ -29,7 +29,7 @@ public sealed class ProjectListTests : IDisposable
 
     RoughCutDb NewDb() => new(new DbContextOptionsBuilder<RoughCutDb>().UseSqlite(connection).Options);
 
-    void Add(string owner, string title, SourceState state, DateTime createdUtc, Action<Source>? source = null)
+    Guid Add(string owner, string title, SourceState state, DateTime createdUtc, Action<Source>? source = null)
     {
         using var db = NewDb();
         var project = new Project { OwnerId = owner, Title = title, State = state, CreatedAtUtc = createdUtc };
@@ -37,6 +37,32 @@ public sealed class ProjectListTests : IDisposable
         source?.Invoke(row);
         db.Projects.Add(project);
         db.Sources.Add(row);
+        db.SaveChanges();
+        return project.Id;
+    }
+
+    Guid AddCandidate(Guid projectId, bool superseded = false)
+    {
+        using var db = NewDb();
+        var run = new AnalysisRun { ProjectId = projectId, Number = db.AnalysisRuns.Count(r => r.ProjectId == projectId) + 1 };
+        var candidate = new Candidate { RunId = run.Id, ProjectId = projectId, Kind = CandidateKind.Quiet, Superseded = superseded };
+        db.AnalysisRuns.Add(run);
+        db.Candidates.Add(candidate);
+        db.SaveChanges();
+        return candidate.Id;
+    }
+
+    void AddPlan(Guid projectId, int number, params Guid[] decided)
+    {
+        using var db = NewDb();
+        var revision = new PlanRevision { ProjectId = projectId, Number = number, BasedOn = Math.Max(0, number - 1) };
+        revision.Decisions.AddRange(decided.Select(candidateId => new PlanDecision
+        {
+            RevisionId = revision.Id,
+            CandidateId = candidateId,
+            Choice = DecisionChoice.Keep,
+        }));
+        db.PlanRevisions.Add(revision);
         db.SaveChanges();
     }
 
@@ -105,6 +131,71 @@ public sealed class ProjectListTests : IDisposable
         Assert.Equal(SourceState.Rejected, row.State);
         Assert.Equal(reason, row.RejectionReason);
         Assert.Null(row.Media);
+    }
+
+    [Fact]
+    public async Task A_ready_project_carries_its_id_and_links_to_its_source()
+    {
+        var id = Add("owner-1", "Lesson 4", SourceState.Ready, Utc(21, 14));
+
+        var row = Assert.Single(await List("owner-1"));
+
+        Assert.Equal(id, row.Id);
+        Assert.Equal($"/Projects/{id}/Review", row.ReviewUrl);
+    }
+
+    [Fact]
+    public async Task A_rejected_project_has_no_review_link()
+    {
+        var id = Add("owner-1", "Q&A batch 2", SourceState.Rejected, Utc(20, 17), s => s.Rejection = "Variable frame rate detected.");
+
+        var row = Assert.Single(await List("owner-1"));
+
+        Assert.Equal(id, row.Id);
+        Assert.Null(row.ReviewUrl);
+    }
+
+    [Fact]
+    public async Task A_ready_project_without_suggestions_has_no_pending_count()
+    {
+        Add("owner-1", "Lesson 4", SourceState.Ready, Utc(21, 14));
+
+        Assert.Null(Assert.Single(await List("owner-1")).Pending);
+    }
+
+    [Fact]
+    public async Task Pending_counts_the_suggestions_the_newest_plan_has_not_decided()
+    {
+        var project = Add("owner-1", "Lesson 4", SourceState.Ready, Utc(21, 14));
+        var decided = AddCandidate(project);
+        AddCandidate(project);
+        AddCandidate(project);
+        AddPlan(project, 1, decided);
+
+        Assert.Equal(2, Assert.Single(await List("owner-1")).Pending);
+    }
+
+    [Fact]
+    public async Task Pending_is_zero_when_every_suggestion_is_decided()
+    {
+        var project = Add("owner-1", "Lesson 4", SourceState.Ready, Utc(21, 14));
+        var first = AddCandidate(project);
+        var second = AddCandidate(project);
+        AddPlan(project, 1, first, second);
+
+        Assert.Equal(0, Assert.Single(await List("owner-1")).Pending);
+    }
+
+    [Fact]
+    public async Task Pending_ignores_superseded_suggestions_and_older_plan_decisions()
+    {
+        var project = Add("owner-1", "Lesson 4", SourceState.Ready, Utc(21, 14));
+        var live = AddCandidate(project);
+        AddCandidate(project, superseded: true);
+        AddPlan(project, 1, live);   // decided in a superseded plan
+        AddPlan(project, 2);         // the newest plan decides nothing
+
+        Assert.Equal(1, Assert.Single(await List("owner-1")).Pending);
     }
 
     [Fact]

@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using RoughCut.Web.Data;
 using RoughCut.Web.Jobs;
+using RoughCut.Web.Models;
 using RoughCut.Web.Plans;
 
 namespace RoughCut.Web.Rendering;
@@ -65,7 +66,8 @@ public sealed class ExportService(RoughCutDb db, JobQueue queue, PlanService pla
         return File.Exists(path) ? new(path, name, type, null) : new(null, null, null, DidNotFinish);
     }
 
+    // Only an owned, Ready, Active project can be rendered: a Rejected or deleting project is a plain 404.
     Task<bool> Owns(string ownerId, Guid projectId, CancellationToken cancellation) =>
-        db.Projects.AnyAsync(p => p.Id == projectId && p.OwnerId == ownerId && p.Lifecycle == ProjectLifecycle.Active,
-            cancellation);
+        db.Projects.AnyAsync(p => p.Id == projectId && p.OwnerId == ownerId && p.State == SourceState.Ready
+            && p.Lifecycle == ProjectLifecycle.Active, cancellation);
 }

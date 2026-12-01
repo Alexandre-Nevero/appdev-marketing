@@ -5,8 +5,7 @@ using Microsoft.AspNetCore.Mvc.Testing;
 
 namespace RoughCut.Web.Tests;
 
-public sealed class SandboxTests(WebApplicationFactory<Program> factory)
-    : IClassFixture<WebApplicationFactory<Program>>
+public sealed class SandboxTests(SignedInApp dev) : IClassFixture<SignedInApp>
 {
     public static TheoryData<string> Mockups => new()
     {
@@ -21,7 +20,7 @@ public sealed class SandboxTests(WebApplicationFactory<Program> factory)
     [MemberData(nameof(Mockups))]
     public async Task Each_mockup_renders_in_development_and_labels_its_data_as_sample(string path)
     {
-        var client = factory.WithWebHostBuilder(b => b.UseEnvironment("Development")).CreateClient();
+        var client = dev.Client;
 
         var response = await client.GetAsync(path);
 
@@ -37,7 +36,7 @@ public sealed class SandboxTests(WebApplicationFactory<Program> factory)
     public async Task D4_approval_uses_the_selected_sample_plan(
         string query, string runtime, string evidence, bool canApprove)
     {
-        var client = factory.WithWebHostBuilder(b => b.UseEnvironment("Development")).CreateClient();
+        var client = dev.Client;
         var page = new HtmlParser().ParseDocument(
             await client.GetStringAsync($"/_design-sandbox/d4/approve?{query}"));
 
@@ -51,7 +50,9 @@ public sealed class SandboxTests(WebApplicationFactory<Program> factory)
     [InlineData("/_design-sandbox/d2/review")]
     public async Task Sandbox_is_not_served_outside_development(string path)
     {
-        var client = factory.WithWebHostBuilder(b => b.UseEnvironment("Production")).CreateClient();
+        using var app = new TestApp(environment: "Production");
+        await app.CreateOwnerAsync(SignedInApp.Email, SignedInApp.Password);
+        var client = await app.SignedInClientAsync(SignedInApp.Email, SignedInApp.Password);
 
         var response = await client.GetAsync(path);
 

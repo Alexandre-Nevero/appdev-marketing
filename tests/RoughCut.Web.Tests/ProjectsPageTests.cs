@@ -2,6 +2,7 @@ using System.Net;
 using AngleSharp.Dom;
 using AngleSharp.Html.Dom;
 using AngleSharp.Html.Parser;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -87,11 +88,26 @@ public sealed class ProjectsPageTests(WebApplicationFactory<Program> factory)
     [Fact]
     public async Task Sample_preview_is_not_served_outside_development()
     {
-        var client = factory.WithWebHostBuilder(b => b.UseEnvironment("Production")).CreateClient();
+        using var app = new TestApp(environment: "Production");
+        await app.CreateOwnerAsync("owner@example.com", "Correct-horse-9");
+        var client = await app.SignedInClientAsync("owner@example.com", "Correct-horse-9");
 
         var response = await client.GetAsync("/preview/projects");
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Sample_preview_needs_sign_in_even_in_development()
+    {
+        using var app = new TestApp(environment: "Development");
+        var client = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+
+        var response = await client.GetAsync("/preview/projects");
+
+        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+        var location = response.Headers.Location!;
+        Assert.StartsWith("/Account/SignIn", location.IsAbsoluteUri ? location.PathAndQuery : location.OriginalString);
     }
 
     HttpClient Probe(Func<Controller, IActionResult> render) =>
@@ -109,6 +125,8 @@ public sealed class ProjectsPageTests(WebApplicationFactory<Program> factory)
     }
 }
 
+// Test harness: renders one view in isolation, so it stays reachable without a sign-in cookie.
+[AllowAnonymous]
 public sealed class ProbeController(Func<Controller, IActionResult> render) : Controller
 {
     [HttpGet("/test/probe")]

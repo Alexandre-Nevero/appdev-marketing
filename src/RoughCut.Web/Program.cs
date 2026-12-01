@@ -1,7 +1,15 @@
 ﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 
 var builder = WebApplication.CreateBuilder(args);
+
+// The build output keeps the compressed .css/.svg/.js variants (and the endpoints manifest) under
+// obj/Debug/net10.0/compressed, and only Development loads that manifest by default. A browser sends
+// "Accept-Encoding: gzip, deflate, br" in every environment, so map the endpoint without the files
+// behind it and the response is 200 OK with zero bytes and no content type. Load the manifest in
+// every environment; a published app has no manifest and keeps serving the plain files from wwwroot.
+builder.WebHost.UseStaticWebAssets();
 
 // Add services to the container.
 builder.Services.AddControllersWithViews();
@@ -32,6 +40,13 @@ builder.Services.ConfigureApplicationCookie(cookie =>
     cookie.Cookie.HttpOnly = true;                     // page scripts cannot read the sign-in cookie
     cookie.Cookie.SameSite = SameSiteMode.Strict;      // other sites cannot send it along
 });
+
+// FRD §5.3: the whole app is the owner's. Every endpoint needs a signed-in user unless it is
+// explicitly marked [AllowAnonymous] (only the sign-in and sign-out actions).
+builder.Services.AddAuthorizationBuilder()
+    .SetFallbackPolicy(new AuthorizationPolicyBuilder()
+        .RequireAuthenticatedUser()
+        .Build());
 
 builder.Services.AddScoped<RoughCut.Web.Data.OwnerBootstrap>();
 builder.Services.AddScoped<RoughCut.Web.Data.ProjectList>();
@@ -123,7 +138,8 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 
-app.MapStaticAssets();
+// Static files are not owner data: the sign-in page needs its stylesheet and fonts before sign-in.
+app.MapStaticAssets().AllowAnonymous();
 
 app.MapControllerRoute(
     name: "default",

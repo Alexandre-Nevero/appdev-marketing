@@ -7,7 +7,8 @@
         .OrderBy(c => c.Range.Start).ToList();
     var kept = Model.Suggestions.Where(s => s.Decision == Decision.Kept).ToList();
     var plannedMs = Model.RuntimeMs;
-    var cutWords = removed.Count == 1 ? "1 cut" : $"{removed.Count} cuts";
+    var totalCuts = Model.Removed.Count;
+    var cutWords = totalCuts == 1 ? "1 cut" : $"{totalCuts} cuts";
     var blocked = Model.State switch
     {
         "conflict" => ("This project changed. Review the current version.", "Go back to Review to check the choices before approving."),
@@ -17,11 +18,14 @@
     var approved = Model.Approval == ApprovalState.Approved;
     var revoked = Model.Approval == ApprovalState.Revoked;
     var canApprove = Model.Pending == 0 && blocked is null && plannedMs > 0;
-    var reviewError = ViewData["ApprovalError"] as string;
+    var reviewError = ViewData["ApprovalError"] as string ?? TempData["ApprovalError"] as string;
+    // Live screens post to the backend; the preview keeps its decisions in the URL (plan.js).
+    var live = ViewData["Sample"] is not true && Model.ProjectId is not null;
+    var projectId = Model.ProjectId ?? Guid.Empty;
     HashSet<int>? acknowledgedSuggestions = null;
 }
 
-<main id="main" class="workspace" data-plan data-source-ms="@Model.SourceMs">
+<main id="main" class="workspace" data-plan data-source-ms="@Model.SourceMs" data-live="@(live ? "true" : null)">
     <div class="page-heading">
         <div>
             <h1>Check your cut</h1>
@@ -54,7 +58,7 @@
                 <div><span>Planned video</span><strong>@Time(plannedMs)</strong></div>
             </div>
             <div>
-                <p><strong>@(removed.Count == 0 ? "The whole recording stays." : $"{Timeline.Seconds(Model.SourceMs - plannedMs)} comes out in {cutWords}.")</strong></p>
+                <p><strong>@(totalCuts == 0 ? "The whole recording stays." : $"{Timeline.Seconds(Model.SourceMs - plannedMs)} comes out in {cutWords}.")</strong></p>
                 <div class="strip-controls" role="group" aria-label="Recording strip view">
                     <button class="btn" type="button" data-view-set="original" aria-pressed="true">Original strip</button>
                     <button class="btn" type="button" data-view-set="planned" aria-pressed="false">Planned strip</button>
@@ -63,8 +67,8 @@
             <partial name="_Strip" model="Model" />
         </section>
         <section class="card cut-list" aria-labelledby="cuts-heading">
-            <h2 id="cuts-heading">@(removed.Count > 0 ? "What comes out" : "No cuts")</h2>
-            @if (removed.Count == 0)
+            <h2 id="cuts-heading">@(totalCuts > 0 ? "What comes out" : "No cuts")</h2>
+            @if (totalCuts == 0)
             {
                 <p>The plan keeps the whole recording.</p>
             }
@@ -95,7 +99,7 @@
                         {
                             <div class="notice notice-warm">
                                 <p><strong>@s.Flag</strong></p>
-                                @if (!approved && canApprove)
+                                @if (!approved && canApprove && !live)
                                 {
                                     <label class="check"><input type="checkbox" name="acknowledged" value="@s.Number" form="approve-cut" required> I reviewed this join and the difference between the takes.</label>
                                 }
@@ -104,6 +108,39 @@
                     </li>
                 }
             </ol>
+            @if (live && Model.ManualRemoved.Count > 0)
+            {
+                <h3>Manual cuts</h3>
+                <ul class="rows" id="manual-cuts">
+                    @foreach (var range in Model.ManualRemoved)
+                    {
+                        <li class="cut-row">
+                            <div class="cut-heading">
+                                <h3>Manually removed</h3>
+                                <span class="hint">@Time(range.Start) to @Time(range.End)</span>
+                            </div>
+                            <form method="post" action="/Projects/@projectId/Plan/Restore" asp-antiforgery="true">
+                                <input type="hidden" name="expectedRevision" value="@Model.Plan" />
+                                <input type="hidden" name="startMs" value="@range.Start" />
+                                <input type="hidden" name="endMs" value="@range.End" />
+                                <button class="btn" type="submit">Restore this range</button>
+                            </form>
+                        </li>
+                    }
+                </ul>
+            }
+            @if (live)
+            {
+                <details class="disclosure">
+                    <summary>Add a manual cut</summary>
+                    <form class="actions" method="post" action="/Projects/@projectId/Plan/Remove" asp-antiforgery="true">
+                        <input type="hidden" name="expectedRevision" value="@Model.Plan" />
+                        <label class="hint">From (source ms) <input type="number" name="startMs" min="0" max="@Model.SourceMs" required /></label>
+                        <label class="hint">To (source ms) <input type="number" name="endMs" min="0" max="@Model.SourceMs" required /></label>
+                        <button class="btn" type="submit">Remove this range</button>
+                    </form>
+                </details>
+            }
             @if (kept.Count > 0)
             {
                 <details class="disclosure">
@@ -134,7 +171,7 @@
                 @if (approved)
                 {
                     <p>Any new edit needs your approval again.</p>
-                    <a class="btn btn-primary" id="make-video" href="@Microsoft.AspNetCore.WebUtilities.QueryHelpers.AddQueryString(Model.ExportHref, "state", "ready")">Make my video <svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#arrow-right"></use></svg></a>
+                    <a class="btn btn-primary" id="make-video" href="@(live ? Model.ExportHref : Microsoft.AspNetCore.WebUtilities.QueryHelpers.AddQueryString(Model.ExportHref, "state", "ready"))">Make my video <svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#arrow-right"></use></svg></a>
                 }
                 else
                 {
@@ -148,9 +185,14 @@
                         <a class="btn btn-primary" href="@Model.SourceHref">Back to Review</a>
                     }
                     <form id="approve-cut" method="post" action="@Model.PlanHref" asp-antiforgery="true" data-approve-form>
+                        @if (live)
+                        {
+                            <input type="hidden" name="expectedRevision" value="@Model.Plan" />
+                            <input type="hidden" name="digest" value="@Model.Digest" />
+                        }
                         @if (canApprove)
                         {
-                            <label class="check"><input type="checkbox" name="reviewed" value="true" required> @(removed.Count > 0 ? "I reviewed the cuts in context and checked the joins." : "I checked that the whole recording stays.")</label>
+                            <label class="check"><input type="checkbox" name="reviewed" value="true" required> @(totalCuts > 0 ? "I reviewed the cuts in context and checked the joins." : "I checked that the whole recording stays.")</label>
                         }
                         <button class="btn btn-primary" type="submit" data-approve disabled="@(!canApprove)">Approve this cut <svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#lock-simple"></use></svg></button>
                     </form>

@@ -32,5 +32,10 @@ public sealed class JobRecord
     public string? Error { get; set; }   // safe message for the creator, never a path or native trace
     public string? Log { get; set; }     // tool output, capped at 1 MiB (Q:jobs)
 
+    // FRD §5.3 quarantine: a tool still alive after its kill. Identified by ID and start time, so a reused
+    // process ID is never mistaken for it. Cleared once the process is gone.
+    public int? StuckProcessId { get; set; }
+    public DateTime? StuckProcessStartedAtUtc { get; set; }
+
     public long Revision { get; set; }   // concurrency check: two runs can never both claim the job
 }

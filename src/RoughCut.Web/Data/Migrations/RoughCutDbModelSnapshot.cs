@@ -513,6 +513,12 @@ namespace RoughCut.Web.Data.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
+                    b.Property<int?>("StuckProcessId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime?>("StuckProcessStartedAtUtc")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("Type")
                         .IsRequired()
                         .HasColumnType("TEXT");

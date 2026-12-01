@@ -20,6 +20,7 @@ public sealed class JobRunner(
     // Claims and runs the oldest queued job. Returns false when there was nothing to run.
     public async Task<bool> RunNextAsync(CancellationToken stopping)
     {
+        if (active.AnyStuck()) return false;   // a quarantined tool still runs: no second heavy job beside it
         var claim = await ClaimNextAsync(stopping);
         if (claim is null) return false;
 
@@ -41,6 +42,7 @@ public sealed class JobRunner(
         // Like other .NET services, the last registered handler for a type wins (tests can replace one).
         var handler = handlers.LastOrDefault(h => h.Type == job.Type);
         JobOutcome outcome;
+        ToolStuckException? stuckTool = null;
 
         if (handler is null)
         {
@@ -71,6 +73,14 @@ public sealed class JobRunner(
                 log.Append($"Stopped: the {Timeout.TotalSeconds:0} second time limit was reached.");
                 outcome = JobOutcome.Failure(DidNotFinish, retryable: false);
             }
+            catch (ToolStuckException stuck)
+            {
+                // FRD §5.3: its exit could not be verified, so the job is quarantined, not just failed.
+                log.Append("The tool did not stop after it was cancelled; the job is held until it exits.");
+                logger.LogWarning("Job {JobId} quarantined: its tool did not exit after it was stopped", claim.JobId);
+                stuckTool = stuck;
+                outcome = JobOutcome.Failure(DidNotFinish, retryable: false);
+            }
             catch (Exception error)
             {
                 // Only the error type is kept: messages can contain private paths (FRD §5.3).
@@ -85,6 +95,13 @@ public sealed class JobRunner(
             }
         }
 
+        if (stuckTool is not null)
+        {
+            active.Stuck(claim.JobId, job.ProjectId, stuckTool.ProcessId, stuckTool.StartedAtUtc);
+            await db.Jobs.Where(j => j.Id == claim.JobId).ExecuteUpdateAsync(set => set
+                .SetProperty(j => j.StuckProcessId, stuckTool.ProcessId)
+                .SetProperty(j => j.StuckProcessStartedAtUtc, stuckTool.StartedAtUtc), CancellationToken.None);
+        }
         var published = await FinishAsync(claim.JobId, claim.Generation, outcome, log.ToString(), CancellationToken.None);
         if (!published && outcome.Discard is not null) await outcome.Discard();   // cancelled, fenced or refused
         return true;
@@ -193,6 +210,16 @@ public sealed class JobRunner(
     public async Task RecoverAsync(CancellationToken cancellation = default)
     {
         db.ChangeTracker.Clear();
+
+        // Quarantined tools from before the restart: held again while that exact process lives, else released.
+        foreach (var held in await db.Jobs.Where(j => j.StuckProcessId != null).ToListAsync(cancellation))
+        {
+            if (StuckProcess.IsAlive(held.StuckProcessId!.Value, held.StuckProcessStartedAtUtc!.Value))
+                active.Stuck(held.Id, held.ProjectId, held.StuckProcessId.Value, held.StuckProcessStartedAtUtc.Value);
+            else
+                (held.StuckProcessId, held.StuckProcessStartedAtUtc) = (null, null);
+        }
+
         var orphans = await db.Jobs
             .Where(j => j.State == JobState.Running || j.State == JobState.CancelRequested)
             .ToListAsync(cancellation);

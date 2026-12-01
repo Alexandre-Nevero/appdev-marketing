@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using RoughCut.Web.Jobs;
 using RoughCut.Web.Media;
 
 namespace RoughCut.Web.Data;
@@ -9,7 +10,7 @@ public sealed record CleanupReport(int Removed, int DeletionsFinished);
 // Runs once when the worker starts, after job recovery and before any job runs (F-007, F-008): a crash can
 // leave private files that no record owns. Only the app's own generated folders are touched, and only
 // names it generated (job, project and file IDs); anything else in storage is left alone.
-public sealed class StartupCleanup(RoughCutDb db, PrivateStorage storage, ProjectDeletion deletion)
+public sealed class StartupCleanup(RoughCutDb db, PrivateStorage storage, ProjectDeletion deletion, ActiveRuns active)
 {
     // An import still uploading writes to staging; only files untouched this long are leftovers.
     public static readonly TimeSpan StagingAge = TimeSpan.FromHours(1);
@@ -27,9 +28,10 @@ public sealed class StartupCleanup(RoughCutDb db, PrivateStorage storage, Projec
 
         var removed = 0;
 
-        // 2. Work and staging folders of jobs: no job is running yet, so every one is a leftover.
-        removed += RemoveFolders(Path.Combine(storage.Root, "jobs"), _ => true);
-        removed += RemoveFolders(Path.Combine(storage.Root, "exports", ".staging"), _ => true);
+        // 2. Work and staging folders of jobs: no job runs yet, so each is a leftover, unless its job is
+        //    quarantined and its stuck tool may still be writing there.
+        removed += RemoveFolders(Path.Combine(storage.Root, "jobs"), folder => !active.Busy(IdOf(folder)));
+        removed += RemoveFolders(Path.Combine(storage.Root, "exports", ".staging"), folder => !active.Busy(IdOf(folder)));
 
         // 3. Export folders no published export points to (a crash between moving the folder and saving).
         var published = (await db.Exports.AsNoTracking().Select(e => e.Folder).ToListAsync(cancellation))
@@ -77,6 +79,8 @@ public sealed class StartupCleanup(RoughCutDb db, PrivateStorage storage, Projec
             return false;
         }
     }
+
+    static Guid IdOf(string folder) => Guid.ParseExact(Path.GetFileName(folder), "N");   // only called on ID names
 
     static string Normalize(string path) => Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
 }

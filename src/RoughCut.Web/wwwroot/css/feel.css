@@ -1,49 +1,52 @@
-/* FEEL for the guided editor. Change data-feel-tone on the shared HTML layout. */
+/* FEEL for the field recorder. Chassis stays still; only the screen below the top plate changes.
+   Change data-feel-tone on the shared HTML layout. */
 :root {
-  --feel-press: .97;
-  --feel-fast: 100ms;
-  --feel-base: 180ms;
-  --feel-slow: 260ms;
-  --feel-page-shift: 32px;
+  --feel-press: .985;
+  --feel-fast: 90ms;
+  --feel-base: 170ms;
+  --feel-slow: 240ms;
+  --feel-page-shift: 18px;
   --feel-out: cubic-bezier(.22, 1, .36, 1);
   --feel-in: cubic-bezier(.4, 0, 1, 1);
   --feel-in-out: cubic-bezier(.65, 0, .35, 1);
   --feel-fade: ease-out;
-  --feel-release: linear(0, .1552 8.16%, .4069 16.33%, .6189 24.49%, .7676 32.65%, .8631 40.82%, .9556 57.14%, .9926 81.63%, 1);
-  --feel-release-time: 408ms;
+  --feel-release: linear(0, .3125 14.29%, .5937 28.57%, .8125 42.86%, .9375 57.14%, .9922 71.43%, 1);
+  --feel-release-time: 240ms;
   --feel-reveal: var(--feel-base);
 }
 :root[data-feel-tone="soft"] {
-  --feel-press: .98;
-  --feel-fast: 140ms;
-  --feel-base: 240ms;
-  --feel-slow: 340ms;
-  --feel-page-shift: 24px;
-  --feel-release: linear(0, .0974 6.45%, .4219 17.74%, .6516 25.81%, .7822 35.48%, .8806 45.16%, .9487 58.06%, .9892 80.65%, 1);
-  --feel-release-time: 517ms;
+  --feel-press: .99;
+  --feel-fast: 130ms;
+  --feel-base: 230ms;
+  --feel-slow: 320ms;
+  --feel-page-shift: 12px;
+  --feel-release-time: 320ms;
 }
 :root[data-feel-tone="lively"] {
-  --feel-press: .95;
-  --feel-base: 220ms;
-  --feel-slow: 320ms;
-  --feel-page-shift: 40px;
-  --feel-release: linear(0, .1587 8.82%, .522 16.18%, .7402 22.06%, .9011 27.94%, 1.0018 33.82%, 1.0665 44.12%, 1.0133 70.59%, 1);
-  --feel-release-time: 567ms;
+  --feel-press: .975;
+  --feel-fast: 80ms;
+  --feel-base: 200ms;
+  --feel-slow: 300ms;
+  --feel-page-shift: 24px;
+  --feel-release-time: 280ms;
 }
 
-/* Native controls retain focus, keyboard activation and touch scrolling. */
-:where(.btn, .brand, .places a, a.step-pill, .suggestion-row, .disclosure > summary, .check input[type="checkbox"]) {
+/* Keys travel in site.css. These controls answer under the finger instead. */
+:where(.brand, .places a, a.step-pill, .suggestion-row, .disclosure > summary, .check input[type="checkbox"]) {
   -webkit-tap-highlight-color: transparent;
   touch-action: manipulation;
-  transition: scale var(--feel-release-time) var(--feel-release),
+  transition:
+    scale var(--feel-release-time) var(--feel-release),
     background-color var(--feel-fast) var(--feel-fade),
-    border-color var(--feel-fast) var(--feel-fade), opacity var(--feel-fast) var(--feel-fade);
+    color var(--feel-fast) var(--feel-fade),
+    box-shadow var(--feel-fast) var(--feel-fade),
+    opacity var(--feel-fast) var(--feel-fade);
 }
 :where(.suggestion-row, .disclosure > summary) {
   --feel-press-depth: calc((1 + var(--feel-press)) / 2);
   transform-origin: left center;
 }
-:where(.btn, .brand, .places a, a.step-pill, .suggestion-row, .disclosure > summary, .check input[type="checkbox"]):active:not(:disabled),
+:where(.brand, .places a, a.step-pill, .suggestion-row, .disclosure > summary, .check input[type="checkbox"]):active:not(:disabled),
 .check:active input[type="checkbox"]:not(:disabled) {
   scale: var(--feel-press-depth, var(--feel-press));
   transition-duration: var(--feel-fast);
@@ -77,11 +80,11 @@
 [data-download-status]:not([hidden]), [data-copy-status]:not(:empty) {
   animation: feel-fade-in var(--feel-reveal) var(--feel-fade);
 }
-@keyframes feel-reveal { from { opacity: .65; } }
+@keyframes feel-reveal { from { opacity: .6; } }
 @keyframes feel-fade-in { from { opacity: 0; } }
 @keyframes feel-fade-out { to { opacity: 0; } }
 
-/* Browser navigation stays native. Only the page below the masthead changes direction. */
+/* Browser navigation stays native. The top plate and step dial do not move. */
 @view-transition { navigation: auto; }
 .masthead { view-transition-name: cutlist-masthead; }
 .step-shell { view-transition-name: cutlist-steps; }
@@ -92,7 +95,7 @@
 ::view-transition-old(cutlist-masthead), ::view-transition-old(cutlist-steps):not(:only-child) { display: none; }
 ::view-transition-new(cutlist-masthead), ::view-transition-new(cutlist-steps):not(:only-child) { animation: none; }
 /* The previous page may be scrolled past its chrome. Keep its content behind the new chrome. */
-::view-transition-new(cutlist-masthead), ::view-transition-new(cutlist-steps) { background: var(--ground); }
+::view-transition-new(cutlist-masthead), ::view-transition-new(cutlist-steps) { background: var(--d5-body); }
 ::view-transition-old(root), ::view-transition-old(cutlist-steps):only-child {
   animation: feel-fade-out calc(var(--feel-base) * .7) var(--feel-in) both;
 }
@@ -104,7 +107,7 @@
   html:active-view-transition-type(feel-forward) { --feel-shift: var(--feel-page-shift); }
   html:active-view-transition-type(feel-back) { --feel-shift: calc(-1 * var(--feel-page-shift)); }
   html:is(:active-view-transition-type(feel-forward), :active-view-transition-type(feel-back))::view-transition-old(root) {
-    animation: feel-leave calc(var(--feel-slow) * .49) var(--feel-in) both;
+    animation: feel-leave calc(var(--feel-slow) * .55) var(--feel-in) both;
   }
   html:is(:active-view-transition-type(feel-forward), :active-view-transition-type(feel-back))::view-transition-new(root) {
     animation: feel-arrive var(--feel-slow) var(--feel-out) both;
@@ -115,7 +118,9 @@
 
 @media (prefers-reduced-motion: reduce) {
   :root { --feel-reveal: var(--feel-fast); }
-  :where(.btn, .brand, .places a, a.step-pill, .suggestion-row, .disclosure > summary, .check input[type="checkbox"]):active:not(:disabled),
+  :where(.brand, .places a, a.step-pill, .suggestion-row, .disclosure > summary, .check input[type="checkbox"]):active:not(:disabled),
   .check:active input[type="checkbox"]:not(:disabled) { scale: none; opacity: .85; }
   .practice-track > span { transition: none; }
+  .decision-enter:not([hidden]), [data-import-fields]:not([hidden]),
+  [data-download-status]:not([hidden]), [data-copy-status]:not(:empty) { animation: none; }
 }

@@ -1,0 +1,69 @@
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.WebUtilities;
+using RoughCut.Web.Models;
+
+namespace RoughCut.Web.Controllers;
+
+// Public sample workflow: the real Review, Plan and Download screens over the same sample data as
+// /preview/*, reachable without sign-in in every environment. Sample only: no project, source, plan
+// or export record is read or written, and every link stays on /demo.
+[AllowAnonymous]
+public sealed class DemoController : Controller
+{
+    const string SourceView = "~/Views/Review/Source.cshtml";
+    const string PlanView = "~/Views/Review/Plan.cshtml";
+    const string ExportView = "~/Views/Export/Index.cshtml";
+    const string Note = "Sample project. Review, approval and export use sample media, not your video.";
+
+    [HttpGet("/demo")]
+    [HttpGet("/demo/source")]
+    public IActionResult Source(string? state) => Screen(SourceView, Sample(PreviewSamples.Plan(Request.Query, state)));
+
+    [HttpGet("/demo/plan")]
+    public IActionResult Plan(string? state) => Screen(PlanView, Sample(PreviewSamples.Plan(Request.Query, state)));
+
+    [HttpPost("/demo/plan")]
+    [ValidateAntiForgeryToken]
+    public IActionResult Approve([FromForm] bool reviewed, [FromForm] int[] acknowledged)
+    {
+        var state = Request.Query["state"].ToString();
+        var plan = Sample(PreviewSamples.Plan(Request.Query, state.Length > 0 ? state : null));
+        if (!ModelState.IsValid || !reviewed || plan.Pending != 0 || plan.Kept.Count == 0 ||
+            plan.State is "conflict" or "no-kept" || plan.Suggestions.Any(s =>
+                s is { Flag: not null, Decision: Decision.Removed } && !acknowledged.Contains(s.Number)))
+        {
+            ViewData["ApprovalError"] = "Keep or review remaining suggestions before approving.";
+            return Screen(PlanView, plan);
+        }
+
+        return Redirect(QueryHelpers.AddQueryString(plan.PlanHref, "state", "approved"));
+    }
+
+    [HttpGet("/demo/export")]
+    public IActionResult Export(string? state)
+    {
+        var screen = PreviewSamples.Export(Request.Query, state);
+        return Screen(ExportView, screen with { Plan = Sample(screen.Plan) });
+    }
+
+    IActionResult Screen(string view, object model)
+    {
+        ViewData["Sample"] = true;
+        ViewData["SampleNote"] = Note;
+        ViewData["SampleSetupHref"] = "/Account/SignIn";
+        return View(view, model);
+    }
+
+    // The sample keeps its decisions in the URL, so only the three screen links need rewriting.
+    static ReviewScreen Sample(ReviewScreen plan) => plan with
+    {
+        SourceHref = Move(plan.SourceHref),
+        PlanHref = Move(plan.PlanHref),
+        ExportHref = Move(plan.ExportHref),
+    };
+
+    static string Move(string href) => href.StartsWith("/preview/", StringComparison.Ordinal)
+        ? "/demo/" + href["/preview/".Length..]
+        : href;
+}

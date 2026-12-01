@@ -5,92 +5,126 @@
     var ffmpeg = Model.Tools.FirstOrDefault(t => t.Name == "FFmpeg");
     var needsFfmpeg = ffmpeg is { State: not ToolState.Ready };
     var outdated = ffmpeg?.State == ToolState.Unsupported;
+    var ready = Model.Tools.Count(t => t.State == ToolState.Ready);
     static string Word(ToolState state) => state switch
     {
         ToolState.Ready => "Ready",
         ToolState.Missing => "Missing",
         _ => "Unsupported version",
     };
+    // Only FFmpeg blocks editing. Missing transcription tools turn the transcript off and leave manual review open.
+    string Tone(Tool tool) => tool.State == ToolState.Ready ? "ready" : tool == ffmpeg ? "blocked" : "off";
+    string Lamp(Tool tool) => tool.State == ToolState.Ready ? "green" : tool == ffmpeg ? "red" : "white";
 }
 
-<main id="main" class="workspace workspace-narrow">
-    <div class="page-heading">
-        <div>
-            <h1>Set up Cutlist</h1>
-            <p class="lede">Set up the tools once. After that, editing stays on this computer.</p>
-        </div>
-    </div>
-    @if (needsFfmpeg)
-    {
-        <div class="notice notice-error" role="alert">
-            <strong>A local processing dependency is unavailable. Check setup.</strong>
-            <p>@(outdated ? "Update FFmpeg before adding a video." : "Install FFmpeg before adding a video.") Cutlist needs version 6 or later.</p>
-        </div>
-    }
-    @if (Model.ManualMode)
-    {
-        <div class="notice notice-warm" role="status">
-            <strong>The transcript is off</strong>
-            <p>Without whisper.cpp or its speech model, manual review still works. Listen to the recording to decide what stays.</p>
-        </div>
-    }
-    <ul class="card rows tool-list">
-        @foreach (var tool in Model.Tools)
+@section Styles {
+    <link rel="stylesheet" href="~/css/d5-setup.css" asp-append-version="true">
+}
+
+<main id="main" class="workspace workspace-narrow d5-setup">
+    <div class="d5s-body">
+        <header class="d5s-head">
+            <div>
+                <p class="d5s-eyebrow">Setup</p>
+                <h1>Set up Cutlist</h1>
+                <p class="d5s-lede">Set up the tools once. After that, editing stays on this computer.</p>
+            </div>
+            <div class="d5s-meta">
+                <span class="d5s-grille" aria-hidden="true"></span>
+                <p class="d5s-count"><span class="d5s-num">@ready/@Model.Tools.Count</span> ready</p>
+            </div>
+        </header>
+
+        @if (needsFfmpeg)
         {
-            <li class="tool-row">
-                <div class="tool-title">
-                    <div>
-                        <h2>@tool.Name</h2>
-                        <p class="hint">@tool.Role</p>
-                    </div>
-                    <span class="state" data-state="@(tool.State == ToolState.Ready ? "ready" : "rejected")">@Word(tool.State)</span>
+            <div class="d5s-alert" role="alert">
+                <span class="d5s-led" data-on="red" aria-hidden="true"></span>
+                <div>
+                    <strong>A local processing dependency is unavailable. Check setup.</strong>
+                    <p>@(outdated ? "Update FFmpeg before adding a video." : "Install FFmpeg before adding a video.") Cutlist needs version 6 or later.</p>
                 </div>
-                @if (tool.State != ToolState.Ready)
+            </div>
+        }
+        @if (Model.ManualMode)
+        {
+            <div class="d5s-alert d5s-alert-quiet" role="status">
+                <span class="d5s-led" data-on="white" aria-hidden="true"></span>
+                <div>
+                    <strong>The transcript is off</strong>
+                    <p>Without whisper.cpp or its speech model, manual review still works. Listen to the recording to decide what stays.</p>
+                </div>
+            </div>
+        }
+
+        <section class="d5s-panel" aria-labelledby="d5s-tools">
+            <div class="d5s-panel-head">
+                <h2 id="d5s-tools">On this computer</h2>
+                <p class="d5s-panel-note">Local tools only</p>
+            </div>
+            <ul class="d5s-rows">
+                @foreach (var tool in Model.Tools)
                 {
-                    <p>@tool.Detail</p>
-                    @if (tool == ffmpeg)
-                    {
-                        <details class="disclosure" open>
-                            <summary>@(outdated ? "How to update FFmpeg" : "How to install FFmpeg")</summary>
-                            <div class="setup-steps">
-                                <p><strong>Windows:</strong> Open Terminal, paste the command below, then follow the prompts.</p>
-                                <div class="command"><code>@(outdated ? "winget upgrade --id Gyan.FFmpeg -e" : "winget install --id Gyan.FFmpeg -e")</code><button class="btn" type="button" data-copy-command hidden aria-label="Copy Windows command">Copy</button></div>
-                                <p><strong>Mac with Homebrew:</strong> Open Terminal and run this command.</p>
-                                <div class="command"><code>@(outdated ? "brew upgrade ffmpeg" : "brew install ffmpeg")</code><button class="btn" type="button" data-copy-command hidden aria-label="Copy Mac command">Copy</button></div>
-                                <p class="hint" data-copy-status role="status"></p>
-                                <p><a href="https://ffmpeg.org/download.html">Other ways to get FFmpeg</a>. After installing, close and reopen Cutlist so it can find the tools.</p>
+                    <li class="tool-row d5s-row" data-state="@Tone(tool)">
+                        <span class="d5s-led" data-on="@Lamp(tool)" aria-hidden="true"></span>
+                        <div class="d5s-row-main">
+                            <div class="d5s-row-title">
+                                <h3>@tool.Name</h3>
+                                <span class="state d5s-word" data-state="@(tool.State == ToolState.Ready ? "ready" : "rejected")">@Word(tool.State)</span>
                             </div>
-                        </details>
-                    }
-                    else if (tool.Name == "whisper.cpp")
-                    {
-                        <a href="https://github.com/ggml-org/whisper.cpp/releases">Get whisper.cpp</a>
-                    }
-                    else
-                    {
-                        <a class="btn" href="https://github.com/ggml-org/whisper.cpp#quick-start">Download the model: instructions</a>
-                        <p class="hint">No download starts automatically.</p>
-                    }
+                            <p class="d5s-role">@tool.Role</p>
+                            @if (tool.State != ToolState.Ready)
+                            {
+                                <p class="d5s-detail">@tool.Detail</p>
+                                @if (tool == ffmpeg)
+                                {
+                                    <details class="d5s-disclosure" open>
+                                        <summary>@(outdated ? "How to update FFmpeg" : "How to install FFmpeg")</summary>
+                                        <div class="d5s-steps">
+                                            <p><strong>Windows:</strong> Open Terminal, paste the command below, then follow the prompts.</p>
+                                            <div class="d5s-command"><code>@(outdated ? "winget upgrade --id Gyan.FFmpeg -e" : "winget install --id Gyan.FFmpeg -e")</code><button class="d5s-key d5s-key-small" type="button" data-copy-command hidden aria-label="Copy Windows command">Copy</button></div>
+                                            <p><strong>Mac with Homebrew:</strong> Open Terminal and run this command.</p>
+                                            <div class="d5s-command"><code>@(outdated ? "brew upgrade ffmpeg" : "brew install ffmpeg")</code><button class="d5s-key d5s-key-small" type="button" data-copy-command hidden aria-label="Copy Mac command">Copy</button></div>
+                                            <p class="d5s-hint" data-copy-status role="status"></p>
+                                            <p><a href="https://ffmpeg.org/download.html">Other ways to get FFmpeg</a>. After installing, close and reopen Cutlist so it can find the tools.</p>
+                                        </div>
+                                    </details>
+                                }
+                                else if (tool.Name == "whisper.cpp")
+                                {
+                                    <p class="d5s-recover"><a href="https://github.com/ggml-org/whisper.cpp/releases">Get whisper.cpp</a></p>
+                                }
+                                else
+                                {
+                                    <p class="d5s-recover"><a class="d5s-key d5s-key-small" href="https://github.com/ggml-org/whisper.cpp#quick-start">Download the model: instructions</a></p>
+                                    <p class="d5s-hint">No download starts automatically.</p>
+                                }
+                            }
+                            else
+                            {
+                                <details class="d5s-disclosure"><summary>Version details</summary><p>@tool.Detail</p></details>
+                            }
+                        </div>
+                    </li>
                 }
-                else
-                {
-                    <details class="disclosure"><summary>Version details</summary><p>@tool.Detail</p></details>
-                }
-            </li>
-        }
-    </ul>
-    <div class="actions">
-        @if (!needsFfmpeg)
-        {
-            <a class="btn btn-primary" href="/#add-video">Add a video <svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#arrow-right"></use></svg></a>
-        }
-        else
-        {
-            <a class="btn" href="/">Back to Projects</a>
-        }
+            </ul>
+        </section>
+
+        <div class="d5s-actions">
+            @if (!needsFfmpeg)
+            {
+                <a class="d5s-key d5s-key-dark" href="/Projects#add-video">Add a video <svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#arrow-right"></use></svg></a>
+                <p class="d5s-hint">FFmpeg is ready. Your first video can be added now.</p>
+            }
+            else
+            {
+                <a class="d5s-key" href="/Projects">Back to Projects</a>
+                <p class="d5s-hint">Adding a video waits until FFmpeg is available.</p>
+            }
+        </div>
+
+        <details class="d5s-disclosure d5s-owner">
+            <summary>Owner access</summary>
+            <p>Signed in as @Model.Owner. Projects, source files and exports are for the owner only.</p>
+        </details>
     </div>
-    <details class="disclosure extras">
-        <summary>Owner access</summary>
-        <p>Signed in as @Model.Owner. Projects, source files and exports are for the owner only.</p>
-    </details>
 </main>

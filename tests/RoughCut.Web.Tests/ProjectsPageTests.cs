@@ -20,12 +20,12 @@ public sealed class ProjectsPageTests(WebApplicationFactory<Program> factory)
     static readonly DateTimeOffset Imported = new(2026, 11, 21, 14, 5, 0, TimeSpan.Zero);
 
     [Fact]
-    public async Task Home_without_projects_leads_with_a_complete_import_form()
+    public async Task Projects_without_projects_leads_with_a_complete_import_form()
     {
         // Projects needs sign-in (FRD §5.3), so this uses the real app with a signed-in owner and no projects.
         using var app = new TestApp();
         await app.CreateOwnerAsync("owner@example.com", "Correct-horse-9");
-        var page = await Load(await app.SignedInClientAsync("owner@example.com", "Correct-horse-9"), "/");
+        var page = await Load(await app.SignedInClientAsync("owner@example.com", "Correct-horse-9"), "/Projects");
 
         Assert.Null(page.QuerySelector("#project-list"));
         var form = page.QuerySelector("form[method=post][enctype='multipart/form-data']");

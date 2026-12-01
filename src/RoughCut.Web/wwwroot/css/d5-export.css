@@ -1,0 +1,498 @@
+/* D5 Field Recorder: the Download screen.
+   Aluminium body, black display for the render, one orange key for the current export,
+   package details after the download. Scoped to .d5-export; site.css keeps the rest.
+   Doto and Instrument Sans are already declared in site.css. */
+
+/* Defaults only. A caller can set any of these on .d5-export (or an ancestor) first. */
+:where(.d5-export) {
+  --d5-body: #dddbd5;
+  --d5-plate: #e8e6e1;
+  --d5-plate-hi: #f3f2ee;
+  --d5-key: #f5f4f0;
+  --d5-key-hover: #fbfaf7;
+  --d5-skirt: #b4b1a9;
+  --d5-seam: #c3c0b8;
+  --d5-ink: #171716;
+  --d5-ink-2: #47463f;
+  --d5-ink-3: #5d5b55;
+  --d5-oled: #121311;
+  --d5-oled-2: #1b1c19;
+  --d5-oled-line: #2c2d29;
+  --d5-px: #f2f0e9;
+  --d5-px-2: #aaa79d;
+  --d5-px-3: #a9a69d;
+  --d5-orange: #ff5a1f;
+  --d5-orange-hover: #ff6d38;
+  --d5-orange-skirt: #bd3c0b;
+  --d5-orange-ink: #1b0b03;
+  --d5-dark: #242422;
+  --d5-dark-hover: #30302d;
+  --d5-dark-skirt: #050505;
+  --d5-display-font: "Doto", ui-monospace, "Cascadia Mono", monospace;
+}
+
+.d5-export {
+  box-sizing: border-box;
+  padding: 26px clamp(16px, 3vw, 30px) 32px;
+  border-radius: 26px;
+  background: var(--d5-body, #dddbd5);
+  color: var(--d5-ink, #171716);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / .7),
+    0 0 0 1px #b7b4ac,
+    0 1px 0 1px #a9a69e,
+    0 30px 60px -44px rgb(45 38 25 / .5);
+  font-variant-numeric: tabular-nums;
+}
+
+.d5-export *,
+.d5-export *::before,
+.d5-export *::after { box-sizing: border-box; }
+
+.d5-export :where(h1, h2, h3, p, ul, ol) { margin: 0; }
+.d5-export :where(ul, ol) { padding: 0; list-style: none; }
+.d5-export :where(svg.icon) { flex: none; }
+.d5-export :focus-visible { outline: 3px solid var(--d5-ink, #171716); outline-offset: 3px; border-radius: 8px; }
+.d5-export :where(.d5-screen, .d5-job-screen):focus-visible {
+  outline-color: var(--d5-orange, #ff5a1f);
+}
+
+/* ---------- heading ---------- */
+
+.d5-exp-head {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px 22px;
+  padding: 0 2px 18px;
+  border-bottom: 1px solid var(--d5-seam, #c3c0b8);
+  box-shadow: 0 1px 0 rgb(255 255 255 / .6);
+  margin-bottom: 22px;
+}
+
+.d5-exp-title { min-inline-size: 0; }
+
+.d5-kicker {
+  font-size: 12.5px;
+  font-weight: 650;
+  letter-spacing: .09em;
+  text-transform: uppercase;
+  color: var(--d5-ink-3, #5d5b55);
+}
+
+.d5-exp-head h1 {
+  margin-top: 6px;
+  font-size: clamp(1.9rem, 3.4vw, 2.55rem);
+  font-weight: 900;
+  line-height: 1.04;
+  letter-spacing: -.03em;
+}
+
+.d5-lede {
+  max-inline-size: 56ch;
+  margin-top: 8px;
+  color: var(--d5-ink-2, #47463f);
+  font-size: 1.02rem;
+  line-height: 1.45;
+}
+
+.d5-state {
+  flex: none;
+  margin-top: 4px;
+  font-size: .8rem;
+  letter-spacing: .01em;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Keys come from site.css: .btn is the one key. The download key is [data-download], the only solid
+   orange surface on this screen. Screen-specific size lives on the key itself. */
+
+.d5-export [data-download] {
+  inline-size: 100%;
+  min-block-size: 62px;
+  margin-block-start: 4px;
+  padding-inline: 24px;
+  border-radius: 14px;
+  font-size: 16.5px;
+}
+.d5-export [data-download] .icon { inline-size: 1.25em; block-size: 1.25em; }
+
+/* ---------- big panels ---------- */
+
+.d5-export .d5-panel {
+  display: grid;
+  justify-items: start;
+  gap: 14px;
+  background: var(--d5-plate, #e8e6e1);
+  box-shadow: inset 0 1px 0 var(--d5-plate-hi, #f3f2ee), 0 0 0 1px #c9c6be;
+}
+
+.d5-export .d5-panel h2 { font-size: 1.4rem; }
+
+.d5-export .d5-panel .notice { max-inline-size: 62ch; }
+
+.d5-export .d5-panel > p { max-inline-size: 62ch; color: var(--d5-ink-2, #47463f); }
+
+/* ---------- render (dark, separate from approval) ---------- */
+
+.d5-export .d5-job {
+  display: grid;
+  gap: 16px;
+  padding: 18px;
+  background: var(--d5-plate, #e8e6e1);
+  box-shadow: inset 0 1px 0 var(--d5-plate-hi, #f3f2ee), 0 0 0 1px #c9c6be;
+}
+
+.d5-job-screen {
+  padding: 18px;
+  border-radius: 16px;
+  background: var(--d5-oled, #121311);
+  color: var(--d5-px, #f2f0e9);
+  box-shadow: inset 0 0 0 1px var(--d5-oled-line, #2c2d29), inset 0 2px 0 rgb(0 0 0 / .55);
+}
+
+.d5-lbl {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  font-weight: 650;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  color: var(--d5-px-3, #a9a69d);
+}
+
+.d5-job-screen h2 {
+  margin-top: 10px;
+  font-size: clamp(1.35rem, 2.2vw, 1.75rem);
+  font-weight: 700;
+  letter-spacing: -.02em;
+  color: var(--d5-px, #f2f0e9);
+}
+
+.d5-job-label {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  margin-top: 14px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--d5-px-2, #aaa79d);
+}
+
+.d5-dot {
+  font-family: var(--d5-display-font, "Doto", ui-monospace, monospace);
+  font-weight: 800;
+  font-variation-settings: "ROND" 100;
+  font-size: clamp(2.4rem, 5vw, 3.4rem);
+  line-height: 1;
+  letter-spacing: .02em;
+  color: var(--d5-px, #f2f0e9);
+}
+
+.d5-job-screen progress {
+  display: block;
+  inline-size: 100%;
+  max-inline-size: none;
+  block-size: 10px;
+  margin-top: 12px;
+  border: 0;
+  border-radius: 6px;
+  background: #0b0b0a;
+  box-shadow: inset 0 0 0 1px var(--d5-oled-line, #2c2d29);
+  overflow: hidden;
+  appearance: none;
+}
+
+.d5-job-screen progress::-webkit-progress-bar { background: #0b0b0a; }
+.d5-job-screen progress::-webkit-progress-value { background: var(--d5-orange, #ff5a1f); }
+.d5-job-screen progress::-moz-progress-bar { background: var(--d5-orange, #ff5a1f); }
+
+.d5-job-note {
+  margin-top: 12px;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--d5-px-3, #a9a69d);
+}
+
+.d5-export .d5-job .d5-small { max-inline-size: 62ch; }
+
+.d5-export .d5-small {
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--d5-ink-2, #47463f);
+}
+
+.d5-led {
+  inline-size: 8px;
+  block-size: 8px;
+  flex: none;
+  border-radius: 50%;
+  background: #a9a69e;
+  box-shadow: inset 0 1px 1px rgb(0 0 0 / .35);
+}
+
+.d5-led[data-on="green"] { background: #2fbf68; box-shadow: 0 0 0 2px rgb(47 191 104 / .22); }
+.d5-led[data-on="busy"] { background: var(--d5-px, #f2f0e9); animation: d5-exp-busy 1.1s steps(2, jump-none) infinite; }
+
+@keyframes d5-exp-busy { 50% { background: #8f8c84; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .d5-led[data-on="busy"] { animation: none; background: var(--d5-px, #f2f0e9); }
+}
+
+/* ---------- ready: dark picture, download and package beside it ---------- */
+
+.d5-exp-grid {
+  grid-template-columns: minmax(0, 1.3fr) minmax(320px, 400px);
+  gap: 24px;
+}
+
+.d5-bay { min-inline-size: 0; display: grid; gap: 10px; align-content: start; }
+
+.d5-screen {
+  padding: 12px 12px 8px;
+  border-radius: 18px;
+  background: var(--d5-oled, #121311);
+  color: var(--d5-px, #f2f0e9);
+  box-shadow:
+    inset 0 0 0 1px var(--d5-oled-line, #2c2d29),
+    inset 0 2px 0 rgb(0 0 0 / .5),
+    0 0 0 4px #d2cfc8,
+    0 14px 26px -18px rgb(24 22 17 / .55);
+}
+
+.d5-video {
+  display: block;
+  inline-size: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: 10px;
+  background: #000;
+  object-fit: contain;
+}
+
+.d5-hud {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 6px 6px;
+}
+
+.d5-hud-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13.5px;
+  font-weight: 650;
+  color: var(--d5-px-2, #aaa79d);
+}
+
+.d5-hud-state b { color: var(--d5-px, #f2f0e9); font-weight: 700; }
+
+.d5-hud-time {
+  font-family: var(--d5-display-font, "Doto", ui-monospace, monospace);
+  font-weight: 800;
+  font-variation-settings: "ROND" 100;
+  font-size: clamp(1.6rem, 2.6vw, 2.1rem);
+  line-height: 1;
+  letter-spacing: .02em;
+}
+
+.d5-hud-note {
+  justify-self: end;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--d5-px-3, #a9a69d);
+  text-align: end;
+}
+
+.d5-bay-note {
+  padding-inline: 4px;
+  font-size: 12.5px;
+  color: var(--d5-ink-3, #5d5b55);
+}
+
+.d5-export .d5-sign {
+  display: grid;
+  align-content: start;
+  justify-items: stretch;
+  gap: 12px;
+  padding: 22px;
+  background: var(--d5-plate, #e8e6e1);
+  box-shadow: inset 0 1px 0 var(--d5-plate-hi, #f3f2ee), 0 0 0 1px #c9c6be;
+}
+
+.d5-export .d5-sign h2 {
+  font-size: 1.42rem;
+  font-weight: 800;
+  letter-spacing: -.02em;
+  line-height: 1.15;
+}
+
+.d5-export .d5-sign > p { color: var(--d5-ink-2, #47463f); }
+
+.d5-export .d5-sign .d5-runtime {
+  display: block;
+  margin: 0;
+  padding: 12px 14px;
+}
+
+.d5-export .d5-runtime div { display: grid; gap: 6px; }
+.d5-export .d5-runtime span { color: var(--d5-px-2, #aaa79d); font-size: 12px; font-weight: 650; letter-spacing: .02em; }
+.d5-export .d5-runtime strong {
+  font-family: var(--d5-display-font, "Doto", ui-monospace, monospace);
+  font-size: clamp(2rem, 3.4vw, 2.6rem);
+  font-weight: 800;
+  font-variation-settings: "ROND" 100;
+  line-height: 1;
+  letter-spacing: .02em;
+  color: var(--d5-px, #f2f0e9);
+}
+
+.d5-out {
+  font-size: 13.5px;
+  line-height: 1.45;
+  color: var(--d5-ink-2, #47463f);
+}
+
+.d5-export .d5-sign .notice { width: 100%; }
+
+.d5-facts {
+  display: grid;
+  gap: 8px;
+  margin-top: 6px;
+  padding-top: 14px;
+  border-top: 1px solid var(--d5-seam, #c3c0b8);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .6);
+}
+
+.d5-facts li {
+  display: grid;
+  grid-template-columns: 6.2em minmax(0, 1fr);
+  gap: 10px;
+  font-size: 13.5px;
+  line-height: 1.4;
+}
+
+.d5-facts li span:first-child { color: var(--d5-ink-3, #5d5b55); font-weight: 650; }
+.d5-facts li span:last-child { font-weight: 650; overflow-wrap: anywhere; }
+
+.d5-export .d5-pack { margin-top: 2px; color: var(--d5-ink-2, #47463f); }
+
+.d5-export .d5-pack summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-block-size: 32px;
+  color: var(--d5-ink, #171716);
+  font-size: 13.5px;
+  font-weight: 700;
+  text-decoration: underline 1px;
+  text-underline-offset: 4px;
+  list-style: none;
+}
+
+.d5-export .d5-pack summary::-webkit-details-marker { display: none; }
+
+.d5-export .d5-pack summary::before {
+  content: "+";
+  display: inline-grid;
+  place-content: center;
+  inline-size: 18px;
+  block-size: 18px;
+  border-radius: 5px;
+  background: #d3d0c9;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.d5-export .d5-pack[open] summary::before { content: "−"; }
+
+.d5-export .d5-pack .package-list { margin-top: 6px; }
+
+.d5-export .d5-pack .package-list > li {
+  display: grid;
+  gap: 2px;
+  padding-block: 7px;
+  font-size: 13px;
+  border-block-start: 1px solid var(--d5-seam, #c3c0b8);
+}
+
+.d5-export .d5-pack .package-list > li:first-child { border-block-start: 0; }
+.d5-export .d5-pack .package-list > li strong { font-weight: 700; overflow-wrap: anywhere; }
+.d5-export .d5-pack .package-list .hint { font-size: 12.5px; color: var(--d5-ink-3, #5d5b55); }
+
+/* ---------- history ---------- */
+
+.d5-export .d5-history {
+  margin-top: 22px;
+  padding: 12px 16px;
+  background: var(--d5-plate, #e8e6e1);
+  box-shadow: inset 0 1px 0 var(--d5-plate-hi, #f3f2ee), 0 0 0 1px #c9c6be;
+  color: var(--d5-ink-2, #47463f);
+}
+
+.d5-export .d5-history summary { color: var(--d5-ink, #171716); }
+
+.d5-export .d5-history .job-list { margin-top: 8px; }
+
+.d5-export .d5-history .job-list > li {
+  padding-block: 9px;
+  border-block-start: 1px solid var(--d5-seam, #c3c0b8);
+}
+
+.d5-export .d5-history .job-list > li:first-child { border-block-start: 0; }
+.d5-export .d5-history .job-list strong { font-weight: 700; }
+.d5-export .d5-history .job-list .state { margin-inline-start: 6px; font-size: 12px; }
+.d5-export .d5-history .job-list .hint { margin-top: 2px; font-size: 12.5px; }
+
+/* ---------- sample screens ---------- */
+
+/* Public /demo only: the way to the real workflow without a project bar. */
+.d5-exp-cta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+  margin-top: 22px;
+  padding: 18px 20px;
+  border-radius: 20px;
+  background: var(--d5-plate, #e8e6e1);
+  box-shadow: inset 0 1px 0 var(--d5-plate-hi, #f3f2ee), 0 0 0 1px #c9c6be;
+}
+
+.d5-exp-cta > div { min-inline-size: 0; display: grid; gap: 3px; }
+.d5-exp-cta h2 { font-size: 1.15rem; font-weight: 750; letter-spacing: -.015em; }
+.d5-exp-cta p { color: var(--d5-ink-2, #47463f); font-size: 14px; line-height: 1.45; }
+.d5-exp-cta .btn { flex: none; }
+
+/* ---------- narrower layouts ---------- */
+@media (max-width: 1080px) {
+  .d5-exp-grid { grid-template-columns: minmax(0, 1fr); }
+  .d5-export .d5-sign { padding: 20px; }
+}
+
+@media (min-width: 1081px) and (min-height: 760px) {
+  .d5-export .d5-sign { position: sticky; inset-block-start: 16px; }
+}
+
+@media (max-width: 800px) {
+  .d5-export { padding-inline: 16px; }
+  .d5-hud-note { display: none; }
+  .d5-hud { grid-template-columns: 1fr auto; }
+}
+
+@media (max-width: 480px) {
+  .d5-export { padding: 16px 12px 22px; border-radius: 20px; }
+  .d5-exp-head { margin-bottom: 18px; }
+  .d5-export .d5-sign,
+  .d5-export .d5-job { padding: 14px; }
+  .d5-job-screen,
+  .d5-screen { padding: 10px; }
+  .d5-facts li { grid-template-columns: 1fr; gap: 1px; }
+  .d5-export [data-download] { font-size: 15.5px; }
+}

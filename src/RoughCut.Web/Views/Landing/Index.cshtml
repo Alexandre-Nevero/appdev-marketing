@@ -1,0 +1,79 @@
+@{
+    ViewData["Title"] = "See every cut before it happens";
+    var signedIn = User.Identity?.IsAuthenticated == true;
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/d5-landing.css" asp-append-version="true">
+}
+
+<main id="main" class="d5l">
+    <section class="d5l-hero" aria-labelledby="landing-heading">
+        <div class="d5l-wrap d5l-hero-grid">
+            <div class="d5l-intro">
+                <p class="d5l-kicker">Talking-head rough cuts</p>
+                <h1 id="landing-heading">See every cut before it happens.</h1>
+                <p class="d5l-fact">Local rough-cut assistant for talking-head MP4s. Nothing is removed until you approve.</p>
+                <div class="d5l-actions">
+                    <a class="btn btn-primary" href="/demo">Try full sample</a>
+                    <a class="btn" href="@(signedIn ? "/Projects" : "/Account/SignIn")">Use my own footage</a>
+                </div>
+            </div>
+
+            <section class="practice d5l-deck" data-practice aria-labelledby="deck-heading">
+                <div class="d5l-deck-top">
+                    <p class="d5l-kicker">Take 1 or take 2</p>
+                    <span class="tag">Sample</span>
+                </div>
+                <h2 id="deck-heading">One repeat, two readings</h2>
+                <p class="d5l-question">These takes say different things. What would you keep?</p>
+                <div class="practice-takes d5l-takes">
+                    <div class="practice-take d5l-take" data-practice-take="1">
+                        <p class="take-label">Take 1</p>
+                        <p class="speech">“I stayed for <mark class="diff">three</mark> years.”</p>
+                        <button class="btn" type="button" data-practice-choice="1" aria-pressed="false">Keep take 1</button>
+                    </div>
+                    <div class="practice-take d5l-take" data-practice-take="2">
+                        <p class="take-label">Take 2</p>
+                        <p class="speech">“I stayed for <mark class="diff">four</mark> years.”</p>
+                        <button class="btn" type="button" data-practice-choice="2" aria-pressed="false">Keep take 2</button>
+                    </div>
+                </div>
+                <button class="btn d5l-both" type="button" data-practice-choice="both" aria-pressed="false">Keep both</button>
+                <div class="practice-result d5l-readout" role="status">
+                    <div class="practice-track" aria-hidden="true"><span></span><span data-practice-piece="1"></span><span data-practice-piece="2"></span><span></span></div>
+                    <div class="practice-time"><span>Planned video length</span><strong data-practice-time>09:12.0</strong></div>
+                    <p class="hint" data-practice-result>Nothing comes out until you choose and approve it.</p>
+                </div>
+            </section>
+        </div>
+    </section>
+
+    <section class="d5l-flow" aria-labelledby="flow-heading">
+        <div class="d5l-wrap d5l-flow-grid">
+            <div class="d5l-flow-head">
+                <p class="d5l-kicker">How it works</p>
+                <h2 id="flow-heading">Three steps, one recording</h2>
+                <p class="d5l-flow-lede">Every pause and every repeated take arrives as a decision for you.</p>
+            </div>
+            <ol class="d5l-steps">
+                <li class="d5l-step">
+                    <span class="d5l-num" aria-hidden="true">01</span>
+                    <h3>Import</h3>
+                    <p>One local MP4. The original file stays untouched.</p>
+                </li>
+                <li class="d5l-step">
+                    <span class="d5l-num" aria-hidden="true">02</span>
+                    <h3>Review and approve</h3>
+                    <p>Decide each pause or repeated take, then approve that exact revision.</p>
+                </li>
+                <li class="d5l-step">
+                    <span class="d5l-num" aria-hidden="true">03</span>
+                    <h3>Export</h3>
+                    <p>Render locally with FFmpeg, then download the MP4 and its manifest.</p>
+                </li>
+            </ol>
+            <p class="d5l-truth"><span class="d5l-led" aria-hidden="true"></span>Runs on 127.0.0.1 with FFmpeg and optional whisper.cpp. No cloud uploads and no paid APIs.</p>
+        </div>
+    </section>
+</main>

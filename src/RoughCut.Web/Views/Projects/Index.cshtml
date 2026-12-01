@@ -11,11 +11,18 @@
     string? Invalid(string key) => ViewData.ModelState[key]?.Errors.Count > 0 ? "true" : null;
 }
 
-<main id="main" class="workspace">
+@section Styles {
+    <link rel="stylesheet" href="~/css/d5-projects.css" asp-append-version="true">
+}
+
+<main id="main" class="workspace d5p@(empty ? " d5p-empty" : " d5p-returning")">
     @if (Model.UnfinishedDeletions.Count > 0)
     {
-        <section class="card notice notice-error" aria-labelledby="unfinished-heading">
-            <h2 id="unfinished-heading">Cleanup needs a retry</h2>
+        <section class="d5p-plate d5p-notice notice notice-error" aria-labelledby="unfinished-heading">
+            <div class="d5p-import-head">
+                <p class="d5p-label">Cleanup</p>
+                <h2 id="unfinished-heading">Cleanup needs a retry</h2>
+            </div>
             @foreach (var item in Model.UnfinishedDeletions)
             {
                 <p>Access is blocked, but cleanup is not finished. Retry cleanup.</p>
@@ -28,30 +35,33 @@
     }
     @if (!empty)
     {
-        <section aria-labelledby="projects-heading">
-            <div class="page-heading">
-                <h1 id="projects-heading">Your videos</h1>
+        <section class="d5p-library" aria-labelledby="projects-heading">
+            <div class="d5p-library-head">
+                <div>
+                    <p class="d5p-label">On this computer</p>
+                    <h1 id="projects-heading">Your videos</h1>
+                </div>
                 <a class="btn @(imported is null ? "btn-primary" : null)" href="#add-video">Add another video</a>
             </div>
             @if (imported is not null)
             {
                 <p class="notice notice-success" role="status"><strong>@imported was added to the demo.</strong> Your file was not saved or processed. Choose <strong>Review sample</strong> to try the next step.</p>
             }
-            <ol id="project-list" class="card rows project-list">
+            <ol id="project-list" class="d5p-rows project-list">
                 @for (var i = 0; i < Model.Projects.Count; i++)
                 {
                     var project = Model.Projects[i];
                     var isNew = i == 0 && project.Title == imported;
                     var demo = project.ReviewUrl == "/preview/source?fresh=true";
                     var state = project.State.ToString().ToLowerInvariant();
-                    <li class="project-row">
-                        <div>
+                    <li class="project-row d5p-row">
+                        <div class="d5p-row-body">
                             <h2>@project.Title</h2>
-                            <p class="meta">
+                            <p class="meta d5p-meta">
                                 <span class="state" data-state="@state">@project.State</span>
                                 @if (project.Media is { } media)
                                 {
-                                    <span>@Timeline.Format((int)media.Duration.TotalMilliseconds)</span>
+                                    <span class="d5p-dur">@Timeline.Format((int)media.Duration.TotalMilliseconds)</span>
                                 }
                                 <time datetime="@project.ImportedAt.ToString("O")">@project.ImportedAt.ToLocalTime().ToString("d MMM, HH:mm")</time>
                             </p>
@@ -93,99 +103,105 @@
                     </li>
                 }
             </ol>
+            <p class="d5p-footnote">Projects, source files and exports stay on this computer.</p>
         </section>
     }
 
-    <div class="@(empty ? "welcome" : "add-area")">
-        <section id="add-video" class="@(empty ? "welcome-intro" : "card add-card")" aria-labelledby="add-heading">
-            @if (empty)
-            {
-                <img class="welcome-mark" src="/favicon.svg" width="64" height="64" alt="">
-                <h1 id="add-heading" class="display">See every cut<br class="wide-only"> before it happens.</h1>
-                <p class="lede">Find repeated takes and long pauses in one video. You choose what stays. Your original file never changes.</p>
-            }
-            else
-            {
-                <h2 id="add-heading">Add a video</h2>
-            }
-
-            <form class="import-form" method="post" action="/Projects/Import" enctype="multipart/form-data" asp-antiforgery="true"
-                  data-import-form data-start-open="@refused.ToString().ToLowerInvariant()">
-                @if (formAlert is not null)
-                {
-                    <p class="notice notice-error" role="alert">@formAlert</p>
-                }
-                <div class="file-action">
-                    <label class="btn file-picker @(imported is null ? "btn-primary" : null)">
-                        <svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#upload-simple"></use></svg>
-                        <span data-file-label>Choose a video</span>
-                        <input id="Recording" name="Recording" type="file" accept=".mp4,video/mp4" required
-                               aria-describedby="video-limits recording-error" aria-invalid="@Invalid("Recording")">
-                    </label>
-                    @if (empty && !refused)
-                    {
-                        <span class="hand hint-add" data-first-hint="add" hidden aria-hidden="true">
-                            <svg viewBox="0 0 36 20" fill="none" aria-hidden="true"><path d="M33 3C27 14 16 17 3 12m0 0 6-4m-6 4 3 6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                            Start here
-                        </span>
-                    }
-                </div>
-                <p data-file-name class="picked-file" role="status" hidden></p>
-                <div id="recording-error" class="field-error">@Html.ValidationMessage("Recording")</div>
-                @if (formatRefused)
-                {
-                    <p class="hint">Keep your original. Make a separate copy using the settings below, then choose that copy.</p>
-                }
-                <p id="video-limits" class="hint">One MP4, up to 10 minutes. Stays on this computer.</p>
-                <details id="video-format" class="disclosure format-help" open="@formatRefused">
-                    <summary>Will my video work?</summary>
-                    <div>
-                        <p>Cutlist takes an MP4 up to 1 GiB (1,073,741,824 bytes) with H.264 video, AAC audio, and exactly 30 frames per second throughout. The long edge can be up to 1920 pixels and the short edge up to 1080. The recording must start at zero and have no rotation setting.</p>
-                        <p>If your recording changes frame rate, make a copy in <a href="https://handbrake.fr/docs/en/latest/technical/frame-rates.html">HandBrake</a>: choose MP4, H.264, AAC, and <strong>30 FPS → Constant Framerate</strong>. Then import the copy.</p>
-                    </div>
-                </details>
-                <div class="import-fields" data-import-fields>
-                    <div class="field">
-                        <label asp-for="Title">Video title</label>
-                        <input asp-for="Title" type="text" required autocomplete="off" aria-describedby="title-error" aria-invalid="@Invalid("Title")">
-                        <span asp-validation-for="Title" id="title-error" class="field-error"></span>
-                    </div>
-                    <div class="field">
-                        <label class="check"><input asp-for="Consent" required aria-describedby="consent-error" aria-invalid="@Invalid("Consent")"> I have permission to process this recording.</label>
-                        <span asp-validation-for="Consent" id="consent-error" class="field-error"></span>
-                    </div>
-                    <button type="submit" class="btn btn-primary">Add video <svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#arrow-right"></use></svg></button>
-                </div>
-            </form>
+    @if (empty)
+    {
+        <section class="d5p-intro" aria-labelledby="add-heading">
+            <p class="d5p-label">For one talking-head recording at a time</p>
+            <h1 id="add-heading" class="d5p-display">See every cut<br class="wide-only"> before it happens.</h1>
+            <p class="lede">Find repeated takes and long pauses in one video. You choose what stays. Your original file never changes.</p>
         </section>
+    }
 
-        @if (empty)
-        {
-            <section class="card practice" data-practice aria-labelledby="practice-heading">
-                <div class="practice-header">
+    <section id="add-video" class="d5p-plate d5p-import" aria-labelledby="@(empty ? "import-heading" : "add-heading")">
+        <div class="d5p-import-head">
+            <p class="d5p-label">@(empty ? "Import" : "Add a video")</p>
+            <h2 id="@(empty ? "import-heading" : "add-heading")">@(empty ? "Import a recording" : "Add another recording")</h2>
+        </div>
+
+        <form class="import-form d5p-form" method="post" action="/Projects/Import" enctype="multipart/form-data" asp-antiforgery="true"
+              data-import-form data-start-open="@refused.ToString().ToLowerInvariant()">
+            @if (formAlert is not null)
+            {
+                <p class="notice notice-error" role="alert">@formAlert</p>
+            }
+            <div class="file-action">
+                <label class="btn file-picker @(imported is null ? "btn-primary" : null)">
+                    <svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#upload-simple"></use></svg>
+                    <span data-file-label>Choose a video</span>
+                    <input id="Recording" name="Recording" type="file" accept=".mp4,video/mp4" required
+                           aria-describedby="video-limits recording-error" aria-invalid="@Invalid("Recording")">
+                </label>
+                @if (empty && !refused)
+                {
+                    <span class="hand hint-add" data-first-hint="add" hidden aria-hidden="true">
+                        <svg viewBox="0 0 36 20" fill="none" aria-hidden="true"><path d="M33 3C27 14 16 17 3 12m0 0 6-4m-6 4 3 6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                        Start here
+                    </span>
+                }
+            </div>
+            <p data-file-name class="picked-file d5p-picked" role="status" hidden></p>
+            <div id="recording-error" class="field-error d5p-field-error">@Html.ValidationMessage("Recording")</div>
+            @if (formatRefused)
+            {
+                <p class="hint">Keep your original. Make a separate copy using the settings below, then choose that copy.</p>
+            }
+            <p id="video-limits" class="hint d5p-hint">One MP4, up to 10 minutes. Stays on this computer.</p>
+            <details id="video-format" class="disclosure format-help d5p-details" open="@formatRefused">
+                <summary>Will my video work?</summary>
+                <div>
+                    <p>Cutlist takes an MP4 up to 1 GiB (1,073,741,824 bytes) with H.264 video, AAC audio, and exactly 30 frames per second throughout. The long edge can be up to 1920 pixels and the short edge up to 1080. The recording must start at zero and have no rotation setting.</p>
+                    <p>If your recording changes frame rate, make a copy in <a href="https://handbrake.fr/docs/en/latest/technical/frame-rates.html">HandBrake</a>: choose MP4, H.264, AAC, and <strong>30 FPS → Constant Framerate</strong>. Then import the copy.</p>
+                </div>
+            </details>
+            <div class="import-fields d5p-fields" data-import-fields>
+                <div class="field d5p-field">
+                    <label asp-for="Title">Video title</label>
+                    <input asp-for="Title" type="text" required autocomplete="off" aria-describedby="title-error" aria-invalid="@Invalid("Title")">
+                    <span asp-validation-for="Title" id="title-error" class="field-error"></span>
+                </div>
+                <div class="field d5p-field d5p-consent">
+                    <label class="check"><input asp-for="Consent" required aria-describedby="consent-error" aria-invalid="@Invalid("Consent")"> I have permission to process this recording.</label>
+                    <span asp-validation-for="Consent" id="consent-error" class="field-error"></span>
+                </div>
+                <button type="submit" class="btn">Add video <svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#arrow-right"></use></svg></button>
+                <p class="d5p-footnote">Cutlist keeps its own copy and never changes your original.</p>
+            </div>
+        </form>
+    </section>
+
+    @if (empty)
+    {
+        <section class="practice d5p-plate d5p-practice" data-practice aria-labelledby="practice-heading">
+            <div class="practice-header d5p-practice-head">
+                <div>
+                    <p class="d5p-label">Practice</p>
                     <h2 id="practice-heading">Try a sample</h2>
-                    <span class="tag">Practice only</span>
                 </div>
-                <p>These takes say different things. What would you keep?</p>
-                <div class="practice-takes">
-                    <div class="practice-take" data-practice-take="1">
-                        <p class="take-label">Take 1</p>
-                        <p class="speech">“I stayed for <mark class="diff">three</mark> years.”</p>
-                        <button class="btn" type="button" data-practice-choice="1" aria-pressed="false">Keep take 1</button>
-                    </div>
-                    <div class="practice-take" data-practice-take="2">
-                        <p class="take-label">Take 2</p>
-                        <p class="speech">“I stayed for <mark class="diff">four</mark> years.”</p>
-                        <button class="btn" type="button" data-practice-choice="2" aria-pressed="false">Keep take 2</button>
-                    </div>
+                <span class="tag d5p-chip">Practice only</span>
+            </div>
+            <p>These takes say different things. What would you keep?</p>
+            <div class="practice-takes d5p-takes">
+                <div class="practice-take d5p-take" data-practice-take="1">
+                    <p class="take-label">Take 1</p>
+                    <p class="speech">“I stayed for <mark class="diff">three</mark> years.”</p>
+                    <button class="btn" type="button" data-practice-choice="1" aria-pressed="false">Keep take 1</button>
                 </div>
-                <button class="btn" type="button" data-practice-choice="both" aria-pressed="false">Keep both</button>
-                <div class="practice-result" role="status">
-                    <div class="practice-track" aria-hidden="true"><span></span><span data-practice-piece="1"></span><span data-practice-piece="2"></span><span></span></div>
-                    <div class="practice-time"><span>Planned video length</span><strong data-practice-time>09:12.0</strong></div>
-                    <p class="hint" data-practice-result>Nothing comes out until you choose and approve it.</p>
+                <div class="practice-take d5p-take" data-practice-take="2">
+                    <p class="take-label">Take 2</p>
+                    <p class="speech">“I stayed for <mark class="diff">four</mark> years.”</p>
+                    <button class="btn" type="button" data-practice-choice="2" aria-pressed="false">Keep take 2</button>
                 </div>
-            </section>
-        }
-    </div>
+            </div>
+            <button class="btn" type="button" data-practice-choice="both" aria-pressed="false">Keep both</button>
+            <div class="practice-result d5p-readout" role="status">
+                <div class="practice-track" aria-hidden="true"><span></span><span data-practice-piece="1"></span><span data-practice-piece="2"></span><span></span></div>
+                <div class="practice-time"><span>Planned video length</span><strong data-practice-time>09:12.0</strong></div>
+                <p class="hint" data-practice-result>Nothing comes out until you choose and approve it.</p>
+            </div>
+        </section>
+    }
 </main>

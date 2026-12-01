@@ -132,7 +132,7 @@ public sealed class InterrogateRegressionTests : IAsyncLifetime
         var jobProject = SeedProject(owner);
         var otherProject = SeedProject(owner);
         var job = SeedJob(jobProject, owner);
-        var token = Token(await Page("/"));
+        var token = Token(await Page("/Projects"));
 
         var wrongProject = await client.PostAsync($"/Projects/{otherProject.Id}/Jobs/{job.Id}/Cancel",
             Form(token));
@@ -211,7 +211,7 @@ public sealed class InterrogateRegressionTests : IAsyncLifetime
 
         using (File.Open(original, FileMode.Open, FileAccess.Read, FileShare.None))
         {
-            var response = await client.PostAsync($"/Projects/{project}/Delete", Form(Token(await Page("/")), confirm: "true"));
+            var response = await client.PostAsync($"/Projects/{project}/Delete", Form(Token(await Page("/Projects")), confirm: "true"));
             var html = await response.Content.ReadAsStringAsync();
 
             Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
@@ -229,7 +229,7 @@ public sealed class InterrogateRegressionTests : IAsyncLifetime
         var project = SeedProject(owner, SourceState.Rejected).Id;
 
         var response = await client.PostAsync($"/Projects/{project}/Export/Render",
-            Form(Token(await Page("/")), approvalId: Guid.NewGuid().ToString()));
+            Form(Token(await Page("/Projects")), approvalId: Guid.NewGuid().ToString()));
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
         app.WithDb(db => Assert.Empty(db.Jobs.Where(j => j.Type == JobType.Render)));

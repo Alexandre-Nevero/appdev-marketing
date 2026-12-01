@@ -2,7 +2,8 @@ using RoughCut.Web.Models;
 
 namespace RoughCut.Web.Controllers;
 
-// Development-only sample data for /preview/*. Every screen that shows it says it is sample data.
+// Sample data for /preview/* (development only) and the public /demo screens. Every screen that
+// shows it says it is sample data.
 public static class PreviewSamples
 {
     static readonly DateTimeOffset Day = new(2026, 11, 24, 0, 0, 0, TimeSpan.Zero);

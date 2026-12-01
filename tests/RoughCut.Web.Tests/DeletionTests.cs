@@ -315,7 +315,7 @@ public sealed class DeletionTests : IAsyncLifetime
     public async Task The_owner_deletes_through_a_confirmed_antiforgery_form()
     {
         var client = await app.SignedInClientAsync(Email, Password);
-        var page = new HtmlParser().ParseDocument(await client.GetStringAsync("/"));
+        var page = new HtmlParser().ParseDocument(await client.GetStringAsync("/Projects"));
         var token = page.QuerySelector("input[name=__RequestVerificationToken]")!.GetAttribute("value")!;
 
         var forged = await client.PostAsync($"/Projects/{project}/Delete",

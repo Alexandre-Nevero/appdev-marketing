@@ -63,7 +63,7 @@ public sealed class AccountTests : IAsyncLifetime
         var response = await SignIn(Client(), Email, Password);
 
         Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
-        Assert.Equal("/", response.Headers.Location?.OriginalString);
+        Assert.Equal("/Projects", response.Headers.Location?.OriginalString);
         Assert.True(HasSignInCookie(response));
         var cookie = response.Headers.GetValues("Set-Cookie").First(c => c.StartsWith(".AspNetCore.Identity.Application="));
         Assert.Contains("httponly", cookie, StringComparison.OrdinalIgnoreCase);   // scripts cannot read it
@@ -115,8 +115,8 @@ public sealed class AccountTests : IAsyncLifetime
 
     [Theory]
     [InlineData("/Projects", "/Projects")]
-    [InlineData("https://evil.example/steal", "/")]   // never redirect to another site after sign-in
-    [InlineData("//evil.example", "/")]
+    [InlineData("https://evil.example/steal", "/Projects")]   // never redirect to another site after sign-in
+    [InlineData("//evil.example", "/Projects")]
     public async Task After_sign_in_only_local_return_addresses_are_followed(string returnUrl, string expected)
     {
         var response = await SignIn(Client(), Email, Password, returnUrl);

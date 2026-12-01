@@ -22,7 +22,7 @@ public sealed class AccountController(SignInManager<IdentityUser> signIn) : Cont
             var result = await signIn.PasswordSignInAsync(model.Email.Trim(), model.Password,
                 isPersistent: false, lockoutOnFailure: true);
             if (result.Succeeded)
-                return LocalRedirect(Url.IsLocalUrl(model.ReturnUrl) ? model.ReturnUrl! : "/");
+                return LocalRedirect(Url.IsLocalUrl(model.ReturnUrl) ? model.ReturnUrl! : "/Projects");
             if (result.IsLockedOut)
                 return Refuse(model, "Too many attempts. Try again in a few minutes.");
         }

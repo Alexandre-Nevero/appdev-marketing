@@ -16,6 +16,7 @@ public class ProjectsController(ProjectList projects, ImportService import, User
 
     string Owner => users.GetUserId(User)!;
 
+    [HttpGet("/Projects")]
     public async Task<IActionResult> Index(CancellationToken cancellation) =>
         View(new ProjectsViewModel
         {
@@ -38,7 +39,7 @@ public class ProjectsController(ProjectList projects, ImportService import, User
         {
             await using var upload = recording.OpenReadStream();
             var result = await import.ImportAsync(Owner, title, consent, recording.FileName, upload, cancellation);
-            if (result.ProjectId is not null) return Redirect("/");   // Ready or Rejected: the new row explains which
+            if (result.ProjectId is not null) return Redirect("/Projects");   // Ready or Rejected: the new row explains which
             errors = result.Errors;
         }
 
@@ -74,6 +75,6 @@ public class ProjectsController(ProjectList projects, ImportService import, User
                 UnfinishedDeletions = await deletion.UnfinishedAsync(Owner, cancellation),
             });
         }
-        return Redirect("/");
+        return Redirect("/Projects");
     }
 }

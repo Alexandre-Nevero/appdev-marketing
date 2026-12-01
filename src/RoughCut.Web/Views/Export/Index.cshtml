@@ -82,7 +82,7 @@
     {
         <section class="card standalone d5-panel">
             <p>This sample project was deleted. There is no video to download.</p>
-            <a class="btn" href="/">Go to Projects</a>
+            <a class="btn" href="/Projects">Go to Projects</a>
         </section>
     }
     else if (stale)
@@ -244,6 +244,16 @@
                 }
             </ul>
         </details>
+    }
+    @if (sample && User.Identity?.IsAuthenticated != true)
+    {
+        <aside class="d5-exp-cta" aria-label="Use your own footage">
+            <div>
+                <h2>Your own recording</h2>
+                <p>Sign in, import one MP4, and decide each cut before anything is removed.</p>
+            </div>
+            <a class="btn btn-primary" href="/Account/SignIn">Use my own footage</a>
+        </aside>
     }
 </main>
 

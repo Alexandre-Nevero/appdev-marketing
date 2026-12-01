@@ -72,7 +72,7 @@ public sealed class EndToEndWorkflowTests : IAsyncLifetime
 
         foreach (var path in new[]
                  {
-                     "/", "/Setup", $"/Projects/{Guid.NewGuid()}/Review", $"/Projects/{Guid.NewGuid()}/Plan",
+                     "/Projects", "/Setup", $"/Projects/{Guid.NewGuid()}/Review", $"/Projects/{Guid.NewGuid()}/Plan",
                      $"/Projects/{Guid.NewGuid()}/Export",
                  })
         {
@@ -98,8 +98,8 @@ public sealed class EndToEndWorkflowTests : IAsyncLifetime
 
     async Task Step3_ImportPutsAReadyProjectOnTheProjectsPage()
     {
-        var home = await Page("/");
-        var token = Token(home, "/Projects/Import");
+        var list = await Page("/Projects");
+        var token = Token(list, "/Projects/Import");
         using var form = new MultipartFormDataContent
         {
             { new StringContent("Pause lesson"), "Title" },
@@ -113,9 +113,9 @@ public sealed class EndToEndWorkflowTests : IAsyncLifetime
         var imported = await client.PostAsync("/Projects/Import", form);
 
         Assert.Equal(HttpStatusCode.Redirect, imported.StatusCode);
-        Assert.Equal("/", imported.Headers.Location?.OriginalString);
+        Assert.Equal("/Projects", imported.Headers.Location?.OriginalString);
 
-        var page = await Page("/");
+        var page = await Page("/Projects");
         var href = page.QuerySelectorAll("a[href]").Select(a => a.GetAttribute("href")!)
             .FirstOrDefault(h => Regex.IsMatch(h, "^/Projects/[0-9a-f-]{36}/Review$"));
         Assert.NotNull(href);
@@ -268,7 +268,7 @@ public sealed class EndToEndWorkflowTests : IAsyncLifetime
 
     async Task Step11_DeleteRemovesTheProject()
     {
-        var page = await Page("/");
+        var page = await Page("/Projects");
         var deleted = await client.PostAsync($"/Projects/{project}/Delete",
             new FormUrlEncodedContent(new Dictionary<string, string>
             {

@@ -36,7 +36,7 @@ public sealed class ProjectsImportTests : IAsyncLifetime
     // Posts the Projects page form like a browser: antiforgery token from the page, then the fields.
     static async Task<HttpResponseMessage> Import(HttpClient client, string? fixture, string title = "Lesson 1", bool consent = true)
     {
-        var page = await Page(await client.GetAsync("/"));
+        var page = await Page(await client.GetAsync("/Projects"));
         var token = page.QuerySelector("form.import-form input[name=__RequestVerificationToken]")!.GetAttribute("value")!;
         var form = new MultipartFormDataContent
         {
@@ -60,7 +60,7 @@ public sealed class ProjectsImportTests : IAsyncLifetime
     {
         var anonymous = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
 
-        var response = await anonymous.GetAsync("/");
+        var response = await anonymous.GetAsync("/Projects");
 
         Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
         var location = response.Headers.Location!;
@@ -75,8 +75,8 @@ public sealed class ProjectsImportTests : IAsyncLifetime
         var response = await Import(client, "valid.mp4", title: "Lesson 4 - Recursion");
 
         Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
-        Assert.Equal("/", response.Headers.Location?.OriginalString);
-        var row = Assert.Single(Rows(await Page(await client.GetAsync("/"))));
+        Assert.Equal("/Projects", response.Headers.Location?.OriginalString);
+        var row = Assert.Single(Rows(await Page(await client.GetAsync("/Projects"))));
         Assert.Contains("Lesson 4 - Recursion", row);
         Assert.Contains("Ready", row);
         Assert.Contains("00:02", row);   // 2 s from ffprobe, shown like Bennett's design
@@ -89,7 +89,7 @@ public sealed class ProjectsImportTests : IAsyncLifetime
 
         await Import(client, "vfr.mp4", title: "Q&A batch 2");
 
-        var row = Assert.Single(Rows(await Page(await client.GetAsync("/"))));
+        var row = Assert.Single(Rows(await Page(await client.GetAsync("/Projects"))));
         Assert.Contains("Rejected", row);
         Assert.Contains("Variable frame rate detected.", row);
     }
@@ -158,7 +158,7 @@ public sealed class ProjectsImportTests : IAsyncLifetime
         });
         var client = await app.SignedInClientAsync(Email, Password);
 
-        var page = await Page(await client.GetAsync("/"));
+        var page = await Page(await client.GetAsync("/Projects"));
 
         Assert.DoesNotContain("Not yours", page.Body!.TextContent);
     }

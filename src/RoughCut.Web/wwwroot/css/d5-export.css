@@ -449,8 +449,28 @@
 .d5-export .d5-history .job-list .state { margin-inline-start: 6px; font-size: 12px; }
 .d5-export .d5-history .job-list .hint { margin-top: 2px; font-size: 12.5px; }
 
-/* ---------- narrower layouts ---------- */
+/* ---------- sample screens ---------- */
 
+/* Public /demo only: the way to the real workflow without a project bar. */
+.d5-exp-cta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+  margin-top: 22px;
+  padding: 18px 20px;
+  border-radius: 20px;
+  background: var(--d5-plate, #e8e6e1);
+  box-shadow: inset 0 1px 0 var(--d5-plate-hi, #f3f2ee), 0 0 0 1px #c9c6be;
+}
+
+.d5-exp-cta > div { min-inline-size: 0; display: grid; gap: 3px; }
+.d5-exp-cta h2 { font-size: 1.15rem; font-weight: 750; letter-spacing: -.015em; }
+.d5-exp-cta p { color: var(--d5-ink-2, #47463f); font-size: 14px; line-height: 1.45; }
+.d5-exp-cta .btn { flex: none; }
+
+/* ---------- narrower layouts ---------- */
 @media (max-width: 1080px) {
   .d5-exp-grid { grid-template-columns: minmax(0, 1fr); }
   .d5-export .d5-sign { padding: 20px; }

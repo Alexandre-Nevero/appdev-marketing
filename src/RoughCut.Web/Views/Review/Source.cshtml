@@ -49,7 +49,10 @@
     {
         <div class="notice notice-warm d5r-notice" role="status">
             <strong>No usable transcript</strong>
-            <p>A local processing dependency is unavailable. <a href="@(ViewData["Sample"] is true ? "/preview/setup" : "/Setup")">Check setup.</a></p>
+            <p>A local processing dependency is unavailable. @if (ViewData["SampleSetupHref"] is string setupHref)
+            {<a href="@setupHref">Sign in to check setup.</a>}
+            else
+            {<a href="@(ViewData["Sample"] is true ? "/preview/setup" : "/Setup")">Check setup.</a>}</p>
             <p>You can still listen and decide whether each quiet section stays.</p>
         </div>
     }

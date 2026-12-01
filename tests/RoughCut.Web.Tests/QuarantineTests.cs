@@ -32,11 +32,14 @@ public sealed class QuarantineTests : IDisposable
         bed.Dispose();
     }
 
+    // Tiny frames read at real-time speed (-re): it runs until stopped without starving tests beside it.
+    const string Idle = "testsrc2=size=32x32:rate=5";
+
     // A tool that runs until it is stopped.
     Process Endless()
     {
         var process = Process.Start(new ProcessStartInfo(TestTools.Ffmpeg(),
-            ["-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc2=rate=30", "-f", "null", "-"])
+            ["-hide_banner", "-loglevel", "error", "-re", "-f", "lavfi", "-i", Idle, "-f", "null", "-"])
         {
             UseShellExecute = false, CreateNoWindow = true, RedirectStandardInput = true,
         })!;
@@ -64,7 +67,7 @@ public sealed class QuarantineTests : IDisposable
         using var cancel = new CancellationTokenSource();
         int? pid = null;
         var running = ToolProcess.RunAsync(TestTools.Ffmpeg(),
-            ["-hide_banner", "-f", "lavfi", "-i", "testsrc2=rate=30", "-f", "null", "-"],
+            ["-hide_banner", "-re", "-f", "lavfi", "-i", Idle, "-f", "null", "-"],
             new CappedLog(), cancel.Token,
             started: id => { pid = id; started.Add(Process.GetProcessById(id)); },   // always stopped by Dispose
             kill: _ => { });                                                         // the kill has no effect

@@ -15,7 +15,7 @@ public sealed partial class SetupCheck(IOptions<LocalToolsOptions> tools, RoughC
     // The FRD names no minimum. 6 matches what the Setup page and README already tell creators.
     public const int MinimumFfmpegMajor = 6;
 
-    public async Task<SetupScreen> CheckAsync(string? ownerEmail = null, CancellationToken cancellation = default)
+    public async Task<SetupScreen> CheckAsync(string? ownerName = null, CancellationToken cancellation = default)
     {
         var options = tools.Value;
         var ffmpeg = FfmpegRow(
@@ -28,7 +28,7 @@ public sealed partial class SetupCheck(IOptions<LocalToolsOptions> tools, RoughC
         {
             Tools = [ffmpeg, whisper, model],
             // The signed-in creator is shown by name; only the fallback (no request user) reads the one account.
-            Owner = ownerEmail ?? await db.Users.Select(u => u.Email).FirstOrDefaultAsync(cancellation),
+            Owner = ownerName ?? await db.Users.Select(u => u.UserName).FirstOrDefaultAsync(cancellation),
             // US-003: with FFmpeg but no working transcription, the creator reviews manually.
             ManualMode = ffmpeg.State == ToolState.Ready && (whisper.State != ToolState.Ready || model.State != ToolState.Ready),
         };

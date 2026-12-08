@@ -17,17 +17,17 @@ public sealed class AccountController(SignInManager<IdentityUser> signIn) : Cont
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> SignIn(SignInViewModel model)
     {
-        if (!string.IsNullOrWhiteSpace(model.Email) && !string.IsNullOrEmpty(model.Password))
+        if (!string.IsNullOrWhiteSpace(model.UserName) && !string.IsNullOrEmpty(model.Password))
         {
-            var result = await signIn.PasswordSignInAsync(model.Email.Trim(), model.Password,
+            var result = await signIn.PasswordSignInAsync(model.UserName.Trim(), model.Password,
                 isPersistent: false, lockoutOnFailure: true);
             if (result.Succeeded)
                 return LocalRedirect(Url.IsLocalUrl(model.ReturnUrl) ? model.ReturnUrl! : "/Projects");
             if (result.IsLockedOut)
                 return Refuse(model, "Too many attempts. Try again in a few minutes.");
         }
-        // Same message for a wrong password and an unknown email, so the page never reveals which accounts exist.
-        return Refuse(model, "Email or password is incorrect.");
+        // Same message for a wrong password and an unknown user name, so the page never reveals which accounts exist.
+        return Refuse(model, "Username or password is incorrect.");
     }
 
     [HttpPost("/Account/SignOut")]

@@ -1,32 +1,90 @@
 ﻿@model SignInViewModel
 @{
+    Layout = null;
     ViewData["Title"] = "Sign in";
     var invalid = !ViewData.ModelState.IsValid;
 }
-@* The form is the whole contract: action, field names (Email, Password, ReturnUrl), the antiforgery
+@* The form is the whole contract: action, field names (UserName, Password, ReturnUrl), the antiforgery
    token, and error text that comes from the server (ModelState). Restyle freely around it. *@
-<main id="main" class="workspace workspace-auth">
-    <section class="card auth-card" aria-labelledby="sign-in-heading">
-        <header class="auth-header">
-            <p class="auth-kicker">Owner access</p>
-            <h1 id="sign-in-heading">Sign in</h1>
-            <p class="auth-note">Local owner access. Your recordings stay on this computer.</p>
-        </header>
-        <form class="auth-form" method="post" action="/Account/SignIn">
-            @Html.AntiForgeryToken()
-            <div asp-validation-summary="ModelOnly" class="notice notice-error" role="alert"></div>
-            <input type="hidden" name="ReturnUrl" value="@Model.ReturnUrl">
-            <div class="field">
-                <label for="Email">Email</label>
-                <input id="Email" name="Email" type="email" autocomplete="username" required value="@Model.Email"
-                       aria-invalid="@(invalid ? "true" : null)">
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Sign in · Cutlist</title>
+    <meta name="description" content="Owner access to Cutlist, the local rough-cut assistant. Your recordings stay on this computer.">
+    <script>
+        try {
+            var t = localStorage.getItem('dim-theme');
+            if (t === 'light') document.documentElement.setAttribute('data-theme', 'light');
+            else if (t === 'system') document.documentElement.removeAttribute('data-theme');
+            else document.documentElement.setAttribute('data-theme', 'light');
+        } catch (e) { /* private mode: stay light */ }
+    </script>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+    <link rel="preload" href="/fonts/dimension/poppins-latin-500-normal.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="/fonts/dimension/geist-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="~/css/dimension-site.css" asp-append-version="true">
+</head>
+<body class="dim-page motion-v2 auth-page">
+    <a class="dim-skip" href="#main">Skip to content</a>
+
+    <header class="auth-bar">
+        <div class="auth-bar-in">
+            <div class="auth-bar-left">
+                <a class="auth-logo" href="/"><img src="/favicon.svg" alt="" width="24" height="24">Cutlist</a>
+                <nav class="auth-links" aria-label="Main">
+                    <a href="/">Home</a>
+                    <a href="/demo">Sample</a>
+                </nav>
             </div>
-            <div class="field">
-                <label for="Password">Password</label>
-                <input id="Password" name="Password" type="password" autocomplete="current-password" required
-                       aria-invalid="@(invalid ? "true" : null)">
+            <div class="auth-bar-right">
+                <div class="v2-theme" role="group" aria-label="Theme">
+                    <button type="button" data-dim-theme="light" aria-label="Light theme" aria-pressed="false">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="4" stroke="currentColor" stroke-width="1.6"></circle><path d="M12 2.8v2.4M12 18.8v2.4M21.2 12h-2.4M5.2 12H2.8M18.5 5.5l-1.7 1.7M7.2 16.8l-1.7 1.7M18.5 18.5l-1.7-1.7M7.2 7.2 5.5 5.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"></path></svg>
+                    </button>
+                    <button type="button" data-dim-theme="dark" aria-label="Dark theme" aria-pressed="true">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M20.2 14.1A8.3 8.3 0 0 1 9.9 3.8a8.3 8.3 0 1 0 10.3 10.3Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"></path></svg>
+                    </button>
+                    <button type="button" data-dim-theme="system" aria-label="System theme" aria-pressed="false">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="8.2" stroke="currentColor" stroke-width="1.6"></circle><path d="M12 3.8v16.4A8.2 8.2 0 0 0 12 3.8Z" fill="currentColor"></path></svg>
+                    </button>
+                </div>
+                <a class="auth-btn auth-btn--primary" href="/demo">Try the sample</a>
+                <a class="auth-btn auth-btn--ghost" href="/Account/SignIn" aria-current="page">Sign in</a>
             </div>
-            <button class="btn btn-primary" type="submit">Sign in</button>
-        </form>
-    </section>
-</main>
+        </div>
+    </header>
+
+    <main id="main" class="auth-main">
+        <section class="auth-shell" aria-labelledby="sign-in-heading">
+            <header class="auth-head">
+                <p class="auth-kicker">Owner access</p>
+                <h1 class="auth-title" id="sign-in-heading">Sign in to Cutlist</h1>
+                <p class="auth-sub">Your recordings stay on this computer.</p>
+            </header>
+            <div class="auth-card">
+                <form class="auth-form" method="post" action="/Account/SignIn">
+                    @Html.AntiForgeryToken()
+                    <div asp-validation-summary="ModelOnly" class="auth-error" role="alert"></div>
+                    <input type="hidden" name="ReturnUrl" value="@Model.ReturnUrl">
+                    <label class="auth-label" for="UserName">Username</label>
+                    <input id="UserName" name="UserName" type="text" autocomplete="username" required value="@Model.UserName"
+                           placeholder="owner" aria-invalid="@(invalid ? "true" : null)">
+                    <label class="auth-label" for="Password">Password</label>
+                    <input id="Password" name="Password" type="password" autocomplete="current-password" required
+                           placeholder="Password" aria-invalid="@(invalid ? "true" : null)">
+                    <button class="auth-submit" type="submit">Sign in</button>
+                </form>
+            </div>
+            <div class="auth-thumbs" aria-hidden="true">
+                <span><video data-auth-thumb src="/media/sample/reel/03-apollo.mp4" poster="/media/sample/reel/03-apollo.jpg" muted loop playsinline autoplay preload="metadata"></video></span>
+                <span><video data-auth-thumb src="/media/sample/reel/04-advice-1.mp4" poster="/media/sample/reel/04-advice-1.jpg" muted loop playsinline autoplay preload="metadata"></video></span>
+                <span><video data-auth-thumb src="/media/sample/reel/08-oregon-2.mp4" poster="/media/sample/reel/08-oregon-2.jpg" muted loop playsinline autoplay preload="metadata"></video></span>
+            </div>
+        </section>
+    </main>
+
+    <script src="~/js/dimension-site.js" asp-append-version="true" defer></script>
+</body>
+</html>

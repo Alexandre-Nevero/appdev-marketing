@@ -1,5 +1,4 @@
-﻿using System.Net.Mail;
-using Microsoft.AspNetCore.Identity;
+﻿using Microsoft.AspNetCore.Identity;
 
 namespace RoughCut.Web.Data;
 
@@ -8,14 +7,15 @@ public sealed class OwnerBootstrap(UserManager<IdentityUser> users)
 {
     public sealed record Result(bool Succeeded, IReadOnlyList<string> Errors);
 
-    public async Task<Result> CreateAsync(string email, string password)
+    public async Task<Result> CreateAsync(string userName, string password)
     {
-        if (!MailAddress.TryCreate(email, out var address) || address.Address != email)
-            return Failed("Enter a valid email address.");
+        userName = userName.Trim();
+        if (userName.Length == 0)
+            return Failed("Enter an owner name.");
         if (users.Users.Any())
             return Failed("An owner account already exists. This app has exactly one owner.");
 
-        var owner = new IdentityUser { UserName = email, Email = email };
+        var owner = new IdentityUser { UserName = userName };
         var created = await users.CreateAsync(owner, password);   // Identity checks the password rules
         return created.Succeeded
             ? new Result(true, [])

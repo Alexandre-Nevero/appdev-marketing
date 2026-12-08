@@ -94,16 +94,16 @@ builder.Services.AddScoped<RoughCut.Web.Media.ImportService>();
 var app = builder.Build();
 
 
-// One-time setup, no sign-up page (FRD §5.3):  dotnet run --project src/RoughCut.Web -- create-owner you@example.com
-if (args is ["create-owner", var ownerEmail, ..])
+// One-time setup, no sign-up page (FRD §5.3):  dotnet run --project src/RoughCut.Web -- create-owner owner
+if (args is ["create-owner", var ownerName, ..])
 {
     using var scope = app.Services.CreateScope();
     scope.ServiceProvider.GetRequiredService<RoughCut.Web.Data.RoughCutDb>().Database.Migrate();
     Console.Write("Password for the owner account: ");
     var result = await scope.ServiceProvider.GetRequiredService<RoughCut.Web.Data.OwnerBootstrap>()
-        .CreateAsync(ownerEmail, ReadPassword());
+        .CreateAsync(ownerName, ReadPassword());
     Console.WriteLine(result.Succeeded
-        ? $"Owner account created for {ownerEmail}."
+        ? $"Owner account created for {ownerName}."
         : "Not created: " + string.Join(" ", result.Errors));
     Environment.ExitCode = result.Succeeded ? 0 : 1;
     return;

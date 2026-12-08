@@ -128,7 +128,7 @@ public sealed class EndToEndWorkflowTests : IAsyncLifetime
     async Task Step4_ReviewPlaysTheOriginal()
     {
         var review = await client.GetStringAsync($"/Projects/{project}/Review");
-        Assert.Contains($"<video class=\"video\" src=\"/Projects/{project}/source\"", review);
+        Assert.Contains($"<video class=\"d5r-video\" src=\"/Projects/{project}/source\"", review);
 
         var media = await client.GetAsync($"/Projects/{project}/source");
 
@@ -202,7 +202,7 @@ public sealed class EndToEndWorkflowTests : IAsyncLifetime
         Assert.Equal($"/Projects/{project}/Plan", approved.Headers.Location?.OriginalString);
 
         var page = await Page($"/Projects/{project}/Plan");
-        Assert.Equal("approved", page.QuerySelector(".plan-tag")!.TextContent.Trim());
+        Assert.Equal("Approved", page.QuerySelector(".plan-tag")!.TextContent.Trim());
         Assert.NotNull(page.QuerySelector($"a[href='/Projects/{project}/Export']"));
     }
 

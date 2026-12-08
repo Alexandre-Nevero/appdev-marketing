@@ -14,9 +14,9 @@ public sealed class ScreenTests(SignedInApp dev) : IClassFixture<SignedInApp>
         var page = await Load("/preview/source");
 
         var card = Assert.Single(page.QuerySelectorAll("article[data-detail]:not([hidden])"));
-        Assert.Contains("Numbers differ: three, four", card.TextContent);
-        Assert.Contains("Play take 3", card.TextContent);
-        Assert.Contains("Use take 4", card.TextContent);
+        Assert.Contains("Take 2 leaves out the name Artemis II", card.TextContent);
+        Assert.Contains("Play take 1", card.TextContent);
+        Assert.Contains("Use take 2", card.TextContent);
         Assert.Contains("Keep both", card.TextContent);
         Assert.Empty(page.QuerySelectorAll("nav[aria-label='Editing steps'] a[href^='/preview/export']"));
     }
@@ -28,7 +28,7 @@ public sealed class ScreenTests(SignedInApp dev) : IClassFixture<SignedInApp>
 
         Assert.Contains("No usable transcript", page.Body!.TextContent);
         Assert.Contains("A local processing dependency is unavailable. Check setup.", page.Body.TextContent);
-        Assert.Equal(2, page.QuerySelectorAll("#suggestions > li").Length);
+        Assert.Single(page.QuerySelectorAll("#suggestions > li"));
         Assert.NotNull(page.QuerySelector("main a[href='/preview/setup']"));
     }
 
@@ -53,11 +53,11 @@ public sealed class ScreenTests(SignedInApp dev) : IClassFixture<SignedInApp>
     [Fact]
     public async Task Cut_plan_shows_the_planned_runtime_once_every_suggestion_is_decided()
     {
-        var page = await Load("/preview/plan?d2=t4&d3=removed");
+        var page = await Load("/preview/plan?d1=t2&d2=removed");
 
-        Assert.Contains("09:12.0", page.QuerySelector(".runtime")!.TextContent);
-        Assert.Contains("08:52.5", page.QuerySelector(".runtime")!.TextContent);
-        Assert.Equal(3, page.QuerySelectorAll("#cuts > li").Length);
+        Assert.Contains("01:09.8", page.QuerySelector(".runtime")!.TextContent);
+        Assert.Contains("00:59.5", page.QuerySelector(".runtime")!.TextContent);
+        Assert.Equal(2, page.QuerySelectorAll("#cuts > li").Length);
         Assert.False(page.QuerySelector("[data-approve]")!.HasAttribute("disabled"));
     }
 
@@ -67,7 +67,7 @@ public sealed class ScreenTests(SignedInApp dev) : IClassFixture<SignedInApp>
         var page = await Load("/preview/plan?state=stale");
 
         Assert.Contains("revoked", page.QuerySelector(".plan-tag")!.TextContent);
-        Assert.Contains("Decision 03 changed after plan 7 was approved.", page.Body!.TextContent);
+        Assert.Contains("Suggestion 2 changed after plan 7 was approved.", page.Body!.TextContent);
     }
 
     [Theory]
@@ -103,11 +103,11 @@ public sealed class ScreenTests(SignedInApp dev) : IClassFixture<SignedInApp>
 
     [Theory]
     [InlineData(null)]
-    [InlineData("2")]
+    [InlineData("1")]
     public async Task Approval_requires_the_flagged_removal_acknowledgement_and_preserves_the_reviewed_cut(string? acknowledged)
     {
         var client = dev.Client;
-        const string choices = "d1=kept&d2=t3&d3=kept&d4=removed";
+        const string choices = "d1=t1&d2=kept";
         var draft = new HtmlParser().ParseDocument(await client.GetStringAsync($"/preview/plan?{choices}"));
         var form = draft.QuerySelector("form[data-approve-form]")!;
         Assert.Equal("post", form.GetAttribute("method")!.ToLowerInvariant());
@@ -121,8 +121,8 @@ public sealed class ScreenTests(SignedInApp dev) : IClassFixture<SignedInApp>
         var response = await client.PostAsync(form.GetAttribute("action"), new FormUrlEncodedContent(payload));
         response.EnsureSuccessStatusCode();
         var result = new HtmlParser().ParseDocument(await response.Content.ReadAsStringAsync());
-        Assert.Equal(2, result.QuerySelectorAll("#cuts > li").Length);
-        Assert.Contains("09:00.8", result.QuerySelector(".runtime")!.TextContent);
+        Assert.Single(result.QuerySelectorAll("#cuts > li"));
+        Assert.Contains("01:06.3", result.QuerySelector(".runtime")!.TextContent);
         var makeVideo = result.QuerySelector("a#make-video");
         if (acknowledged is null)
         {
@@ -133,7 +133,7 @@ public sealed class ScreenTests(SignedInApp dev) : IClassFixture<SignedInApp>
         {
             Assert.NotNull(makeVideo);
             var export = new HtmlParser().ParseDocument(await client.GetStringAsync(makeVideo.GetAttribute("href")));
-            Assert.Contains("09:00.8", export.QuerySelector(".runtime")!.TextContent);
+            Assert.Contains("01:06.3", export.QuerySelector(".runtime")!.TextContent);
             Assert.NotNull(export.QuerySelector("a[download]"));
         }
     }

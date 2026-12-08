@@ -17,7 +17,7 @@
   }
 
   function updatePlayhead() {
-    if (!playhead) return;
+    if (!playhead || !video) return;
     playhead.hidden = strip.dataset.view === 'planned';
     playhead.style.left = `${Math.min(100, video.currentTime * 100000 / sourceMs)}%`;
   }
@@ -54,7 +54,7 @@
       await video.play();
       if (playing !== clip) return;
       button.setAttribute('aria-pressed', 'true');
-      if (status) status.textContent = button.textContent.trim().replace(/^Play /, 'Playing ');
+      if (status) status.textContent = button.textContent.trim().replace(/^(Play|Hear) /, 'Playing ');
       const hint = button.closest('article')?.querySelector('[data-first-hint]');
       if (hint) hint.hidden = true;
     } catch {
@@ -65,13 +65,77 @@
   for (const button of root.querySelectorAll('[data-play-range], [data-play-join]')) {
     button.addEventListener('click', () => { void playClip(button); });
   }
+  // Each take or pause tile owns its video: seek to its start, play only its range, one at a time.
+  const tileVideos = [...root.querySelectorAll('[data-tile-video]')];
+  const seekTile = (element) => {
+    if (element.readyState >= 1) element.currentTime = Number(element.dataset.start) / 1000;
+  };
+  for (const element of tileVideos) {
+    element.addEventListener('loadedmetadata', () => seekTile(element));
+    seekTile(element);
+    element.addEventListener('click', () => {
+      element.closest('figure')?.querySelector('[data-play-media]')?.click();
+    });
+    element.addEventListener('play', () => {
+      for (const other of tileVideos) if (other !== element) other.pause();
+      video?.pause();
+      element.closest('figure')?.querySelector('[data-play-media]')?.setAttribute('aria-pressed', 'true');
+    });
+    element.addEventListener('timeupdate', () => {
+      if (element.currentTime * 1000 >= Number(element.dataset.end)) element.pause();
+    });
+    element.addEventListener('pause', () => {
+      element.closest('figure')?.querySelector('[data-play-media]')?.setAttribute('aria-pressed', 'false');
+    });
+  }
+  for (const button of root.querySelectorAll('[data-play-media]')) {
+    button.addEventListener('click', async () => {
+      const element = button.closest('figure')?.querySelector('[data-tile-video]');
+      if (!element) return;
+      if (element.dataset.hoverPlaying === 'true' && !element.paused) {
+        delete element.dataset.hoverPlaying;
+        element.dataset.pinned = 'true';
+        if (element.dataset.hoverMuted === 'true') {
+          element.muted = false;
+          delete element.dataset.hoverMuted;
+        }
+        button.setAttribute('aria-pressed', 'true');
+        return;
+      }
+      if (!element.paused) {
+        delete element.dataset.pinned;
+        element.pause();
+        return;
+      }
+      for (const other of tileVideos) {
+        delete other.dataset.hoverPlaying;
+        delete other.dataset.pinned;
+        other.pause();
+      }
+      video?.pause();
+      if (element.readyState < 1) {
+        await new Promise((resolve) => element.addEventListener('loadedmetadata', resolve, { once: true }));
+      }
+      element.currentTime = Number(element.dataset.start) / 1000;
+      // The press is the gesture that lets the take be heard.
+      delete element.dataset.hoverPlaying;
+      element.dataset.pinned = 'true';
+      element.muted = false;
+      try {
+        await element.play();
+        button.setAttribute('aria-pressed', 'true');
+      } catch {
+        element.controls = true;
+      }
+    });
+  }
   const viewButtons = root.querySelectorAll('[data-view-set]');
   for (const button of viewButtons) {
     button.addEventListener('click', () => {
       strip.dataset.view = button.dataset.viewSet;
       strip.setAttribute('aria-label', button.dataset.viewSet === 'planned'
-        ? 'Planned recording strip. Cut ranges close up at the joins.'
-        : 'Original recording strip. See the legend for what stays and comes out.');
+        ? 'Planned recording strip: your cut, with the removed parts closed up.'
+        : 'Original recording strip: the whole recording, before any cuts.');
       for (const other of viewButtons) other.setAttribute('aria-pressed', String(other === button));
       if (video && video.readyState) updatePlayhead();
     });
@@ -119,7 +183,7 @@
     for (const take of takes) {
       const stays = value === 'kept' || value === `t${take.dataset.take}`;
       take.dataset.fate = stays ? 'stays' : 'out';
-      take.querySelector('[data-fate-word]').textContent = stays ? 'Stays' : 'Comes out';
+      take.querySelector('[data-fate-word]').textContent = stays ? 'Stays' : 'Comes out when you approve';
     }
     const outcome = card.querySelector('[data-outcome]');
     outcome.textContent = JSON.parse(outcome.dataset.says)[value];
@@ -127,14 +191,20 @@
     for (const piece of strip.querySelectorAll(`[data-piece][data-s="${n}"]`)) {
       piece.dataset.decision = piece.dataset.take ? (value === 'kept' || value === `t${piece.dataset.take}` ? 'kept' : 'removed') : value;
     }
-    root.querySelector(`[data-select="${n}"] [data-word]`).textContent = value === 'kept'
-      ? (takes.length ? 'Keeping both' : 'Kept') : value === 'removed' ? 'Removed' : `Using take ${value.slice(1)}`;
+    const row = root.querySelector(`[data-select="${n}"]`);
+    if (row) {
+      row.dataset.state = value === 'pending' ? 'pending' : value === 'kept' ? 'kept' : 'out';
+      row.querySelector('[data-word]').textContent = value === 'kept'
+        ? (takes.length ? 'Keeping both' : 'Kept') : value === 'removed' ? 'Removed' : `Using take ${value.slice(1)}`;
+    }
   }
 
   function seekActive() {
+    const card = cards[active];
     if (video && video.readyState) {
-      video.currentTime = Number(cards[active].dataset.start) / 1000;
+      video.currentTime = Number(card.dataset.start) / 1000;
     }
+    for (const element of card.querySelectorAll('[data-tile-video]')) seekTile(element);
   }
 
   function select(index, focus = false) {
@@ -143,10 +213,13 @@
     const current = cards[active];
     for (const card of cards) card.hidden = card !== current;
     for (const row of rows) {
-      if (row.dataset.select === current.dataset.detail) row.setAttribute('aria-current', 'true');
-      else row.removeAttribute('aria-current');
+      if (row.dataset.select === current.dataset.detail) {
+        row.setAttribute('aria-current', 'true');
+        row.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      } else row.removeAttribute('aria-current');
     }
     video?.pause();
+    for (const element of tileVideos) element.pause();
     endClip();
     seekActive();
     refreshNavigation();
@@ -156,12 +229,16 @@
   root.addEventListener('click', (event) => {
     const choice = event.target.closest('[data-decide]');
     const row = event.target.closest('[data-select]');
+    const piece = event.target.closest('[data-piece][data-s]');
     if (choice) {
       setDecision(cards[active], choice.dataset.decide);
       storeDecisions();
       refreshNavigation();
     } else if (row) {
       select(cards.findIndex((card) => card.dataset.detail === row.dataset.select), true);
+    } else if (piece) {
+      const idx = cards.findIndex((card) => card.dataset.detail === piece.dataset.s);
+      if (idx >= 0) select(idx, true);
     }
   });
   previous.addEventListener('click', () => select(active - 1, true));
@@ -174,6 +251,41 @@
     storeDecisions();
     refreshNavigation();
     review.focus();
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.metaKey || event.ctrlKey || event.altKey) return;
+    const target = event.target;
+    if (target instanceof Element && (target.closest('input, textarea, select, video') || target.isContentEditable)) return;
+    const card = cards[active];
+    if (!card || card.hidden) return;
+    const buttons = [...card.querySelectorAll('.d5r-decide button')];
+    const takes = buttons.filter((button) => button.dataset.decide?.startsWith('t')
+      || button.value === 'RemoveLaterTake' || button.value === 'RemoveEarlierTake');
+    const key = event.key.toLowerCase();
+    const playButtons = [...card.querySelectorAll('[data-play-media]')];
+    if (key === '1' && playButtons[0]) {
+      event.preventDefault();
+      playButtons[0].click();
+      return;
+    }
+    if (key === '2' && playButtons[1]) {
+      event.preventDefault();
+      playButtons[1].click();
+      return;
+    }
+    let button = null;
+    if (takes.length) {
+      if (key === 'arrowleft') button = takes[0];
+      else if (key === 'arrowright') button = takes[1];
+      else if (key === 'b') button = buttons.find((candidate) => candidate.dataset.decide === 'kept' || candidate.value === 'Keep');
+    } else if (key === 'k') {
+      button = buttons.find((candidate) => candidate.dataset.decide === 'kept' || candidate.value === 'Keep');
+    } else if (key === 'r') {
+      button = buttons.find((candidate) => candidate.dataset.decide === 'removed' || candidate.value === 'Remove');
+    }
+    if (!button) return;
+    event.preventDefault();
+    button.click();
   });
   video?.addEventListener('loadedmetadata', seekActive, { once: true });
   select(active);

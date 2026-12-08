@@ -21,14 +21,27 @@
         JobState.CancelRequested => "Cancelling the render",
         _ => Model.Stage ?? "Making your video",
     };
-    var preview = sample ? plan.VideoUrl : Model.VideoDownloadUrl;
-    var downloadName = sample ? "sample-rough-cut.mp4" : plan.ExportName;
+    // The sample plays pre-rendered cuts named after its decisions, so the file always matches the choices.
+    var sampleKey = string.Join("-", plan.Suggestions.OrderBy(s => s.Number).Select(s => $"d{s.Number}" + (s.Decision switch
+    {
+        Decision.Kept => "kept",
+        Decision.Removed when s.Kind == SuggestionKind.QuietSection => "removed",
+        Decision.Removed when s.UsedTake is { } take => $"t{take}",
+        _ => "pending",
+    })));
+    var sampleCut = sample && plan.Suggestions.All(s => s.Decision != Decision.Pending) && plan.Removed.Count > 0
+        ? $"/media/sample/cuts/cut-{sampleKey}.mp4"
+        : null;
+    var preview = sample ? sampleCut : Model.VideoDownloadUrl;
+    var downloadName = sample ? "sample-cut.mp4" : plan.ExportName;
     var file = Model.Files.FirstOrDefault(f => f.Kind == "video");
     var cuts = plan.Removed.Count;
     var cutWords = cuts == 1 ? "1 cut" : $"{cuts} cuts";
     string Fixture(string state) => Microsoft.AspNetCore.WebUtilities.QueryHelpers.AddQueryString(plan.ExportHref, "state", state);
     static string Word(JobState state) => state == JobState.CancelRequested ? "cancel_requested" : state.ToString().ToLowerInvariant();
-    var heading = done ? (sample ? "Your sample cut is ready" : "Your video is ready")
+    var sampleNoCut = sample && done && sampleCut is null;
+    var heading = sampleNoCut ? "Nothing comes out"
+        : done ? (sample ? "Your sample cut is ready" : "Your video is ready")
         : running ? "Making your video"
         : cleanup ? "Cleanup did not finish"
         : Model.State == "deleted" ? "This project was deleted"
@@ -36,7 +49,11 @@
         : failed ? "Your video was not made"
         : "Download your video";
     var lede = done
-        ? (sample ? "Try the download with sample media. This preview does not render your recording." : "Cutlist made a new file. Your original stays on this computer and is never changed.")
+        ? (sample
+            ? (sampleCut is null
+                ? "Every suggestion is kept, so there is no shorter video."
+                : "Made from the sample recording with the choices you just made. Your own videos are made on this computer after you approve.")
+            : "Cutlist made a new file. Your original stays on this computer and is never changed.")
         : running ? (sample ? "Preview the render stage for this approved sample plan." : "Cutlist is rendering exactly the plan you approved. The render keeps going if you leave this page.")
         : cleanup ? "Nothing from this project can be played or downloaded until cleanup finishes."
         : Model.State == "deleted" ? "Deleting removed the media for this project."
@@ -186,27 +203,111 @@
             </form>
         </section>
     }
+    else if (done && sampleNoCut)
+    {
+        <section class="card standalone d5-panel">
+            <h2>Nothing comes out</h2>
+            <p>All suggestions are kept, so your cut is the whole recording. There is no shorter video to play or download.</p>
+            <a class="btn btn-primary" href="@plan.PlanHref">Back to Review</a>
+        </section>
+    }
     else if (done && preview is not null)
     {
         <div class="export-grid d5-exp-grid">
             <section class="d5-bay" aria-label="Export preview">
-                <div class="d5-screen">
-                    <video class="video d5-video" src="@preview" controls preload="metadata" playsinline aria-label="@(sample ? "Silent sample video" : "Your finished video")"></video>
-                    <div class="d5-hud">
-                        <span class="d5-hud-state"><span class="d5-led" data-on="green"></span><b>@(sample ? "Sample clip" : "Rough cut")</b>&nbsp;plan @plan.Plan</span>
-                        @if (!sample) { <span class="d5-hud-time">@Time(plan.RuntimeMs)</span> }
-                        <span class="d5-hud-note">@(sample ? "Sample clip, not your recording" : "Your file, MP4")</span>
+                <div class="review-player d5-monitor d5-screen" data-monitor-player data-duration-ms="@plan.RuntimeMs">
+                    <div class="d5-monitor-screen">
+                        <video class="video d5-video" src="@preview" controls preload="metadata" playsinline data-cut-video data-player-video aria-label="@(sample ? "Your cut" : "Your finished video")">
+                            Your browser cannot play this MP4 recording.
+                        </video>
+                        <button class="d5-monitor-overlay" type="button" aria-label="Play video" data-player-overlay hidden>
+                            <span class="d5-monitor-reticle" aria-hidden="true">
+                                <svg class="icon" viewBox="0 0 256 256"><use href="/icons/icons.svg#play"></use></svg>
+                            </span>
+                        </button>
+                    </div>
+
+                    <div class="d5-monitor-deck" data-player-deck hidden>
+                        <div class="d5-monitor-scrub-wrap">
+                            <div class="d5-monitor-track" aria-hidden="true">
+                                <span class="d5-monitor-fill" data-player-fill></span>
+                            </div>
+                            <input class="d5-monitor-range" type="range" min="0" max="@plan.RuntimeMs" step="100" value="0" aria-label="Seek video" aria-valuetext="00:00.0 of @Time(plan.RuntimeMs)" data-player-seek>
+                        </div>
+
+                        <div class="d5-monitor-controls">
+                            <button class="d5-mon-key" type="button" aria-label="Play" aria-pressed="false" data-player-toggle>
+                                <svg class="icon" aria-hidden="true" data-icon-play><use href="/icons/icons.svg#play"></use></svg>
+                                <svg class="icon" aria-hidden="true" data-icon-pause hidden><use href="/icons/icons.svg#pause"></use></svg>
+                            </button>
+
+                            <div class="d5-monitor-readout" aria-live="off">
+                                <span class="d5-monitor-tc" data-player-current>00:00.0</span>
+                                <span class="d5-monitor-sep" aria-hidden="true">/</span>
+                                <span class="d5-monitor-tc d5-monitor-tc-total" data-player-total>@Time(plan.RuntimeMs)</span>
+                            </div>
+
+                            <div class="d5-monitor-util">
+                                <button class="d5-mon-key d5-mon-key-quiet" type="button" aria-label="Mute" aria-pressed="false" data-player-mute>
+                                    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon-vol>
+                                        <path d="M11 5L6 9H3v6h3l5 4V5z"/>
+                                        <path d="M15.5 8.5a5 5 0 0 1 0 7"/>
+                                        <path d="M18.5 6a8.5 8.5 0 0 1 0 12"/>
+                                    </svg>
+                                    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon-muted hidden>
+                                        <path d="M11 5L6 9H3v6h3l5 4V5z"/>
+                                        <path d="M22 9l-6 6"/>
+                                        <path d="M16 9l6 6"/>
+                                    </svg>
+                                </button>
+                                <button class="d5-mon-key d5-mon-key-quiet" type="button" aria-label="Fullscreen" data-player-fs>
+                                    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                        <path d="M8 3H4v4"/>
+                                        <path d="M16 3h4v4"/>
+                                        <path d="M8 21H4v-4"/>
+                                        <path d="M16 21h4v-4"/>
+                                    </svg>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="player-caption d5-monitor-foot">
+                        <span class="d5-monitor-status">
+                            <span class="led" data-on="green" data-player-led aria-hidden="true"></span>
+                            <strong data-cut-label>@(sample ? "Your cut" : "Rough cut")</strong>@if (!sample) { <text>&nbsp;plan @plan.Plan</text> }
+                        </span>
+                        <span class="d5-monitor-meta" data-player-fallback-time data-enhanced-label="@(sample ? "MP4" : "Your file, MP4")">@Time(plan.RuntimeMs)</span>
                     </div>
                 </div>
-                <p class="d5-bay-note">@(sample ? "Silent sample. The download is this clip, not an export of your recording." : "Play it here first. The download is the same file.")</p>
+                @if (sample)
+                {
+                    <div class="d5-switch" role="group" aria-label="Choose which version plays">
+                        <button class="btn" type="button" data-cut-play="@plan.VideoUrl" data-cut-label="Original recording" data-cut-aria="Original recording" aria-pressed="false" disabled="@(plan.VideoUrl is null ? "disabled" : null)">Play the original</button>
+                        <button class="btn" type="button" data-cut-play="@sampleCut" data-cut-label="Your cut" data-cut-aria="Your cut" aria-pressed="true">Play your cut</button>
+                    </div>
+                }
+                else
+                {
+                    <p class="d5-bay-note">Play it here first. The download is the same file.</p>
+                }
             </section>
 
             <section class="card download-card d5-sign" aria-labelledby="download-heading">
                 <h2 id="download-heading">@(sample ? "Save the sample cut" : "Save your rough cut")</h2>
                 <div class="runtime d5-runtime">
-                    <div><span>@(sample ? "Planned length" : "Rough cut")</span><strong>@Time(plan.RuntimeMs)</strong></div>
+                    @if (sample)
+                    {
+                        <div><span>Before</span><strong>@Time(plan.SourceMs)</strong></div>
+                        <svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#arrow-right"></use></svg>
+                        <div><span>After</span><strong>@Time(plan.RuntimeMs)</strong></div>
+                    }
+                    else
+                    {
+                        <div><span>Rough cut</span><strong>@Time(plan.RuntimeMs)</strong></div>
+                    }
                 </div>
-                <p class="d5-out">@(sample ? $"Example export for plan {plan.Plan}." : $"Made from plan {plan.Plan}. Output decoded and matched the plan.")</p>
+                <p class="d5-out">@(sample ? $"{Timeline.Seconds(plan.SourceMs - plan.RuntimeMs)} shorter than the original." : $"Made from plan {plan.Plan}. Output decoded and matched the plan.")</p>
                 <a class="btn btn-primary" href="@preview" download="@downloadName" data-download>
                     <svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#download-simple"></use></svg>Download MP4@(sample || file is null ? "" : $" · {file.Size}")
                 </a>
@@ -214,26 +315,32 @@
                 {
                     <a class="btn" href="@packageUrl" download>Download export package (ZIP)</a>
                 }
-                <p class="d5-small">@(sample ? "This downloads the silent sample, not an export of your recording." : "Downloading does not publish or upload your video.")</p>
+                @if (!sample)
+                {
+                    <p class="d5-small">Downloading does not publish or upload your video.</p>
+                }
                 <p class="notice notice-success" data-download-status hidden role="status">Check your browser’s downloads for <strong>@downloadName</strong>.</p>
                 <ul class="d5-facts">
                     <li><span>New file</span><span>@downloadName</span></li>
                     <li><span>Original</span><span>Unchanged. Cutlist never edits it.</span></li>
-                    <li><span>Plan</span><span>@cutWords, @Time(plan.RuntimeMs) long</span></li>
+                    <li><span>@(sample ? "Cut" : "Plan")</span><span>@cutWords, @Time(plan.RuntimeMs) long</span></li>
                 </ul>
-                <details class="disclosure d5-pack">
-                    <summary>@(sample ? "Example export package contents" : "Everything in the export package")</summary>
-                    <ul id="package" class="rows package-list">
-                        @foreach (var item in Model.Files)
-                        {
-                            <li><strong>@item.Name</strong><span class="hint">@item.Size · @item.Note</span></li>
-                        }
-                    </ul>
-                </details>
+                @if (!sample)
+                {
+                    <details class="disclosure d5-pack">
+                        <summary>Everything in the export package</summary>
+                        <ul id="package" class="rows package-list">
+                            @foreach (var item in Model.Files)
+                            {
+                                <li><strong>@item.Name</strong><span class="hint">@item.Size · @item.Note</span></li>
+                            }
+                        </ul>
+                    </details>
+                }
             </section>
         </div>
     }
-    @if (!blocked && (approved || stale) && Model.Jobs.Count > 0)
+    @if (!sample && !blocked && (approved || stale) && Model.Jobs.Count > 0)
     {
         <details class="disclosure extras d5-history">
             <summary>Processing history</summary>
@@ -247,16 +354,42 @@
     }
     @if (sample && User.Identity?.IsAuthenticated != true)
     {
-        <aside class="d5-exp-cta" aria-label="Use your own footage">
+        <aside class="d5-exp-cta" aria-label="Use your own video">
             <div>
                 <h2>Your own recording</h2>
                 <p>Sign in, import one MP4, and decide each cut before anything is removed.</p>
             </div>
-            <a class="btn" href="/Account/SignIn">Use my own footage</a>
+            <a class="btn" href="/Account/SignIn">Use my own video</a>
         </aside>
     }
 </main>
 
 @section Styles {
     <link rel="stylesheet" href="~/css/d5-export.css" asp-append-version="true">
+}
+
+@section Scripts {
+    <script>
+        // One player, two versions: switch between the whole sample and the cut you chose.
+        document.addEventListener('DOMContentLoaded', () => {
+            const player = document.querySelector('[data-cut-video]');
+            if (!player) return;
+            const buttons = [...document.querySelectorAll('[data-cut-play]')];
+            for (const button of buttons) {
+                button.addEventListener('click', async () => {
+                    if (button.getAttribute('aria-pressed') === 'true') {
+                        if (player.paused) { try { await player.play(); } catch { } } else player.pause();
+                        return;
+                    }
+                    for (const other of buttons) other.setAttribute('aria-pressed', String(other === button));
+                    player.src = button.dataset.cutPlay;
+                    player.setAttribute('aria-label', button.dataset.cutAria);
+                    const label = player.closest('.d5-bay')?.querySelector('[data-cut-label]');
+                    if (label) label.textContent = button.dataset.cutLabel;
+                    player.load();
+                    try { await player.play(); } catch { }
+                });
+            }
+        });
+    </script>
 }

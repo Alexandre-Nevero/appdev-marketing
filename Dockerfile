@@ -14,7 +14,8 @@ RUN dotnet publish src/RoughCut.Web/RoughCut.Web.csproj \
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS final
 WORKDIR /app
 
-# Install FFmpeg + ffprobe (Debian 13 ships FFmpeg 7.x >= 6.0) for Setup checks and signed-in MP4 probing.
+# Install FFmpeg + ffprobe (Debian base image ffmpeg package, >= 6.0) for Setup checks and signed-in MP4 probing.
+# See license/dependency inventory in docs/adr/ADR-0002-opt-in-cloud-hosting.md.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends ffmpeg \
     && rm -rf /var/lib/apt/lists/*

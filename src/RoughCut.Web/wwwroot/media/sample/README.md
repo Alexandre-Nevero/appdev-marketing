@@ -1,7 +1,8 @@
 # Sample media
 
-These files are the sample shown on the landing page and in the `/demo` walkthrough. They are not
-user recordings, and nothing in Cutlist processes or exports them as part of a real project.
+These files are the public sample shown on the landing page and in the `/demo` walkthrough. They
+are NASA interview material, not user recordings. `sample.mp4` is one continuous excerpt and has
+the speaker's original audio; the landing reel uses the short clips in [Landing reel](#landing-reel).
 
 ## Source
 
@@ -9,18 +10,44 @@ user recordings, and nothing in Cutlist processes or exports them as part of a r
 - Original file:
   <https://svs.gsfc.nasa.gov/vis/a010000/a014900/a014934/Kelsey_Young__SOTs_Artemis_II_1.mp4>
 - Speaker: Dr. Kelsey Young, Artemis II Lunar Science Lead.
-- Excerpt: reel range 00:00:09.950 to 00:01:14.230, output 64.314 s, 1280x720.
-- The Artemis logo burned into the source is cropped out of every file here.
+- Window: 00:00:10.000 to 00:01:19.795 of the original, 69.795 s.
+- Crop: `1500x844+300+0` from the 1920x1080 original removes the burned-in Artemis logo, then
+  scale to 960x540.
+- Encode: H.264 (CRF 26, yuv420p), AAC 96k, 48 kHz stereo, MP4 with `+faststart`. Posters are the
+  frame at 1.0 s.
 
-## Take reel
+`sample.mp4` probes at 69.820 s. The 25 ms difference from the 69.795 s window is AAC priming and
+padding at the end.
 
-The seven clips in `reel/` are cut to 960x540 and encoded as H.264 (CRF 27) with AAC audio at 96k
-and `+faststart`. Each poster is a frame from 1.0 s.
+## Why this window
+
+The window is continuous and in source order. It starts just before the first sentence and ends
+when a long pause ends.
+
+- Repeated take: take 1 at 00:11.060-00:14.860, take 2 at 00:49.080-00:52.580. Both takes say the
+  first crewed Orion flight. Take 2 leaves out the name Artemis II, so the takes are not
+  interchangeable.
+- Long pause: 01:12.698-01:19.795, 7.1 s below -40 dBFS. Cutlist's 300 ms handles leave
+  01:12.998-01:19.495 as the proposed removal.
+- Another pause, 00:40.663-00:48.742, sits between the two takes and is part of the repeated-take
+  range. It is not a separate quiet suggestion.
+
+Nothing was spliced, reordered or generated. The window is one cut from the original recording.
+
+## Landing reel
+
+The landing page previews the product with nine short clips: `take-1.mp4`, `take-2.mp4`, and
+`reel/03-apollo.mp4` through `reel/09-orbiter.mp4`, each with a matching `.jpg` poster. They are
+used only by the landing reel. The demo flow uses `sample.mp4`, `clips/` and `cuts/`.
+
+The reel clips are cut to 960x540 and encoded as H.264 (CRF 27) with AAC audio at 96k and
+`+faststart`. Each poster is a frame from 1.0 s.
 
 ### Kelsey Young studio
 
-All three come from [SVS 14934](https://svs.gsfc.nasa.gov/14934), file
-`Kelsey_Young__SOTs_Artemis_II_1.mp4`
+`take-1.mp4` and `take-2.mp4` are the two takes of the first-flight line. They and
+`03-apollo.mp4`, `06-training.mp4` and `09-orbiter.mp4` come from
+[SVS 14934](https://svs.gsfc.nasa.gov/14934), file `Kelsey_Young__SOTs_Artemis_II_1.mp4`
 (<https://svs.gsfc.nasa.gov/vis/a010000/a014900/a014934/Kelsey_Young__SOTs_Artemis_II_1.mp4>).
 Crop `1500x844+300+0` removes the burned-in Artemis logo, then scale to 960x540.
 
@@ -39,10 +66,48 @@ From the NASA Image and Video Library.
 
 Subtitles are whisper.cpp transcripts, not verified by ear.
 
-## Demo source
+## Clips
 
-`demo-source.mp4` is the 9:12 source the `/demo` review, plan and export screens play. It is the
-nine take files above concatenated and looped to 552 s, silent, scaled to 640x360, H.264 CRF 31.
+`clips/` has one clip per transcript segment, in source order. Each clip is cut from the original
+with the same crop, scale and encode settings as `sample.mp4`; each poster is the frame at 1.0 s.
+Pause clips have empty text and `role: "pause"`.
+
+| Clip | Source range | Role |
+| --- | --- | --- |
+| `01-take-1` | 00:11.060-00:14.860 | take 1 |
+| `02-integrity` | 00:15.180-00:24.320 | single |
+| `03-proximity-operations` | 00:24.600-00:33.040 | single |
+| `04-flyby` | 00:33.500-00:40.700 | single |
+| `05-pause` | 00:40.700-00:48.742 | pause |
+| `06-take-2` | 00:49.080-00:52.580 | take 2 |
+| `07-checkouts` | 00:52.860-00:59.120 | single |
+| `08-lunar-science` | 00:59.840-01:03.740 | single |
+| `09-crew-science` | 01:04.200-01:12.720 | single |
+| `10-pause` | 01:12.720-01:19.795 | pause |
+
+## Cuts
+
+`cuts/` has one finished video for every decision combination that removes at least one range.
+Each cut uses the kept ranges in source order and the same `trim`/`atrim` plus `concat` filter as
+`src/RoughCut.Web/Rendering/RenderPlan.cs`. A repeated-take choice removes the take that is not
+kept. A quiet removal removes the proposed padded range.
+
+| Cut | Duration | Decisions |
+| --- | --- | --- |
+| `cut-d1kept-d2removed.mp4` | 63.321 s | keep both takes, remove the pause |
+| `cut-d1t1-d2kept.mp4` | 66.316 s | use take 1, keep the pause |
+| `cut-d1t1-d2removed.mp4` | 59.818 s | use take 1, remove the pause |
+| `cut-d1t2-d2kept.mp4` | 66.024 s | use take 2, keep the pause |
+| `cut-d1t2-d2removed.mp4` | 59.526 s | use take 2, remove the pause |
+
+The recommended cut is `cut-d1kept-d2removed.mp4`: 69.820 s before, 63.321 s after. It keeps both
+takes because take 2 leaves out the name Artemis II.
+
+## Transcript
+
+faster-whisper small.en with word timestamps, checked against the audio. Corrections are limited
+to punctuation, `Artemis 2` to `Artemis II`, and Moon capitalization. Filler words are kept when
+they are spoken. Pause segments have empty text.
 
 ## Licence
 
@@ -63,4 +128,5 @@ non-commercial thesis artefact that credits NASA and does not imply endorsement.
 
 ## Credit
 
-Sample video: NASA (Artemis II interview reel, svs.gsfc.nasa.gov/14934, and ISS downlink interviews, NASA Image and Video Library). Used for education; NASA does not endorse Cutlist.
+Sample video: NASA Scientific Visualization Studio, SVS 14934, and NASA Image and Video Library
+(ISS downlink interviews). Used for education; NASA does not endorse Cutlist.

@@ -1,6 +1,8 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.Options;
+using RoughCut.Web.Hosting;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -16,10 +18,6 @@ builder.Services.AddControllersWithViews();
 builder.Services.Configure<RoughCut.Web.Media.LocalToolsOptions>(
 
 builder.Configuration.GetSection(RoughCut.Web.Media.LocalToolsOptions.Section));
-builder.Services.AddSingleton(_ => new RoughCut.Web.Media.PrivateStorage(
-    builder.Configuration["Storage:Root"] ?? "App_Data",
-    builder.Environment.ContentRootPath,
-    builder.Environment.WebRootPath));
 
 // FRD §5.1: SQLite database file inside private storage, never under wwwroot.
 builder.Services.AddDbContext<RoughCut.Web.Data.RoughCutDb>((services, options) =>
@@ -34,12 +32,11 @@ builder.Services.AddIdentityCore<IdentityUser>()
     .AddEntityFrameworkStores<RoughCut.Web.Data.RoughCutDb>()
     .AddSignInManager();
 builder.Services.AddAuthentication(IdentityConstants.ApplicationScheme).AddIdentityCookies();
-builder.Services.ConfigureApplicationCookie(cookie =>
-{
-    cookie.LoginPath = "/Account/SignIn";
-    cookie.Cookie.HttpOnly = true;                     // page scripts cannot read the sign-in cookie
-    cookie.Cookie.SameSite = SameSiteMode.Strict;      // other sites cannot send it along
-});
+
+// Typed Network:/Storage:/Owner: options, the single PrivateStorage instance, and (in cloud
+// mode) Data Protection keys plus ForwardedHeaders trust. Registered after the Identity cookies
+// so its application-cookie configuration (login path, Secure policy) wins. See Hosting/.
+builder.AddCutlistHosting();
 
 // FRD §5.3: the whole app is the owner's. Every endpoint needs a signed-in user unless it is
 // explicitly marked [AllowAnonymous] (only the sign-in and sign-out actions).
@@ -64,8 +61,8 @@ builder.Services.AddScoped<RoughCut.Web.Data.StartupCleanup>();
 
 // Free-space reserve before import and render (ERR-003). The FRD leaves the real figure to be measured on
 // the target machine; 1 GiB is a team assumption, set Storage:ReserveBytes to change it.
-builder.Services.AddSingleton(new RoughCut.Web.Media.DiskSpace(
-    builder.Configuration.GetValue<long?>("Storage:ReserveBytes") ?? 1_073_741_824));
+builder.Services.AddSingleton(sp => new RoughCut.Web.Media.DiskSpace(
+    sp.GetRequiredService<IOptions<StorageOptions>>().Value.ReserveBytes ?? 1_073_741_824));
 
 // F-002 transcription: the job handler and the owner-facing service.
 builder.Services.AddSingleton<RoughCut.Web.Jobs.IJobHandler, RoughCut.Web.Transcription.TranscribeHandler>();
@@ -94,6 +91,7 @@ builder.Services.AddScoped<RoughCut.Web.Media.ImportService>();
 var app = builder.Build();
 
 
+
 // One-time setup, no sign-up page (FRD §5.3):  dotnet run --project src/RoughCut.Web -- create-owner owner
 if (args is ["create-owner", var ownerName, ..])
 {
@@ -109,19 +107,9 @@ if (args is ["create-owner", var ownerName, ..])
     return;
 }
 
+await app.RunStartupBootstrapAsync();
 
-// FRD §5.3: owner-local on loopback only. Refuse callers on other machines, even if the app
-// is bound to 0.0.0.0. In-process callers (like the test server) have no address, so they pass.
-app.Use((context, next) =>
-{
-    if (context.Connection.RemoteIpAddress is { } ip && !System.Net.IPAddress.IsLoopback(ip))
-    {
-        context.Response.StatusCode = StatusCodes.Status403Forbidden;
-        return Task.CompletedTask;
-    }
-    return next(context);
-});
-
+app.UseCutlistHosting();
 
 // Configure the HTTP request pipeline.
 if (!app.Environment.IsDevelopment())
@@ -131,11 +119,13 @@ if (!app.Environment.IsDevelopment())
     app.UseHsts();
 }
 
-app.UseHttpsRedirection();
 app.UseRouting();
 
 app.UseAuthentication();
 app.UseAuthorization();
+
+// Lightweight probe for Render and Azure App Service health checks.
+app.MapGet("/healthz", () => Results.Ok(new { status = "ok" })).AllowAnonymous();
 
 
 // Static files are not owner data: the sign-in page needs its stylesheet and fonts before sign-in.
@@ -163,4 +153,3 @@ static string ReadPassword()
     Console.WriteLine();
     return password.ToString();
 }
-

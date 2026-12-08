@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: cutlist
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /healthz
+    envVars:
+      # Non-secret defaults are defined in Dockerfile. sync: false keeps secrets out of Git.
+      - key: Owner__SeedUsername
+        sync: false
+      - key: Owner__SeedPassword
+        sync: false

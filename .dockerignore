@@ -1,0 +1,14 @@
+*
+!RoughCut.slnx
+!src/
+!src/RoughCut.Web/
+!src/RoughCut.Web/**
+**/bin
+**/obj
+**/App_Data
+**/*.db
+**/*.db-shm
+**/*.db-wal
+**/*.user
+**/.env
+**/.env.*

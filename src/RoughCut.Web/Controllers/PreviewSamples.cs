@@ -18,32 +18,27 @@ public static class PreviewSamples
         new("Product walkthrough", SourceState.Uploading, Day.AddHours(10).AddMinutes(2)),
         new("Office hours: every question about async/await, cancellation tokens and why my demo froze halfway",
             SourceState.Ready, Day.AddDays(-6).AddHours(11).AddMinutes(30),
-            new MediaFacts(TimeSpan.FromSeconds(587), "H.264", "AAC", 30, 1280, 720), ReviewUrl: "/preview/plan?d1=t2&d2=t4&d3=removed", Pending: 0),
+            new MediaFacts(TimeSpan.FromSeconds(587), "H.264", "AAC", 30, 1280, 720), ReviewUrl: "/preview/plan?d1=t2&d2=removed", Pending: 0),
     ];
 
     static TimeRange R(double from, double to) => new((int)Math.Round(from * 1000), (int)Math.Round(to * 1000));
 
-    // Episode 12: one 9:12 talking-head recording with two repeated takes and two quiet sections.
+    // The sample: one 1:09.8 Artemis II interview with one repeated take and one long quiet pause.
     public static ReviewScreen Plan(IQueryCollection query, string? state)
     {
         var sourceState = state is "asr-failed" or "no-suggestions" or "uncertain" or "edited"
             ? state : query["source"].ToString();
         var suggestions = new List<Suggestion>
         {
-            new(1, SuggestionKind.RepeatedTake, R(48.2, 60.4), Decision.Removed, "You started the same sentence twice. Take 1 stops partway.")
+            new(1, SuggestionKind.RepeatedTake, R(1.06, 42.58), Decision.Pending,
+                "You said this sentence twice. The takes are not the same: take 2 leaves out the name Artemis II.")
             {
-                Takes = [new(1, R(48.2, 52.9), "So the reason I'm making this video is, uh... let me start over."),
-                         new(2, R(52.9, 60.4), "So the reason I'm making this video is that a lot of you asked.")],
-                UsedTake = 2,
+                Takes = [new(1, R(1.06, 4.86), "Artemis II is the first crewed flight of the Orion spacecraft."),
+                         new(2, R(39.08, 42.58), "Of course, this is the first flight, the first crewed flight of the Orion spacecraft.")],
+                Flag = "Take 2 leaves out the name Artemis II",
             },
-            new(2, SuggestionKind.RepeatedTake, R(151.0, 163.4), Decision.Pending, "You said this sentence twice. The two takes do not say the same thing.")
-            {
-                Takes = [new(3, R(151.0, 156.8), "I stayed for three years and then I left."),
-                         new(4, R(156.8, 163.4), "I stayed for four years and then I left.")],
-                Flag = "Numbers differ: three, four",
-            },
-            new(3, SuggestionKind.QuietSection, R(245.2, 254.2), Decision.Pending, "9.0 s below −40 dBFS. Measured 04:04.9 to 04:14.5; 300 ms stays on each side."),
-            new(4, SuggestionKind.QuietSection, R(478.0, 482.6), Decision.Kept, "4.6 s below −40 dBFS. Measured 07:57.7 to 08:02.9; 300 ms stays on each side."),
+            new(2, SuggestionKind.QuietSection, R(62.998, 69.495), Decision.Removed,
+                "7.1 s below −40 dBFS. Measured 01:02.7 to 01:09.8; 300 ms stays on each side."),
         };
 
         for (var i = 0; i < suggestions.Count; i++)
@@ -53,7 +48,7 @@ public static class PreviewSamples
             suggestions[i] = choice.Length > 0 ? Decide(suggestion, choice)
                 : state == "all-kept" ? Decide(suggestion, "kept")
                 : state is "approved" or "stale" or "conflict" && suggestion.Decision == Decision.Pending
-                    ? Decide(suggestion, suggestion.Kind == SuggestionKind.RepeatedTake ? "t4" : "removed")
+                    ? Decide(suggestion, suggestion.Kind == SuggestionKind.RepeatedTake && suggestion.Takes.Count > 0 ? $"t{suggestion.Takes[^1].Number}" : "removed")
                 : query["fresh"] == "true" ? Decide(suggestion, "pending")
                 : suggestion;
         }
@@ -83,26 +78,26 @@ public static class PreviewSamples
 
         return new ReviewScreen
         {
-            Title = "Episode 12: Why I quit my job",
+            Title = "Kelsey Young on Artemis II",
             Plan = revision,
-            SourceMs = 552000,
+            SourceMs = 69820,
             Approval = approval,
             ApprovedAt = approval != ApprovalState.Draft ? Day.AddHours(14).AddMinutes(5) : null,
             Digest = "sha-256 4f2a…9c1e",
             SourceHash = "sha-256 b81c…07d3",
-            ExportName = "why-i-quit-my-job-rough-cut.mp4",
+            ExportName = "artemis-ii-sample-cut.mp4",
             TranscriptRevision = sourceState == "edited" ? 2 : 1,
             Transcript = sourceState == "asr-failed" ? TranscriptState.Failed : TranscriptState.Ready,
-            Sections = [new("Opening", R(0, 140)), new("Main story", R(140, 400)), new("Closing", R(400, 552))],
+            Sections = [new("Artemis II", R(0, 69.82))],
             Suggestions = suggestions,
             Segments = sourceState == "asr-failed" ? [] : Segments(sourceState),
             State = state ?? sourceState,
-            RevokedBecause = state == "stale" ? "Decision 03 changed after plan 7 was approved." : null,
+            RevokedBecause = state == "stale" ? "Suggestion 2 changed after plan 7 was approved." : null,
             SourceHref = $"/preview/source{suffix}",
             PlanHref = $"/preview/plan{QueryString.Create(choices)}",
             ExportHref = $"/preview/export{suffix}",
-            // 9:12 loop of the sample takes, so seeking anywhere in the sample timeline lands on footage.
-            VideoUrl = "/media/sample/demo-source.mp4",
+            // The full sample recording, so every clip and pause plays from its real place.
+            VideoUrl = "/media/sample/sample.mp4",
         };
     }
 
@@ -117,16 +112,20 @@ public static class PreviewSamples
 
     static TranscriptSegment[] Segments(string? state) =>
     [
-        new(R(0, 9.5), "Hey, welcome back. Today is the video a lot of you asked for."),
-        new(R(9.5, 48.2), "Before anything else: this is not advice. It is just what happened to me, and why it took me so long to talk about it."),
-        new(R(48.2, 52.9), "So the reason I'm making this video is, uh... let me start over."),
-        new(R(52.9, 60.4), "So the reason I'm making this video is that a lot of you asked."),
-        new(R(60.4, 151.0), "I worked in a bank for most of my twenties. It was a good job, and I was good at it, which made leaving harder."),
-        new(R(151.0, 156.8), "I stayed for three years and then I left."),
-        new(R(156.8, 163.4), state == "edited" ? "I stayed for four years, and then I left." : "I stayed for four years and then I left.", Edited: state == "edited"),
-        new(R(163.4, 245.2), "The day I handed in my notice, I went for a very long walk.", Uncertain: state == "uncertain"),
-        new(R(254.2, 478.0), "The first six months were the hardest part. Nobody tells you how quiet the days get."),
-        new(R(482.6, 552.0), "If you made it this far, tell me what you would have done."),
+        new(R(1.06, 4.86), "Artemis II is the first crewed flight of the Orion spacecraft."),
+        new(R(5.18, 14.32), state == "edited"
+            ? "The Artemis II crew named their spacecraft Integrity."
+            : "The Artemis II crew named their spacecraft Integrity, so the mission will have the Integrity spacecraft with four astronauts launching from the Kennedy Space Center in Florida.",
+            Edited: state == "edited"),
+        new(R(14.6, 23.04), "They'll do some proximity operations around the Earth, and then they'll perform a trans-lunar injection burn, which will send them on a couple-day journey to the Moon."),
+        new(R(23.5, 30.7), "When they get to the Moon, they'll be performing a flyby around the lunar far side before returning back to Earth and splashing down off in the Pacific Ocean.",
+            Uncertain: state == "uncertain"),
+        new(R(30.7, 38.742), ""),
+        new(R(39.08, 42.58), "Of course, this is the first flight, the first crewed flight of the Orion spacecraft."),
+        new(R(42.86, 49.12), "So of course there are a lot of vehicle checkouts that the crew will be performing and that will set future missions up for success."),
+        new(R(49.84, 53.74), "But we're also going to be doing lunar science on board the Orion vehicle."),
+        new(R(54.2, 62.72), "The crew will be studying up on their lunar geography and then they'll ultimately be taking pictures and giving descriptions and annotating what they see in their time around the Moon."),
+        new(R(62.72, 69.795), ""),
     ];
 
     public static ExportScreen Export(IQueryCollection query, string? state)
@@ -145,30 +144,13 @@ public static class PreviewSamples
         {
             Plan = plan,
             Render = render,
-            ProcessedMs = render == JobState.Running ? 252000 : plan.RuntimeMs,
+            ProcessedMs = render == JobState.Running ? plan.RuntimeMs / 2 : plan.RuntimeMs,
             Stage = render == JobState.Running ? "Rendering kept ranges" : null,
             State = state,
             Files = render == JobState.Succeeded
-                ? [new("why-i-quit-my-job-rough-cut.mp4", "video", "212 MB", $"MP4, {Timeline.Format(plan.RuntimeMs)}."),
-                   new("manifest.json", "map", "6 KB", $"Source-to-output map for sample plan {plan.Plan}."),
-                   new("transcript.txt", "text", "9 KB", "Example transcript, if available."),
-                   new("edit-summary.txt", "text", "2 KB", $"{Timeline.Seconds(plan.SourceMs - plan.RuntimeMs)} removed. The original is unchanged.")]
+                ? [new(plan.ExportName ?? "sample-cut.mp4", "video", "MP4", $"{Timeline.Format(plan.RuntimeMs)}, made from the sample recording.")]
                 : [],
-            Jobs =
-            [
-                new("Render plan 7", render, render switch
-                {
-                    JobState.Running => $"Started 14:08. {Timeline.Format(252000)} of {Timeline.Format(plan.RuntimeMs)} processed.",
-                    JobState.Failed when state == "interrupted" => "Interrupted when Cutlist stopped at 14:11. Retry starts a new attempt.",
-                    JobState.Failed => "Output did not pass validation: duration differs from the approved plan.",
-                    JobState.Cancelled => "Cancelled at 14:10. Partial files were removed.",
-                    JobState.Queued => "Waiting for approval.",
-                    _ => "Finished 14:13. Output decoded and matched plan 7.",
-                }, Day.AddHours(14).AddMinutes(8)),
-                new("Render plan 6", JobState.Cancelled, "Cancelled at 13:52 after plan 6 was revoked.", Day.AddHours(13).AddMinutes(50)),
-                new("Find suggestions", JobState.Succeeded, "2 repeated takes and 2 quiet sections.", Day.AddHours(13).AddMinutes(21)),
-                new("Transcribe source", JobState.Succeeded, "whisper.cpp 1.7.4, base.en model. Transcript revision 1.", Day.AddHours(13).AddMinutes(12)),
-            ],
+            Jobs = [],
         };
     }
 

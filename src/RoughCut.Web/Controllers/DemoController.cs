@@ -5,18 +5,19 @@ using RoughCut.Web.Models;
 
 namespace RoughCut.Web.Controllers;
 
-// Public sample workflow: the real Review, Plan and Download screens over the same sample data as
-// /preview/*, reachable without sign-in in every environment. Sample only: no project, source, plan
-// or export record is read or written, and every link stays on /demo.
+// Public sample workflow over the same sample data as /preview/*, reachable without sign-in
+// in every environment. No project, source, plan or export record is read or written.
 [AllowAnonymous]
 public sealed class DemoController : Controller
 {
     const string SourceView = "~/Views/Review/Source.cshtml";
     const string PlanView = "~/Views/Review/Plan.cshtml";
     const string ExportView = "~/Views/Export/Index.cshtml";
-    const string Note = "Sample project. Review, approval and export use sample media, not your video.";
+    const string Note = "Sample project. Review, approval and download use the sample recording, not your video.";
 
     [HttpGet("/demo")]
+    public IActionResult Index() => Screen("~/Views/Demo/Index.cshtml", Sample(PreviewSamples.Plan(Request.Query, null)));
+
     [HttpGet("/demo/source")]
     public IActionResult Source(string? state) => Screen(SourceView, Sample(PreviewSamples.Plan(Request.Query, state)));
 
@@ -43,7 +44,7 @@ public sealed class DemoController : Controller
     [HttpGet("/demo/export")]
     public IActionResult Export(string? state)
     {
-        var screen = PreviewSamples.Export(Request.Query, state);
+        var screen = PreviewSamples.Export(Request.Query, state ?? "ready");
         return Screen(ExportView, screen with { Plan = Sample(screen.Plan) });
     }
 
@@ -51,6 +52,7 @@ public sealed class DemoController : Controller
     {
         ViewData["Sample"] = true;
         ViewData["SampleNote"] = Note;
+        ViewData["AddVideoHref"] = "/demo";
         ViewData["SampleSetupHref"] = "/Account/SignIn";
         return View(view, model);
     }

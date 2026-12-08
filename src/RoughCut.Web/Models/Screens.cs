@@ -1,6 +1,6 @@
 namespace RoughCut.Web.Models;
 
-public enum Step { Source = 1, Plan = 2, Export = 3 }
+public enum Step { AddVideo = 0, Source = 1, Plan = 2, Export = 3 }
 
 // FRD F-005 approval states.
 public enum ApprovalState { Draft, Approved, Revoked }

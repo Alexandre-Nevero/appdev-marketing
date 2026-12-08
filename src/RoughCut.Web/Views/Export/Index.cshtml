@@ -217,7 +217,7 @@
             <section class="d5-bay" aria-label="Export preview">
                 <div class="review-player d5-monitor d5-screen" data-monitor-player data-duration-ms="@plan.RuntimeMs">
                     <div class="d5-monitor-screen">
-                        <video class="video d5-video" src="@preview" controls preload="metadata" playsinline data-cut-video data-player-video aria-label="@(sample ? "Your cut" : "Your finished video")">
+                        <video class="video d5-video" src="@preview" poster="@(sample ? "/media/sample/sample.jpg" : null)" controls preload="metadata" playsinline data-cut-video data-player-video aria-label="@(sample ? "Your cut" : "Your finished video")">
                             Your browser cannot play this MP4 recording.
                         </video>
                         <button class="d5-monitor-overlay" type="button" aria-label="Play video" data-player-overlay hidden>

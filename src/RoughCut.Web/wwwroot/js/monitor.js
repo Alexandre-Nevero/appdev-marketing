@@ -106,6 +106,11 @@
 
     if (!video || !deck || !toggleBtn || !seek) continue;
 
+    // Ensure sample videos always show a crisp poster frame before playback.
+    if (!video.poster && (video.currentSrc || video.getAttribute('src') || '').includes('/media/sample/')) {
+      video.poster = '/media/sample/sample.jpg';
+    }
+
     // Progressively replace native browser chrome with the D5 transport deck.
     video.controls = false;
     root.dataset.enhanced = 'true';

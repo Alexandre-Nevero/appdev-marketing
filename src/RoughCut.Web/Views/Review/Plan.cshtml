@@ -203,7 +203,7 @@
             {
                 <section class="review-player d5-monitor d5p-player" aria-label="Cut preview" data-monitor-player data-duration-ms="@Model.SourceMs">
                     <div class="d5-monitor-screen">
-                        <video class="video" controls src="@video" preload="metadata" playsinline data-video data-player-video aria-label="Preview of the cut">
+                        <video class="video" controls src="@video" poster="@(ViewData["Sample"] is true ? "/media/sample/sample.jpg" : null)" preload="metadata" playsinline data-video data-player-video aria-label="Preview of the cut">
                             Your browser cannot play this MP4 recording.
                         </video>
                         <button class="d5-monitor-overlay" type="button" aria-label="Play cut preview" data-player-overlay hidden>

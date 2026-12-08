@@ -31,9 +31,9 @@
         <div class="d5p-title">
             <p class="d5p-kicker">Your cut</p>
             <h1>Check your cut</h1>
-            <p class="lede">See what comes out and play each join. Your original video stays untouched.</p>
+            <p class="lede">See what comes out and hear each cut. Your original video stays untouched.</p>
         </div>
-        <span class="state plan-tag" data-state="@(approved ? "ready" : revoked ? "rejected" : null)">@Model.Approval.ToString().ToLowerInvariant()</span>
+        <span class="state plan-tag" data-state="@(approved ? "ready" : revoked ? "rejected" : null)">@(approved ? "Approved" : revoked ? "Approval revoked" : "Not approved yet")</span>
     </header>
     @if (blocked is { } stop)
     {
@@ -49,7 +49,7 @@
     }
     @if (reviewError is not null)
     {
-        <div class="notice notice-error" role="alert"><strong>@reviewError</strong><p>Confirm the flagged joins and the review below.</p></div>
+        <div class="notice notice-error" role="alert"><strong>@reviewError</strong><p>Confirm the flagged cuts and the review below.</p></div>
     }
 
     <div class="plan-grid">
@@ -86,8 +86,8 @@
                     <h2 id="cuts-heading">@(totalCuts > 0 ? "What comes out" : "No cuts")</h2>
                     <p class="hint">
                         @(totalCuts > 0
-                            ? "Play a join to hear what the cut does. Each range comes from the original timecode."
-                            : "Nothing is removed, so there is no join to check.")
+                            ? "Hear a cut to check what comes out. Each range shows its time in the original."
+                            : "Nothing is removed, so there is no cut to check.")
                     </p>
                 </div>
             </div>
@@ -123,7 +123,7 @@
                                     <svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#warning"></use></svg>
                                     <div>
                                         <p><strong>@s.Flag</strong></p>
-                                        <p>@(approved ? "This join was flagged when the cut was approved." : "Listen to the join before you approve.")</p>
+                                        <p>@(approved ? "This cut was flagged when it was approved." : "Hear the cut before you approve.")</p>
                                     </div>
                                 </div>
                             }
@@ -131,7 +131,7 @@
                             {
                                 <label class="check d5p-ack">
                                     <input type="checkbox" name="acknowledged" value="@s.Number" form="approve-cut" required>
-                                    <span>I checked the join at @Time(range.Start) and the difference between the takes.</span>
+                                    <span>I checked the cut at @Time(range.Start) and the difference between the takes.</span>
                                 </label>
                             }
                             <details class="disclosure d5p-why">
@@ -141,7 +141,7 @@
                         </div>
                         <div class="d5p-cut-side">
                             <button class="btn btn-play" type="button" data-play-join="@range.Start-@range.End" aria-pressed="false">
-                                <svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#play"></use></svg>Play the join
+                                <svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#play"></use></svg>Hear the cut
                             </button>
                         </div>
                     </li>
@@ -201,17 +201,84 @@
         <div class="plan-side">
             @if (Model.VideoUrl is { } video)
             {
-                <section class="review-player d5p-player" aria-label="Join preview">
-                    <video class="video" controls src="@video" preload="metadata" playsinline data-video aria-label="Preview of the join"></video>
-                    <div class="player-caption">
-                        <strong data-playing role="status">Join preview</strong>
-                        @if (ViewData["Sample"] is true) { <span>Silent sample · source timecode</span> }
+                <section class="review-player d5-monitor d5p-player" aria-label="Cut preview" data-monitor-player data-duration-ms="@Model.SourceMs">
+                    <div class="d5-monitor-screen">
+                        <video class="video" controls src="@video" poster="@(ViewData["Sample"] is true ? "/media/sample/sample.jpg" : null)" preload="metadata" playsinline data-video data-player-video aria-label="Preview of the cut">
+                            Your browser cannot play this MP4 recording.
+                        </video>
+                        <button class="d5-monitor-overlay" type="button" aria-label="Play cut preview" data-player-overlay hidden>
+                            <span class="d5-monitor-reticle" aria-hidden="true">
+                                <svg class="icon" viewBox="0 0 256 256"><use href="/icons/icons.svg#play"></use></svg>
+                            </span>
+                        </button>
+                    </div>
+
+                    <div class="d5-monitor-deck" data-player-deck hidden>
+                        <div class="d5-monitor-scrub-wrap">
+                            <div class="d5-monitor-track" aria-hidden="true">
+                                @if (Model.SourceMs > 0)
+                                {
+                                    @foreach (var cut in Model.Removed)
+                                    {
+                                        var leftPct = Math.Clamp(cut.Start * 100.0 / Model.SourceMs, 0, 100);
+                                        var widthPct = Math.Clamp(cut.Length * 100.0 / Model.SourceMs, 0.8, 100 - leftPct);
+                                        <span class="d5-monitor-mark" style="inset-inline-start:@leftPct.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)%;inline-size:@widthPct.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)%"></span>
+                                    }
+                                }
+                                <span class="d5-monitor-fill" data-player-fill></span>
+                            </div>
+                            <input class="d5-monitor-range" type="range" min="0" max="@Model.SourceMs" step="100" value="0" aria-label="Seek preview" aria-valuetext="00:00.0 of @Time(Model.SourceMs)" data-player-seek>
+                        </div>
+
+                        <div class="d5-monitor-controls">
+                            <button class="d5-mon-key" type="button" aria-label="Play" aria-pressed="false" data-player-toggle>
+                                <svg class="icon" aria-hidden="true" data-icon-play><use href="/icons/icons.svg#play"></use></svg>
+                                <svg class="icon" aria-hidden="true" data-icon-pause hidden><use href="/icons/icons.svg#pause"></use></svg>
+                            </button>
+
+                            <div class="d5-monitor-readout" aria-live="off">
+                                <span class="d5-monitor-tc" data-player-current>00:00.0</span>
+                                <span class="d5-monitor-sep" aria-hidden="true">/</span>
+                                <span class="d5-monitor-tc d5-monitor-tc-total" data-player-total>@Time(Model.SourceMs)</span>
+                            </div>
+
+                            <div class="d5-monitor-util">
+                                <button class="d5-mon-key d5-mon-key-quiet" type="button" aria-label="Mute" aria-pressed="false" data-player-mute>
+                                    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon-vol>
+                                        <path d="M11 5L6 9H3v6h3l5 4V5z"/>
+                                        <path d="M15.5 8.5a5 5 0 0 1 0 7"/>
+                                        <path d="M18.5 6a8.5 8.5 0 0 1 0 12"/>
+                                    </svg>
+                                    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon-muted hidden>
+                                        <path d="M11 5L6 9H3v6h3l5 4V5z"/>
+                                        <path d="M22 9l-6 6"/>
+                                        <path d="M16 9l6 6"/>
+                                    </svg>
+                                </button>
+                                <button class="d5-mon-key d5-mon-key-quiet" type="button" aria-label="Fullscreen" data-player-fs>
+                                    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                        <path d="M8 3H4v4"/>
+                                        <path d="M16 3h4v4"/>
+                                        <path d="M8 21H4v-4"/>
+                                        <path d="M16 21h4v-4"/>
+                                    </svg>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="player-caption d5-monitor-foot">
+                        <span class="d5-monitor-status">
+                            <span class="led" data-on="green" data-player-led aria-hidden="true"></span>
+                            <strong data-playing role="status">Cut preview</strong>
+                        </span>
+                        <span class="d5-monitor-meta" data-player-fallback-time data-enhanced-label="30 fps · MP4">@Time(Model.SourceMs)</span>
                     </div>
                 </section>
             }
             <section class="card approval d5p-sign" aria-labelledby="approve-heading">
                 <p class="d5p-eyebrow">Approval</p>
-                <h2 id="approve-heading">@(approved ? $"Cut approved · plan {Model.Plan}" : "Approve this cut")</h2>
+                <h2 id="approve-heading">@(approved ? "Cut approved" : "Approve this cut")</h2>
                 @if (approved)
                 {
                     <p>Any new edit needs your approval again. Rendering uses exactly this plan.</p>
@@ -237,10 +304,10 @@
                         }
                         @if (canApprove)
                         {
-                            <p class="hint">Approving locks plan @Model.Plan exactly as listed. Any later edit needs a new approval.</p>
-                            <label class="check"><input type="checkbox" name="reviewed" value="true" required> @(totalCuts > 0 ? "I reviewed the cuts in context and checked the joins." : "I checked that the whole recording stays.")</label>
+                            <p class="hint">Approving locks this cut exactly as listed. Any later edit needs a new approval.</p>
+                            <label class="check"><input type="checkbox" name="reviewed" value="true" required> @(totalCuts > 0 ? "I reviewed the cuts in context and checked them." : "I checked that the whole recording stays.")</label>
                         }
-                        <button class="btn btn-primary" type="submit" data-approve disabled="@(!canApprove)">Approve plan @Model.Plan <svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#lock-simple"></use></svg></button>
+                        <button class="btn btn-primary" type="submit" data-approve disabled="@(!canApprove)">Approve this cut <svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#lock-simple"></use></svg></button>
                     </form>
                 }
                 <details class="disclosure d5p-facts">

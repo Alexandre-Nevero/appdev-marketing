@@ -28,20 +28,16 @@
   align-items: end;
   justify-content: space-between;
   gap: 10px 24px;
-  padding: 0 4px 16px;
+  padding: 0 2px 4px;
   margin-block-end: 20px;
-  border-block-end: 1px solid var(--d5-seam, #c3c0b8);
-  box-shadow: 0 1px 0 rgb(255 255 255 / .6);
+  border-block-end: 0;
+  box-shadow: none;
 }
 
 .d5p-title { min-inline-size: 0; }
 
 .d5p-kicker {
-  font-size: .76rem;
-  font-weight: 700;
-  letter-spacing: .1em;
-  text-transform: uppercase;
-  color: var(--d5p-ink-3);
+  display: none;
 }
 
 .d5p-title h1 {
@@ -77,26 +73,22 @@
 
 .d5-plan .d5p-sum {
   display: block;
-  padding: 10px;
-  border-radius: 18px;
-  background: var(--d5-key, #f5f4f0);
-  box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / .85),
-    0 0 0 1px #c9c6be,
-    0 1px 0 1px rgb(0 0 0 / .05);
+  padding: 12px;
+  border-radius: 22px;
+  background: var(--studio-surface, #ffffff);
+  box-shadow: var(--studio-shadow-md, 0 0 0 1px #c9c6be);
 }
 
 .d5p-screen {
   display: grid;
   gap: 14px;
   padding: 18px 18px 14px;
-  border-radius: 14px;
-  background: var(--d5-oled, #121311);
+  border-radius: 15px;
+  background: linear-gradient(180deg, #1b1c19 0%, #121311 26%, #0e0f0d 100%);
   color: var(--d5p-px);
   box-shadow:
-    inset 0 0 0 1px var(--d5-oled-line, #2c2d29),
-    inset 0 2px 0 rgb(0 0 0 / .55),
-    0 1px 0 rgb(255 255 255 / .7);
+    inset 0 1px 0 rgb(255 255 255 / .08),
+    inset 0 0 0 1px var(--d5-oled-line, #2c2d29);
 }
 
 .d5p-screen :where(p, span, dt, dd, li) { color: inherit; }
@@ -240,8 +232,8 @@
   justify-content: space-between;
   gap: 4px 16px;
   padding-block-end: 12px;
-  border-block-end: 1px solid var(--d5-seam, #c3c0b8);
-  box-shadow: 0 1px 0 rgb(255 255 255 / .6);
+  border-block-end: 1px solid var(--studio-seam, #ecebe8);
+  box-shadow: none;
 }
 
 .d5p-cuts-head h2 { font-size: 1.3rem; letter-spacing: -.015em; }
@@ -264,8 +256,8 @@
   align-items: start;
   padding: 16px;
   border-radius: 14px;
-  background: var(--d5p-plate-hi);
-  box-shadow: inset 0 0 0 1px #d0cdc6;
+  background: var(--studio-surface-2, #f5f5f3);
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / .05);
 }
 
 .d5-plan .d5p-cut > :not(:first-child) { margin-block-start: 0; }
@@ -378,22 +370,15 @@
 /* ---------- the approval block ---------- */
 
 .d5-plan .d5p-sign {
-  gap: 10px;
-  padding: 20px 20px 22px;
-  border-radius: 18px;
-  background: var(--d5-key, #f5f4f0);
-  box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / .85),
-    0 0 0 1px #c9c6be,
-    0 1px 0 1px rgb(0 0 0 / .05);
+  gap: 12px;
+  padding: 22px;
+  border-radius: 22px;
+  background: var(--studio-surface, #ffffff);
+  box-shadow: var(--studio-shadow-md, 0 0 0 1px #c9c6be);
 }
 
 .d5p-eyebrow {
-  font-size: .74rem;
-  font-weight: 700;
-  letter-spacing: .1em;
-  text-transform: uppercase;
-  color: var(--d5p-ink-3);
+  display: none;
 }
 
 .d5-plan .d5p-sign h2 { font-size: 1.32rem; letter-spacing: -.015em; line-height: 1.18; }

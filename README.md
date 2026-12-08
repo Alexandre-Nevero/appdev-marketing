@@ -20,6 +20,7 @@
   <a href="#preview">Preview</a> &middot;
   <a href="#how-it-works">How it works</a> &middot;
   <a href="#run-locally">Run locally</a> &middot;
+  <a href="#look-and-stack">Look and stack</a> &middot;
   <a href="#documentation">Documentation</a> &middot;
   <a href="#scope-moscow">Scope</a> &middot;
   <a href="#ground-rules">Ground rules</a>
@@ -27,40 +28,80 @@
 
 Local transcription and candidate detection surface repeated takes and quiet pauses one suggestion at a time. Original speech and human approval stay in control: nothing comes out until you inspect the context and explicitly approve one exact plan revision.
 
-> **Project status:** draft specifications (`PRD` + `FRD`) and a guided ASP.NET Core MVC frontend (`.NET 10`) in `src/RoughCut.Web` with 57 passing xUnit view and timeline tests (`WebApplicationFactory`). The Development demo uses labelled sample media and does not probe, process, or export uploaded files. Backend persistence (SQLite/EF Core), the local job worker, FFmpeg and `whisper.cpp` execution, real-footage ASR evaluation, user study results, and instructor sign-off are not available yet. The earlier campaign-forensics proposal is no longer the selected product direction.
+> **Project status:** draft specifications (`PRD` + `FRD`) and an ASP.NET Core MVC app (`.NET 10`) in `src/RoughCut.Web` with an xUnit test suite (`WebApplicationFactory`). SQLite persistence (EF Core), loopback-only Identity cookie sign-in, the durable local job worker, and FFmpeg/`whisper.cpp` execution are implemented. The public `/demo` workflow uses labelled NASA Artemis II sample media (`sample.mp4` plus pre-rendered cuts) and does not probe, process, or export uploaded files. Real-footage ASR evaluation, user study results, and instructor sign-off are not available yet.
 
 ## Preview
 
-All five screens of the guided workflow, captured from the `Development` preview using labelled sample media (`d4-scrub.mp4`):
+The public landing page and four guided workflow screens using labelled NASA Artemis II sample media (`wwwroot/media/sample/sample.mp4`):
 
 <p align="center">
-  <img src="assets/screenshots/welcome.png" alt="Cutlist welcome screen with one-MP4 video picker and interactive take-comparison practice card" width="100%">
+  <img src="assets/screenshots/welcome.png" alt="Cutlist landing page with sample-take thumbnails in a ring around the title See every cut, with Sample and Sign in links" width="100%">
   <br>
-  <sub><b>Welcome &amp; practice</b> (<code>/</code>) — single-file MP4 intake alongside a labelled interactive take comparison before uploading.</sub>
+  <sub><b>Landing</b> (<code>/</code>) — the Dimension take-ring intro over “See every cut”, leading into the public sample (<code>/demo</code>) or owner sign-in (<code>/Account/SignIn</code>).</sub>
 </p>
 
 <table>
   <tr>
     <td width="50%" valign="top">
-      <img src="assets/screenshots/source-review.png" alt="Cutlist source review showing original video playback beside repeated-take choices and underlined word differences"><br>
-      <sub><b>Source review</b> (<code>/preview/source</code>) — one suggestion at a time with source playback, underlined word differences, and equal-weight decisions.</sub>
+      <img src="assets/screenshots/demo.png" alt="Cutlist sample video entry with D5 field-monitor player and floating white studio inspector"><br>
+      <sub><b>Sample video</b> (<code>/demo</code>) — loaded NASA Artemis II clip in the D5 field-monitor player beside the floating studio inspector and clickable cue previews.</sub>
     </td>
     <td width="50%" valign="top">
-      <img src="assets/screenshots/cut-plan.png" alt="Cutlist cut-plan review with original vs planned runtime, proportional recording strip, join preview, and approval gate"><br>
-      <sub><b>Cut-plan review</b> (<code>/preview/plan</code>) — before-and-after runtime, proportional recording strip, join preview, and revision-bound approval.</sub>
+      <img src="assets/screenshots/source-review.png" alt="Cutlist source review showing pairwise take playback, underlined word differences, and Up next suggestion playlist"><br>
+      <sub><b>Review suggestions</b> (<code>/demo/source</code>, <code>/preview/source</code>) — pairwise dark OLED video comparison with underlined word differences, hover-to-play, and a sticky <b>Up next</b> playlist sidebar.</sub>
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <img src="assets/screenshots/export-ready.png" alt="Cutlist export screen showing completed sample rough cut preview and MP4 download action"><br>
-      <sub><b>Jobs &amp; export</b> (<code>/preview/export?state=ready</code>) — validated preview playback, MP4 download, and full package details.</sub>
+      <img src="assets/screenshots/cut-plan.png" alt="Cutlist cut-plan review with original vs planned runtime, proportional recording strip, D5 monitor preview, and approval gate"><br>
+      <sub><b>Check your cut</b> (<code>/demo/plan</code>, <code>/preview/plan</code>) — before-and-after <code>Doto</code> runtime, proportional recording strip, D5 field-monitor preview, and revision-bound approval.</sub>
     </td>
     <td width="50%" valign="top">
-      <img src="assets/screenshots/setup.png" alt="Cutlist local setup screen verifying FFmpeg, whisper.cpp, and local speech model readiness"><br>
-      <sub><b>Local setup</b> (<code>/preview/setup</code>) — one-time verification for FFmpeg, <code>whisper.cpp</code>, and the local speech model.</sub>
+      <img src="assets/screenshots/export-ready.png" alt="Cutlist export screen showing completed sample rough cut preview and MP4 download action"><br>
+      <sub><b>Download</b> (<code>/demo/export</code>, <code>/preview/export?state=ready</code>) — D5 field-monitor playback with Original/Cut toggle, MP4 download, and full package details.</sub>
     </td>
   </tr>
 </table>
+
+## How it works
+
+```text
+1. Sample / Add video → 2. Review suggestions (pairwise takes & pauses)
+  → 3. Check your cut & approve exact revision → 4. Render & download rough cut
+```
+
+- **Landing (`/`) & Sign in (`/Account/SignIn`)** — the Dimension take-ring landing at `/` with light/dark/system theme switching; owner sign-in unlocks `/Projects` and `/Setup`.
+- **Step 1 — Sample video / Projects (`/demo`, `/Projects`)** — `/demo` opens on the loaded NASA Artemis II clip inside the custom D5 field-monitor player beside a floating white studio inspector (with `Doto` length/suggestion readouts and clickable cue previews). Signed-in owners import one MP4 at `/Projects` with explicit permission check and visible format refusal instead of silent conversion.
+- **Step 2 — Review suggestions (`/demo/source`, `/preview/source`)** — YouTube/Loom-style 2-column stage: pairwise dark OLED video tiles on the left (hover-to-play + click-to-pin, `1`/`2` keyboard playback, underlined word-level diffs, quiet `More context & why`, `Recording timeline`, and `Read the transcript` drawers) and a sticky **Up next** playlist sidebar on the right.
+- **Step 3 — Check your cut (`/demo/plan`, `/preview/plan`)** — original vs. planned `Doto` runtime, proportional recording strip (collapsing removed ranges into splice marks in Planned view), D5 field-monitor cut preview, required acknowledgement of flagged joins, and revision-bound orange approval key.
+- **Step 4 — Download (`/demo/export`, `/preview/export`)** — honest job states (`queued`, `running`, `cancel_requested`, `cancelled`, `succeeded`, `failed`), real processed-duration progress (no invented percentages), D5 field-monitor playback (with `Play the original` / `Play your cut` toggle on `/demo`), and a private MP4 plus manifest, transcript, and edit summary package.
+- **Setup (`/Setup`, `/preview/setup`)** — verifies FFmpeg (`6.0+`), `whisper.cpp`, and model readiness with OS-specific install commands and explicit manual-mode disclosure when ASR is missing.
+
+## Run locally
+
+```sh
+dotnet test RoughCut.slnx
+dotnet run --project src/RoughCut.Web
+dotnet run --project src/RoughCut.Web -- create-owner <username>
+```
+
+The public sample starts at `/demo` (no sign-in or upload required) and walks through `/demo/source` → `/demo/plan` → `/demo/export` in every environment.
+
+In `Development`, the `/preview/*` sample screens are also available for signed-in owners (outside `Development`, `/preview/*` and demo-import routes return `404`):
+
+| Route | Screen | Example states (`?state=...`) |
+|---|---|---|
+| `/preview/projects` | Projects & import | `empty`, `errors` |
+| `/preview/source` | Review suggestions | `asr-failed`, `no-suggestions`, `uncertain`, `edited` |
+| `/preview/plan` | Check your cut | `stale`, `conflict`, `no-kept`, `approved` |
+| `/preview/export` | Jobs & export | `ready`, `running`, `failed`, `interrupted`, `cancelled`, `stale`, `cleanup`, `deleted` |
+| `/preview/setup` | Setup | `missing`, `unsupported`, `no-model`, `manual` |
+
+## Look and stack
+
+- **Interface:** Floating Studio Canvas (`studio.css`) built on the D5 Field Recorder system ([DESIGN.md](DESIGN.md)) — edge-to-edge gallery-stone ground (`#f6f6f4` → `#e7e6e3`), frosted translucent pill navigation (`999px` capsules), pure-white floating islands, dark `#121311` OLED **D5 field-monitor players** (`monitor.js`) with GPU `scaleX()` scrub rails, intent-safe hover-to-play + click-to-pin (`site.js`), self-hosted `Instrument Sans`, `Doto` dot-matrix readouts, and `Literata` speech excerpts, with signature `#ff5a1f` orange reserved strictly for Approve and Download and full `prefers-reduced-motion` support. The landing page (`/`) runs the Dimension theme (`Poppins` and `Geist`, light/dark/system switch).
+- **Frontend:** ASP.NET Core MVC on `.NET 10`, server-rendered Razor views, plain CSS, minimal vanilla JavaScript, and Phosphor icons. No Bootstrap, jQuery, or SPA framework.
+- **Backend:** EF Core with SQLite, loopback-only ASP.NET Core Identity cookie sign-in, a durable database-backed local `JobWorker`, and separately installed `FFmpeg` and `whisper.cpp`. No mandatory cloud account, paid API, GPU, LLM, or Python service.
 
 ## Documentation
 
@@ -69,50 +110,13 @@ All five screens of the guided workflow, captured from the `Development` preview
 | [Documentation index](docs/index.md) | Source-of-truth map and active decision overlays. |
 | [Product requirements (PRD)](docs/prd.md) | Users, scope, `F` features, `US` stories, `BR` rules, outcomes, and app flow. |
 | [Functional requirements (FRD)](docs/frd.md) | Mechanics, errors (`ERR-001` to `ERR-010`), limits (§5), calculations (§6), and acceptance checks (§7). |
-| [Design system](DESIGN.md) | Friendly steps tokens, typography, components, FEEL motion, and brand mark. |
+| [Design system](DESIGN.md) | D5 Field Recorder tokens, typography, components, motion, the Dimension landing experiment, and brand mark. |
 | [Product design context](PRODUCT.md) | Brand commitments, frontend/backend seam, and non-goals. |
-| [ADR 0001](docs/adr/ADR-0001-local-review-first.md) & [Decision ledger](docs/decision-ledger.md) | Proposed local review-first architecture rationale and immutable identifiers. |
+| [ADR 0001](docs/adr/ADR-0001-local-review-first.md) & [Decision ledger](docs/decision-ledger.md) | Local review-first architecture rationale and immutable identifiers. |
 | [Context](docs/context.md) | Intake, confirmed inputs, frontend seams, and open unknowns. |
 | [Research](research/2026-11-16-rough-cut-local-automation.md) | Free/OSS options, competitors, licensing, and limited synthetic FFmpeg spike. |
-| [Commit hooks](hooks/README.md) | Optional per-clone pre-commit guards (`git diff --cached --check`, `dotnet test`). |
 
-Product specifications are intentionally limited to PRD and FRD (lean CEF profile). Framework scaffolding stays in place; owner-local factory and scratch directories remain ignored.
-
-## How it works
-
-```text
-Import one MP4 → inspect & transcribe locally → review suggestions one at a time
-  → compare takes & adjust cuts → approve exact revision → render & download rough cut
-```
-
-- **Projects & import (`/`)** — first-run interactive take-comparison practice card, one-MP4 intake with explicit permission check, and visible format refusal instead of silent conversion.
-- **Source review (`/preview/source`)** — one pending suggestion at a time (repeated takes with word-level diff highlights or quiet sections), original-source playback, equal-weight Keep and Remove controls, and manual review fallback when transcription fails.
-- **Cut-plan review (`/preview/plan`)** — original vs. planned runtime, proportional recording strip (closing removed ranges into splice marks in Planned view), join preview playback, required acknowledgement of flagged joins, and revision-bound approval.
-- **Jobs & export (`/preview/export`)** — honest job states (`queued`, `running`, `cancel_requested`, `cancelled`, `succeeded`, `failed`), real processed-duration progress (no invented percentages), and a private MP4 plus manifest, transcript, and edit summary package.
-- **Setup (`/preview/setup`)** — verifies FFmpeg (`6.0+`), `whisper.cpp`, and model readiness with OS-specific install commands and explicit manual-mode disclosure when ASR is missing.
-
-## Run locally
-
-```sh
-dotnet test RoughCut.slnx
-dotnet run --project src/RoughCut.Web
-```
-
-In `Development`, open `/` for the guided flow or inspect individual sample screens directly (outside `Development`, preview and demo-import routes return `404`):
-
-| Route | Screen | Example states (`?state=...`) |
-|---|---|---|
-| `/preview/projects` | Projects & import | `empty`, `errors` |
-| `/preview/source` | Source review | `asr-failed`, `no-suggestions`, `uncertain`, `edited` |
-| `/preview/plan` | Cut-plan review | `stale`, `conflict`, `no-kept`, `approved` |
-| `/preview/export` | Jobs & export | `ready`, `running`, `failed`, `interrupted`, `cancelled`, `stale`, `cleanup`, `deleted` |
-| `/preview/setup` | Setup | `missing`, `unsupported`, `no-model`, `manual` |
-
-## Look and stack
-
-- **Interface:** Friendly steps ([DESIGN.md](DESIGN.md)) — warm soft grey ground (`#f2f2f0`), crisp white cards (`#ffffff`), burnt-orange attention cues (`#a7350b` / `#c2410c`), self-hosted `Nunito`, `Literata`, and `Gochi Hand`, and the Crisp FEEL motion profile with `prefers-reduced-motion` fallbacks.
-- **Frontend (implemented):** ASP.NET Core MVC on `.NET 10`, server-rendered Razor views, plain CSS, minimal vanilla JavaScript, and Phosphor icons. Bootstrap and jQuery are removed; no SPA framework or component library.
-- **Backend (proposed, separate developer):** EF Core with SQLite, loopback-only ASP.NET Core Identity cookie sign-in, a durable database-backed local worker, and separately installed FFmpeg and `whisper.cpp`. No mandatory cloud account, paid API, GPU, LLM, or Python service.
+Product specifications are intentionally limited to PRD and FRD (lean CEF profile).
 
 ## Scope (MoSCoW)
 
@@ -133,14 +137,14 @@ In `Development`, open `/` for the guided flow or inspect individual sample scre
 
 ## Dependencies
 
-- `.NET 10` SDK to build and run the MVC frontend and xUnit tests.
-- Separately installed `FFmpeg` (`6.0+`) and `ffprobe` for planned backend probing and rendering.
+- `.NET 10` SDK to build and run the MVC app and xUnit tests.
+- Separately installed `FFmpeg` (`6.0+`) and `ffprobe` for local probing and rendering.
 - Optional `whisper.cpp` and an explicitly downloaded local Whisper model for automatic transcription (manual review works without them).
 - Initial recording envelope (`Q:input`, proposed in [FRD §5.2](docs/frd.md#52-numeric-policy)): one MP4 up to `1 GiB` (`10` minutes), H.264 video, AAC audio, constant `30 fps`, up to `1920×1080`, zero rotation, and zero starting timestamps.
 
 ### Dependency inventory
 
-Required by [FRD §5.1](docs/frd.md#51-minimal-architecture-and-free-dependencies): source, version, license and how each dependency is used. Versions are the ones verified on the backend developer's machine on 2026-11-30.
+Required by [FRD §5.1](docs/frd.md#51-minimal-architecture-and-free-dependencies): source, version, license and how each dependency is used. Versions are the ones verified on the development machine on 2026-11-30.
 
 | Dependency | Version | Source | License | Use | Shipped with the app? |
 |---|---|---|---|---|---|

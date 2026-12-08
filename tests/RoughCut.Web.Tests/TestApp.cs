@@ -27,28 +27,28 @@ public sealed class TestApp(Action<IServiceCollection>? services = null, string 
         if (services is not null) builder.ConfigureServices(services);
     }
 
-    public async Task CreateOwnerAsync(string email, string password)
+    public async Task CreateOwnerAsync(string userName, string password)
     {
         using var scope = Services.CreateScope();
         scope.ServiceProvider.GetRequiredService<RoughCutDb>().Database.Migrate();
-        var result = await scope.ServiceProvider.GetRequiredService<OwnerBootstrap>().CreateAsync(email, password);
+        var result = await scope.ServiceProvider.GetRequiredService<OwnerBootstrap>().CreateAsync(userName, password);
         if (!result.Succeeded) throw new InvalidOperationException(string.Join(" ", result.Errors));
     }
 
     // A browser-like client that has signed in through the real sign-in form.
-    public async Task<HttpClient> SignedInClientAsync(string email, string password)
+    public async Task<HttpClient> SignedInClientAsync(string userName, string password)
     {
         var client = CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
         var page = new HtmlParser().ParseDocument(await client.GetStringAsync("/Account/SignIn"));
         var token = page.QuerySelector("form input[name=__RequestVerificationToken]")!.GetAttribute("value")!;
         var response = await client.PostAsync("/Account/SignIn", new FormUrlEncodedContent(new Dictionary<string, string>
         {
-            ["Email"] = email,
+            ["UserName"] = userName,
             ["Password"] = password,
             ["__RequestVerificationToken"] = token,
         }));
         if (response.StatusCode != System.Net.HttpStatusCode.Redirect)
-            throw new InvalidOperationException($"Sign-in failed for {email}.");
+            throw new InvalidOperationException($"Sign-in failed for {userName}.");
         return client;
     }
 

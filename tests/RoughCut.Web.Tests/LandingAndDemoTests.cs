@@ -21,30 +21,31 @@ public sealed class LandingAndDemoTests
     [Theory]
     [InlineData("Development")]
     [InlineData("Production")]
-    public async Task The_landing_page_is_public_and_carries_the_live_take_deck(string environment)
+    public async Task The_landing_page_is_public_and_carries_the_dimension_chrome(string environment)
     {
         using var app = new TestApp(environment: environment);
         var response = await Anonymous(app).GetAsync("/");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var page = await Page(response);
-        Assert.NotNull(page.QuerySelector("[data-practice]"));
-        Assert.NotNull(page.QuerySelector("[data-practice-choice='1']"));
-        Assert.NotNull(page.QuerySelector("[data-practice-choice='2']"));
-        Assert.NotNull(page.QuerySelector("[data-practice-choice='both']"));
-        Assert.Equal("09:12.0", page.QuerySelector("[data-practice-time]")!.TextContent.Trim());
+        Assert.NotNull(page.QuerySelector("section[data-dim]"));
         Assert.NotNull(page.QuerySelector("a[href='/demo']"));
         Assert.NotNull(page.QuerySelector($"a[href='{SignIn}']"));
-        Assert.NotNull(page.QuerySelector("link[href*='d5-landing.css']"));
+        Assert.NotNull(page.QuerySelector($"nav[aria-label='Main'] a[href='{SignIn}']"));
+        Assert.NotNull(page.QuerySelector("link[href*='dimension.css']"));
+        Assert.NotNull(page.QuerySelector("link[href*='dimension-site.css']"));
+        Assert.Contains("NASA does not endorse Cutlist", page.Body!.TextContent);
     }
 
     [Theory]
-    [InlineData("Development", "/demo", "Review suggestions", "Sample project.")]
+    [InlineData("Development", "/demo", "Sample video", "Sample project.")]
+    [InlineData("Development", "/demo/source", "Review suggestions", "Sample project.")]
     [InlineData("Development", "/demo/plan", "Check your cut", "Sample project.")]
-    [InlineData("Development", "/demo/export", "Download your video", "Sample project.")]
-    [InlineData("Production", "/demo", "Review suggestions", "Sample project.")]
+    [InlineData("Development", "/demo/export", "Your sample cut is ready", "Sample project.")]
+    [InlineData("Production", "/demo", "Sample video", "Sample project.")]
+    [InlineData("Production", "/demo/source", "Review suggestions", "Sample project.")]
     [InlineData("Production", "/demo/plan", "Check your cut", "Sample project.")]
-    [InlineData("Production", "/demo/export", "Download your video", "Sample project.")]
+    [InlineData("Production", "/demo/export", "Your sample cut is ready", "Sample project.")]
     public async Task The_sample_flow_opens_without_sign_in_in_every_environment(string environment, string path,
         string heading, string note)
     {
@@ -53,10 +54,41 @@ public sealed class LandingAndDemoTests
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var page = await Page(response);
-        Assert.Contains(heading, page.Body!.TextContent);
-        Assert.Contains(note, page.Body.TextContent);
-        Assert.DoesNotContain("/preview/", page.QuerySelectorAll("a[href]").Select(a => a.GetAttribute("href")!));
+        Assert.Equal(heading, page.QuerySelector("main h1")?.TextContent.Trim());
+        Assert.Contains(note, page.Body!.TextContent);
+        Assert.DoesNotContain(page.QuerySelectorAll("a[href]"), link =>
+            link.GetAttribute("href")!.StartsWith("/preview/", StringComparison.Ordinal));
         Assert.Null(page.QuerySelector("form[action^='/Projects']"));
+    }
+
+    [Fact]
+    public async Task Landing_sample_links_open_the_loaded_video_before_review()
+    {
+        using var app = new TestApp(environment: "Production");
+        using var client = Anonymous(app);
+        using var landingResponse = await client.GetAsync("/");
+        var landing = await Page(landingResponse);
+        foreach (var label in new[] { "Sample", "Try the sample" })
+        {
+            var links = landing.QuerySelectorAll("a[href]").Where(link => link.TextContent.Trim() == label).ToArray();
+            Assert.NotEmpty(links);
+            Assert.All(links, link => Assert.Equal("/demo", link.GetAttribute("href")));
+        }
+
+        using var entryResponse = await client.GetAsync("/demo");
+        var entry = await Page(entryResponse);
+        Assert.Contains("Add video", entry.QuerySelector("[aria-current='step']")?.TextContent);
+        Assert.Equal("/media/sample/sample.mp4", entry.QuerySelector("main video")?.GetAttribute("src"));
+        Assert.Null(entry.QuerySelector("input[type='file']"));
+
+        var next = entry.QuerySelector("main a[href^='/demo/source']");
+        Assert.NotNull(next);
+        Assert.NotNull(entry.QuerySelector(".steps a[href^='/demo/source']"));
+        Assert.NotNull(entry.QuerySelector($"main a[href='{SignIn}']"));
+        using var reviewResponse = await client.GetAsync(next.GetAttribute("href"));
+        var review = await Page(reviewResponse);
+        Assert.Equal("Review suggestions", review.QuerySelector("main h1")?.TextContent.Trim());
+        Assert.Contains("Add video", review.QuerySelector(".steps a[href='/demo']")?.TextContent);
     }
 
     [Fact]
@@ -68,7 +100,7 @@ public sealed class LandingAndDemoTests
         var page = await Page(response);
         var wayIn = page.QuerySelector($".d5-exp-cta a[href='{SignIn}']");
         Assert.NotNull(wayIn);
-        Assert.Contains("Use my own footage", wayIn.TextContent);
+        Assert.Contains("Use my own video", wayIn.TextContent);
         Assert.NotNull(page.QuerySelector($"nav[aria-label='Main'] a[href='{SignIn}']"));
     }
 
@@ -89,7 +121,7 @@ public sealed class LandingAndDemoTests
     {
         using var app = new TestApp(environment: "Development");
         var client = Anonymous(app);
-        const string choices = "d1=kept&d2=kept&d3=kept&d4=kept";
+        const string choices = "d1=kept&d2=kept";
         var draft = await Page(await client.GetAsync($"/demo/plan?{choices}"));
         var form = draft.QuerySelector("form[data-approve-form]")!;
         Assert.NotNull(form);
@@ -108,7 +140,7 @@ public sealed class LandingAndDemoTests
         Assert.Contains("state=approved", location);
 
         var approved = await Page(await client.GetAsync(location));
-        Assert.Equal("approved", approved.QuerySelector(".plan-tag")!.TextContent.Trim());
+        Assert.Equal("Approved", approved.QuerySelector(".plan-tag")!.TextContent.Trim());
         Assert.NotNull(approved.QuerySelector("a#make-video"));
     }
 

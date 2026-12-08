@@ -1,0 +1,95 @@
+@using System.Text.Json
+@* dimension section v1 *@
+@{
+    string Sec(int ms) => (ms / 1000.0).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " s";
+    string Clock(int ms)
+    {
+        var t = TimeSpan.FromMilliseconds(ms);
+        return $"{(int)t.TotalMinutes}:{t.Seconds:00}.{t.Milliseconds / 100}";
+    }
+    string FirstWords(string text, int count = 4)
+    {
+        var words = text.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        var label = string.Join(' ', words.Take(count));
+        return words.Length > count ? label + "…" : label;
+    }
+    var dimItems = new[] {
+        new { name = FirstWords("Artemis II is the first crewed flight of the Orion spacecraft."), take = "Take 1 of 2", length = Sec(4200), status = "Said again in the next clip · waits for you", state = "pending", desc = "Artemis II is the first crewed flight of the Orion spacecraft.", color = "#e5431e", file = "/media/sample/take-1", pair = "first-flight", takeNo = 1, kind = "take", teach = true, before = "", after = "" },
+        new { name = FirstWords("Of course, this is the first flight, the first crewed flight of the Orion spacecraft."), take = "Take 2 of 2", length = Sec(3800), status = "First said in the clip before · waits for you", state = "pending", desc = "Of course, this is the first flight, the first crewed flight of the Orion spacecraft.", color = "#d63a4a", file = "/media/sample/take-2", pair = "first-flight", takeNo = 2, kind = "take", teach = true, before = "", after = "" },
+        new { name = FirstWords("I am too young to remember the Apollo missions, but I am really excited."), take = "Said once", length = Sec(5700), status = "Nothing to decide · kept", state = "kept", desc = "I am too young to remember the Apollo missions, but I am really excited.", color = "#c25a1e", file = "/media/sample/reel/03-apollo", pair = "", takeNo = 0, kind = "single", teach = false, before = "", after = "" },
+        new { name = FirstWords("It's really one step at a time, intentionally and out to a really far goal in one direction."), take = "Said once", length = Sec(8000), status = "Nothing to decide · kept", state = "kept", desc = "It's really one step at a time, intentionally and out to a really far goal in one direction.", color = "#233bc8", file = "/media/sample/reel/04-advice-1", pair = "", takeNo = 0, kind = "single", teach = false, before = "", after = "" },
+        new { name = FirstWords("And so no matter where you want to get, the most important thing that you're doing is the job that you have right now."), take = "Said once", length = Sec(6600), status = "Nothing to decide · kept", state = "kept", desc = "And so no matter where you want to get, the most important thing that you're doing is the job that you have right now.", color = "#6c47d6", file = "/media/sample/reel/05-advice-2", pair = "", takeNo = 0, kind = "single", teach = false, before = "", after = "" },
+        new { name = FirstWords("Astronauts do a lot of training, both in the classroom and in the field, and in things like mission simulations."), take = "Said once", length = Sec(5900), status = "Nothing to decide · kept", state = "kept", desc = "Astronauts do a lot of training, both in the classroom and in the field, and in things like mission simulations.", color = "#b3541e", file = "/media/sample/reel/06-training", pair = "", takeNo = 0, kind = "single", teach = false, before = "", after = "" },
+        new { name = FirstWords("Good morning, Emily. Good morning, Travis. How are you folks doing there in good old Oregon?"), take = "Said once", length = Sec(10800), status = "Nothing to decide · kept", state = "kept", desc = "Good morning, Emily. Good morning, Travis. How are you folks doing there in good old Oregon?", color = "#2f6bd6", file = "/media/sample/reel/07-oregon-1", pair = "", takeNo = 0, kind = "single", teach = false, before = "", after = "" },
+        new { name = FirstWords("It's a pleasure to be back in Oregon in a special way via radio waves and transmission."), take = "Said once", length = Sec(12600), status = "Nothing to decide · kept", state = "kept", desc = "It's a pleasure to be back in Oregon in a special way via radio waves and transmission.", color = "#3e5fc2", file = "/media/sample/reel/08-oregon-2", pair = "", takeNo = 0, kind = "single", teach = false, before = "", after = "" },
+        new { name = FirstWords("The Lunar Reconnaissance Orbiter has collected such a wonderful and rich scientific data set around the Moon."), take = "Said once", length = Sec(7000), status = "Nothing to decide · kept", state = "kept", desc = "The Lunar Reconnaissance Orbiter has collected such a wonderful and rich scientific data set around the Moon.", color = "#a34a1e", file = "/media/sample/reel/09-orbiter", pair = "", takeNo = 0, kind = "single", teach = false, before = "", after = "" },
+        new { name = "Your cut", take = "Recommended", length = Clock(63321), status = "Remove the long pause, keep both takes", state = "kept", desc = "Before 1:09.8 → after 1:03.3. You approve every cut before it is made.", color = "#233bc8", file = "/media/sample/cuts/cut-d1kept-d2removed", pair = "", takeNo = 0, kind = "outcome", teach = false, before = "1:09.8", after = "1:03.3" },
+    };
+    var dimJson = JsonSerializer.Serialize(dimItems.Select(e => new { e.name, e.take, e.length, e.status, e.state, e.desc, e.color, ink = "#ffffff", pos = "50% 40%", e.file, e.pair, e.takeNo, e.kind, e.teach, e.before, e.after }));
+}
+<section class="dim" data-dim aria-label="Sample reel">
+    <script type="application/json" data-dim-data>@Html.Raw(dimJson)</script>
+    <div class="dim-ambient" data-dim-ambient aria-hidden="true"></div>
+    <div class="dim-glow" data-dim-glow aria-hidden="true"></div>
+    <div class="dim-intro" data-dim-intro>
+        <svg class="dim-poly-svg" aria-hidden="true"><polyline data-dim-poly points="" fill="none" stroke-width="1" style="opacity:0"></polyline></svg>
+        @for (var i = 0; i < dimItems.Length; i++)
+        {
+            if (dimItems[i].kind == "outcome") { continue; }
+            <div class="dim-ring" data-dim-ring aria-hidden="true"><img src="@(dimItems[i].file).jpg" alt="" draggable="false"></div>
+        }
+    </div>
+    <a class="dim-jump" href="#steps">Skip the sample reel, go to How it works</a>
+    <div class="dim-title" data-dim-title>
+        <h1 class="dim-title-h">Your video, without the retakes</h1>
+        <p class="dim-title-p">Record yourself talking. Cutlist finds the parts you said twice and the long pauses. Nothing is removed until you approve.</p>
+    </div>
+    <div class="dim-chain" data-dim-chain hidden>
+        <div class="dim-chain-inner" data-dim-inner></div>
+        <div class="dim-fade" data-dim-fade aria-hidden="true"></div>
+        <div class="dim-side-l" data-dim-l>
+            <span class="dim-num" data-dim-num>01</span>
+            <div class="dim-side-l-col">
+                <span class="dim-name" data-dim-name></span>
+                <span class="dim-status" data-dim-status></span>
+                <div class="dim-teach" data-dim-teach hidden>
+                    <p class="dim-teach-line">You said this twice. Pick one.</p>
+                    <p class="dim-teach-sub">A take is one try at saying something.</p>
+                </div>
+                <div class="dim-decide" data-dim-decide hidden>
+                    <div class="dim-decide-keys" role="group" aria-label="Take choice">
+                        <button type="button" class="dim-chip" data-dim-choice="1" aria-pressed="false">Use take 1 <kbd aria-hidden="true"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5m6-6-6 6 6 6"/></svg></kbd></button>
+                        <button type="button" class="dim-chip" data-dim-choice="both" aria-pressed="false">Keep both <kbd aria-hidden="true">B</kbd></button>
+                        <button type="button" class="dim-chip" data-dim-choice="2" aria-pressed="false">Use take 2 <kbd aria-hidden="true"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></kbd></button>
+                    </div>
+                    <p class="dim-decide-note">Demo only. Nothing is saved.</p>
+                </div>
+                <span class="dim-meta-m" data-dim-metam></span>
+                <span class="dim-desc" data-dim-desc></span>
+            </div>
+        </div>
+        <div class="dim-side-r" data-dim-r>
+            <span class="dim-disc" data-dim-disc></span>
+            <span class="dim-year" data-dim-year></span>
+        </div>
+    </div>
+    <nav class="dim-index" data-dim-index aria-label="Sample clips">
+        @for (var i = 0; i < dimItems.Length; i++)
+        {
+            if (dimItems[i].kind == "outcome") { continue; }
+            var num = (i + 1).ToString("00");
+            <button type="button" data-dim-goto="@i" aria-label="Go to @num, @dimItems[i].name">@dimItems[i].name</button>
+        }
+    </nav>
+    <div class="dim-scroll" data-dim-scroll aria-hidden="true" hidden>
+        <span class="dim-scroll-word">Scroll</span>
+        <div class="dim-scroll-track"><span class="dim-scroll-line"></span><span class="dim-scroll-bead"></span></div>
+    </div>
+    <a class="dim-howto" href="#steps">How it works
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M19 12l-7 7-7-7"></path></svg>
+    </a>
+    <button class="dim-sound" type="button" data-dim-sound aria-label="Sound" aria-pressed="false">
+        <svg class="snd-off" width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M11 5 6.5 9H3.5v6h3L11 19V5Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"></path><path pathLength="1" d="M15.5 9.5l5 5m0-5-5 5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"></path></svg>
+        <svg class="snd-on" width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M11 5 6.5 9H3.5v6h3L11 19V5Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"></path><path pathLength="1" d="M15 9.2a4 4 0 0 1 0 5.6M17.8 6.6a7.6 7.6 0 0 1 0 10.8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"></path></svg>
+    </button>
+</section>

@@ -1,0 +1,935 @@
+/* Dimension section port: ring intro -> shatter -> chain -> iris detail. */
+(() => {
+    "use strict";
+    const root = document.querySelector("[data-dim]");
+    if (!root) return;
+    const items = JSON.parse(root.querySelector("[data-dim-data]").textContent);
+    const N = items.length;
+    const TAU = Math.PI * 2, STEP = TAU / N;
+    const ext = [items[N - 2], items[N - 1], ...items, items[0], items[1]];
+    const M = ext.length;
+
+    const clamp = (e, t, n) => (e < t ? t : e > n ? n : e);
+    const lerp = (e, t, n) => e + (t - e) * n;
+    const smooth = (e) => e * e * (3 - 2 * e);
+    const seed = (e) => ((0x9e3779b1 * e) >>> 0) / 0xffffffff;
+    const hidx = (e) => (((e - 2) % N) + N) % N;
+    const rgba = (hex, a) => {
+        const n = parseInt(hex.slice(1), 16);
+        return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
+    };
+    const p2out = (t) => 1 - Math.pow(1 - t, 3);
+    const p2in = (t) => t * t * t;
+    const p3out = (t) => 1 - Math.pow(1 - t, 4);
+    const p3inOut = (t) => (t < 0.5 ? 8 * t * t * t * t : 1 - Math.pow(-2 * t + 2, 4) / 2);
+    const sineOut = (t) => Math.sin((t * Math.PI) / 2);
+
+    // Opening pile: the cards gather at the centre as a loose deck, ghosts behind one sharp
+    // card, then the bloom pulls them out into the ring. Numbers mirror the reference capture.
+    const PILE = {
+        dur: 1.8,        // pile clock; hold ends at 1.35 s, in seconds
+        bloomAt: 1.35,   // bloom starts after the lone card holds, as in the reference
+        bloomDur: 2.7,   // power2.out, ring settles ~4.05 s
+        titleDur: 0.4,   // headline fade once the deck has cleared the words
+        hold: 0.75,      // the lone card holds at the centre for this share of the pile
+        ramp: 0.25,      // entry ramp width, in pile progress
+        stagger: 0.02,   // per-card entry delay, in pile progress
+        leadDelay: 0.15, // front card entry start, seconds
+        leadDur: 0.7,    // front card entry: opacity 0->1, blur 7->0, scale .31->.5
+        leadScale: 0.62,
+        leadBlur: 7,
+        lead: 0.9,       // angle lead, so the sharp front card sits lower right
+        r1: 120,         // deck radius as a card enters
+        frontR: 130,     // the sharp card leads further out
+        scale: 0.9,      // card scale, times the seed scale
+        frontScale: 1,
+        ghost: 0.38,     // trailing card opacity
+        blur: 1.6,       // trailing card blur, px
+    };
+    const pileCos = [], pileSin = [];
+    for (let i = 0; i < N; i++) {
+        const a = i * STEP + PILE.lead;
+        pileCos[i] = Math.cos(a);
+        pileSin[i] = Math.sin(a);
+    }
+
+    // Tiny tween driver.
+    const tweens = new Set();
+    let tdrv = 0;
+    function tickT(now) {
+        tdrv = 0;
+        for (const o of [...tweens]) {
+            let k = (now - o.t0) / o.dur;
+            if (k < 0) continue;
+            if (k > 1) k = 1;
+            o.update(o.ease(k));
+            if (k === 1) {
+                tweens.delete(o);
+                if (o.done) o.done();
+            }
+        }
+        if (tweens.size) tdrv = requestAnimationFrame(tickT);
+    }
+    function tw(o) {
+        o.t0 = performance.now() + (o.delay || 0) * 1000;
+        o.dur = Math.max((o.dur || 0) * 1000, 1);
+        o.ease = o.ease || ((t) => t);
+        tweens.add(o);
+        if (!tdrv) tdrv = requestAnimationFrame(tickT);
+        return o;
+    }
+    function killTag(tag) {
+        for (const o of [...tweens]) if (o.tag === tag) tweens.delete(o);
+    }
+
+    function layout() {
+        const s = window.innerWidth, a = window.innerHeight, mob = s <= 700;
+        let e, t, n, r;
+        if (mob) {
+            e = Math.min(0.78 * s, 360);
+            t = 1.25 * e;
+            r = clamp((((a - (t + 22 + 118)) / 2 + t / 2) / a), 0.28, 0.5);
+            n = Math.max(t + 118 + 64, a - 92 + t / 2 - r * a);
+        } else {
+            e = Math.min(460, 0.86 * s);
+            t = 0.6521739130434783 * e;
+            n = t + (100 * t) / 300;
+            r = 0.44;
+        }
+        const o = clamp(Math.min(s, a) / 900, 0.34, 1);
+        // The ring is an ellipse wide enough that its cards clear the headline instead of crossing it.
+        const d = 0.38 * Math.min(s, a), card = 0.245 * o * e;
+        // Phones: centre the intro in the open space between the nav and the bottom card, not the raw viewport.
+        let introCy = a / 2;
+        if (mob) {
+            const nav = document.querySelector(".v2-pillnav"), dock = document.querySelector("[data-dim-card]");
+            const top = nav ? nav.getBoundingClientRect().bottom : 0;
+            const bottom = dock ? a - dock.offsetHeight - parseFloat(getComputedStyle(dock).bottom || "0") : a;
+            const ringHalf = (ringCards[0] ? ringCards[0].offsetHeight * 0.245 * o : 0) / 2;
+            introCy = clamp((top + bottom) / 2, top + d + ringHalf + 8, a / 2);
+        }
+        root.style.setProperty("--dim-intro-lift", `${(a / 2 - introCy).toFixed(1)}px`);
+        const h1 = root.querySelector(".dim-title-h"), sub = root.querySelector(".dim-title-p");
+        const hr = h1 ? h1.getBoundingClientRect() : null, pr = sub ? sub.getBoundingClientRect() : hr;
+        const clear = (hr ? hr.width / 2 : 0) + card * 0.6 + 24;
+        const ringKx = clamp(clear / d, 1, Math.max(1, (s / 2 - card * 0.6 - 16) / d));
+        // Where the ring cannot clear the words (narrow screens), cards dim as they pass behind them.
+        const words = hr && { left: Math.min(hr.left, pr.left), right: Math.max(hr.right, pr.right), top: hr.top, bottom: pr.bottom };
+        return { vw: s, vh: a, mobile: mob, cardW: e, cardH: t, pitch: n, centerY: r, ovScale: 0.245 * o, seedScale: 0.5 * o, ringKx, words, introCy };
+    }
+
+    // Sound control insets: 12px inside the active card's bottom-right corner.
+    function publishSoundInset() {
+        root.style.setProperty("--dim-sound-right", `${((geom.vw - geom.cardW) / 2 + 12).toFixed(1)}px`);
+        const edge = geom.mobile ? 1 - geom.centerY : geom.centerY;
+        root.style.setProperty("--dim-sound-edge", `${(geom.vh * edge - geom.cardH / 2 + 12).toFixed(1)}px`);
+    }
+
+    // DOM refs.
+    const ambient = root.querySelector("[data-dim-ambient]");
+    const glow = root.querySelector("[data-dim-glow]");
+    const introLayer = root.querySelector("[data-dim-intro]");
+    const poly = root.querySelector("[data-dim-poly]");
+    const ringCards = [...root.querySelectorAll("[data-dim-ring]")];
+    const titleWrap = root.querySelector("[data-dim-title]");
+    const chainLayer = root.querySelector("[data-dim-chain]");
+    const inner = root.querySelector("[data-dim-inner]");
+    const fade = root.querySelector("[data-dim-fade]");
+    const sideL = root.querySelector("[data-dim-l]");
+    const sideR = root.querySelector("[data-dim-r]");
+    const elNum = root.querySelector("[data-dim-num]");
+    const elName = root.querySelector("[data-dim-name]");
+    const elMetam = root.querySelector("[data-dim-metam]");
+    const elStatus = root.querySelector("[data-dim-status]");
+    const elTeach = root.querySelector("[data-dim-teach]");
+    const elDecide = root.querySelector("[data-dim-decide]");
+    const chipBtns = [...root.querySelectorAll("[data-dim-choice]")];
+    const elDesc = root.querySelector("[data-dim-desc]");
+    const elDisc = root.querySelector("[data-dim-disc]");
+    const elYear = root.querySelector("[data-dim-year]");
+    const indexBox = root.querySelector("[data-dim-index]");
+    const indexBtns = [...indexBox.querySelectorAll("[data-dim-goto]")];
+    const scrollBead = root.querySelector("[data-dim-scroll]");
+
+    // State.
+    let state = "intro";
+    let b = 2;
+    let dark = true;
+    let settled = false;   // E: intro finished -> show SCROLL
+    let snap = false;      // F: instant wrap transition
+    let detail = null;     // M: { proj, x, y }
+    let detailOpen = false;// A
+    let geom = layout();
+    // Web fonts change the headline's width; measure the ring's clearance again once they are in.
+    document.fonts?.ready.then(() => { if (state === "intro") geom = layout(); });
+    publishSoundInset();
+    let curY = 0;
+    let lockUntil = 0;
+    let wheelAcc = 0;
+    let touchY = 0;
+    let idxTimer = 0;
+    const choices = new Map();
+    const ea = { spin: 0, spinT: 0, bloom: 0, pile: 0, title: 0, titleStart: false, solo: 0, introDone: false, t0: 0, settledAt: 0 };
+    const es = [];
+    const blurAt = new Float32Array(16);
+    const ringW = ringCards[0] ? ringCards[0].offsetWidth : 340;
+    const cards = [], cardVids = [], pathsU = [], pathsG = [];
+    const finePointer = window.matchMedia("(pointer: fine)").matches;
+    const mouse = { x: -1, y: -1, has: false };
+    const grow = { v: 0 };
+    const floatAmt = [];
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    // The headline is part of the bloom, not the pile: keep it out of the first frames.
+    titleWrap.style.opacity = reduced ? "1" : "0";
+
+    const cur = () => items[hidx(b)];
+
+    function applyTheme() {
+        dark = document.documentElement.getAttribute("data-theme") !== "light";
+        const eo = cur();
+        const ec = dark ? "#0c0c10" : "#c3bfb9";
+        const ed = dark ? "#f3f1ec" : "#141414";
+        const eu = dark ? "rgba(243,241,236,0.5)" : "#4a4742";
+        const ef = dark ? "rgba(243,241,236,0.30)" : "#6b6760";
+        const ep = dark ? "rgba(243,241,236,0.22)" : "rgba(20,20,20,0.32)";
+        const em = dark ? "#cdd0d8" : state === "chain" ? eo.color : "#c79a6a";
+        root.style.setProperty("--ec", ec);
+        root.style.setProperty("--ed", ed);
+        root.style.setProperty("--eu", eu);
+        root.style.setProperty("--ef", ef);
+        root.style.setProperty("--ep", ep);
+        root.style.setProperty("--em", em);
+        ambient.style.background = `radial-gradient(58% 50% at 50% 44%, ${rgba(em, dark ? 0.16 : 0.13)}, transparent 70%)`;
+        glow.style.display = dark ? "" : "none";
+        poly.setAttribute("stroke", ep);
+        root.querySelectorAll(".dim-thread-base").forEach((p) => p.setAttribute("stroke", ep));
+        fade.style.background = `linear-gradient(to top, ${ec} 45%, transparent)`;
+        updateIndexSoon();
+    }
+
+    function statusFor(item) {
+        if (!item.pair) return { text: item.status, state: item.state };
+        const choice = choices.get(item.pair);
+        if (!choice) return { text: item.status, state: "pending" };
+        if (choice === "both") return { text: "Keeping both takes", state: "kept" };
+        const chosen = Number(choice), out = chosen === 1 ? 2 : 1;
+        return {
+            text: `Using take ${chosen} · take ${out} comes out when you approve`,
+            state: item.takeNo === out ? "out" : "kept",
+        };
+    }
+
+    function applyFates() {
+        for (let n = 0; n < M; n++) {
+            const card = cards[n];
+            if (!card) continue;
+            const item = items[hidx(n)];
+            const choice = item.pair ? choices.get(item.pair) : undefined;
+            const fate = !choice ? "" : choice === "both" || String(item.takeNo) === choice ? "stays" : "out";
+            card.dataset.fate = fate;
+            const label = card.querySelector(".dim-fate-label");
+            if (label) {
+                label.textContent = fate === "out" ? "Comes out when you approve" : fate === "stays" ? "Stays" : "";
+                label.hidden = !fate;
+            }
+        }
+    }
+
+    function updateLabels() {
+        const eo = cur(), n = hidx(b), st = statusFor(eo);
+        elNum.textContent = String(n + 1).padStart(2, "0");
+        elName.textContent = eo.name;
+        elMetam.textContent = `${eo.take} · ${eo.length}`;
+        elStatus.textContent = st.text;
+        elStatus.dataset.state = st.state;
+        elDesc.textContent = eo.desc;
+        elDisc.textContent = eo.take;
+        elYear.textContent = eo.length;
+        elTeach.hidden = !(eo.teach && eo.pair && !choices.get(eo.pair));
+        elDecide.hidden = !eo.pair;
+        const choice = eo.pair ? choices.get(eo.pair) || "" : "";
+        chipBtns.forEach((btn) => btn.setAttribute("aria-pressed", String(btn.dataset.dimChoice === choice)));
+    }
+
+    function updateIndexSoon() {
+        clearTimeout(idxTimer);
+        idxTimer = setTimeout(() => {
+            const e = dark ? "#f3f1ec" : "#141414";
+            const t = dark ? "rgba(243,241,236,0.30)" : "#6b6760";
+            const n = hidx(b);
+            indexBtns.forEach((btn, r) => {
+                btn.style.color = r === n ? e : t;
+                btn.style.fontWeight = r === n ? "600" : "400";
+                if (r === n) btn.setAttribute("aria-current", "true");
+                else btn.removeAttribute("aria-current");
+            });
+        }, 140);
+    }
+
+    function updateCardTransforms() {
+        for (let n = 0; n < M; n++) {
+            const card = cards[n];
+            if (!card) continue;
+            const rot = (seed(13 * hidx(n)) - 0.5) * 22 * clamp(Math.abs(n - b), 0, 1);
+            card.style.transform = `rotate(${rot.toFixed(2)}deg)`;
+            card.style.transition = snap ? "none" : "transform 0.8s cubic-bezier(0.22,1,0.36,1)";
+        }
+    }
+
+    function drawThreads(animated) {
+        const each = (p, n) => {
+            if (!p) return;
+            const len = p.getTotalLength();
+            p.style.strokeDasharray = String(len);
+            if (animated) {
+                p.style.transition = "none";
+                p.style.strokeDashoffset = String(len);
+                if (n === b - 1) {
+                    p.getBoundingClientRect();
+                    p.style.transition = "stroke-dashoffset 0.7s ease";
+                    p.style.strokeDashoffset = "0";
+                }
+            } else {
+                p.style.transition = "none";
+                p.style.strokeDashoffset = n === b - 1 ? "0" : String(len);
+            }
+        };
+        pathsU.forEach(each);
+        pathsG.forEach(each);
+    }
+
+    function pop(el, delay, origin, yBase) {
+        if (!el) return;
+        killTag(el);
+        const base = yBase ? `translateY(${yBase}%) ` : "";
+        el.style.transformOrigin = `${origin} center`;
+        el.style.opacity = "0";
+        el.style.transform = `${base}skewX(-24deg) scaleX(1.24) scaleY(0.7)`;
+        tw({
+            tag: el, delay, dur: 0.26, ease: p2out,
+            update: (k) => {
+                el.style.opacity = k.toFixed(3);
+                el.style.transform = `${base}skewX(${(-24 + 31 * k).toFixed(2)}deg) scaleX(${(1.24 - 0.29 * k).toFixed(3)}) scaleY(${(0.7 + 0.37 * k).toFixed(3)})`;
+            },
+            done: () => {
+                tw({
+                    tag: el, dur: 0.5, ease: p3inOut,
+                    update: (k) => {
+                        el.style.transform = `${base}skewX(${(7 * (1 - k)).toFixed(2)}deg) scaleX(${(0.95 + 0.05 * k).toFixed(3)}) scaleY(${(1.07 - 0.07 * k).toFixed(3)})`;
+                    },
+                });
+            },
+        });
+    }
+
+    let soundOn = false;
+    try { soundOn = localStorage.getItem("dim-sound") === "on"; } catch { /* private mode */ }
+
+    function syncVideo() {
+        for (let n = 0; n < M; n++) {
+            const v = cardVids[n];
+            if (!v) continue;
+            if (state === "chain" && !detailOpen && n === b) {
+                v.muted = !soundOn;
+                v.play().catch(() => {
+                    // Autoplay with sound needs a gesture; keep the picture moving until one.
+                    v.muted = true;
+                    v.play().catch(() => {});
+                });
+            } else {
+                v.muted = true;
+                v.pause();
+            }
+        }
+    }
+
+    window.addEventListener("dim:sound", (ev) => {
+        soundOn = ev.detail.on;
+        syncVideo();
+    });
+
+    function buildChain() {
+        inner.textContent = "";
+        cards.length = 0; cardVids.length = 0; pathsU.length = 0; pathsG.length = 0;
+        const ep = dark ? "rgba(243,241,236,0.22)" : "rgba(20,20,20,0.18)";
+        for (let n = 0; n < M; n++) {
+            const e = ext[n];
+            const slot = document.createElement("div");
+            slot.className = "dim-slot";
+            slot.style.top = `${n * geom.pitch}px`;
+            if (n < M - 1) {
+                const r = geom.pitch - geom.cardH + 40;
+                const s = (seed(5 * hidx(n)) - 0.5) * 22;
+                const dd = `M 60 0 C ${60 - s} ${0.4 * r}, ${60 + s} ${0.6 * r}, 60 ${r}`;
+                const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+                svg.setAttribute("width", "120");
+                svg.setAttribute("height", String(r));
+                svg.setAttribute("viewBox", `0 0 120 ${r}`);
+                svg.setAttribute("class", "dim-thread");
+                svg.setAttribute("aria-hidden", "true");
+                svg.style.top = `${geom.cardH - 20}px`;
+                const mk = (tag, attrs) => {
+                    const p = document.createElementNS("http://www.w3.org/2000/svg", tag);
+                    for (const k in attrs) p.setAttribute(k, attrs[k]);
+                    return p;
+                };
+                const defs = mk("defs", {});
+                const grad = mk("linearGradient", { id: `thr-${n}`, x1: "0", y1: "0", x2: "0", y2: "1" });
+                grad.append(mk("stop", { offset: "0%", "stop-color": e.color, "stop-opacity": "1" }));
+                grad.append(mk("stop", { offset: "50%", "stop-color": e.color, "stop-opacity": "0.95" }));
+                grad.append(mk("stop", { offset: "100%", "stop-color": ext[n + 1].color, "stop-opacity": "1" }));
+                const filt = mk("filter", { id: `glow-${n}`, x: "-60%", y: "-10%", width: "220%", height: "120%" });
+                filt.append(mk("feGaussianBlur", { stdDeviation: "2.4" }));
+                defs.append(grad, filt);
+                svg.append(defs);
+                svg.append(mk("path", { d: dd, fill: "none", stroke: ep, "stroke-width": "1.6", "stroke-linecap": "round", class: "dim-thread-base" }));
+                const pg = mk("path", { d: dd, fill: "none", stroke: `url(#thr-${n})`, "stroke-width": "5", "stroke-linecap": "round", filter: `url(#glow-${n})`, opacity: "0.6" });
+                pg.style.mixBlendMode = dark ? "screen" : "normal";
+                svg.append(pg);
+                const pu = mk("path", { d: dd, fill: "none", stroke: `url(#thr-${n})`, "stroke-width": "2.6", "stroke-linecap": "round" });
+                svg.append(pu);
+                pathsG[n] = pg;
+                pathsU[n] = pu;
+                slot.append(svg);
+            }
+            const num = String(hidx(n) + 1).padStart(2, "0");
+            const card = document.createElement("button");
+            card.type = "button";
+            card.className = "dim-card";
+            card.style.width = `${geom.cardW}px`;
+            card.style.height = `${geom.cardH}px`;
+            card.style.background = e.color;
+            card.setAttribute("aria-label", e.kind === "outcome" ? `Your cut, ${e.before} to ${e.after}` : `Open ${num}, ${e.name}`);
+            const vid = document.createElement("video");
+            vid.src = `${e.file}.mp4`;
+            vid.poster = e.kind === "outcome" ? "/media/sample/sample.jpg" : `${e.file}.jpg`;
+            vid.muted = true;
+            vid.loop = true;
+            vid.playsInline = true;
+            vid.preload = "metadata";
+            vid.setAttribute("aria-hidden", "true");
+            vid.style.objectPosition = e.pos;
+            card.append(vid);
+            if (e.kind === "outcome") {
+                const summary = document.createElement("div");
+                summary.className = "dim-outcome-card";
+                summary.innerHTML = `<span class="dim-outcome-before">${e.before}</span><span class="dim-outcome-arrow" aria-hidden="true">&rarr;</span><span class="dim-outcome-after">${e.after}</span><span class="dim-outcome-note">${e.status}</span>`;
+                card.append(summary);
+            }
+            const fateLabel = document.createElement("span");
+            fateLabel.className = "dim-fate-label";
+            fateLabel.hidden = true;
+            card.append(fateLabel);
+            card.addEventListener("click", (ev) => {
+                if (e.kind === "outcome") {
+                    document.getElementById("steps")?.scrollIntoView({ behavior: "smooth" });
+                } else if (n === b) openDetail(hidx(n), ev.clientX, ev.clientY);
+                else go(n);
+            });
+            cards[n] = card;
+            cardVids[n] = vid;
+            slot.append(card);
+            inner.append(slot);
+        }
+        // Side label + fade placement.
+        if (geom.mobile) {
+            const el = geom.vh * geom.centerY + geom.cardH / 2 + 22;
+            sideL.style.left = "6vw";
+            sideL.style.top = `${el}px`;
+            sideL.style.right = "6vw";
+            sideL.style.maxWidth = "";
+            sideR.style.left = "6vw";
+            sideR.style.bottom = "6vh";
+            fade.style.display = "";
+        } else {
+            sideL.style.left = "4.5vw";
+            sideL.style.top = `${100 * geom.centerY}%`;
+            sideL.style.right = "";
+            sideL.style.maxWidth = "26vw";
+            sideR.style.right = "4.5vw";
+            sideR.style.top = `${100 * geom.centerY}%`;
+            fade.style.display = "none";
+        }
+        root.classList.toggle("dim-mobile", geom.mobile);
+        updateCardTransforms();
+        applyFates();
+    }
+
+    function shatter() {
+        if (state !== "intro") return;
+        state = "shatter";
+        root.classList.add("dim-shatter");
+        killTag("intro");
+        scrollBead.hidden = true;
+        const order = [...Array(N).keys()].sort((a, c) => (es[a]?.py ?? 0) - (es[c]?.py ?? 0));
+        order.forEach((idx, n2) => {
+            const el = ringCards[idx], s = es[idx];
+            if (!el || !s) return;
+            const o0 = parseFloat(el.style.opacity), b0 = Number.isNaN(o0) ? 1 : o0;
+            tw({
+                tag: "shatter", delay: 0.006 * n2, dur: 0.42, ease: p2in,
+                update: (k) => {
+                    el.style.transform = `translate(-50%,-50%) translate(${s.px.toFixed(1)}px,${s.py.toFixed(1)}px) rotate(${s.rot.toFixed(2)}deg) scale(${(s.sc * (1 + 0.35 * k)).toFixed(3)})`;
+                    el.style.opacity = (b0 * (1 - k)).toFixed(3);
+                },
+            });
+        });
+        const p0 = parseFloat(poly.style.opacity) || 0;
+        tw({ tag: "shatter", dur: 0.25, update: (k) => { poly.style.opacity = (p0 * (1 - k)).toFixed(3); } });
+        const t0 = parseFloat(titleWrap.style.opacity), tb = Number.isNaN(t0) ? 1 : t0;
+        tw({ tag: "shatter", dur: 0.32, ease: p2in, update: (k) => { titleWrap.style.opacity = (tb * (1 - k)).toFixed(3); titleWrap.style.transform = `scale(${(1 + 0.05 * k).toFixed(3)})`; } });
+        tw({ tag: "shatter", delay: 0.05, dur: 0.45, ease: sineOut, update: (k) => { indexBox.style.opacity = k.toFixed(3); } });
+        tw({ tag: "shatter", delay: 0.55, dur: 0.01, update: () => {}, done: () => { if (state === "shatter") toChain(); } });
+    }
+
+    function toChain() {
+        state = "chain";
+        root.classList.remove("dim-shatter");
+        root.classList.add("dim-chain-on");
+        introLayer.style.display = "none";
+        chainLayer.hidden = false;
+        buildChain();
+        updateLabels();
+        applyTheme();
+        const t = geom.vh * geom.centerY - b * geom.pitch - geom.cardH / 2;
+        curY = t;
+        inner.style.transformOrigin = `50% ${(b * geom.pitch + geom.cardH / 2).toFixed(0)}px`;
+        inner.style.transform = `translateY(${t.toFixed(1)}px) scale(0.94)`;
+        tw({
+            tag: "chainy", dur: 0.6, ease: p3out,
+            update: (k) => { inner.style.transform = `translateY(${curY.toFixed(1)}px) scale(${(0.94 + 0.06 * k).toFixed(4)})`; },
+            done: () => { inner.style.transform = `translateY(${curY.toFixed(1)}px)`; },
+        });
+        pop(sideL, 0.12, "left", geom.mobile ? 0 : -50);
+        pop(sideR, 0.18, "right", geom.mobile ? 0 : -50);
+        drawThreads(true);
+        updateIndexSoon();
+        syncVideo();
+    }
+
+    function go(n) {
+        if (detailOpen || state !== "chain") return;
+        b = n;
+        updateLabels();
+        applyTheme();
+        updateCardTransforms();
+        syncVideo();
+        updateIndexSoon();
+        pop(sideL, 0.12, "left", geom.mobile ? 0 : -50);
+        pop(sideR, 0.18, "right", geom.mobile ? 0 : -50);
+        drawThreads(true);
+        const t = geom.vh * geom.centerY - b * geom.pitch - geom.cardH / 2;
+        const y0 = curY;
+        killTag("chainy");
+        tw({
+            tag: "chainy", dur: 0.8, ease: p3out,
+            update: (k) => { curY = y0 + (t - y0) * k; inner.style.transform = `translateY(${curY.toFixed(1)}px)`; },
+            done: () => {
+                if (b > N + 1) { snap = true; b -= N; instantSnap(); }
+                else if (b < 2) { snap = true; b += N; instantSnap(); }
+            },
+        });
+    }
+
+    function instantSnap() {
+        updateLabels();
+        applyTheme();
+        updateCardTransforms();
+        syncVideo();
+        updateIndexSoon();
+        const t = geom.vh * geom.centerY - b * geom.pitch - geom.cardH / 2;
+        curY = t;
+        inner.style.transform = `translateY(${t.toFixed(1)}px)`;
+        drawThreads(false);
+        requestAnimationFrame(() => requestAnimationFrame(() => { snap = false; updateCardTransforms(); }));
+    }
+
+    function step(d) {
+        if (detailOpen) return;
+        const t = performance.now();
+        if (t < lockUntil) return;
+        lockUntil = t + 820;
+        go(b + d);
+    }
+
+    // ---- Detail overlay ----
+    let detailEl = null, detailVideo = null, detailClose = null, openerCard = null;
+
+    function openDetail(proj, x, y) {
+        if (detailOpen) return;
+        detailOpen = true;
+        detail = { proj, x, y };
+        openerCard = cards[b];
+        syncVideo();
+        const e = items[proj];
+        const num = String(proj + 1).padStart(2, "0");
+        const total = String(N).padStart(2, "0");
+        const vw = window.innerWidth, vh = window.innerHeight;
+        const R = Math.hypot(Math.max(x, vw - x), Math.max(y, vh - y)) + 48;
+
+        detailEl = document.createElement("div");
+        detailEl.className = "dim-detail";
+        detailEl.setAttribute("role", "dialog");
+        detailEl.setAttribute("aria-modal", "true");
+        detailEl.setAttribute("aria-label", `${e.name}, ${e.take}`);
+        detailEl.innerHTML = `
+            <div class="dim-detail-clip">
+                <video class="dim-detail-media" src="${e.file}.mp4" poster="${e.file}.jpg" loop playsinline style="object-position:${e.pos}"></video>
+                <div class="dim-detail-shade"></div>
+                <div class="dim-detail-copy">
+                    <div class="dim-detail-top" data-line>${e.take} · ${e.length} · ${statusFor(e).text}</div>
+                    <h2 class="dim-detail-name" data-line>${e.name}</h2>
+                    <p class="dim-detail-desc" data-line>${e.desc}</p>
+                    <p class="dim-detail-count" data-line>${num} <span>/ ${total}</span></p>
+                </div>
+                <button type="button" class="dim-detail-close" aria-label="Close">
+                    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 3l10 10M13 3L3 13" stroke-linecap="round"/></svg>
+                </button>
+            </div>`;
+        document.body.append(detailEl);
+        const clip = detailEl.firstElementChild;
+        detailVideo = clip.querySelector("video");
+        detailClose = clip.querySelector(".dim-detail-close");
+        const lines = [...clip.querySelectorAll("[data-line]")];
+        clip.style.clipPath = `circle(0px at ${x}px ${y}px)`;
+        tw({ tag: "detail", dur: 0.85, ease: p3inOut, update: (k) => { clip.style.clipPath = `circle(${(R * k).toFixed(1)}px at ${x}px ${y}px)`; } });
+        tw({ tag: "detail", dur: 1.5, ease: p3out, update: (k) => { detailVideo.style.transform = `scale(${(1.18 - 0.18 * k).toFixed(4)})`; } });
+        lines.forEach((ln) => { ln.style.opacity = "0"; ln.style.transform = "translateY(45%)"; });
+        lines.forEach((ln, i) => {
+            tw({
+                tag: "detail", delay: 0.42 + 0.08 * i, dur: 0.7, ease: p3out,
+                update: (k) => { ln.style.opacity = k.toFixed(3); ln.style.transform = `translateY(${((1 - k) * 45).toFixed(1)}%)`; },
+            });
+        });
+        detailClose.addEventListener("click", closeDetail);
+        detailEl.addEventListener("keydown", (ev) => { if (ev.key === "Escape") closeDetail(); });
+        detailVideo.muted = !soundOn;
+        detailVideo.play().catch(() => {});
+        detailClose.focus();
+    }
+
+    function closeDetail() {
+        if (!detailOpen || !detailEl) return;
+        const clip = detailEl.firstElementChild;
+        const lines = [...clip.querySelectorAll("[data-line]")];
+        const { x, y } = detail;
+        const vw = window.innerWidth, vh = window.innerHeight;
+        const R = Math.hypot(Math.max(x, vw - x), Math.max(y, vh - y)) + 48;
+        killTag("detail");
+        lines.forEach((ln) => {
+            const o0 = parseFloat(ln.style.opacity) || 1;
+            tw({ tag: "detail-out", dur: 0.28, ease: p2in, update: (k) => { ln.style.opacity = (o0 * (1 - k)).toFixed(3); ln.style.transform = `translateY(${(k * 30).toFixed(1)}%)`; } });
+        });
+        tw({
+            tag: "detail-out", delay: 0.08, dur: 0.62, ease: p3inOut,
+            update: (k) => { clip.style.clipPath = `circle(${(R * (1 - k)).toFixed(1)}px at ${x}px ${y}px)`; },
+            done: () => {
+                detailVideo.pause();
+                detailVideo.removeAttribute("src");
+                detailVideo.load();
+                detailEl.remove();
+                detailEl = null;
+                detailVideo = null;
+                detail = null;
+                detailOpen = false;
+                if (openerCard) openerCard.focus();
+                syncVideo();
+            },
+        });
+    }
+
+    function startTitle() {
+        if (ea.titleStart) return;
+        ea.titleStart = true;
+        tw({ tag: "intro", dur: PILE.titleDur, ease: sineOut, update: (k) => { ea.title = k; titleWrap.style.opacity = k.toFixed(3); } });
+    }
+
+    // ---- Intro rAF loop ----
+    function introFrame() {
+        if (state === "intro") {
+            const now = performance.now();
+            if (!ea.t0) ea.t0 = now;
+            const r = (now - ea.t0) / 1000;
+            const s = window.innerWidth, a = window.innerHeight;
+            const l = s / 2, c = geom.introCy;
+            const d = 0.38 * Math.min(s, a);
+            const hov = geom.ovScale, g = geom.seedScale;
+            if (ea.introDone) ea.spinT += 58e-5;
+            ea.spin += (ea.spinT - ea.spin) * 0.09;
+            if (ea.introDone && !ea.settledAt) ea.settledAt = r;
+            const y = ea.introDone ? smooth(clamp((r - ea.settledAt) / 1.3, 0, 1)) : 0;
+            const pts = [];
+            let blocked = false;
+            const u = hov / 0.245; // matches the layout() scale clamp
+            const pileFade = 1 - ea.title;
+            for (let i = 0; i < N; i++) {
+                let px, py, rot, sc, op, bt = 1, bl = 0;
+                const w = ringCards[i];
+                if (!w) continue;
+                const k = i * STEP - ea.spin;
+                const j = i === 0 ? 0 : (seed(13 * i) - 0.5) * 8;
+                if (ea.introDone) {
+                    const t = d * (1 + 0.016 * y * Math.sin(0.45 * r + 0.7 * i));
+                    px = l + t * geom.ringKx * Math.cos(k);
+                    py = c + t * Math.sin(k);
+                    rot = j; sc = hov; op = 1;
+                    if (w.style.filter !== "none") w.style.filter = "none";
+                } else if (i === 0) {
+                    const ee = smooth(clamp(ea.bloom, 0, 1));
+                    const rr = k + 1.7 * Math.pow(1 - ee, 1.5);
+                    const ii = d * ee;
+                    px = l + ii * geom.ringKx * Math.cos(rr);
+                    py = c + ii * Math.sin(rr);
+                    rot = j * ee;
+                    const o2 = 0.62 + 0.38 * clamp(ea.solo, 0, 1);
+                    sc = lerp(g, hov, ee) * o2;
+                    op = clamp(ea.solo, 0, 1);
+                    bt = ee;
+                    w.style.zIndex = "60";
+                } else {
+                    const rr2 = (i / N) * 0.32;
+                    const o2 = smooth(clamp((ea.bloom - rr2) / (1 - rr2), 0, 1));
+                    const mm = k + 1.7 * Math.pow(1 - o2, 1.5);
+                    const yy = d * o2;
+                    px = l + yy * geom.ringKx * Math.cos(mm);
+                    py = c + yy * Math.sin(mm);
+                    rot = j * o2;
+                    sc = lerp(g, hov, o2);
+                    op = clamp(ea.solo, 0, 1) * smooth(clamp((o2 - 0.06) / 0.7, 0, 1));
+                    bt = o2;
+                    w.style.zIndex = "20";
+                }
+                if (!ea.introDone && bt < 1) {
+                    // Pile: the sharp card holds alone at centre, then ghosts cycle in around it
+                    // while the bloom lifts each one out to its ring seat.
+                    const front = i === 0;
+                    const lead = front ? sineOut(clamp((r - PILE.leadDelay) / PILE.leadDur, 0, 1)) : 1;
+                    const vis = front ? lead : smooth(clamp((ea.pile - PILE.hold - (i - 1) * PILE.stagger) / PILE.ramp, 0, 1));
+                    const mv = smooth(clamp((ea.pile - PILE.hold - (i > 1 ? (i - 1) * PILE.stagger : 0)) / PILE.ramp, 0, 1));
+                    const rad = u * mv * (front ? PILE.frontR : PILE.r1 * (1 - 0.06 * i));
+                    px = lerp(l + pileCos[i] * rad, px, bt);
+                    py = lerp(c + pileSin[i] * rad, py, bt);
+                    rot = lerp(j * vis * 0.6, rot, bt);
+                    sc = lerp(g * (front ? PILE.frontScale * lerp(PILE.leadScale, 1, lead) : PILE.scale * (1 - 0.06 * mv)), sc, bt);
+                    op = lerp(vis * (front ? 1 : PILE.ghost + (1 - PILE.ghost) * ea.pile) * pileFade, op, bt);
+                    bl = front ? PILE.leadBlur * (1 - lead) : PILE.blur * (1 - bt) * vis * pileFade;
+                }
+                if (geom.words) {
+                    const half = (ringW * sc) / 2, b = geom.words;
+                    if (op > 0.15 && px + half > b.left && px - half < b.right && py + half > b.top && py - half < b.bottom) blocked = true;
+                    if (ea.title > 0) {
+                        // Distance from the card's box to the words, so a card overlapping the
+                        // headline is dimmed even when its centre is outside it.
+                        const gap = Math.max(b.left - px - half, px - half - b.right, b.top - py - half, py - half - b.bottom);
+                        op *= 0.12 + 0.88 * smooth(clamp(gap / (half * 1.5), 0, 1));
+                    }
+                }
+                es[i] = { px, py, rot, sc };
+                w.style.transform = `translate(-50%,-50%) translate(${px.toFixed(1)}px,${py.toFixed(1)}px) rotate(${rot.toFixed(2)}deg) scale(${sc.toFixed(3)})`;
+                w.style.opacity = op.toFixed(3);
+                if (bl > 0.05) {
+                    const q = Math.round(bl * 2) / 2;
+                    if (blurAt[i] !== q) { blurAt[i] = q; w.style.filter = `blur(${q.toFixed(1)}px)`; }
+                } else if (blurAt[i]) {
+                    blurAt[i] = 0;
+                    w.style.filter = "none";
+                }
+                if (op > 0.05) pts.push(`${px.toFixed(1)},${py.toFixed(1)}`);
+            }
+            if (!ea.titleStart && r >= PILE.bloomAt && (!blocked || r > 3.55)) startTitle();
+            poly.setAttribute("points", pts.length ? pts.concat(pts[0]).join(" ") : "");
+            poly.style.opacity = (0.14 * y).toFixed(3);
+        }
+        requestAnimationFrame(introFrame);
+    }
+
+    // ---- Hover float loop (pointer:fine) ----
+    if (finePointer) {
+        window.addEventListener("pointermove", (e) => { mouse.x = e.clientX; mouse.y = e.clientY; mouse.has = true; });
+        document.addEventListener("mouseleave", () => { mouse.has = false; });
+        (function hover() {
+            const s = performance.now() / 1000;
+            let over = false;
+            const active = state === "chain" ? cards[b] : null;
+            if (active && mouse.has) {
+                const r = active.getBoundingClientRect();
+                over = mouse.x >= r.left && mouse.x <= r.right && mouse.y >= r.top && mouse.y <= r.bottom;
+            }
+            grow.v += ((over ? 1 : 0) - grow.v) * 0.18;
+            for (let i = 0; i < cardVids.length; i++) {
+                const t = cardVids[i];
+                if (!t) continue;
+                const want = (state === "chain" && i === b) ? 1 : 0;
+                floatAmt[i] = (floatAmt[i] ?? 0) + (want - (floatAmt[i] ?? 0)) * 0.08;
+                const a = floatAmt[i];
+                if (a < 0.002) {
+                    if (t.style.transform !== "none") t.style.transform = "none";
+                    continue;
+                }
+                const sc = 1 + 0.05 * a + 0.05 * (i === b ? grow.v : 0);
+                const dx = 6 * Math.sin(0.5 * s + i) * a;
+                const dy = 5 * Math.cos(0.42 * s + i) * a;
+                t.style.transform = `scale(${sc.toFixed(3)}) translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px)`;
+            }
+            requestAnimationFrame(hover);
+        })();
+    }
+
+    function startIntro() {
+        ea.spin = 0; ea.spinT = 0; ea.bloom = 0; ea.pile = 0; ea.title = 0; ea.titleStart = false; ea.solo = 0;
+        ea.introDone = false; ea.t0 = 0; ea.settledAt = 0;
+        settled = false;
+        scrollBead.hidden = true;
+        titleWrap.style.opacity = "0";
+        titleWrap.style.transform = "";
+        if (reduced) {
+            ea.bloom = 1; ea.pile = 1; ea.title = 1; ea.titleStart = true; ea.solo = 1; ea.introDone = true;
+            titleWrap.style.opacity = "1";
+            settled = true;
+            scrollBead.hidden = false;
+            return;
+        }
+        tw({ tag: "intro", delay: 0.15, dur: 0.7, ease: sineOut, update: (k) => { ea.solo = k; } });
+        tw({ tag: "intro", dur: PILE.dur, update: (k) => { ea.pile = k; } });
+        tw({ tag: "intro", delay: PILE.bloomAt, dur: PILE.bloomDur, ease: p2out, update: (k) => { ea.bloom = k; }, done: () => { ea.introDone = true; settled = true; scrollBead.hidden = false; } });
+    }
+
+    // ---- Input ----
+    // The reel acts like a pinned scroll section: it captures the wheel only
+    // while it fills the viewport, and releases it at either end so the page
+    // can scroll on to the steps (or back up to the reel).
+    const pinned = () => Math.abs(root.getBoundingClientRect().top) <= 2;
+    const atFirst = () => hidx(b) <= 0;
+    const atLast = () => hidx(b) >= N - 1;
+
+    root.addEventListener("wheel", (e) => {
+        if (detailOpen || !pinned()) {
+            wheelAcc = 0;
+            return;
+        }
+        if (state === "intro" || state === "shatter") {
+            e.preventDefault();
+            if (state === "intro" && e.deltaY > 2) shatter();
+            return;
+        }
+        if (state !== "chain" || !e.deltaY) return;
+        const dir = e.deltaY > 0 ? 1 : -1;
+        // At either end the wheel belongs to the page again: no wrap, no capture.
+        if ((dir > 0 && atLast()) || (dir < 0 && atFirst())) {
+            wheelAcc = 0;
+            return;
+        }
+        e.preventDefault();
+        wheelAcc += e.deltaY;
+        if (Math.abs(wheelAcc) >= 40) {
+            step(wheelAcc > 0 ? 1 : -1);
+            wheelAcc = 0;
+        }
+    }, { passive: false });
+    root.addEventListener("touchstart", (e) => { if (e.touches.length) touchY = e.touches[0].clientY; }, { passive: true });
+    root.addEventListener("touchend", (e) => {
+        if (detailOpen) return;
+        const t = e.changedTouches.length ? e.changedTouches[0].clientY : touchY;
+        const dy = touchY - t;
+        if (Math.abs(dy) < 26) return;
+        if (state === "intro") {
+            if (dy > 0) shatter();
+            return;
+        }
+        if (state !== "chain") return;
+        // Same end release as the wheel: let the page take the swipe.
+        if ((dy > 0 && atLast()) || (dy < 0 && atFirst())) return;
+        step(dy > 0 ? 1 : -1);
+    }, { passive: true });
+
+    indexBtns.forEach((btn) => {
+        btn.addEventListener("click", () => {
+            if (state === "chain") go(Number(btn.dataset.dimGoto) + 2);
+        });
+    });
+
+    chipBtns.forEach((btn) => {
+        btn.addEventListener("click", (ev) => {
+            ev.stopPropagation();
+            const item = cur();
+            if (!item.pair) return;
+            choices.set(item.pair, btn.dataset.dimChoice);
+            updateLabels();
+            applyFates();
+        });
+    });
+
+    const isTyping = (el) => !!el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT" || el.isContentEditable);
+    document.addEventListener("keydown", (ev) => {
+        if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
+        if (isTyping(document.activeElement)) return;
+        if (state !== "chain" || detailOpen) return;
+        const item = cur();
+        if (!item.pair) return;
+        const choice = ev.key === "ArrowLeft" ? "1"
+            : ev.key === "ArrowRight" ? "2"
+                : ev.key === "b" || ev.key === "B" ? "both" : "";
+        if (!choice) return;
+        ev.preventDefault();
+        const btn = chipBtns.find((x) => x.dataset.dimChoice === choice);
+        if (btn) btn.click();
+    });
+
+    window.addEventListener("dim:replay", () => {
+        ["intro", "shatter", "chainy", "detail", "detail-out"].forEach(killTag);
+        if (sideL) killTag(sideL);
+        if (sideR) killTag(sideR);
+        if (detailEl) {
+            if (detailVideo) { detailVideo.pause(); detailVideo.removeAttribute("src"); }
+            detailEl.remove();
+            detailEl = null; detailVideo = null; detail = null; detailOpen = false;
+        }
+        cardVids.forEach((v) => { if (v) v.pause(); });
+        b = 2;
+        choices.clear();
+        snap = false;
+        state = "intro";
+        root.classList.remove("dim-chain-on");
+        root.classList.remove("dim-shatter");
+        chainLayer.hidden = true;
+        introLayer.style.display = "";
+        titleWrap.style.display = "";
+        indexBox.style.opacity = "0";
+        poly.style.opacity = "0";
+        ringCards.forEach((el) => { el.style.opacity = "0"; });
+        applyTheme();
+        startIntro();
+    });
+
+    // ---- Observers ----
+    new MutationObserver(applyTheme).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+    let rzT = 0;
+    window.addEventListener("resize", () => {
+        clearTimeout(rzT);
+        rzT = setTimeout(() => {
+            geom = layout();
+            publishSoundInset();
+            if (state === "chain") {
+                buildChain();
+                updateLabels();
+                const t = geom.vh * geom.centerY - b * geom.pitch - geom.cardH / 2;
+                curY = t;
+                inner.style.transform = `translateY(${t.toFixed(1)}px)`;
+                drawThreads(false);
+            }
+        }, 150);
+    });
+
+    // ---- Start ----
+    root.classList.toggle("dim-mobile", geom.mobile);
+    indexBtns.forEach((btn, i) => {
+        btn.style.color = i === 0 ? (dark ? "#f3f1ec" : "#141414") : (dark ? "rgba(243,241,236,0.30)" : "#6b6760");
+    });
+    applyTheme();
+    // Start the intro clock as soon as the script runs, like the reference's GSAP timeline: the
+    // two-frame wait that used to sit here charged the whole first paint to every beat (~0.3 s under
+    // load). A hidden tab still holds the clock until it is visible, so no beat runs unseen.
+    const boot = () => { startIntro(); introFrame(); };
+    if (document.hidden) document.addEventListener("visibilitychange", boot, { once: true });
+    else boot();
+})();

@@ -3,6 +3,7 @@
     ViewData["Title"] = "Review suggestions";
     ViewData["Project"] = Model.Context(Step.Source);
     string Time(int ms) => Timeline.Format(ms);
+    string SecParam(int ms) => (ms / 1000.0).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
     string Value(Suggestion s) => s.Decision switch
     {
         Decision.Pending => "pending",
@@ -16,7 +17,7 @@
         _ => s.Kind == SuggestionKind.QuietSection ? "Removed" : $"Using take {s.UsedTake}",
     };
     string Kind(Suggestion s) => s.Kind == SuggestionKind.RepeatedTake ? "Repeated take" : "Quiet section";
-    var selected = Model.Suggestions.FirstOrDefault(s => s.Decision == Decision.Pending) ?? Model.Suggestions.FirstOrDefault();
+    var selected = ViewData["Sample"] is true ? Model.Suggestions.FirstOrDefault() : Model.Suggestions.FirstOrDefault(s => s.Decision == Decision.Pending) ?? Model.Suggestions.FirstOrDefault();
     var segmentsNote = Model.State switch
     {
         "uncertain" => "Some transcript times are uncertain. Check the recording before you decide.",
@@ -34,13 +35,12 @@
 
 <main id="main" class="workspace d5r" data-plan data-source-ms="@Model.SourceMs" data-live="@(live ? "true" : null)">
     <div class="page-heading d5r-head">
-        <div>
-            <p class="d5r-kicker">Review</p>
+        <div class="d5r-headtext">
             <h1>Review suggestions</h1>
-            <p class="lede">Listen, then choose what stays. You can change your choices before approval.</p>
+            <p class="lede">Hover or click a take to listen, then pick what stays.</p>
         </div>
-        <span class="step-count" data-pending-count role="status">@Model.Pending left</span>
     </div>
+
     @if (TempData["ReviewError"] is string reviewError)
     {
         <div class="notice notice-error d5r-notice" role="alert"><strong>@reviewError</strong></div>
@@ -61,295 +61,332 @@
         <p class="notice notice-warm d5r-notice" role="status">@segmentsNote</p>
     }
 
-    <div class="review-grid">
-        <div class="d5r-bay">
-            @if (Model.VideoUrl is { } video)
-            {
-                <section class="review-player" aria-label="Original video">
-                    <video class="video" src="@video" preload="metadata" controls playsinline data-video aria-label="Original video"></video>
-                    <div class="player-caption">
-                        <strong data-playing role="status">Original video</strong>
-                        @if (ViewData["Sample"] is true)
+    <div class="d5r-layout">
+        <div class="d5r-main">
+            <section class="review-choices d5r-stage" aria-label="Active suggestion">
+                @for (var i = 0; i < Model.Suggestions.Count; i++)
+                {
+                    var s = Model.Suggestions[i];
+                    var repeat = s.Kind == SuggestionKind.RepeatedTake;
+                    var value = Value(s);
+                    var before = Model.Segments.LastOrDefault(x => x.Range is { } r && r.End <= s.Range.Start);
+                    var after = Model.Segments.FirstOrDefault(x => x.Range is { } r && r.Start >= s.Range.End);
+                    var outcomes = new Dictionary<string, string> { ["pending"] = "Nothing comes out unless you choose and approve." };
+                    if (repeat)
+                    {
+                        outcomes["kept"] = "Keeping both. Nothing comes out here.";
+                        foreach (var take in s.Takes)
                         {
-                            <span>Silent sample · source timecode</span>
+                            var others = s.Takes.Where(t => t != take);
+                            outcomes[$"t{take.Number}"] = $"Using take {take.Number}. {string.Join(" and ", others.Select(t => $"Take {t.Number} ({Timeline.Seconds(t.Range.Length)})"))} comes out when you approve.";
+                        }
+                    }
+                    else
+                    {
+                        outcomes["kept"] = "Kept. The pause stays in your cut.";
+                        outcomes["removed"] = $"Removed. {Timeline.Seconds(s.Range.Length)} comes out when you approve.";
+                    }
+                    <article class="card decision-card d5r-card" data-feel="page" data-detail="@s.Number" data-value="@value" data-start="@s.Range.Start"
+                             hidden="@(s != selected)" aria-labelledby="decision-heading-@s.Number">
+                        <div class="d5r-lead">
+                            <h2 id="decision-heading-@s.Number" tabindex="-1">@(repeat ? "Which take do you want to keep?" : $"Keep this {Timeline.Seconds(s.Range.Length).Replace(" s", "-second")} pause?")</h2>
+                            <p class="d5r-meta">
+                                <span class="d5r-index-pill">@(i + 1) of @Model.Suggestions.Count</span>
+                                @if (ViewData["Sample"] is true && s.Decision != Decision.Pending)
+                                {
+                                    <span class="hint d5r-sample-note">Example: already decided</span>
+                                }
+                            </p>
+                            @if (s.Flag is { } flag)
+                            {
+                                <p class="notice notice-warm d5r-flag"><strong>@flag</strong>. Listen to both before you choose.</p>
+                            }
+                            else if (!repeat)
+                            {
+                                <p class="d5r-reason">This part is quiet. Listen to make sure nothing important would come out.</p>
+                            }
+                        </div>
+
+                        @if (repeat)
+                        {
+                            var firstTake = s.Takes.ElementAtOrDefault(0);
+                            var secondTake = s.Takes.ElementAtOrDefault(1);
+                            <div class="take-options d5r-takes">
+                                @foreach (var take in s.Takes)
+                                {
+                                    var fate = value == "pending" ? "open" : value == "kept" || take.Number == s.UsedTake ? "stays" : "out";
+                                    <figure class="take d5r-tile" data-take="@take.Number" data-fate="@fate">
+                                        <figcaption class="take-heading d5r-tile-head">
+                                            <p class="d5r-take-id"><b>Take @take.Number</b><span class="hint">@Timeline.Seconds(take.Range.Length)</span></p>
+                                            <span class="fate" data-fate-word>@(fate == "stays" ? "Stays" : fate == "out" ? "Comes out when you approve" : "To decide")</span>
+                                        </figcaption>
+                                        @if (Model.VideoUrl is { } takeVideo)
+                                        {
+                                            <div class="d5r-well">
+                                                <video class="d5r-video" src="@(takeVideo)#t=@SecParam(take.Range.Start)" preload="auto" playsinline data-tile-video data-start="@take.Range.Start" data-end="@take.Range.End" aria-label="Take @take.Number preview"></video>
+                                                <button class="btn btn-play d5r-play" type="button" data-play-media aria-pressed="false">
+                                                    <svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#play"></use></svg>Play take @take.Number
+                                                </button>
+                                            </div>
+                                        }
+                                        <p class="speech d5r-words">@Html.Raw(Diff(take.Words, s.Takes.FirstOrDefault(t => t != take)?.Words))</p>
+                                    </figure>
+                                }
+                            </div>
+                            @if (live)
+                            {
+                                <form class="actions d5r-decide" method="post" action="/Projects/@projectId/Plan/Decide" asp-antiforgery="true" role="group" aria-label="Choose which take to keep">
+                                    <input type="hidden" name="expectedRevision" value="@Model.Plan" />
+                                    <input type="hidden" name="candidateId" value="@s.CandidateId" />
+                                    <input type="hidden" name="returnUrl" value="@Model.SourceHref" />
+                                    @if (s.Flag is not null)
+                                    {
+                                        <label class="check"><input type="checkbox" name="acknowledgeFlags" value="true" @(s.FlagsAcknowledged ? "checked" : null)> I reviewed this join and the difference between the takes.</label>
+                                    }
+                                    @if (firstTake is not null)
+                                    {
+                                        <button class="btn" type="submit" name="choice" value="RemoveLaterTake" aria-pressed="@(value == $"t{firstTake.Number}" ? "true" : "false")">Use take @firstTake.Number <kbd aria-hidden="true"><svg class="icon"><use href="/icons/icons.svg#arrow-left"></use></svg></kbd></button>
+                                    }
+                                    <button class="btn d5r-keep" type="submit" name="choice" value="Keep" aria-pressed="@(value == "kept" ? "true" : "false")">Keep both <kbd aria-hidden="true">B</kbd></button>
+                                    @if (secondTake is not null)
+                                    {
+                                        <button class="btn" type="submit" name="choice" value="RemoveEarlierTake" aria-pressed="@(value == $"t{secondTake.Number}" ? "true" : "false")">Use take @secondTake.Number <kbd aria-hidden="true"><svg class="icon"><use href="/icons/icons.svg#arrow-right"></use></svg></kbd></button>
+                                    }
+                                </form>
+                            }
+                            else
+                            {
+                                <div class="actions d5r-decide" role="group" aria-label="Decide which take stays">
+                                    @if (firstTake is not null)
+                                    {
+                                        <button class="btn" type="button" data-decide="t@(firstTake.Number)" aria-pressed="@(value == $"t{firstTake.Number}" ? "true" : "false")">Use take @firstTake.Number <kbd aria-hidden="true"><svg class="icon"><use href="/icons/icons.svg#arrow-left"></use></svg></kbd></button>
+                                    }
+                                    <button class="btn d5r-keep" type="button" data-decide="kept" aria-pressed="@(value == "kept" ? "true" : "false")">Keep both <kbd aria-hidden="true">B</kbd></button>
+                                    @if (secondTake is not null)
+                                    {
+                                        <button class="btn" type="button" data-decide="t@(secondTake.Number)" aria-pressed="@(value == $"t{secondTake.Number}" ? "true" : "false")">Use take @secondTake.Number <kbd aria-hidden="true"><svg class="icon"><use href="/icons/icons.svg#arrow-right"></use></svg></kbd></button>
+                                    }
+                                </div>
+                            }
+                        }
+                        else
+                        {
+                            <figure class="d5r-tile d5r-wide">
+                                @if (Model.VideoUrl is { } pauseVideo)
+                                {
+                                    var pauseStart = Math.Max(0, s.Range.Start - 3000);
+                                    <div class="d5r-well">
+                                        <video class="d5r-video" src="@(pauseVideo)#t=@SecParam(pauseStart)" preload="auto" playsinline data-tile-video data-start="@pauseStart" data-end="@Math.Min(Model.SourceMs, s.Range.End + 3000)" aria-label="Pause preview"></video>
+                                        <button class="btn btn-play d5r-play" type="button" data-play-media aria-pressed="false">
+                                            <svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#play"></use></svg>Play the pause in context
+                                        </button>
+                                    </div>
+                                }
+                            </figure>
+                            @if (live)
+                            {
+                                <form class="actions d5r-decide d5r-two" method="post" action="/Projects/@projectId/Plan/Decide" asp-antiforgery="true" role="group" aria-label="Decide whether to keep the pause">
+                                    <input type="hidden" name="expectedRevision" value="@Model.Plan" />
+                                    <input type="hidden" name="candidateId" value="@s.CandidateId" />
+                                    <input type="hidden" name="returnUrl" value="@Model.SourceHref" />
+                                    @if (s.Flag is not null)
+                                    {
+                                        <label class="check"><input type="checkbox" name="acknowledgeFlags" value="true" @(s.FlagsAcknowledged ? "checked" : null)> I reviewed this part before removing it.</label>
+                                    }
+                                    <button class="btn" type="submit" name="choice" value="Keep" aria-pressed="@(value == "kept" ? "true" : "false")">Keep pause <kbd aria-hidden="true">K</kbd></button>
+                                    <button class="btn" type="submit" name="choice" value="Remove" aria-pressed="@(value == "removed" ? "true" : "false")">Remove pause <kbd aria-hidden="true">R</kbd></button>
+                                </form>
+                            }
+                            else
+                            {
+                                <div class="actions d5r-decide d5r-two" role="group" aria-label="Decide whether to keep the pause">
+                                    <button class="btn" type="button" data-decide="kept" aria-pressed="@(value == "kept" ? "true" : "false")">Keep pause <kbd aria-hidden="true">K</kbd></button>
+                                    <button class="btn" type="button" data-decide="removed" aria-pressed="@(value == "removed" ? "true" : "false")">Remove pause <kbd aria-hidden="true">R</kbd></button>
+                                </div>
+                            }
+                        }
+
+                        <div class="d5r-card-foot">
+                            <p class="outcome d5r-outcome" data-outcome data-says="@System.Text.Json.JsonSerializer.Serialize(outcomes)" aria-live="polite">@outcomes[value]</p>
+                            <details class="disclosure d5r-why">
+                                <summary>More context &amp; why</summary>
+                                <div class="d5r-more">
+                                    <p class="d5r-more-time">In recording: <span class="tc">@Time(s.Range.Start)</span> to <span class="tc">@Time(s.Range.End)</span></p>
+                                    <p>@(repeat ? "A take is one try at saying a line. These passages start with similar words, but similar wording does not mean they say the same thing." : s.Reason)</p>
+                                    @if (before is not null || after is not null)
+                                    {
+                                        <div class="d5r-context" aria-label="Surrounding speech">
+                                            @if (before?.Range is { } beforeStart)
+                                            {
+                                                <p class="d5r-said"><b>Before, <span class="tc">@Time(beforeStart.Start)</span></b><q>@before!.Words</q></p>
+                                            }
+                                            @if (!repeat)
+                                            {
+                                                <p class="d5r-gap"><span>@Timeline.Seconds(s.Range.Length), no speech</span></p>
+                                            }
+                                            @if (after?.Range is { } afterStart)
+                                            {
+                                                <p class="d5r-said"><b>After, <span class="tc">@Time(afterStart.Start)</span></b><q>@after!.Words</q></p>
+                                            }
+                                        </div>
+                                    }
+                                </div>
+                            </details>
+                        </div>
+                    </article>
+                }
+                @if (selected is null)
+                {
+                    <div class="card decision-card d5r-card">
+                        <h2>No suggestions in this recording</h2>
+                        <p class="d5r-reason">Your cut keeps the whole recording. You can still check it and approve.</p>
+                        @if (Model.VideoUrl is { } wholeVideo)
+                        {
+                            <figure class="d5r-tile d5r-wide">
+                                <div class="d5r-well">
+                                    <video class="d5r-video" src="@wholeVideo" preload="metadata" controls playsinline aria-label="Original video"></video>
+                                </div>
+                            </figure>
                         }
                     </div>
-                </section>
-            }
-            <section class="card d5r-scope" aria-label="Recording strip">
-                <partial name="_Strip" model="Model" />
+                }
             </section>
+
+            <div class="d5r-drawers">
+                <details class="disclosure d5r-drawer">
+                    <summary>Recording timeline</summary>
+                    <div class="d5r-drawer-body">
+                        <partial name="_Strip" model="Model" />
+                    </div>
+                </details>
+
+                @if (Model.Segments.Count > 0)
+                {
+                    <details class="disclosure d5r-drawer">
+                        <summary>Read the transcript</summary>
+                        <ol class="rows transcript">
+                            @foreach (var segment in Model.Segments)
+                            {
+                                <li>
+                                    @if (segment.Range is { } segRange) { <time>@Time(segRange.Start)</time> } else { <time>Timing unavailable</time> }
+                                    <span class="speech">@segment.Words</span>
+                                    @if (segment.Uncertain) { <span class="tag">Timing uncertain</span> }
+                                    @if (segment.Edited) { <span class="tag">Edited</span> }
+                                    @if (live && segment.LineIndex is { } lineIndex)
+                                    {
+                                        <form class="actions" method="post" action="/Projects/@projectId/Source/Transcript/Correct" asp-antiforgery="true">
+                                            <input type="hidden" name="expectedRevision" value="@Model.TranscriptRevision" />
+                                            <input type="hidden" name="lineIndex" value="@lineIndex" />
+                                            <label class="hint">Correct line @(lineIndex + 1)
+                                                <input type="text" name="text" value="@segment.Words" required />
+                                            </label>
+                                            <button class="btn" type="submit">Save words</button>
+                                        </form>
+                                    }
+                                </li>
+                            }
+                        </ol>
+                    </details>
+                }
+                @if (live)
+                {
+                    <details class="disclosure d5r-drawer">
+                        <summary>Source tools</summary>
+                        <div class="actions">
+                            <form method="post" action="/Projects/@projectId/Source/Transcribe" asp-antiforgery="true">
+                                <button class="btn" type="submit">Transcribe</button>
+                            </form>
+                            <form class="actions" method="post" action="/Projects/@projectId/Source/Analyze" asp-antiforgery="true">
+                                <label class="hint">Threshold dBFS <input type="number" name="thresholdDbfs" step="0.1" min="-60" max="-20" placeholder="-40" /></label>
+                                <label class="hint">Minimum quiet ms <input type="number" name="minimumMs" min="500" max="5000" /></label>
+                                <label class="hint">Kept padding ms <input type="number" name="handleMs" min="100" max="1000" /></label>
+                                <button class="btn" type="submit">Find suggestions</button>
+                            </form>
+                        </div>
+                        <h3>Sections</h3>
+                        @if (Model.Sections.Count == 0)
+                        {
+                            <p class="hint">No section confirmed yet. Group two takes of the same passage to compare them.</p>
+                        }
+                        else
+                        {
+                            <ul class="rows">
+                                @foreach (var part in Model.Sections)
+                                {
+                                    <li>
+                                        <span>@part.Name · @Time(part.Range.Start) to @Time(part.Range.End)</span>
+                                        @if (part.Id is { } sectionId)
+                                        {
+                                            <form method="post" action="/Projects/@projectId/Source/Sections/@sectionId/Remove" asp-antiforgery="true">
+                                                <button class="btn" type="submit">Remove section</button>
+                                            </form>
+                                        }
+                                    </li>
+                                }
+                            </ul>
+                        }
+                        <form class="actions" method="post" action="/Projects/@projectId/Source/Sections" asp-antiforgery="true">
+                            <label class="hint">Take 1 start ms <input type="number" name="startMs" min="0" required /></label>
+                            <label class="hint">Take 1 end ms <input type="number" name="endMs" min="0" required /></label>
+                            <label class="hint">Take 2 start ms <input type="number" name="startMs" min="0" required /></label>
+                            <label class="hint">Take 2 end ms <input type="number" name="endMs" min="0" required /></label>
+                            <button class="btn" type="submit">Confirm takes</button>
+                        </form>
+                    </details>
+                }
+            </div>
         </div>
 
-        <section class="review-choices" aria-label="Suggestions">
-            @for (var i = 0; i < Model.Suggestions.Count; i++)
-            {
-                var s = Model.Suggestions[i];
-                var repeat = s.Kind == SuggestionKind.RepeatedTake;
-                var value = Value(s);
-                var before = Model.Segments.LastOrDefault(x => x.Range is { } r && r.End <= s.Range.Start);
-                var after = Model.Segments.FirstOrDefault(x => x.Range is { } r && r.Start >= s.Range.End);
-                var outcomes = new Dictionary<string, string> { ["pending"] = "This part stays unless you choose to remove it and approve." };
-                if (repeat)
-                {
-                    outcomes["kept"] = "Keeping both. Nothing comes out here.";
-                    foreach (var take in s.Takes)
+        <aside class="card d5r-sidebar" aria-label="Up next suggestions">
+            <div class="d5r-side-head">
+                <h2 class="d5r-side-title">Up next</h2>
+                <span class="step-count d5r-side-count" data-pending-count role="status">@Model.Pending left</span>
+            </div>
+
+            <nav class="d5r-playlist-nav" aria-label="Suggestions">
+                <ol class="d5r-playlist" id="suggestions">
+                    @foreach (var s in Model.Suggestions)
                     {
-                        var others = s.Takes.Where(t => t != take);
-                        outcomes[$"t{take.Number}"] = $"Using take {take.Number}. {string.Join(" and ", others.Select(t => $"Take {t.Number} ({Timeline.Seconds(t.Range.Length)})"))} comes out when you approve.";
+                        var chipValue = Value(s);
+                        var chipState = chipValue == "pending" ? "pending" : chipValue == "kept" ? "kept" : "out";
+                        <li>
+                            <button class="suggestion-row d5r-item" type="button" data-select="@s.Number" data-state="@chipState" aria-current="@(s == selected ? "true" : null)">
+                                <span class="d5r-item-num">@s.Number.ToString("00")</span>
+                                <span class="d5r-item-body">
+                                    <span class="d5r-item-kind">@Kind(s)</span>
+                                    <span class="d5r-item-status"><span class="d5r-cue" aria-hidden="true"></span><strong data-word>@Word(s)</strong></span>
+                                </span>
+                                <span class="d5r-item-tc">@Time(s.Range.Start)</span>
+                            </button>
+                        </li>
                     }
+                </ol>
+            </nav>
+
+            <div class="d5r-side-actions">
+                <a class="btn btn-primary d5r-side-cta" href="@Model.PlanHref" data-review-plan hidden="@(Model.Pending > 0)">Check your cut <svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#arrow-right"></use></svg></a>
+                <div class="d5r-side-nav">
+                    <button class="btn" type="button" data-previous hidden>
+                        <svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#arrow-left"></use></svg>Previous
+                    </button>
+                    <button class="btn" type="button" data-continue hidden>
+                        Next<svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#arrow-right"></use></svg>
+                    </button>
+                </div>
+                @if (live)
+                {
+                    <form method="post" action="/Projects/@projectId/Plan/KeepPending" asp-antiforgery="true">
+                        <input type="hidden" name="expectedRevision" value="@Model.Plan" />
+                        <button class="btn d5r-ghost d5r-side-ghost" type="submit">Keep remaining sections</button>
+                    </form>
                 }
                 else
                 {
-                    outcomes["kept"] = "Kept. The pause stays in your cut.";
-                    outcomes["removed"] = $"Removed. {Timeline.Seconds(s.Range.Length)} comes out when you approve.";
+                    <button class="btn d5r-ghost d5r-side-ghost" type="button" data-keep-rest hidden="@(Model.Pending == 0)">Keep remaining sections</button>
                 }
-                <article class="card decision-card d5r-card" data-feel="page" data-detail="@s.Number" data-value="@value" data-start="@s.Range.Start"
-                         hidden="@(s != selected)" aria-labelledby="decision-heading-@s.Number">
-                    <div class="d5r-where">
-                        <p class="hint">Suggestion @(i + 1) of @Model.Suggestions.Count</p>
-                        <p class="d5r-time"><span class="tc">@Time(s.Range.Start)</span><span class="d5r-to">to</span><span class="tc">@Time(s.Range.End)</span></p>
-                    </div>
-                    <h2 id="decision-heading-@s.Number" tabindex="-1">@(repeat ? "Which take do you want to keep?" : $"Keep this {Timeline.Seconds(s.Range.Length).Replace(" s", "-second")} pause?")</h2>
-                    @if (s.Flag is { } flag)
-                    {
-                        <p class="notice notice-warm d5r-flag"><strong>@flag</strong>. Listen to both before you choose.</p>
-                    }
-                    else if (repeat)
-                    {
-                        <p class="d5r-reason">@s.Reason</p>
-                    }
-                    else
-                    {
-                        <p class="d5r-reason">This part of the recording is quiet. Listen to check that nothing important would come out.</p>
-                    }
-
-                    @if (repeat)
-                    {
-                        <div class="take-options d5r-takes">
-                            @foreach (var take in s.Takes)
-                            {
-                                var fate = value == "pending" ? "open" : value == "kept" || take.Number == s.UsedTake ? "stays" : "out";
-                                <div class="take d5r-take" data-take="@take.Number" data-fate="@fate">
-                                    <div class="take-heading d5r-take-head">
-                                        <p class="d5r-take-id"><b>Take @take.Number</b><span class="hint">@Timeline.Seconds(take.Range.Length)</span></p>
-                                        <span class="fate" data-fate-word>@(fate == "stays" ? "Stays" : fate == "out" ? "Comes out" : "")</span>
-                                    </div>
-                                    <p class="speech d5r-words">@Html.Raw(Diff(take.Words, s.Takes.FirstOrDefault(t => t != take)?.Words))</p>
-                                    <button class="btn btn-play d5r-play" type="button" data-play-range="@take.Range.Start-@take.Range.End" aria-pressed="false">
-                                        <svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#play"></use></svg>Play take @take.Number
-                                    </button>
-                                </div>
-                            }
-                        </div>
-                        @if (s == selected)
-                        {
-                            <span class="hand hint-listen" data-first-hint="listen" hidden aria-hidden="true">
-                                <svg viewBox="0 0 20 25" fill="none" aria-hidden="true"><path d="M16 23C11 19 6 12 7 3m0 0L2 9m5-6 6 4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                                Listen first
-                            </span>
-                        }
-                        @if (live)
-                        {
-                            <form class="actions d5r-decide" method="post" action="/Projects/@projectId/Plan/Decide" asp-antiforgery="true" role="group" aria-label="Choose which take to keep">
-                                <input type="hidden" name="expectedRevision" value="@Model.Plan" />
-                                <input type="hidden" name="candidateId" value="@s.CandidateId" />
-                                <input type="hidden" name="returnUrl" value="@Model.SourceHref" />
-                                @if (s.Flag is not null)
-                                {
-                                    <label class="check"><input type="checkbox" name="acknowledgeFlags" value="true" @(s.FlagsAcknowledged ? "checked" : null)> I reviewed this join and the difference between the takes.</label>
-                                }
-                                @foreach (var take in s.Takes)
-                                {
-                                    <button class="btn" type="submit" name="choice" value="@(take.Number == 1 ? "RemoveLaterTake" : "RemoveEarlierTake")" aria-pressed="@(value == $"t{take.Number}" ? "true" : "false")">Use take @take.Number</button>
-                                }
-                                <button class="btn" type="submit" name="choice" value="Keep" aria-pressed="@(value == "kept" ? "true" : "false")">Keep both</button>
-                            </form>
-                        }
-                        else
-                        {
-                            <div class="actions d5r-decide" role="group" aria-label="Decide which take stays">
-                                @foreach (var take in s.Takes)
-                                {
-                                    <button class="btn" type="button" data-decide="t@(take.Number)" aria-pressed="@(value == $"t{take.Number}" ? "true" : "false")">Use take @take.Number</button>
-                                }
-                                <button class="btn" type="button" data-decide="kept" aria-pressed="@(value == "kept" ? "true" : "false")">Keep both</button>
-                            </div>
-                        }
-                    }
-                    else
-                    {
-                        <button class="btn btn-play d5r-play" type="button" data-play-range="@Math.Max(0, s.Range.Start - 3000)-@Math.Min(Model.SourceMs, s.Range.End + 3000)" aria-pressed="false">
-                            <svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#play"></use></svg>Play the pause in context
-                        </button>
-                        @if (live)
-                        {
-                            <form class="actions d5r-decide two" method="post" action="/Projects/@projectId/Plan/Decide" asp-antiforgery="true" role="group" aria-label="Decide whether to keep the pause">
-                                <input type="hidden" name="expectedRevision" value="@Model.Plan" />
-                                <input type="hidden" name="candidateId" value="@s.CandidateId" />
-                                <input type="hidden" name="returnUrl" value="@Model.SourceHref" />
-                                @if (s.Flag is not null)
-                                {
-                                    <label class="check"><input type="checkbox" name="acknowledgeFlags" value="true" @(s.FlagsAcknowledged ? "checked" : null)> I reviewed this part before removing it.</label>
-                                }
-                                <button class="btn" type="submit" name="choice" value="Keep" aria-pressed="@(value == "kept" ? "true" : "false")">Keep pause</button>
-                                <button class="btn" type="submit" name="choice" value="Remove" aria-pressed="@(value == "removed" ? "true" : "false")">Remove pause</button>
-                            </form>
-                        }
-                        else
-                        {
-                            <div class="actions d5r-decide two" role="group" aria-label="Decide whether to keep the pause">
-                                <button class="btn" type="button" data-decide="kept" aria-pressed="@(value == "kept" ? "true" : "false")">Keep pause</button>
-                                <button class="btn" type="button" data-decide="removed" aria-pressed="@(value == "removed" ? "true" : "false")">Remove pause</button>
-                            </div>
-                        }
-                    }
-
-                    <p class="outcome d5r-outcome" data-outcome data-says="@System.Text.Json.JsonSerializer.Serialize(outcomes)" aria-live="polite">@outcomes[value]</p>
-
-                    @if (before is not null || after is not null)
-                    {
-                        <div class="d5r-context" aria-label="Surrounding speech">
-                            @if (before?.Range is { } beforeStart)
-                            {
-                                <p class="d5r-said"><b>Before, <span class="tc">@Time(beforeStart.Start)</span></b><q>@before!.Words</q></p>
-                            }
-                            @if (!repeat)
-                            {
-                                <p class="d5r-gap"><span>@Timeline.Seconds(s.Range.Length), no speech</span></p>
-                            }
-                            @if (after?.Range is { } afterStart)
-                            {
-                                <p class="d5r-said"><b>After, <span class="tc">@Time(afterStart.Start)</span></b><q>@after!.Words</q></p>
-                            }
-                        </div>
-                    }
-
-                    <details class="disclosure d5r-why">
-                        <summary>Why am I seeing this?</summary>
-                        <p>@(repeat ? "These passages start with similar words. Similar wording does not mean they say the same thing." : s.Reason)</p>
-                    </details>
-                </article>
-            }
-            @if (selected is null)
-            {
-                <div class="card decision-card d5r-card">
-                    <h2>No suggestions in this recording</h2>
-                    <p class="d5r-reason">Your cut keeps the whole recording. You can still check it and approve.</p>
-                </div>
-            }
-            <div class="review-actions d5r-nav">
-                <button class="btn" type="button" data-previous hidden>
-                    <svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#arrow-left"></use></svg>Previous suggestion
-                </button>
-                <button class="btn" type="button" data-continue hidden>
-                    Next suggestion<svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#arrow-right"></use></svg>
-                </button>
-                <a class="btn btn-primary" href="@Model.PlanHref" data-review-plan hidden="@(Model.Pending > 0)">Check your cut <svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#arrow-right"></use></svg></a>
             </div>
-        </section>
+        </aside>
     </div>
-
-    <div class="card d5r-foot">
-        @if (live)
-        {
-            <form method="post" action="/Projects/@projectId/Plan/KeepPending" asp-antiforgery="true">
-                <input type="hidden" name="expectedRevision" value="@Model.Plan" />
-                <button class="btn" type="submit">Keep remaining sections</button>
-            </form>
-        }
-        else
-        {
-            <button class="btn" type="button" data-keep-rest hidden="@(Model.Pending == 0)">Keep remaining sections</button>
-        }
-        <p class="hint">Keeping never removes anything, so you can change any choice before approval.</p>
-    </div>
-
-    <details class="disclosure extras d5r-extras">
-        <summary>All suggestions</summary>
-        <ol class="rows" id="suggestions">
-            @foreach (var s in Model.Suggestions)
-            {
-                <li><button class="suggestion-row" type="button" data-select="@s.Number" aria-current="@(s == selected ? "true" : null)">
-                    <span>@Kind(s) · <span class="tc">@Time(s.Range.Start)</span></span><strong data-word>@Word(s)</strong>
-                </button></li>
-            }
-        </ol>
-    </details>
-    @if (Model.Segments.Count > 0)
-    {
-        <details class="disclosure extras d5r-extras">
-            <summary>Read the transcript</summary>
-            <ol class="rows transcript">
-                @foreach (var segment in Model.Segments)
-                {
-                    <li>
-                        @if (segment.Range is { } segRange) { <time>@Time(segRange.Start)</time> } else { <time>Timing unavailable</time> }
-                        <span class="speech">@segment.Words</span>
-                        @if (segment.Uncertain) { <span class="tag">Timing uncertain</span> }
-                        @if (segment.Edited) { <span class="tag">Edited</span> }
-                        @if (live && segment.LineIndex is { } lineIndex)
-                        {
-                            <form class="actions" method="post" action="/Projects/@projectId/Source/Transcript/Correct" asp-antiforgery="true">
-                                <input type="hidden" name="expectedRevision" value="@Model.TranscriptRevision" />
-                                <input type="hidden" name="lineIndex" value="@lineIndex" />
-                                <label class="hint">Correct line @(lineIndex + 1)
-                                    <input type="text" name="text" value="@segment.Words" required />
-                                </label>
-                                <button class="btn" type="submit">Save words</button>
-                            </form>
-                        }
-                    </li>
-                }
-            </ol>
-        </details>
-    }
-    @if (live)
-    {
-        <details class="disclosure extras d5r-extras">
-            <summary>Source tools</summary>
-            <div class="actions">
-                <form method="post" action="/Projects/@projectId/Source/Transcribe" asp-antiforgery="true">
-                    <button class="btn" type="submit">Transcribe</button>
-                </form>
-                <form class="actions" method="post" action="/Projects/@projectId/Source/Analyze" asp-antiforgery="true">
-                    <label class="hint">Threshold dBFS <input type="number" name="thresholdDbfs" step="0.1" min="-60" max="-20" placeholder="-40" /></label>
-                    <label class="hint">Minimum quiet ms <input type="number" name="minimumMs" min="500" max="5000" /></label>
-                    <label class="hint">Kept padding ms <input type="number" name="handleMs" min="100" max="1000" /></label>
-                    <button class="btn" type="submit">Find suggestions</button>
-                </form>
-            </div>
-            <h3>Sections</h3>
-            @if (Model.Sections.Count == 0)
-            {
-                <p class="hint">No section confirmed yet. Group two takes of the same passage to compare them.</p>
-            }
-            else
-            {
-                <ul class="rows">
-                    @foreach (var part in Model.Sections)
-                    {
-                        <li>
-                            <span>@part.Name · @Time(part.Range.Start) to @Time(part.Range.End)</span>
-                            @if (part.Id is { } sectionId)
-                            {
-                                <form method="post" action="/Projects/@projectId/Source/Sections/@sectionId/Remove" asp-antiforgery="true">
-                                    <button class="btn" type="submit">Remove section</button>
-                                </form>
-                            }
-                        </li>
-                    }
-                </ul>
-            }
-            <form class="actions" method="post" action="/Projects/@projectId/Source/Sections" asp-antiforgery="true">
-                <label class="hint">Take 1 start ms <input type="number" name="startMs" min="0" required /></label>
-                <label class="hint">Take 1 end ms <input type="number" name="endMs" min="0" required /></label>
-                <label class="hint">Take 2 start ms <input type="number" name="startMs" min="0" required /></label>
-                <label class="hint">Take 2 end ms <input type="number" name="endMs" min="0" required /></label>
-                <button class="btn" type="submit">Confirm takes</button>
-            </form>
-        </details>
-    }
 </main>
 
 @section Scripts {

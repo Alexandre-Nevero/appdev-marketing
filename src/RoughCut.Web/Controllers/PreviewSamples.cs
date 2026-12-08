@@ -101,7 +101,8 @@ public static class PreviewSamples
             SourceHref = $"/preview/source{suffix}",
             PlanHref = $"/preview/plan{QueryString.Create(choices)}",
             ExportHref = $"/preview/export{suffix}",
-            VideoUrl = "/sandbox/img/d4-scrub.mp4",
+            // 9:12 loop of the sample takes, so seeking anywhere in the sample timeline lands on footage.
+            VideoUrl = "/media/sample/demo-source.mp4",
         };
     }
 

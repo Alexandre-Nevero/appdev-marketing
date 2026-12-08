@@ -1,6 +1,6 @@
 # Documentation Index — Raw-Takes Rough-Cut Assistant
 
-Updated 2026-11-16. CEF 8.0.0, user-selected lean profile. Framework scaffolding stays; build specifications are **PRD + FRD only**.
+Updated 2026-12-09. CEF 8.0.0, user-selected lean profile. Framework scaffolding stays; build specifications are **PRD + FRD only**.
 
 ## 0. Source-of-Truth Map
 
@@ -22,8 +22,7 @@ Read the owner of the concern, not the entire directory. Precedence: active scop
 
 | Concern | Base owner | Active decision | Affected IDs/sections | Consolidate by |
 |---|---|---|---|---|
-
-No active overlays.
+| Opt-in cloud hosting and container FFmpeg inventory | [FRD](frd.md) | [ADR-0002](adr/ADR-0002-opt-in-cloud-hosting.md) (Accepted, DEC-002) | FRD §5.3 (loopback-only scoped to explicit opt-in); FRD §5.1 (Debian `ffmpeg` >= 6.0, GPLv2+/GPLv3+ inventory) | Next FRD revision |
 
 ## 1. Build Specification Suite
 

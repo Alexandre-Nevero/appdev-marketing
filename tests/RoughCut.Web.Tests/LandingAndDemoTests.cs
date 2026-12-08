@@ -21,21 +21,20 @@ public sealed class LandingAndDemoTests
     [Theory]
     [InlineData("Development")]
     [InlineData("Production")]
-    public async Task The_landing_page_is_public_and_carries_the_live_take_deck(string environment)
+    public async Task The_landing_page_is_public_and_carries_the_dimension_chrome(string environment)
     {
         using var app = new TestApp(environment: environment);
         var response = await Anonymous(app).GetAsync("/");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var page = await Page(response);
-        Assert.NotNull(page.QuerySelector("[data-practice]"));
-        Assert.NotNull(page.QuerySelector("[data-practice-choice='1']"));
-        Assert.NotNull(page.QuerySelector("[data-practice-choice='2']"));
-        Assert.NotNull(page.QuerySelector("[data-practice-choice='both']"));
-        Assert.Equal("09:12.0", page.QuerySelector("[data-practice-time]")!.TextContent.Trim());
+        Assert.NotNull(page.QuerySelector("section[data-dim]"));
         Assert.NotNull(page.QuerySelector("a[href='/demo']"));
         Assert.NotNull(page.QuerySelector($"a[href='{SignIn}']"));
-        Assert.NotNull(page.QuerySelector("link[href*='d5-landing.css']"));
+        Assert.NotNull(page.QuerySelector($"nav[aria-label='Main'] a[href='{SignIn}']"));
+        Assert.NotNull(page.QuerySelector("link[href*='dimension.css']"));
+        Assert.NotNull(page.QuerySelector("link[href*='dimension-site.css']"));
+        Assert.Contains("NASA does not endorse Cutlist", page.Body!.TextContent);
     }
 
     [Theory]

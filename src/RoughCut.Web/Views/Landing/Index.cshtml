@@ -1,79 +1,210 @@
 @{
-    ViewData["Title"] = "See every cut before it happens";
-    var signedIn = User.Identity?.IsAuthenticated == true;
+    Layout = null;
 }
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Cutlist — See every cut before it happens</title>
+    <meta name="description" content="Local rough-cut assistant for talking-head MP4s. Nothing is removed until you approve.">
+    <script>
+        try {
+            var t = localStorage.getItem('dim-theme');
+            if (t === 'light') document.documentElement.setAttribute('data-theme', 'light');
+            else if (t === 'system') document.documentElement.removeAttribute('data-theme');
+            else document.documentElement.setAttribute('data-theme', 'light');
+        } catch (e) { /* private mode: stay light */ }
+    </script>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+    <link rel="preload" href="/fonts/dimension/poppins-latin-500-normal.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="/fonts/dimension/geist-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="~/css/dimension-site.css" asp-append-version="true">
+    <link rel="stylesheet" href="~/css/dimension.css" asp-append-version="true">
+</head>
+<body class="dim-page motion-v2">
+    <a class="dim-skip" href="#main">Skip to content</a>
 
-@section Styles {
-    <link rel="stylesheet" href="~/css/d5-landing.css" asp-append-version="true">
-}
+    <nav class="v2-pillnav" aria-label="Main">
+        <a class="v2-pillnav-logo" href="/" aria-label="Cutlist — home">
+            <img src="/favicon.svg" alt="" width="22" height="22">
+        </a>
+        <div class="v2-pillnav-links">
+            <a class="v2-pillnav-link" href="/demo">Sample</a>
+            <a class="v2-pillnav-link" href="/Account/SignIn">Sign in</a>
+        </div>
+        <div class="v2-theme" role="group" aria-label="Theme">
+            <button type="button" data-dim-theme="light" aria-label="Light theme" aria-pressed="true">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="4" stroke="currentColor" stroke-width="1.6"></circle><path d="M12 2.8v2.4M12 18.8v2.4M21.2 12h-2.4M5.2 12H2.8M18.5 5.5l-1.7 1.7M7.2 16.8l-1.7 1.7M18.5 18.5l-1.7-1.7M7.2 7.2 5.5 5.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"></path></svg>
+            </button>
+            <button type="button" data-dim-theme="dark" aria-label="Dark theme" aria-pressed="false">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M20.2 14.1A8.3 8.3 0 0 1 9.9 3.8a8.3 8.3 0 1 0 10.3 10.3Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"></path></svg>
+            </button>
+            <button type="button" data-dim-theme="system" aria-label="System theme" aria-pressed="false">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="8.2" stroke="currentColor" stroke-width="1.6"></circle><path d="M12 3.8v16.4A8.2 8.2 0 0 0 12 3.8Z" fill="currentColor"></path></svg>
+            </button>
+        </div>
+        <button class="v2-sound" type="button" data-dim-sound aria-label="Sound on" aria-pressed="true">
+            <svg class="snd-off" width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M11 5 6.5 9H3.5v6h3L11 19V5Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"></path><path d="M15.5 9.5l5 5m0-5-5 5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"></path></svg>
+            <svg class="snd-on" width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M11 5 6.5 9H3.5v6h3L11 19V5Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"></path><path d="M15 9.2a4 4 0 0 1 0 5.6M17.8 6.6a7.6 7.6 0 0 1 0 10.8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"></path></svg>
+        </button>
+        <a class="v2-pillnav-avatarbtn" href="/Account/SignIn" aria-label="Sign in">
+            <span class="v2-pillnav-avatar">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="3.4"></circle><path d="M5 20c1.4-3.4 4-5 7-5s5.6 1.6 7 5"></path></svg>
+            </span>
+        </a>
+    </nav>
 
-<main id="main" class="d5l">
-    <section class="d5l-hero" aria-labelledby="landing-heading">
-        <div class="d5l-wrap d5l-hero-grid">
-            <div class="d5l-intro">
-                <p class="d5l-kicker">Talking-head rough cuts</p>
-                <h1 id="landing-heading">See every cut before it happens.</h1>
-                <p class="d5l-fact">Local rough-cut assistant for talking-head MP4s. Nothing is removed until you approve.</p>
-                <div class="d5l-actions">
-                    <a class="btn btn-primary" href="/demo">Try full sample</a>
-                    <a class="btn" href="@(signedIn ? "/Projects" : "/Account/SignIn")">Use my own footage</a>
+    <main id="main">
+        <partial name="_Dimension" />
+
+        <section id="steps" class="v2-section--tight dim-collect" aria-labelledby="steps-heading">
+            <div class="v2-container">
+                <div class="dim-collect-head">
+                    <div>
+                        <p class="v2-eyebrow">How it works</p>
+                        <h2 class="v2-h2" id="steps-heading">Explore the steps</h2>
+                    </div>
+                    <a class="v2-btn v2-btn--ghost dim-collect-cta" href="/demo">Try sample →</a>
+                </div>
+                <ul class="v2-grid">
+                    <li class="v2-reveal" data-inview="false">
+                        <a class="v2-card" id="step-import" href="/demo">
+                            <span class="v2-card-frame">
+                                <span class="v2-card-media">
+                                    <img src="/media/sample/sample-source.jpg" alt="" width="960" height="540" loading="lazy">
+                                </span>
+                            </span>
+                            <span class="v2-card-meta">
+                                <span class="v2-card-titles">
+                                    <span class="v2-card-name">Import</span>
+                                    <span class="v2-card-cat">Your original stays untouched. Choose one MP4; Cutlist reads it here and never changes the file you chose.</span>
+                                </span>
+                            </span>
+                        </a>
+                    </li>
+                    <li class="v2-reveal" data-inview="false" style="transition-delay:70ms">
+                        <a class="v2-card" id="step-review" href="/demo">
+                            <span class="v2-card-frame">
+                                <span class="v2-new-badge">Sample</span>
+                                <span class="v2-card-media">
+                                    <img src="/media/sample/take-1.jpg" alt="" width="960" height="540" loading="lazy">
+                                </span>
+                            </span>
+                            <span class="v2-card-meta">
+                                <span class="v2-card-titles">
+                                    <span class="v2-card-name">Review</span>
+                                    <span class="v2-card-cat">Every cut waits for you. Every pause and repeated take arrives as a suggestion, and nothing comes out until you approve that exact cut.</span>
+                                </span>
+                            </span>
+                        </a>
+                    </li>
+                    <li class="v2-reveal" data-inview="false" style="transition-delay:140ms">
+                        <a class="v2-card" id="step-export" href="/demo">
+                            <span class="v2-card-frame">
+                                <span class="v2-card-media">
+                                    <img src="/media/sample/take-2.jpg" alt="" width="960" height="540" loading="lazy">
+                                </span>
+                            </span>
+                            <span class="v2-card-meta">
+                                <span class="v2-card-titles">
+                                    <span class="v2-card-name">Export</span>
+                                    <span class="v2-card-cat">Rendered here. Nothing uploaded. FFmpeg makes a new MP4 from the cut you approved and leaves your original where it is.</span>
+                                </span>
+                            </span>
+                        </a>
+                    </li>
+                </ul>
+            </div>
+        </section>
+    </main>
+
+    <div class="dim-cardwrap" data-dim-card data-min="false">
+        <div class="invert-theme">
+            <div class="dim-cardbody">
+                <div class="dim-cardtop">
+                    <div class="dim-cardhead">
+                        <div>
+                            <p class="dim-cardtitle">Cutlist</p>
+                            <p class="dim-cardsub">Rough-cut assistant</p>
+                        </div>
+                        <button class="dim-cardmin" type="button" data-dim-min aria-label="Minimize">
+                            <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><line x1="3" y1="7" x2="11" y2="7"></line></svg>
+                        </button>
+                    </div>
+                    <div class="dim-cardrow">
+                        <button type="button" data-dim-more>More ↓</button>
+                        <button type="button" data-dim-replay>
+                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="1 4 1 10 7 10"></polyline><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path></svg>Replay
+                        </button>
+                        <button type="button" data-dim-share>
+                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg><span data-dim-share-label>Share</span>
+                        </button>
+                    </div>
+                </div>
+                <div class="dim-cardfoot">
+                    <a class="dim-cardcta" href="/demo">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="6 3 20 12 6 21 6 3"></polygon></svg>Try full sample
+                    </a>
+                    <a class="dim-cardsave" href="/Account/SignIn" aria-label="Use my own footage" title="Use my own footage">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"></path></svg>
+                    </a>
                 </div>
             </div>
-
-            <section class="practice d5l-deck" data-practice aria-labelledby="deck-heading">
-                <div class="d5l-deck-top">
-                    <p class="d5l-kicker">Take 1 or take 2</p>
-                    <span class="tag">Sample</span>
-                </div>
-                <h2 id="deck-heading">One repeat, two readings</h2>
-                <p class="d5l-question">These takes say different things. What would you keep?</p>
-                <div class="practice-takes d5l-takes">
-                    <div class="practice-take d5l-take" data-practice-take="1">
-                        <p class="take-label">Take 1</p>
-                        <p class="speech">“I stayed for <mark class="diff">three</mark> years.”</p>
-                        <button class="btn" type="button" data-practice-choice="1" aria-pressed="false">Keep take 1</button>
-                    </div>
-                    <div class="practice-take d5l-take" data-practice-take="2">
-                        <p class="take-label">Take 2</p>
-                        <p class="speech">“I stayed for <mark class="diff">four</mark> years.”</p>
-                        <button class="btn" type="button" data-practice-choice="2" aria-pressed="false">Keep take 2</button>
-                    </div>
-                </div>
-                <button class="btn d5l-both" type="button" data-practice-choice="both" aria-pressed="false">Keep both</button>
-                <div class="practice-result d5l-readout" role="status">
-                    <div class="practice-track" aria-hidden="true"><span></span><span data-practice-piece="1"></span><span data-practice-piece="2"></span><span></span></div>
-                    <div class="practice-time"><span>Planned video length</span><strong data-practice-time>09:12.0</strong></div>
-                    <p class="hint" data-practice-result>Nothing comes out until you choose and approve it.</p>
-                </div>
-            </section>
         </div>
-    </section>
+        <button class="dim-cardfab invert-theme" type="button" data-dim-max aria-label="Expand">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+        </button>
+    </div>
 
-    <section class="d5l-flow" aria-labelledby="flow-heading">
-        <div class="d5l-wrap d5l-flow-grid">
-            <div class="d5l-flow-head">
-                <p class="d5l-kicker">How it works</p>
-                <h2 id="flow-heading">Three steps, one recording</h2>
-                <p class="d5l-flow-lede">Every pause and every repeated take arrives as a decision for you.</p>
+    <footer class="dim-footer">
+        <div class="v2-container">
+            <div class="dim-footgrid">
+                <div>
+                    <a class="dim-wordmark" href="/" aria-label="Cutlist — home">Cutlist</a>
+                    <p class="dim-footblurb">Local rough-cut assistant for talking-head MP4s. Nothing is removed until you approve.</p>
+                </div>
+                <div>
+                    <p class="v2-eyebrow">Product</p>
+                    <ul class="dim-footlist">
+                        <li><a href="/demo">Try sample</a></li>
+                        <li><a href="/Account/SignIn">Sign in</a></li>
+                        <li><a href="/Setup">Setup</a></li>
+                    </ul>
+                </div>
+                <div>
+                    <p class="v2-eyebrow">Steps</p>
+                    <ul class="dim-footlist">
+                        <li><a href="#step-import">Import</a></li>
+                        <li><a href="#step-review">Review</a></li>
+                        <li><a href="#step-export">Export</a></li>
+                    </ul>
+                </div>
+                <div>
+                    <p class="v2-eyebrow">Local</p>
+                    <ul class="dim-footlist">
+                        <li><span>Runs on 127.0.0.1</span></li>
+                        <li><span>FFmpeg + optional whisper.cpp</span></li>
+                    </ul>
+                </div>
+                <div>
+                    <div class="dim-footcta">
+                        <p>Runs on this computer — no upload, no paid APIs.</p>
+                        <a class="v2-btn v2-btn--primary" href="/demo">Try full sample</a>
+                        <small>No account needed for the sample.</small>
+                    </div>
+                </div>
             </div>
-            <ol class="d5l-steps">
-                <li class="d5l-step">
-                    <span class="d5l-num" aria-hidden="true">01</span>
-                    <h3>Import</h3>
-                    <p>One local MP4. The original file stays untouched.</p>
-                </li>
-                <li class="d5l-step">
-                    <span class="d5l-num" aria-hidden="true">02</span>
-                    <h3>Review and approve</h3>
-                    <p>Decide each pause or repeated take, then approve that exact revision.</p>
-                </li>
-                <li class="d5l-step">
-                    <span class="d5l-num" aria-hidden="true">03</span>
-                    <h3>Export</h3>
-                    <p>Render locally with FFmpeg, then download the MP4 and its manifest.</p>
-                </li>
-            </ol>
-            <p class="d5l-truth"><span class="d5l-led" aria-hidden="true"></span>Runs on 127.0.0.1 with FFmpeg and optional whisper.cpp. No cloud uploads and no paid APIs.</p>
+            <div class="dim-footbase">
+                <div>
+                    <p>© 2026 Cutlist.</p>
+                    <p>Sample video: NASA (Artemis II interview reel, svs.gsfc.nasa.gov/14934, and ISS downlink interviews, NASA Image and Video Library). Used for education; NASA does not endorse Cutlist.</p>
+                </div>
+            </div>
         </div>
-    </section>
-</main>
+    </footer>
+
+    <script src="~/js/dimension-site.js" asp-append-version="true" defer></script>
+    <script src="~/js/dimension.js" asp-append-version="true" defer></script>
+</body>
+</html>

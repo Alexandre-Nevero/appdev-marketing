@@ -211,3 +211,16 @@ That section renders after `site.css` and `feel.css`, before the scripts, so lat
 - Do not set body copy or headings in Doto.
 - Do not paint pending suggestions orange, and never make cutting the default.
 - Do not invent progress, hide a competing decision, or claim a download finished.
+
+## Dimension experiment (landing replica)
+
+The landing replica on branch `dimension-landing` deliberately ignores the D5 system to test a rebrand against the Motion "Dimension" section. These values are settled:
+
+- **Ground:** `#c3bfb9` with the light palette by default; the dark palette stays behind the theme switch. Why: the mid-tone needs dark ink to stay readable.
+  <!-- 2026-12-06: "use this color instead of the dark/black background" -->
+- **Sound:** reel videos play with sound through one visible speaker switch, default on and stored; only the active take is audible, and the full-screen view follows the same switch. Why: talking-head footage is its content, and one stream avoids nine overlapping.
+  <!-- 2026-12-06: "enable the sound for each videos" -->
+- **Display sizes:** the intro and ring match the reference: ring cards `ovScale .245`, first take `seedScale .5` with a solo floor of .62, so at 1440×900 the first take peaks at 170px and ring cards settle at 83px. The side take name stays 40px and the subtitle 15px.
+  <!-- 2026-12-08: "make the first 5 seconds match the reference but keep our samples and the light background" -->
+- **Nav pill:** `zoom: 1.1`, `top: 24.5px`, face `color-mix(in srgb, var(--bg-pure) 80%, transparent)`. "Lighter … more visible" means the pill's surface, not the page ground.
+  <!-- 2026-12-06: "enlargen this by 70% and slightly lower it by 30%"; "make it smaller by 40% and 15% higher"; "enlargen it by 10%"; "ok put it 10% higher, and make the whole thing lighter than this color so it's more visible" -->

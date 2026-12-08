@@ -1,0 +1,56 @@
+@using System.Text.Json
+@* dimension section v1 *@
+@{
+    var dimItems = new[] {
+        new { name = "First flight · 1", take = "Take 1 of 2", length = "4.2 s", desc = "Artemis II is the first crewed flight of the Orion spacecraft.", color = "#e5431e", file = "/media/sample/take-1" },
+        new { name = "First flight · 2", take = "Take 2 of 2", length = "3.8 s", desc = "Of course, this is the first flight, the first crewed flight of the Orion spacecraft.", color = "#d63a4a", file = "/media/sample/take-2" },
+        new { name = "Apollo", take = "Single take", length = "5.7 s", desc = "I am too young to remember the Apollo missions, but I am really excited.", color = "#c25a1e", file = "/media/sample/reel/03-apollo" },
+        new { name = "Advice · 1", take = "Take 1 of 2", length = "8.0 s", desc = "It's really one step at a time, intentionally and out to a really far goal in one direction.", color = "#233bc8", file = "/media/sample/reel/04-advice-1" },
+        new { name = "Advice · 2", take = "Take 2 of 2", length = "6.6 s", desc = "And so no matter where you want to get, the most important thing that you're doing is the job that you have right now.", color = "#6c47d6", file = "/media/sample/reel/05-advice-2" },
+        new { name = "Training", take = "Single take", length = "5.9 s", desc = "Astronauts do a lot of training, both in the classroom and in the field, and in things like mission simulations.", color = "#b3541e", file = "/media/sample/reel/06-training" },
+        new { name = "Oregon · 1", take = "Take 1 of 2", length = "10.8 s", desc = "Good morning, Emily. Good morning, Travis. How are you folks doing there in good old Oregon?", color = "#2f6bd6", file = "/media/sample/reel/07-oregon-1" },
+        new { name = "Oregon · 2", take = "Take 2 of 2", length = "12.6 s", desc = "It's a pleasure to be back in Oregon in a special way via radio waves and transmission.", color = "#3e5fc2", file = "/media/sample/reel/08-oregon-2" },
+        new { name = "Orbiter", take = "Single take", length = "7.0 s", desc = "The Lunar Reconnaissance Orbiter has collected such a wonderful and rich scientific data set around the Moon.", color = "#a34a1e", file = "/media/sample/reel/09-orbiter" },
+    };
+    var dimJson = JsonSerializer.Serialize(dimItems.Select(e => new { e.name, take = e.take, length = e.length, e.desc, e.color, ink = "#ffffff", pos = "50% 40%", e.file }));
+}
+<section class="dim" data-dim aria-label="Sample takes">
+    <script type="application/json" data-dim-data>@Html.Raw(dimJson)</script>
+    <div class="dim-ambient" data-dim-ambient aria-hidden="true"></div>
+    <div class="dim-glow" data-dim-glow aria-hidden="true"></div>
+    <div class="dim-intro" data-dim-intro>
+        <svg class="dim-poly-svg" aria-hidden="true"><polyline data-dim-poly points="" fill="none" stroke-width="1" style="opacity:0"></polyline></svg>
+        @for (var i = 0; i < dimItems.Length; i++)
+        {
+            <div class="dim-ring" data-dim-ring aria-hidden="true"><img src="@(dimItems[i].file).jpg" alt="" draggable="false"></div>
+        }
+    </div>
+    <div class="dim-title" data-dim-title aria-hidden="true"><span>See every cut</span></div>
+    <div class="dim-chain" data-dim-chain hidden>
+        <div class="dim-chain-inner" data-dim-inner></div>
+        <div class="dim-fade" data-dim-fade aria-hidden="true"></div>
+        <div class="dim-side-l" data-dim-l>
+            <span class="dim-num" data-dim-num>01</span>
+            <div class="dim-side-l-col">
+                <span class="dim-name" data-dim-name></span>
+                <span class="dim-meta-m" data-dim-metam></span>
+                <span class="dim-desc" data-dim-desc></span>
+            </div>
+        </div>
+        <div class="dim-side-r" data-dim-r>
+            <span class="dim-disc" data-dim-disc></span>
+            <span class="dim-year" data-dim-year></span>
+        </div>
+    </div>
+    <nav class="dim-index" data-dim-index aria-label="Takes">
+        @for (var i = 0; i < dimItems.Length; i++)
+        {
+            var num = (i + 1).ToString("00");
+            <button type="button" data-dim-goto="@i" aria-label="Go to take @num, @dimItems[i].name">@dimItems[i].name</button>
+        }
+    </nav>
+    <div class="dim-scroll" data-dim-scroll aria-hidden="true" hidden>
+        <span class="dim-scroll-word">Scroll</span>
+        <div class="dim-scroll-track"><span class="dim-scroll-line"></span><span class="dim-scroll-bead"></span></div>
+    </div>
+</section>

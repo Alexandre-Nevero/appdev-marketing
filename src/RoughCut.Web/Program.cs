@@ -44,7 +44,8 @@ builder.Services.ConfigureApplicationCookie(cookie =>
     cookie.LoginPath = "/Account/SignIn";
     cookie.Cookie.HttpOnly = true;                     // page scripts cannot read the sign-in cookie
     cookie.Cookie.SameSite = SameSiteMode.Strict;      // other sites cannot send it along
-    cookie.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;   // https where the request is
+    // Local http needs SameAsRequest; cloud requests are always https at the browser.
+    cookie.Cookie.SecurePolicy = loopbackOnly ? CookieSecurePolicy.SameAsRequest : CookieSecurePolicy.Always;
 });
 if (!loopbackOnly)
 {

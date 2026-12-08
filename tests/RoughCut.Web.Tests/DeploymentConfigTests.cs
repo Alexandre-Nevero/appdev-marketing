@@ -67,6 +67,23 @@ public sealed class DeploymentConfigTests
     }
 
     [Fact]
+    public async Task Cloud_mode_uses_the_forwarded_https_scheme()
+    {
+        using var root = new TempRoot();
+        using var app = CloudApp(root.Path, remoteIp: "203.0.113.7");
+        using var client = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/Projects");
+        request.Headers.Host = "cutlist.onrender.com";
+        request.Headers.Add("X-Forwarded-Proto", "https");
+        request.Headers.Add("X-Forwarded-For", "203.0.113.7");
+        using var response = await client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+        Assert.Equal("https", response.Headers.Location?.Scheme);
+    }
+
+    [Fact]
     public async Task AutoMigrate_and_owner_seed_creates_owner_once_and_allows_sign_in()
     {
         using var root = new TempRoot();

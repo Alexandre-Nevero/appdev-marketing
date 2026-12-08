@@ -187,7 +187,7 @@ a { color: inherit; text-underline-offset: .2em; }
 .places a {
   display: inline-flex;
   align-items: center;
-  min-block-size: 38px;
+  min-block-size: 44px;
   padding: 0 12px;
   border-radius: 9px;
   color: var(--d5-ink-2);
@@ -238,10 +238,18 @@ a { color: inherit; text-underline-offset: .2em; }
   block-size: 1.6em;
   border-radius: 50%;
   color: var(--d5-ink-2);
+  font-family: var(--d5-display-font);
   font-size: 12.5px;
   font-weight: 800;
+  font-variation-settings: "ROND" 100;
   font-variant-numeric: tabular-nums;
 }
+.step-pill[aria-disabled="true"] {
+  color: var(--d5-ink-3);
+  opacity: .68;
+  cursor: default;
+}
+.step-pill[aria-disabled="true"] span { color: var(--d5-ink-3); }
 .step-pill[aria-current="step"] {
   background: var(--d5-key);
   color: var(--d5-ink);
@@ -274,19 +282,6 @@ a { color: inherit; text-underline-offset: .2em; }
 }
 .project-context .icon { color: var(--d5-ink-3); }
 
-.leds {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 18px;
-  margin: 0 0 0 auto;
-  padding: 0;
-  list-style: none;
-  color: var(--d5-ink-2);
-  font-size: 13px;
-  font-weight: 600;
-}
-.leds li { display: inline-flex; align-items: center; gap: 7px; }
-.leds b { color: var(--d5-ink); font-weight: 650; }
 
 .led {
   inline-size: 8px;
@@ -324,6 +319,14 @@ a { color: inherit; text-underline-offset: .2em; }
   border-radius: 50%;
   background: var(--d5-px);
   box-shadow: inset 0 0 0 1px #a9a69e;
+}
+
+.project-bar > .sample-note {
+  justify-content: end;
+  margin-inline-start: auto;
+  padding: 0;
+  border: 0;
+  text-align: end;
 }
 
 /* ---------- workspace ---------- */
@@ -980,12 +983,16 @@ progress::-moz-progress-bar { background: var(--d5-ink); border-radius: 6px; }
 }
 
 @media (max-width: 640px) {
+  .masthead-inner { padding-block: 8px; gap: 4px 12px; }
   .masthead-inner, .project-bar { padding-inline: 16px; }
   .grille, .model { display: none; }
+  .project-bar { gap: 4px 12px; padding-block: 8px; }
+  .project-context { gap: 8px; }
   .step-pill { padding-inline: 9px; font-size: 13px; }
   .step-pill span { display: none; }
   .leds { margin-inline-start: 0; }
   .sample-note { padding-inline: 16px; }
+  .project-bar > .sample-note { justify-content: start; margin-inline-start: 0; text-align: start; }
   .practice-takes, .take-options { grid-template-columns: 1fr; }
   .decision-card h2 { font-size: 1.35rem; }
   .player-caption { font-size: 12.5px; }

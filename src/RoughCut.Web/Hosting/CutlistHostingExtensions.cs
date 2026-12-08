@@ -1,0 +1,179 @@
+using System.Net;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.DataProtection.KeyManagement;
+using Microsoft.AspNetCore.DataProtection.Repositories;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+using RoughCut.Web.Data;
+using RoughCut.Web.Media;
+
+namespace RoughCut.Web.Hosting;
+
+public static class CutlistHostingExtensions
+{
+    // Registers the typed Network:/Storage:/Owner: options, the single PrivateStorage
+    // instance, the application cookie policy, and (in cloud mode) Data Protection key
+    // persistence plus ForwardedHeaders trust. Binding is deliberately lazy: Configure
+    // actions run when the options are first resolved, after the host is built, so
+    // configuration sources added by the host builder are included.
+    public static WebApplicationBuilder AddCutlistHosting(this WebApplicationBuilder builder)
+    {
+        var services = builder.Services;
+
+        services.Configure<NetworkOptions>(options =>
+        {
+            var bound = NetworkOptions.Bind(builder.Configuration);
+            options.LoopbackOnly = bound.LoopbackOnly;
+            options.KnownProxies = bound.KnownProxies;
+            options.KnownNetworks = bound.KnownNetworks;
+            options.ForwardLimit = bound.ForwardLimit;
+        });
+        services.Configure<StorageOptions>(options =>
+        {
+            var bound = StorageOptions.Bind(builder.Configuration);
+            options.Root = bound.Root;
+            options.AutoMigrate = bound.AutoMigrate;
+            options.ReserveBytes = bound.ReserveBytes;
+        });
+        services.Configure<OwnerSeedOptions>(options =>
+        {
+            var bound = OwnerSeedOptions.Bind(builder.Configuration);
+            options.SeedUsername = bound.SeedUsername;
+            options.SeedPassword = bound.SeedPassword;
+        });
+
+        // Constructed once, on first resolution; every consumer shares this instance.
+        services.AddSingleton(sp => new PrivateStorage(
+            sp.GetRequiredService<IOptions<StorageOptions>>().Value.Root ?? "App_Data",
+            builder.Environment.ContentRootPath,
+            builder.Environment.WebRootPath));
+
+        services.ConfigureApplicationCookie(cookie =>
+        {
+            var network = NetworkOptions.Bind(builder.Configuration);
+            cookie.LoginPath = "/Account/SignIn";
+            cookie.Cookie.HttpOnly = true;                     // page scripts cannot read the sign-in cookie
+            cookie.Cookie.SameSite = SameSiteMode.Strict;      // other sites cannot send it along
+            // Local http needs SameAsRequest; cloud requests are always https at the browser.
+            cookie.Cookie.SecurePolicy = network.LoopbackOnly
+                ? CookieSecurePolicy.SameAsRequest
+                : CookieSecurePolicy.Always;
+        });
+
+        services.AddDataProtection();
+        // Behind Render/Azure the app is reached through a reverse proxy, and its disk is fresh per
+        // container: in cloud mode keep Data Protection keys under the singleton storage root,
+        // somewhere the non-root container user can write.
+        services.AddOptions<KeyManagementOptions>()
+            .PostConfigure<PrivateStorage, ILoggerFactory>((options, storage, loggerFactory) =>
+            {
+                if (NetworkOptions.Bind(builder.Configuration).LoopbackOnly)
+                    return;
+                var keysDir = Path.Combine(storage.Root, "keys");
+                Directory.CreateDirectory(keysDir);
+                options.XmlRepository = new FileSystemXmlRepository(new DirectoryInfo(keysDir), loggerFactory);
+            });
+
+        services.Configure<ForwardedHeadersOptions>(options =>
+        {
+            var network = NetworkOptions.Bind(builder.Configuration);
+            if (network.LoopbackOnly)
+                return;
+
+            options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+            // Single platform reverse-proxy hop by default; raise via Network:ForwardLimit if chained.
+            options.ForwardLimit = network.ForwardLimit;
+
+            if (network.KnownProxies.Length > 0 || network.KnownNetworks.Length > 0)
+            {
+                // Pin trust to the configured proxies/networks, on top of the loopback defaults.
+                foreach (var proxy in network.KnownProxies)
+                    options.KnownProxies.Add(IPAddress.Parse(proxy.Trim()));
+                foreach (var cidr in network.KnownNetworks)
+                    options.KnownIPNetworks.Add(System.Net.IPNetwork.Parse(cidr.Trim()));
+            }
+            else
+            {
+                // Neither configured: the platform proxy (Render/Azure) terminates TLS and its
+                // address is dynamic, so drop the loopback-only trust list and trust the headers
+                // from that single hop (ForwardLimit = 1 above).
+                options.KnownIPNetworks.Clear();
+                options.KnownProxies.Clear();
+            }
+        });
+
+        return builder;
+    }
+
+    // Loopback-only gate and HTTPS redirection locally; forwarded headers behind a cloud proxy.
+    public static WebApplication UseCutlistHosting(this WebApplication app)
+    {
+        var network = app.Services.GetRequiredService<IOptions<NetworkOptions>>().Value;
+
+        if (network.LoopbackOnly)
+        {
+            // FRD §5.3: owner-local on loopback only. Refuse callers on other machines, even if the app
+            // is bound to 0.0.0.0. In-process callers (like the test server) have no address, so they pass.
+            app.Use((context, next) =>
+            {
+                if (context.Connection.RemoteIpAddress is { } ip && !IPAddress.IsLoopback(ip))
+                {
+                    context.Response.StatusCode = StatusCodes.Status403Forbidden;
+                    return Task.CompletedTask;
+                }
+                return next(context);
+            });
+            app.UseHttpsRedirection();
+        }
+        else
+        {
+            // The platform proxy terminates TLS and connects over HTTP: read the real scheme and client.
+            app.UseForwardedHeaders();
+        }
+
+        return app;
+    }
+
+    // Cloud containers start with an empty disk: migrate once, then seed the owner if the host asks.
+    // Opt-in only (Storage:AutoMigrate), in loopback mode too, and the password is never logged.
+    public static async Task RunStartupBootstrapAsync(this WebApplication app)
+    {
+        var storage = app.Services.GetRequiredService<IOptions<StorageOptions>>().Value;
+        if (!storage.AutoMigrate)
+            return;
+
+        var owner = app.Services.GetRequiredService<IOptions<OwnerSeedOptions>>().Value;
+
+        using var scope = app.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<RoughCutDb>();
+        await db.Database.MigrateAsync();
+
+        var logger = scope.ServiceProvider.GetRequiredService<ILoggerFactory>().CreateLogger("OwnerSeed");
+        var seedUser = owner.SeedUsername;
+        var seedPass = owner.SeedPassword;
+        var hasUser = !string.IsNullOrWhiteSpace(seedUser);
+        var hasPass = !string.IsNullOrWhiteSpace(seedPass);
+
+        if (hasUser ^ hasPass)
+        {
+            logger.LogWarning(
+                "Owner seed configuration is incomplete: both Owner:SeedUsername and Owner:SeedPassword must be set to seed the initial owner account.");
+            return;
+        }
+        if (!hasUser || await db.Users.AnyAsync())
+            return;
+
+        var seeded = await scope.ServiceProvider.GetRequiredService<OwnerBootstrap>()
+            .CreateAsync(seedUser!, seedPass!);
+        if (seeded.Succeeded)
+            logger.LogInformation("Seeded initial owner account '{UserName}'.", seedUser!.Trim());
+        else
+            logger.LogWarning("Could not seed initial owner account '{UserName}': {Errors}",
+                seedUser!.Trim(), string.Join(" ", seeded.Errors));
+    }
+}

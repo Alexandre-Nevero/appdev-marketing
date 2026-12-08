@@ -23,12 +23,11 @@
 
   // Sound: one switch for the reel's videos (stored; the section reads "dim-sound" too).
   const soundBtn = document.querySelector("[data-dim-sound]");
-  let soundOn = true;
-  try { soundOn = localStorage.getItem("dim-sound") !== "off"; } catch { /* private mode */ }
+  let soundOn = false;
+  try { soundOn = localStorage.getItem("dim-sound") === "on"; } catch { /* private mode */ }
   const paintSound = () => {
     if (!soundBtn) return;
     soundBtn.setAttribute("aria-pressed", String(soundOn));
-    soundBtn.setAttribute("aria-label", soundOn ? "Sound on" : "Sound off");
   };
   paintSound();
   soundBtn?.addEventListener("click", () => {
@@ -37,18 +36,45 @@
     paintSound();
     window.dispatchEvent(new CustomEvent("dim:sound", { detail: { on: soundOn } }));
   });
+  const armSoundTip = () => {
+    if (!soundBtn || soundBtn.classList.contains("tip-ready")) return;
+    setTimeout(() => soundBtn.classList.add("tip-ready"), 450);
+  };
+  soundBtn?.addEventListener("pointerenter", armSoundTip, { once: true });
+  soundBtn?.addEventListener("focus", armSoundTip, { once: true });
   mq.addEventListener?.("change", () => { /* system mode follows via CSS */ });
 
-  // Card minimise / restore.
+  // Card minimise / restore. The visitor's own choice always wins over the automatic folds below.
   const wrap = document.querySelector("[data-dim-card]");
+  let cardChosen = false;
+  let autoFolded = false;
+  const fold = (min) => { wrap.dataset.min = String(min); };
   wrap?.querySelector("[data-dim-min]")?.addEventListener("click", () => {
-    wrap.dataset.min = "true";
+    cardChosen = true;
+    fold(true);
     wrap.querySelector("[data-dim-max]")?.focus();
   });
   wrap?.querySelector("[data-dim-max]")?.addEventListener("click", () => {
-    wrap.dataset.min = "false";
+    cardChosen = true;
+    fold(false);
     wrap.querySelector("[data-dim-min]")?.focus();
   });
+  const reel = document.querySelector("[data-dim]");
+  const narrow = matchMedia("(max-width: 640px)");
+  if (wrap && reel) {
+    // Phones: the card would cover the take picker, so it folds once the reel starts.
+    new MutationObserver(() => {
+      if (!cardChosen && narrow.matches && reel.classList.contains("dim-chain-on")) { fold(true); autoFolded = true; }
+    }).observe(reel, { attributes: true, attributeFilter: ["class"] });
+    // Past the reel the card would sit on the steps and the footer, which carry their own sample links.
+    if ("IntersectionObserver" in window) {
+      new IntersectionObserver(([entry]) => {
+        if (cardChosen) return;
+        if (entry.intersectionRatio < 0.35) { fold(true); autoFolded = true; }
+        else if (autoFolded && !narrow.matches) { fold(false); autoFolded = false; }
+      }, { threshold: [0, 0.35, 0.6] }).observe(reel);
+    }
+  }
 
   // Share: copy URL, confirm briefly.
   const share = document.querySelector("[data-dim-share]");

@@ -27,16 +27,16 @@
 
 Local transcription and candidate detection surface repeated takes and quiet pauses one suggestion at a time. Original speech and human approval stay in control: nothing comes out until you inspect the context and explicitly approve one exact plan revision.
 
-> **Project status:** draft specifications (`PRD` + `FRD`) and a guided ASP.NET Core MVC frontend (`.NET 10`) in `src/RoughCut.Web` with 57 passing xUnit view and timeline tests (`WebApplicationFactory`). The Development demo uses labelled sample media and does not probe, process, or export uploaded files. Backend persistence (SQLite/EF Core), the local job worker, FFmpeg and `whisper.cpp` execution, real-footage ASR evaluation, user study results, and instructor sign-off are not available yet. The earlier campaign-forensics proposal is no longer the selected product direction.
+> **Project status:** draft specifications (`PRD` + `FRD`) and an ASP.NET Core MVC app (`.NET 10`) in `src/RoughCut.Web` with an xUnit test suite (`WebApplicationFactory`). SQLite persistence (EF Core), loopback-only Identity cookie sign-in, the durable local job worker, and FFmpeg/`whisper.cpp` execution are implemented. The Development demo uses labelled sample media and does not probe, process, or export uploaded files. Real-footage ASR evaluation, user study results, and instructor sign-off are not available yet. The earlier campaign-forensics proposal is no longer the selected product direction.
 
 ## Preview
 
-All five screens of the guided workflow, captured from the `Development` preview using labelled sample media (`d4-scrub.mp4`):
+The public landing page and four screens of the guided workflow, captured from the `Development` preview using labelled sample media (`demo-source.mp4`):
 
 <p align="center">
-  <img src="assets/screenshots/welcome.png" alt="Cutlist welcome screen with one-MP4 video picker and interactive take-comparison practice card" width="100%">
+  <img src="assets/screenshots/welcome.png" alt="Cutlist landing page with sample-take thumbnails in a ring around the title See every cut, with Sample and Sign in links" width="100%">
   <br>
-  <sub><b>Welcome &amp; practice</b> (<code>/</code>) — single-file MP4 intake alongside a labelled interactive take comparison before uploading.</sub>
+  <sub><b>Landing</b> (<code>/</code>) — the Dimension take-ring intro over “See every cut”, with the way into the public sample (<code>/demo</code>) or sign-in. The take-comparison practice card now lives on <code>/Projects</code>.</sub>
 </p>
 
 <table>
@@ -69,7 +69,7 @@ All five screens of the guided workflow, captured from the `Development` preview
 | [Documentation index](docs/index.md) | Source-of-truth map and active decision overlays. |
 | [Product requirements (PRD)](docs/prd.md) | Users, scope, `F` features, `US` stories, `BR` rules, outcomes, and app flow. |
 | [Functional requirements (FRD)](docs/frd.md) | Mechanics, errors (`ERR-001` to `ERR-010`), limits (§5), calculations (§6), and acceptance checks (§7). |
-| [Design system](DESIGN.md) | Friendly steps tokens, typography, components, FEEL motion, and brand mark. |
+| [Design system](DESIGN.md) | D5 Field Recorder tokens, typography, components, motion, the Dimension landing experiment, and brand mark. |
 | [Product design context](PRODUCT.md) | Brand commitments, frontend/backend seam, and non-goals. |
 | [ADR 0001](docs/adr/ADR-0001-local-review-first.md) & [Decision ledger](docs/decision-ledger.md) | Proposed local review-first architecture rationale and immutable identifiers. |
 | [Context](docs/context.md) | Intake, confirmed inputs, frontend seams, and open unknowns. |
@@ -85,7 +85,7 @@ Import one MP4 → inspect & transcribe locally → review suggestions one at a 
   → compare takes & adjust cuts → approve exact revision → render & download rough cut
 ```
 
-- **Projects & import (`/`)** — first-run interactive take-comparison practice card, one-MP4 intake with explicit permission check, and visible format refusal instead of silent conversion.
+- **Landing & import (`/`, `/Projects`)** — the Dimension take-ring landing at `/`; `/Projects` holds the first-run take-comparison practice card, one-MP4 intake with explicit permission check, and visible format refusal instead of silent conversion.
 - **Source review (`/preview/source`)** — one pending suggestion at a time (repeated takes with word-level diff highlights or quiet sections), original-source playback, equal-weight Keep and Remove controls, and manual review fallback when transcription fails.
 - **Cut-plan review (`/preview/plan`)** — original vs. planned runtime, proportional recording strip (closing removed ranges into splice marks in Planned view), join preview playback, required acknowledgement of flagged joins, and revision-bound approval.
 - **Jobs & export (`/preview/export`)** — honest job states (`queued`, `running`, `cancel_requested`, `cancelled`, `succeeded`, `failed`), real processed-duration progress (no invented percentages), and a private MP4 plus manifest, transcript, and edit summary package.
@@ -96,9 +96,12 @@ Import one MP4 → inspect & transcribe locally → review suggestions one at a 
 ```sh
 dotnet test RoughCut.slnx
 dotnet run --project src/RoughCut.Web
+dotnet run --project src/RoughCut.Web -- create-owner <username>
 ```
 
-In `Development`, open `/` for the guided flow or inspect individual sample screens directly (outside `Development`, preview and demo-import routes return `404`):
+The public sample starts at `/demo`, which opens on the source review with the sample recording already loaded. No sign-in or upload is needed.
+
+In `Development`, `/` is the landing page and the `/preview/*` sample screens need the owner signed in (outside `Development`, preview and demo-import routes return `404`):
 
 | Route | Screen | Example states (`?state=...`) |
 |---|---|---|
@@ -110,9 +113,9 @@ In `Development`, open `/` for the guided flow or inspect individual sample scre
 
 ## Look and stack
 
-- **Interface:** Friendly steps ([DESIGN.md](DESIGN.md)) — warm soft grey ground (`#f2f2f0`), crisp white cards (`#ffffff`), burnt-orange attention cues (`#a7350b` / `#c2410c`), self-hosted `Nunito`, `Literata`, and `Gochi Hand`, and the Crisp FEEL motion profile with `prefers-reduced-motion` fallbacks.
+- **Interface:** D5 Field Recorder ([DESIGN.md](DESIGN.md)) — warm grey ground (`#c3c0b8`), raised plates (`#e6e4df`), near-black ink (`#171716`), self-hosted `Instrument Sans`, `Doto` readouts, `Literata` excerpts, and `Gochi Hand` hints, with motion that respects `prefers-reduced-motion`. The landing page runs the Dimension experiment documented there: `#c3bfb9` light ground by default, `Poppins` and `Geist`, and a light/dark/system theme switch.
 - **Frontend (implemented):** ASP.NET Core MVC on `.NET 10`, server-rendered Razor views, plain CSS, minimal vanilla JavaScript, and Phosphor icons. Bootstrap and jQuery are removed; no SPA framework or component library.
-- **Backend (proposed, separate developer):** EF Core with SQLite, loopback-only ASP.NET Core Identity cookie sign-in, a durable database-backed local worker, and separately installed FFmpeg and `whisper.cpp`. No mandatory cloud account, paid API, GPU, LLM, or Python service.
+- **Backend (implemented):** EF Core with SQLite, loopback-only ASP.NET Core Identity cookie sign-in, a durable database-backed local worker, and separately installed FFmpeg and `whisper.cpp`. No mandatory cloud account, paid API, GPU, LLM, or Python service.
 
 ## Scope (MoSCoW)
 
@@ -133,14 +136,14 @@ In `Development`, open `/` for the guided flow or inspect individual sample scre
 
 ## Dependencies
 
-- `.NET 10` SDK to build and run the MVC frontend and xUnit tests.
-- Separately installed `FFmpeg` (`6.0+`) and `ffprobe` for planned backend probing and rendering.
+- `.NET 10` SDK to build and run the MVC app and xUnit tests.
+- Separately installed `FFmpeg` (`6.0+`) and `ffprobe` for local probing and rendering.
 - Optional `whisper.cpp` and an explicitly downloaded local Whisper model for automatic transcription (manual review works without them).
 - Initial recording envelope (`Q:input`, proposed in [FRD §5.2](docs/frd.md#52-numeric-policy)): one MP4 up to `1 GiB` (`10` minutes), H.264 video, AAC audio, constant `30 fps`, up to `1920×1080`, zero rotation, and zero starting timestamps.
 
 ### Dependency inventory
 
-Required by [FRD §5.1](docs/frd.md#51-minimal-architecture-and-free-dependencies): source, version, license and how each dependency is used. Versions are the ones verified on the backend developer's machine on 2026-11-30.
+Required by [FRD §5.1](docs/frd.md#51-minimal-architecture-and-free-dependencies): source, version, license and how each dependency is used. Versions are the ones verified on the development machine on 2026-11-30.
 
 | Dependency | Version | Source | License | Use | Shipped with the app? |
 |---|---|---|---|---|---|

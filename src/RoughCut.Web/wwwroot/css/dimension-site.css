@@ -1,5 +1,7 @@
 /* Dimension experiment: site chrome (nav pill, info card, collection, footer).
    Plain-CSS port of the reference motion-v2 styles; D5 styles do NOT apply here. */
+/* ai-design-check-ignore-file spacing-scale -- lengths are measured from the reference Dimension section so the replica matches it pixel for pixel (DESIGN.md, "Dimension experiment") */
+/* ai-design-check-ignore-file no-overused-font -- Poppins and Geist are the reference's own faces, pinned for this experiment (DESIGN.md, "Dimension experiment") */
 @font-face {
   font-family: "Poppins";
   font-style: normal;
@@ -49,9 +51,10 @@
   --line-soft: #f0f0f0;
   --border-strong: #d9d9d9;
   --text: #141615;
-  --text-muted: #606767;
-  --text-soft: #707070;
-  --text-faint: #838383;
+  /* Secondary text sits on the #c3bfb9 ground: each step keeps at least 4.5:1 there. */
+  --text-muted: #3f423f;
+  --text-soft: #4a4844;
+  --text-faint: #4f4d48;
   --headline: #000;
   --ink: #141615;
   --ink-invert: #fff;
@@ -127,7 +130,7 @@
 }
 .dim-skip {
   position: fixed;
-  top: -48px;
+  top: 12px;
   left: 16px;
   z-index: 100;
   background: var(--ink);
@@ -137,10 +140,11 @@
   padding: 10px 18px;
   border-radius: 999px;
   text-decoration: none;
-  transition: top .2s var(--ease);
+  transform: translateY(-60px);
+  transition: transform .2s var(--ease);
 }
 .dim-skip:focus-visible {
-  top: 12px;
+  transform: none;
   outline: 2px solid var(--link);
 }
 
@@ -155,8 +159,8 @@
   color: var(--text);
   border-radius: 999px;
   align-items: center;
-  gap: 18px;
-  padding: 0 7px 0 16px;
+  gap: 16px;
+  padding: 0 7px 0 12px;
   display: flex;
   position: fixed;
   top: 14px;
@@ -170,14 +174,14 @@
   display: inline-flex;
 }
 .v2-pillnav-logo img {
-  width: 30px;
-  height: 30px;
+  width: 24px;
+  height: 24px;
   display: block;
   border-radius: 6px;
 }
 .v2-pillnav-links {
   align-items: center;
-  gap: 16px;
+  gap: 10px;
   display: flex;
   flex: none;
 }
@@ -192,7 +196,9 @@
   text-decoration: none;
   white-space: nowrap;
 }
-.v2-pillnav-link:hover { opacity: 1; }
+@media (hover: hover) and (pointer: fine) {
+  .v2-pillnav-link:hover { opacity: 1; }
+}
 .v2-theme {
   display: inline-flex;
   align-items: center;
@@ -252,9 +258,7 @@
   bottom: 20px;
   z-index: 60;
   width: fit-content;
-  /* A touch bigger than stock (1.5 x 0.7 x 1.1 x 1.1), still pinned to the corner. */
-  transform: scale(1.2705);
-  transform-origin: 100% 100%;
+
   animation: dimCardIn 0.6s cubic-bezier(0.215, 0.61, 0.355, 1) 1.1s both;
 }
 @keyframes dimCardIn {
@@ -297,7 +301,7 @@
     --iaccent-fg: #fafafa;
   }
 }
-.dim-cardbody { min-width: 15rem; }
+.dim-cardbody { width: 15rem; }
 .dim-cardtop { padding: 20px 24px 8px; }
 .dim-cardhead {
   display: flex;
@@ -332,63 +336,65 @@
   cursor: pointer;
 }
 .dim-cardrow {
-  margin-top: 16px;
+  margin-top: 12px;
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 16px;
 }
 .dim-cardrow button {
   color: var(--imuted);
-  font-size: 12px;
+  font-size: 11px;
   background: transparent;
   border: 0;
-  padding: 4px 0;
+  padding: 2px 0;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   font-family: inherit;
 }
-.dim-cardrow button:hover { color: var(--ifg); }
+@media (hover: hover) and (pointer: fine) {
+  .dim-cardrow button:hover { color: var(--ifg); }
+}
 .dim-cardfoot {
   border-top: 1px solid var(--iborder);
   margin-top: 12px;
   display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 12px 16px;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  padding: 12px;
 }
 .dim-cardcta {
   background: var(--iaccent);
   color: var(--iaccent-fg);
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 8px;
   white-space: nowrap;
   border-radius: 999px;
-  padding: 8px 20px;
+  padding: 12px 24px;
   font-size: 13px;
   font-weight: 500;
   text-decoration: none;
   font-family: inherit;
 }
-.dim-cardcta:hover { opacity: .9; }
+@media (hover: hover) and (pointer: fine) {
+  .dim-cardcta:hover { opacity: .9; }
+}
 .dim-cardsave {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  flex: none;
-  width: 40px;
-  height: 40px;
-  border-radius: 999px;
-  border: 1px solid var(--iborder);
+  padding: 8px 0 4px;
   color: var(--imuted);
+  font-size: 12px;
   text-decoration: none;
-  transition: color .2s var(--ease), border-color .2s var(--ease);
+  transition: color .2s var(--ease);
 }
-.dim-cardsave:hover {
-  border-color: var(--ifg);
-  color: var(--ifg);
+@media (hover: hover) and (pointer: fine) {
+  .dim-cardsave:hover { color: var(--ifg); }
 }
 .dim-cardfab {
   display: none;
@@ -426,8 +432,6 @@
   gap: 24px;
 }
 .v2-eyebrow {
-  letter-spacing: .06em;
-  text-transform: uppercase;
   color: var(--text-muted);
   font-size: 12px;
   font-weight: 500;
@@ -460,15 +464,15 @@
   display: inline-flex;
   text-decoration: none;
 }
-.v2-btn:hover { transform: translateY(-1px); }
+@media (hover: hover) and (pointer: fine) { .v2-btn:hover { transform: translateY(-1px); } }
 .v2-btn--primary { background: var(--ink); color: var(--ink-invert); }
-.v2-btn--primary:hover { background: var(--ink-hover); }
+@media (hover: hover) and (pointer: fine) { .v2-btn--primary:hover { background: var(--ink-hover); } }
 .v2-btn--ghost {
   color: var(--text);
   box-shadow: inset 0 0 0 1px var(--border-strong);
   background: transparent;
 }
-.v2-btn--ghost:hover { box-shadow: inset 0 0 0 1px var(--text); }
+@media (hover: hover) and (pointer: fine) { .v2-btn--ghost:hover { box-shadow: inset 0 0 0 1px var(--text); } }
 .dim-collect-cta {
   padding: 10px 20px;
   font-size: 13px;
@@ -488,6 +492,9 @@
 @media (min-width: 1024px) {
   .v2-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 36px 28px; }
 }
+@media (min-width: 1024px) {
+  .dim-steps .v2-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 36px 20px; }
+}
 .v2-card {
   flex-direction: column;
   height: 100%;
@@ -499,6 +506,7 @@
   aspect-ratio: 1.3;
   background: rgb(var(--text-rgb) / .05);
   transition: background .3s var(--ease);
+  /* ai-design-check-ignore-next-line radius-scale -- the reference collection card radius, kept with the replica */
   border-radius: 28px;
   justify-content: center;
   align-items: center;
@@ -506,7 +514,7 @@
   position: relative;
   overflow: hidden;
 }
-.v2-card:hover .v2-card-frame { background: rgb(var(--text-rgb) / .08); }
+@media (hover: hover) and (pointer: fine) { .v2-card:hover .v2-card-frame { background: rgb(var(--text-rgb) / .08); } }
 .v2-new-badge {
   z-index: 2;
   font-family: var(--font-sans);
@@ -551,15 +559,15 @@
   overflow: hidden;
 }
 .v2-card-cat {
-  color: var(--text-faint);
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  color: var(--text-muted);
   font-size: 13px;
-  overflow: hidden;
+  line-height: 1.5;
+  max-width: 60ch;
 }
 .v2-reveal {
   opacity: 0;
   filter: blur(6px);
+  /* ai-design-check-ignore-next-line interface-speed -- one-time scroll reveal, not a response to input; the long fade is the effect */
   transition: opacity .9s var(--ease), transform .9s var(--ease), filter .9s var(--ease);
   will-change: opacity, transform, filter;
   transform: translateY(24px) scale(.985);
@@ -572,8 +580,9 @@
 
 /* ---- footer ---- */
 .dim-footer {
-  border-top: 1px solid var(--line);
-  background: var(--bg);
+  --foot-rule: rgb(var(--text-rgb) / .16);
+  border-top: 1px solid var(--foot-rule);
+  background: var(--bg-subtle);
   color: var(--text);
   padding-top: 96px;
   padding-bottom: 120px;
@@ -581,19 +590,21 @@
 .dim-footgrid {
   display: grid;
   gap: 48px;
-  grid-template-columns: minmax(0, 1.4fr) repeat(3, minmax(0, .85fr)) minmax(0, 1.2fr);
+  grid-template-columns: minmax(0, 1.4fr) repeat(3, minmax(0, .85fr)) minmax(12rem, 1.2fr);
 }
 .dim-wordmark {
   font-family: var(--font-heading);
   font-weight: 600;
-  font-size: 24px;
+  font-size: 32px;
   letter-spacing: -.02em;
   color: var(--text);
   text-decoration: none;
   display: inline-flex;
   align-items: center;
+  gap: 12px;
   line-height: 1;
 }
+.dim-wordmark img { display: block; width: 28px; height: 28px; }
 .dim-footblurb {
   margin: 16px 0 0;
   font-size: 14px;
@@ -615,20 +626,21 @@
   transition: color .2s var(--ease);
   text-decoration: none;
 }
-.dim-footlist a:hover { color: var(--text); }
+@media (hover: hover) and (pointer: fine) { .dim-footlist a:hover { color: var(--text); } }
 .dim-footlist span {
   color: var(--text-muted);
   font-size: 14px;
 }
 .dim-footcta {
-  background: var(--bg-subtle);
+  background: color-mix(in srgb, var(--bg-subtle) 92%, var(--text));
   border-radius: var(--radius-card);
   padding: 24px;
 }
-.dim-footcta p { margin: 0; font-size: 15px; line-height: 1.55; color: var(--text); }
+.dim-footcta p { margin: 0; font-size: 16px; font-weight: 600; line-height: 1.55; color: var(--text); }
 .dim-footcta .v2-btn--primary {
   margin-top: 18px;
   width: 100%;
+  min-height: 44px;
   padding: 11px 18px;
   font-size: 14px;
 }
@@ -637,65 +649,64 @@
   margin-top: 12px;
   font-size: 13px;
   text-align: center;
-  color: var(--text-faint);
+  color: var(--text-soft);
 }
 .dim-footbase {
   margin-top: 80px;
   padding-top: 32px;
-  border-top: 1px solid var(--line);
+  border-top: 1px solid var(--foot-rule);
   display: flex;
   flex-wrap: wrap;
   align-items: flex-start;
   justify-content: space-between;
   gap: 16px 24px;
 }
-.dim-footbase p { margin: 0; font-size: 13px; color: var(--text-faint); }
+.dim-footbase p { margin: 0; font-size: 13px; color: var(--text-muted); }
 .dim-footbase p + p { margin-top: 4px; max-width: 70ch; line-height: 1.6; }
 @media (max-width: 1024px) {
-  .dim-footgrid { grid-template-columns: 1fr 1fr !important; }
-  .dim-footgrid > :first-child { grid-column: 1 / -1; }
-  .dim-footgrid > :last-child { grid-column: 1 / -1; max-width: 420px; }
+  .dim-footer { padding-top: 72px; padding-bottom: 64px; }
+  .dim-footgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 40px 32px; }
+  .dim-footbrand,
+  .dim-footlocal,
+  .dim-footctacol { grid-column: 1 / -1; }
+  .dim-footcta { max-width: 460px; }
+  .dim-footbase { margin-top: 56px; }
 }
 @media (max-width: 640px) {
   .v2-pillnav { gap: 10px; padding-left: 12px; }
   .v2-pillnav-links { gap: 10px; }
   .dim-cardwrap { right: 12px; bottom: 12px; }
   .dim-cardbody { min-width: 13rem; }
+
+  .dim-footer { padding-top: 48px; padding-bottom: 40px; }
+  .dim-footgrid { gap: 28px 20px; }
+  .dim-footblurb { margin-top: 12px; max-width: none; }
+  .dim-footlist { margin-top: 12px; gap: 10px; }
+  .dim-footcta { max-width: none; padding: 20px; }
+  .dim-footcta .v2-btn--primary { margin-top: 14px; }
+  .dim-footlocal {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 12px;
+    padding-top: 20px;
+    border-top: 1px solid var(--foot-rule);
+  }
+  .dim-footlocal .dim-footlist { display: block; flex: 1 1 200px; min-width: 0; margin-top: 0; }
+  .dim-footlist--inline li { display: inline; }
+  .dim-footlist--inline li:not(:last-child)::after {
+    content: "·";
+    margin-inline: 10px 6px;
+    color: var(--text-faint);
+  }
+  .dim-footbase { margin-top: 32px; padding-top: 20px; gap: 12px; }
 }
 
-/* Sound switch in the pill nav: one toggle for the reel's videos. */
-.v2-sound {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 36px;
-  height: 36px;
-  padding: 0;
-  border: 0;
-  border-radius: 9999px;
-  cursor: pointer;
-  color: var(--text-muted);
-  background: var(--bg-subtle);
-  box-shadow: inset 0 0 0 1px var(--line);
-  transition: background .2s var(--ease), color .2s var(--ease);
-}
-.v2-sound:hover,
-.v2-sound[aria-pressed="true"] { color: var(--text); }
-.v2-sound .snd-on { display: none; }
-.v2-sound[aria-pressed="true"] .snd-on { display: block; }
-.v2-sound[aria-pressed="true"] .snd-off { display: none; }
 
 /* The page still scrolls; the bar itself stays out of the frame. */
 html { scrollbar-width: none; }
 html::-webkit-scrollbar { display: none; }
 
-/* Nav pill: a touch bigger than stock and nudged down, on screens wide enough to hold it. */
-@media (min-width: 640px) {
-  .v2-pillnav {
-    top: 24.5px;
-    zoom: 1.1;
-  }
-}
 
 /* ---- auth ---- */
 /* Sign-in page: a 1:1 port of motionin.design/auth. Full-width 72px top bar, then the
@@ -745,7 +756,7 @@ html::-webkit-scrollbar { display: none; }
   text-decoration: none;
   transition: color .2s var(--ease);
 }
-.auth-links a:hover { color: var(--text); }
+@media (hover: hover) and (pointer: fine) { .auth-links a:hover { color: var(--text); } }
 .auth-btn {
   display: inline-flex;
   align-items: center;
@@ -762,9 +773,9 @@ html::-webkit-scrollbar { display: none; }
   transition: background .25s var(--ease), box-shadow .25s var(--ease);
 }
 .auth-btn--primary { background: var(--ink); color: var(--ink-invert); }
-.auth-btn--primary:hover { background: var(--ink-hover); }
+@media (hover: hover) and (pointer: fine) { .auth-btn--primary:hover { background: var(--ink-hover); } }
 .auth-btn--ghost { color: var(--text); box-shadow: inset 0 0 0 1px var(--border-strong); }
-.auth-btn--ghost:hover { background: var(--bg-subtle); }
+@media (hover: hover) and (pointer: fine) { .auth-btn--ghost:hover { background: var(--bg-subtle); } }
 
 .auth-main {
   /* Divided by the page zoom (1.1) so the 72px bar + 1px rule still fill the viewport exactly. */
@@ -824,17 +835,21 @@ html::-webkit-scrollbar { display: none; }
   background: var(--bg-pure);
   color: var(--text);
   font-family: inherit;
-  font-size: 14px;
-  line-height: 21px;
+  /* 16px keeps iOS from zooming the page when the field gets focus. */
+  font-size: 16px;
+  line-height: 24px;
   transition: border-color .2s var(--ease);
 }
 .auth-form input::placeholder { color: rgb(var(--text-rgb) / .5); }
-.auth-form input:hover { border-color: var(--border-strong); }
+@media (hover: hover) and (pointer: fine) {
+  .auth-form input:hover { border-color: var(--border-strong); }
+}
 .auth-form input:focus-visible {
   outline: 2px solid var(--link);
   outline-offset: 2px;
 }
 .auth-form input[aria-invalid="true"] { border-color: #d64545; }
+
 .auth-submit {
   inline-size: 100%;
   padding: 14px 24px;
@@ -850,7 +865,7 @@ html::-webkit-scrollbar { display: none; }
   cursor: pointer;
   transition: background .25s var(--ease);
 }
-.auth-submit:hover { background: var(--ink-hover); }
+@media (hover: hover) and (pointer: fine) { .auth-submit:hover { background: var(--ink-hover); } }
 .auth-error {
   margin: 0;
   padding: 10px 12px;

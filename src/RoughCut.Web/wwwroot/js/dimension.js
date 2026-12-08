@@ -24,6 +24,35 @@
     const p3inOut = (t) => (t < 0.5 ? 8 * t * t * t * t : 1 - Math.pow(-2 * t + 2, 4) / 2);
     const sineOut = (t) => Math.sin((t * Math.PI) / 2);
 
+    // Opening pile: the cards gather at the centre as a loose deck, ghosts behind one sharp
+    // card, then the bloom pulls them out into the ring. Numbers mirror the reference capture.
+    const PILE = {
+        dur: 1.8,        // pile clock; hold ends at 1.35 s, in seconds
+        bloomAt: 1.35,   // bloom starts after the lone card holds, as in the reference
+        bloomDur: 2.7,   // power2.out, ring settles ~4.05 s
+        titleDur: 0.4,   // headline fade once the deck has cleared the words
+        hold: 0.75,      // the lone card holds at the centre for this share of the pile
+        ramp: 0.25,      // entry ramp width, in pile progress
+        stagger: 0.02,   // per-card entry delay, in pile progress
+        leadDelay: 0.15, // front card entry start, seconds
+        leadDur: 0.7,    // front card entry: opacity 0->1, blur 7->0, scale .31->.5
+        leadScale: 0.62,
+        leadBlur: 7,
+        lead: 0.9,       // angle lead, so the sharp front card sits lower right
+        r1: 120,         // deck radius as a card enters
+        frontR: 130,     // the sharp card leads further out
+        scale: 0.9,      // card scale, times the seed scale
+        frontScale: 1,
+        ghost: 0.38,     // trailing card opacity
+        blur: 1.6,       // trailing card blur, px
+    };
+    const pileCos = [], pileSin = [];
+    for (let i = 0; i < N; i++) {
+        const a = i * STEP + PILE.lead;
+        pileCos[i] = Math.cos(a);
+        pileSin[i] = Math.sin(a);
+    }
+
     // Tiny tween driver.
     const tweens = new Set();
     let tdrv = 0;
@@ -68,7 +97,32 @@
             r = 0.44;
         }
         const o = clamp(Math.min(s, a) / 900, 0.34, 1);
-        return { vw: s, vh: a, mobile: mob, cardW: e, cardH: t, pitch: n, centerY: r, ovScale: 0.245 * o, seedScale: 0.5 * o };
+        // The ring is an ellipse wide enough that its cards clear the headline instead of crossing it.
+        const d = 0.38 * Math.min(s, a), card = 0.245 * o * e;
+        // Phones: centre the intro in the open space between the nav and the bottom card, not the raw viewport.
+        let introCy = a / 2;
+        if (mob) {
+            const nav = document.querySelector(".v2-pillnav"), dock = document.querySelector("[data-dim-card]");
+            const top = nav ? nav.getBoundingClientRect().bottom : 0;
+            const bottom = dock ? a - dock.offsetHeight - parseFloat(getComputedStyle(dock).bottom || "0") : a;
+            const ringHalf = (ringCards[0] ? ringCards[0].offsetHeight * 0.245 * o : 0) / 2;
+            introCy = clamp((top + bottom) / 2, top + d + ringHalf + 8, a / 2);
+        }
+        root.style.setProperty("--dim-intro-lift", `${(a / 2 - introCy).toFixed(1)}px`);
+        const h1 = root.querySelector(".dim-title-h"), sub = root.querySelector(".dim-title-p");
+        const hr = h1 ? h1.getBoundingClientRect() : null, pr = sub ? sub.getBoundingClientRect() : hr;
+        const clear = (hr ? hr.width / 2 : 0) + card * 0.6 + 24;
+        const ringKx = clamp(clear / d, 1, Math.max(1, (s / 2 - card * 0.6 - 16) / d));
+        // Where the ring cannot clear the words (narrow screens), cards dim as they pass behind them.
+        const words = hr && { left: Math.min(hr.left, pr.left), right: Math.max(hr.right, pr.right), top: hr.top, bottom: pr.bottom };
+        return { vw: s, vh: a, mobile: mob, cardW: e, cardH: t, pitch: n, centerY: r, ovScale: 0.245 * o, seedScale: 0.5 * o, ringKx, words, introCy };
+    }
+
+    // Sound control insets: 12px inside the active card's bottom-right corner.
+    function publishSoundInset() {
+        root.style.setProperty("--dim-sound-right", `${((geom.vw - geom.cardW) / 2 + 12).toFixed(1)}px`);
+        const edge = geom.mobile ? 1 - geom.centerY : geom.centerY;
+        root.style.setProperty("--dim-sound-edge", `${(geom.vh * edge - geom.cardH / 2 + 12).toFixed(1)}px`);
     }
 
     // DOM refs.
@@ -86,6 +140,10 @@
     const elNum = root.querySelector("[data-dim-num]");
     const elName = root.querySelector("[data-dim-name]");
     const elMetam = root.querySelector("[data-dim-metam]");
+    const elStatus = root.querySelector("[data-dim-status]");
+    const elTeach = root.querySelector("[data-dim-teach]");
+    const elDecide = root.querySelector("[data-dim-decide]");
+    const chipBtns = [...root.querySelectorAll("[data-dim-choice]")];
     const elDesc = root.querySelector("[data-dim-desc]");
     const elDisc = root.querySelector("[data-dim-disc]");
     const elYear = root.querySelector("[data-dim-year]");
@@ -102,19 +160,27 @@
     let detail = null;     // M: { proj, x, y }
     let detailOpen = false;// A
     let geom = layout();
+    // Web fonts change the headline's width; measure the ring's clearance again once they are in.
+    document.fonts?.ready.then(() => { if (state === "intro") geom = layout(); });
+    publishSoundInset();
     let curY = 0;
     let lockUntil = 0;
     let wheelAcc = 0;
     let touchY = 0;
     let idxTimer = 0;
-    const ea = { spin: 0, spinT: 0, bloom: 0, title: 0, solo: 0, introDone: false, t0: 0, settledAt: 0 };
+    const choices = new Map();
+    const ea = { spin: 0, spinT: 0, bloom: 0, pile: 0, title: 0, titleStart: false, solo: 0, introDone: false, t0: 0, settledAt: 0 };
     const es = [];
+    const blurAt = new Float32Array(16);
+    const ringW = ringCards[0] ? ringCards[0].offsetWidth : 340;
     const cards = [], cardVids = [], pathsU = [], pathsG = [];
     const finePointer = window.matchMedia("(pointer: fine)").matches;
     const mouse = { x: -1, y: -1, has: false };
     const grow = { v: 0 };
     const floatAmt = [];
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    // The headline is part of the bloom, not the pile: keep it out of the first frames.
+    titleWrap.style.opacity = reduced ? "1" : "0";
 
     const cur = () => items[hidx(b)];
 
@@ -141,14 +207,48 @@
         updateIndexSoon();
     }
 
+    function statusFor(item) {
+        if (!item.pair) return { text: item.status, state: item.state };
+        const choice = choices.get(item.pair);
+        if (!choice) return { text: item.status, state: "pending" };
+        if (choice === "both") return { text: "Keeping both takes", state: "kept" };
+        const chosen = Number(choice), out = chosen === 1 ? 2 : 1;
+        return {
+            text: `Using take ${chosen} · take ${out} comes out when you approve`,
+            state: item.takeNo === out ? "out" : "kept",
+        };
+    }
+
+    function applyFates() {
+        for (let n = 0; n < M; n++) {
+            const card = cards[n];
+            if (!card) continue;
+            const item = items[hidx(n)];
+            const choice = item.pair ? choices.get(item.pair) : undefined;
+            const fate = !choice ? "" : choice === "both" || String(item.takeNo) === choice ? "stays" : "out";
+            card.dataset.fate = fate;
+            const label = card.querySelector(".dim-fate-label");
+            if (label) {
+                label.textContent = fate === "out" ? "Comes out when you approve" : fate === "stays" ? "Stays" : "";
+                label.hidden = !fate;
+            }
+        }
+    }
+
     function updateLabels() {
-        const eo = cur(), n = hidx(b);
+        const eo = cur(), n = hidx(b), st = statusFor(eo);
         elNum.textContent = String(n + 1).padStart(2, "0");
         elName.textContent = eo.name;
         elMetam.textContent = `${eo.take} · ${eo.length}`;
+        elStatus.textContent = st.text;
+        elStatus.dataset.state = st.state;
         elDesc.textContent = eo.desc;
         elDisc.textContent = eo.take;
         elYear.textContent = eo.length;
+        elTeach.hidden = !(eo.teach && eo.pair && !choices.get(eo.pair));
+        elDecide.hidden = !eo.pair;
+        const choice = eo.pair ? choices.get(eo.pair) || "" : "";
+        chipBtns.forEach((btn) => btn.setAttribute("aria-pressed", String(btn.dataset.dimChoice === choice)));
     }
 
     function updateIndexSoon() {
@@ -222,8 +322,8 @@
         });
     }
 
-    let soundOn = true;
-    try { soundOn = localStorage.getItem("dim-sound") !== "off"; } catch { /* private mode */ }
+    let soundOn = false;
+    try { soundOn = localStorage.getItem("dim-sound") === "on"; } catch { /* private mode */ }
 
     function syncVideo() {
         for (let n = 0; n < M; n++) {
@@ -299,10 +399,10 @@
             card.style.width = `${geom.cardW}px`;
             card.style.height = `${geom.cardH}px`;
             card.style.background = e.color;
-            card.setAttribute("aria-label", `Open take ${num}, ${e.name}`);
+            card.setAttribute("aria-label", e.kind === "outcome" ? `Your cut, ${e.before} to ${e.after}` : `Open ${num}, ${e.name}`);
             const vid = document.createElement("video");
             vid.src = `${e.file}.mp4`;
-            vid.poster = `${e.file}.jpg`;
+            vid.poster = e.kind === "outcome" ? "/media/sample/sample.jpg" : `${e.file}.jpg`;
             vid.muted = true;
             vid.loop = true;
             vid.playsInline = true;
@@ -310,8 +410,20 @@
             vid.setAttribute("aria-hidden", "true");
             vid.style.objectPosition = e.pos;
             card.append(vid);
+            if (e.kind === "outcome") {
+                const summary = document.createElement("div");
+                summary.className = "dim-outcome-card";
+                summary.innerHTML = `<span class="dim-outcome-before">${e.before}</span><span class="dim-outcome-arrow" aria-hidden="true">&rarr;</span><span class="dim-outcome-after">${e.after}</span><span class="dim-outcome-note">${e.status}</span>`;
+                card.append(summary);
+            }
+            const fateLabel = document.createElement("span");
+            fateLabel.className = "dim-fate-label";
+            fateLabel.hidden = true;
+            card.append(fateLabel);
             card.addEventListener("click", (ev) => {
-                if (n === b) openDetail(hidx(n), ev.clientX, ev.clientY);
+                if (e.kind === "outcome") {
+                    document.getElementById("steps")?.scrollIntoView({ behavior: "smooth" });
+                } else if (n === b) openDetail(hidx(n), ev.clientX, ev.clientY);
                 else go(n);
             });
             cards[n] = card;
@@ -340,6 +452,7 @@
         }
         root.classList.toggle("dim-mobile", geom.mobile);
         updateCardTransforms();
+        applyFates();
     }
 
     function shatter() {
@@ -352,7 +465,7 @@
         order.forEach((idx, n2) => {
             const el = ringCards[idx], s = es[idx];
             if (!el || !s) return;
-            const b0 = parseFloat(el.style.opacity) || 1;
+            const o0 = parseFloat(el.style.opacity), b0 = Number.isNaN(o0) ? 1 : o0;
             tw({
                 tag: "shatter", delay: 0.006 * n2, dur: 0.42, ease: p2in,
                 update: (k) => {
@@ -363,7 +476,8 @@
         });
         const p0 = parseFloat(poly.style.opacity) || 0;
         tw({ tag: "shatter", dur: 0.25, update: (k) => { poly.style.opacity = (p0 * (1 - k)).toFixed(3); } });
-        tw({ tag: "shatter", dur: 0.32, ease: p2in, update: (k) => { titleWrap.style.opacity = (1 - k).toFixed(3); titleWrap.style.transform = `scale(${(1 + 0.05 * k).toFixed(3)})`; } });
+        const t0 = parseFloat(titleWrap.style.opacity), tb = Number.isNaN(t0) ? 1 : t0;
+        tw({ tag: "shatter", dur: 0.32, ease: p2in, update: (k) => { titleWrap.style.opacity = (tb * (1 - k)).toFixed(3); titleWrap.style.transform = `scale(${(1 + 0.05 * k).toFixed(3)})`; } });
         tw({ tag: "shatter", delay: 0.05, dur: 0.45, ease: sineOut, update: (k) => { indexBox.style.opacity = k.toFixed(3); } });
         tw({ tag: "shatter", delay: 0.55, dur: 0.01, update: () => {}, done: () => { if (state === "shatter") toChain(); } });
     }
@@ -373,7 +487,6 @@
         root.classList.remove("dim-shatter");
         root.classList.add("dim-chain-on");
         introLayer.style.display = "none";
-        titleWrap.style.display = "none";
         chainLayer.hidden = false;
         buildChain();
         updateLabels();
@@ -464,7 +577,7 @@
                 <video class="dim-detail-media" src="${e.file}.mp4" poster="${e.file}.jpg" loop playsinline style="object-position:${e.pos}"></video>
                 <div class="dim-detail-shade"></div>
                 <div class="dim-detail-copy">
-                    <div class="dim-detail-top" data-line>${e.take} · ${e.length}</div>
+                    <div class="dim-detail-top" data-line>${e.take} · ${e.length} · ${statusFor(e).text}</div>
                     <h2 class="dim-detail-name" data-line>${e.name}</h2>
                     <p class="dim-detail-desc" data-line>${e.desc}</p>
                     <p class="dim-detail-count" data-line>${num} <span>/ ${total}</span></p>
@@ -525,6 +638,12 @@
         });
     }
 
+    function startTitle() {
+        if (ea.titleStart) return;
+        ea.titleStart = true;
+        tw({ tag: "intro", dur: PILE.titleDur, ease: sineOut, update: (k) => { ea.title = k; titleWrap.style.opacity = k.toFixed(3); } });
+    }
+
     // ---- Intro rAF loop ----
     function introFrame() {
         if (state === "intro") {
@@ -532,7 +651,7 @@
             if (!ea.t0) ea.t0 = now;
             const r = (now - ea.t0) / 1000;
             const s = window.innerWidth, a = window.innerHeight;
-            const l = s / 2, c = a / 2;
+            const l = s / 2, c = geom.introCy;
             const d = 0.38 * Math.min(s, a);
             const hov = geom.ovScale, g = geom.seedScale;
             if (ea.introDone) ea.spinT += 58e-5;
@@ -540,15 +659,18 @@
             if (ea.introDone && !ea.settledAt) ea.settledAt = r;
             const y = ea.introDone ? smooth(clamp((r - ea.settledAt) / 1.3, 0, 1)) : 0;
             const pts = [];
+            let blocked = false;
+            const u = hov / 0.245; // matches the layout() scale clamp
+            const pileFade = 1 - ea.title;
             for (let i = 0; i < N; i++) {
-                let px, py, rot, sc, op;
+                let px, py, rot, sc, op, bt = 1, bl = 0;
                 const w = ringCards[i];
                 if (!w) continue;
                 const k = i * STEP - ea.spin;
                 const j = i === 0 ? 0 : (seed(13 * i) - 0.5) * 8;
                 if (ea.introDone) {
                     const t = d * (1 + 0.016 * y * Math.sin(0.45 * r + 0.7 * i));
-                    px = l + t * Math.cos(k);
+                    px = l + t * geom.ringKx * Math.cos(k);
                     py = c + t * Math.sin(k);
                     rot = j; sc = hov; op = 1;
                     if (w.style.filter !== "none") w.style.filter = "none";
@@ -556,32 +678,65 @@
                     const ee = smooth(clamp(ea.bloom, 0, 1));
                     const rr = k + 1.7 * Math.pow(1 - ee, 1.5);
                     const ii = d * ee;
-                    px = l + ii * Math.cos(rr);
+                    px = l + ii * geom.ringKx * Math.cos(rr);
                     py = c + ii * Math.sin(rr);
                     rot = j * ee;
                     const o2 = 0.62 + 0.38 * clamp(ea.solo, 0, 1);
                     sc = lerp(g, hov, ee) * o2;
                     op = clamp(ea.solo, 0, 1);
+                    bt = ee;
                     w.style.zIndex = "60";
-                    w.style.filter = ea.solo < 1 ? `blur(${((1 - ea.solo) * 7).toFixed(1)}px)` : "none";
                 } else {
                     const rr2 = (i / N) * 0.32;
                     const o2 = smooth(clamp((ea.bloom - rr2) / (1 - rr2), 0, 1));
                     const mm = k + 1.7 * Math.pow(1 - o2, 1.5);
                     const yy = d * o2;
-                    px = l + yy * Math.cos(mm);
+                    px = l + yy * geom.ringKx * Math.cos(mm);
                     py = c + yy * Math.sin(mm);
                     rot = j * o2;
                     sc = lerp(g, hov, o2);
                     op = clamp(ea.solo, 0, 1) * smooth(clamp((o2 - 0.06) / 0.7, 0, 1));
+                    bt = o2;
                     w.style.zIndex = "20";
-                    if (w.style.filter !== "none") w.style.filter = "none";
+                }
+                if (!ea.introDone && bt < 1) {
+                    // Pile: the sharp card holds alone at centre, then ghosts cycle in around it
+                    // while the bloom lifts each one out to its ring seat.
+                    const front = i === 0;
+                    const lead = front ? sineOut(clamp((r - PILE.leadDelay) / PILE.leadDur, 0, 1)) : 1;
+                    const vis = front ? lead : smooth(clamp((ea.pile - PILE.hold - (i - 1) * PILE.stagger) / PILE.ramp, 0, 1));
+                    const mv = smooth(clamp((ea.pile - PILE.hold - (i > 1 ? (i - 1) * PILE.stagger : 0)) / PILE.ramp, 0, 1));
+                    const rad = u * mv * (front ? PILE.frontR : PILE.r1 * (1 - 0.06 * i));
+                    px = lerp(l + pileCos[i] * rad, px, bt);
+                    py = lerp(c + pileSin[i] * rad, py, bt);
+                    rot = lerp(j * vis * 0.6, rot, bt);
+                    sc = lerp(g * (front ? PILE.frontScale * lerp(PILE.leadScale, 1, lead) : PILE.scale * (1 - 0.06 * mv)), sc, bt);
+                    op = lerp(vis * (front ? 1 : PILE.ghost + (1 - PILE.ghost) * ea.pile) * pileFade, op, bt);
+                    bl = front ? PILE.leadBlur * (1 - lead) : PILE.blur * (1 - bt) * vis * pileFade;
+                }
+                if (geom.words) {
+                    const half = (ringW * sc) / 2, b = geom.words;
+                    if (op > 0.15 && px + half > b.left && px - half < b.right && py + half > b.top && py - half < b.bottom) blocked = true;
+                    if (ea.title > 0) {
+                        // Distance from the card's box to the words, so a card overlapping the
+                        // headline is dimmed even when its centre is outside it.
+                        const gap = Math.max(b.left - px - half, px - half - b.right, b.top - py - half, py - half - b.bottom);
+                        op *= 0.12 + 0.88 * smooth(clamp(gap / (half * 1.5), 0, 1));
+                    }
                 }
                 es[i] = { px, py, rot, sc };
                 w.style.transform = `translate(-50%,-50%) translate(${px.toFixed(1)}px,${py.toFixed(1)}px) rotate(${rot.toFixed(2)}deg) scale(${sc.toFixed(3)})`;
                 w.style.opacity = op.toFixed(3);
+                if (bl > 0.05) {
+                    const q = Math.round(bl * 2) / 2;
+                    if (blurAt[i] !== q) { blurAt[i] = q; w.style.filter = `blur(${q.toFixed(1)}px)`; }
+                } else if (blurAt[i]) {
+                    blurAt[i] = 0;
+                    w.style.filter = "none";
+                }
                 if (op > 0.05) pts.push(`${px.toFixed(1)},${py.toFixed(1)}`);
             }
+            if (!ea.titleStart && r >= PILE.bloomAt && (!blocked || r > 3.55)) startTitle();
             poly.setAttribute("points", pts.length ? pts.concat(pts[0]).join(" ") : "");
             poly.style.opacity = (0.14 * y).toFixed(3);
         }
@@ -621,41 +776,54 @@
     }
 
     function startIntro() {
-        ea.spin = 0; ea.spinT = 0; ea.bloom = 0; ea.title = 0; ea.solo = 0;
+        ea.spin = 0; ea.spinT = 0; ea.bloom = 0; ea.pile = 0; ea.title = 0; ea.titleStart = false; ea.solo = 0;
         ea.introDone = false; ea.t0 = 0; ea.settledAt = 0;
         settled = false;
         scrollBead.hidden = true;
         titleWrap.style.opacity = "0";
         titleWrap.style.transform = "";
         if (reduced) {
-            ea.bloom = 1; ea.title = 1; ea.solo = 1; ea.introDone = true;
+            ea.bloom = 1; ea.pile = 1; ea.title = 1; ea.titleStart = true; ea.solo = 1; ea.introDone = true;
             titleWrap.style.opacity = "1";
             settled = true;
             scrollBead.hidden = false;
             return;
         }
         tw({ tag: "intro", delay: 0.15, dur: 0.7, ease: sineOut, update: (k) => { ea.solo = k; } });
-        tw({ tag: "intro", delay: 1.35, dur: 2.7, ease: p2out, update: (k) => { ea.bloom = k; }, done: () => { ea.introDone = true; settled = true; scrollBead.hidden = false; } });
-        tw({
-            tag: "intro", delay: 3.1, dur: 0.9, ease: sineOut,
-            update: (k) => { titleWrap.style.opacity = k.toFixed(3); titleWrap.style.transform = `scale(${(0.9 + 0.1 * k).toFixed(3)})`; },
-        });
+        tw({ tag: "intro", dur: PILE.dur, update: (k) => { ea.pile = k; } });
+        tw({ tag: "intro", delay: PILE.bloomAt, dur: PILE.bloomDur, ease: p2out, update: (k) => { ea.bloom = k; }, done: () => { ea.introDone = true; settled = true; scrollBead.hidden = false; } });
     }
 
     // ---- Input ----
+    // The reel acts like a pinned scroll section: it captures the wheel only
+    // while it fills the viewport, and releases it at either end so the page
+    // can scroll on to the steps (or back up to the reel).
+    const pinned = () => Math.abs(root.getBoundingClientRect().top) <= 2;
+    const atFirst = () => hidx(b) <= 0;
+    const atLast = () => hidx(b) >= N - 1;
+
     root.addEventListener("wheel", (e) => {
-        e.preventDefault();
-        if (detailOpen) return;
-        if (state === "intro") {
-            if (e.deltaY > 2) shatter();
+        if (detailOpen || !pinned()) {
+            wheelAcc = 0;
             return;
         }
-        if (state === "chain") {
-            wheelAcc += e.deltaY;
-            if (Math.abs(wheelAcc) >= 40) {
-                step(wheelAcc > 0 ? 1 : -1);
-                wheelAcc = 0;
-            }
+        if (state === "intro" || state === "shatter") {
+            e.preventDefault();
+            if (state === "intro" && e.deltaY > 2) shatter();
+            return;
+        }
+        if (state !== "chain" || !e.deltaY) return;
+        const dir = e.deltaY > 0 ? 1 : -1;
+        // At either end the wheel belongs to the page again: no wrap, no capture.
+        if ((dir > 0 && atLast()) || (dir < 0 && atFirst())) {
+            wheelAcc = 0;
+            return;
+        }
+        e.preventDefault();
+        wheelAcc += e.deltaY;
+        if (Math.abs(wheelAcc) >= 40) {
+            step(wheelAcc > 0 ? 1 : -1);
+            wheelAcc = 0;
         }
     }, { passive: false });
     root.addEventListener("touchstart", (e) => { if (e.touches.length) touchY = e.touches[0].clientY; }, { passive: true });
@@ -668,13 +836,43 @@
             if (dy > 0) shatter();
             return;
         }
-        if (state === "chain") step(dy > 0 ? 1 : -1);
+        if (state !== "chain") return;
+        // Same end release as the wheel: let the page take the swipe.
+        if ((dy > 0 && atLast()) || (dy < 0 && atFirst())) return;
+        step(dy > 0 ? 1 : -1);
     }, { passive: true });
 
     indexBtns.forEach((btn) => {
         btn.addEventListener("click", () => {
             if (state === "chain") go(Number(btn.dataset.dimGoto) + 2);
         });
+    });
+
+    chipBtns.forEach((btn) => {
+        btn.addEventListener("click", (ev) => {
+            ev.stopPropagation();
+            const item = cur();
+            if (!item.pair) return;
+            choices.set(item.pair, btn.dataset.dimChoice);
+            updateLabels();
+            applyFates();
+        });
+    });
+
+    const isTyping = (el) => !!el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT" || el.isContentEditable);
+    document.addEventListener("keydown", (ev) => {
+        if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
+        if (isTyping(document.activeElement)) return;
+        if (state !== "chain" || detailOpen) return;
+        const item = cur();
+        if (!item.pair) return;
+        const choice = ev.key === "ArrowLeft" ? "1"
+            : ev.key === "ArrowRight" ? "2"
+                : ev.key === "b" || ev.key === "B" ? "both" : "";
+        if (!choice) return;
+        ev.preventDefault();
+        const btn = chipBtns.find((x) => x.dataset.dimChoice === choice);
+        if (btn) btn.click();
     });
 
     window.addEventListener("dim:replay", () => {
@@ -688,6 +886,7 @@
         }
         cardVids.forEach((v) => { if (v) v.pause(); });
         b = 2;
+        choices.clear();
         snap = false;
         state = "intro";
         root.classList.remove("dim-chain-on");
@@ -709,6 +908,7 @@
         clearTimeout(rzT);
         rzT = setTimeout(() => {
             geom = layout();
+            publishSoundInset();
             if (state === "chain") {
                 buildChain();
                 updateLabels();
@@ -726,10 +926,10 @@
         btn.style.color = i === 0 ? (dark ? "#f3f1ec" : "#141414") : (dark ? "rgba(243,241,236,0.30)" : "#6b6760");
     });
     applyTheme();
-    // Start the intro clock after the page's first frame is on screen: that first paint is expensive,
-    // and a clock started inside it would run every beat early. Until then the stage is empty (ring and title are opacity 0 in CSS).
-    requestAnimationFrame(() => requestAnimationFrame(() => {
-        startIntro();
-        introFrame();
-    }));
+    // Start the intro clock as soon as the script runs, like the reference's GSAP timeline: the
+    // two-frame wait that used to sit here charged the whole first paint to every beat (~0.3 s under
+    // load). A hidden tab still holds the clock until it is visible, so no beat runs unseen.
+    const boot = () => { startIntro(); introFrame(); };
+    if (document.hidden) document.addEventListener("visibilitychange", boot, { once: true });
+    else boot();
 })();

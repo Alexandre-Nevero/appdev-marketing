@@ -69,7 +69,7 @@
                 @if (project is not null || place == "projects")
                 {
                     var reviewStepReady = ViewData["ReviewStepReady"] is true;
-                    var steps = new (string Label, string? Href)[] { ("Add video", addVideoHref), ("Review", project?.SourceHref), ("Your cut", project?.PlanHref), ("Download", null) };
+                    var steps = new (string Label, string? Href, string Icon)[] { ("Add video", addVideoHref, "upload-simple"), ("Review", project?.SourceHref, "pict-repeat"), ("Your cut", project?.PlanHref, "scissors"), ("Download", null, "download-simple") };
                     <nav class="step-shell" aria-label="Editing steps">
                         <ol class="steps">
                             @for (var i = 0; i < steps.Length; i++)
@@ -79,11 +79,11 @@
                                 <li>
                                     @if (clickable)
                                     {
-                                        <a class="step-pill" href="@step.Href"><span>@(i + 1)</span>@step.Label</a>
+                                        <a class="step-pill" href="@step.Href"><svg class="icon step-icon" aria-hidden="true"><use href="/icons/icons.svg#@step.Icon"></use></svg><span>@(i + 1)</span>@step.Label</a>
                                     }
                                     else
                                     {
-                                        <span class="step-pill" aria-current="@(i == stepIndex ? "step" : null)" aria-disabled="@(i != stepIndex ? "true" : null)"><span>@(i + 1)</span>@step.Label</span>
+                                        <span class="step-pill" aria-current="@(i == stepIndex ? "step" : null)" aria-disabled="@(i != stepIndex ? "true" : null)"><svg class="icon step-icon" aria-hidden="true"><use href="/icons/icons.svg#@step.Icon"></use></svg><span>@(i + 1)</span>@step.Label</span>
                                     }
                                 </li>
                             }
@@ -105,7 +105,7 @@
                 <p class="project-context"><svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#video-camera"></use></svg>@project.Title</p>
                 @if (sample)
                 {
-                    <p class="sample-note" role="note">@sampleNote</p>
+                    <p class="sample-note" role="note" title="@sampleNote">@sampleNote</p>
                 }
             </div>
         }

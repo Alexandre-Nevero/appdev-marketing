@@ -13,6 +13,19 @@ public sealed record JobRun(Guid JobId, Guid ProjectId, int Generation, CappedLo
 {
     // Real progress only: a stage name and, when the tool says so, how much source time is processed.
     public Task ReportAsync(string stage, long? processedMs = null) => Report(stage, processedMs);
+
+    // Pass to ToolProcess.RunAsync: records the run's live tool on its job row (FRD §5.3).
+    public ToolWatch? Tools { get; init; }
+}
+
+// Records which tool process a job is running on its job row (StuckProcessId and StuckProcessStartedAtUtc), from
+// the moment it starts until its exit is observed. Every copy of the app reads the database: deletion waits for the
+// tool, and after a crash the copy that takes over holds the job while the tool left behind still runs. A tool that
+// does not exit after its kill stays recorded, which is the quarantine.
+public sealed class ToolWatch(Func<int, DateTime, Task> started, Func<int, Task> exited)
+{
+    public Task StartedAsync(int processId, DateTime startedAtUtc) => started(processId, startedAtUtc);
+    public Task ExitedAsync(int processId) => exited(processId);
 }
 
 // How a run ended. Retryable failures (an interruption) may be retried once; invalid input never is.

@@ -63,13 +63,13 @@ public sealed partial class RenderHandler(
                  "-filter_complex", RenderPlan.Filter(facts.Kept), "-map", "[v]", "-map", "[a]",
                  "-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p",
                  "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", video],
-                run.Log, cancellation);
+                run.Log, cancellation, watch: run.Tools);
             if (rendered != 0 || !File.Exists(video)) return JobOutcome.Failure(DidNotFinish, retryable: false);
 
             // Exit code alone is not enough (BR-006): probe it, compare the duration, and decode all of it.
             await run.ReportAsync("Checking the output");
             var expectedMs = PlanMath.Total(facts.Kept);
-            if (!await ValidAsync(video, expectedMs, options.FfmpegPath!, run.Log, cancellation))
+            if (!await ValidAsync(video, expectedMs, options.FfmpegPath!, run.Log, run.Tools, cancellation))
                 return JobOutcome.Failure(DidNotFinish, retryable: false);
 
             await run.ReportAsync("Packaging");
@@ -139,9 +139,10 @@ public sealed partial class RenderHandler(
         return new(approval, source, title, transcript);
     }
 
-    async Task<bool> ValidAsync(string video, long expectedMs, string ffmpeg, CappedLog log, CancellationToken cancellation)
+    async Task<bool> ValidAsync(string video, long expectedMs, string ffmpeg, CappedLog log, ToolWatch? watch,
+        CancellationToken cancellation)
     {
-        var report = await probe.ProbeAsync(video, cancellation);
+        var report = await probe.ProbeAsync(video, cancellation, watch);
         if (report is null)
         {
             log.Append("The rendered file could not be read.");
@@ -153,7 +154,8 @@ public sealed partial class RenderHandler(
 
         var decodeLog = new CappedLog(maxBytes: 64 * 1024);
         var decoded = await ToolProcess.RunAsync(ffmpeg,
-            ["-nostdin", "-hide_banner", "-v", "error", "-xerror", "-i", video, "-f", "null", "-"], decodeLog, cancellation);
+            ["-nostdin", "-hide_banner", "-v", "error", "-xerror", "-i", video, "-f", "null", "-"], decodeLog, cancellation,
+            watch: watch);
         if (decoded != 0 || decodeLog.ToString().Trim().Length > 0)
         {
             log.Append("The render did not decode cleanly.");
@@ -180,7 +182,7 @@ public sealed partial class RenderHandler(
                 ? (object)new { state = "unavailable" }
                 : new { state = "ready", revision = transcript.Number, tool = transcript.Tool, toolVersion = transcript.ToolVersion,
                         model = transcript.Model, modelSha256 = transcript.ModelSha256, file = "transcript.json" },
-            tools = new { ffmpeg = await FfmpegVersionAsync(ffmpeg, cancellation) },
+            tools = new { ffmpeg = await FfmpegVersionAsync(ffmpeg, run.Tools, cancellation) },
             timeUnits = "integer milliseconds, half-open [start, end)",
             ranges = map.Select(r => new
             {
@@ -259,10 +261,10 @@ public sealed partial class RenderHandler(
         return Convert.ToHexStringLower(await SHA256.HashDataAsync(file, cancellation));
     }
 
-    static async Task<string?> FfmpegVersionAsync(string ffmpeg, CancellationToken cancellation)
+    static async Task<string?> FfmpegVersionAsync(string ffmpeg, ToolWatch? watch, CancellationToken cancellation)
     {
         var log = new CappedLog(maxBytes: 4_096);
-        await ToolProcess.RunAsync(ffmpeg, ["-hide_banner", "-version"], log, cancellation);
+        await ToolProcess.RunAsync(ffmpeg, ["-hide_banner", "-version"], log, cancellation, watch: watch);
         var match = VersionPattern().Match(log.ToString());
         return match.Success ? match.Groups[1].Value : null;
     }

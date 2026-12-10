@@ -8,7 +8,7 @@ namespace RoughCut.Web.Jobs;
 // In-process only: the single-instance lock guarantees no other process runs jobs.
 public sealed class ActiveRuns
 {
-    sealed record StuckTool(Guid ProjectId, int ProcessId, DateTime StartedAtUtc);
+    sealed record StuckTool(Guid ProjectId, int ProcessId, DateTime? StartedAtUtc);
 
     readonly ConcurrentDictionary<Guid, Guid> runs = new();
     readonly ConcurrentDictionary<Guid, StuckTool> stuck = new();
@@ -18,7 +18,7 @@ public sealed class ActiveRuns
     public void Finish(Guid jobId) => runs.TryRemove(jobId, out _);
 
     // Quarantine: the job stays busy until its tool is gone.
-    public void Stuck(Guid jobId, Guid projectId, int processId, DateTime startedAtUtc) =>
+    public void Stuck(Guid jobId, Guid projectId, int processId, DateTime? startedAtUtc) =>
         stuck[jobId] = new StuckTool(projectId, processId, startedAtUtc);
 
     // True while any quarantined tool still runs: no other heavy job may start beside it (Q:jobs).

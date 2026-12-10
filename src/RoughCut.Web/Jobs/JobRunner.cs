@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using Microsoft.EntityFrameworkCore;
 using RoughCut.Web.Data;
 using RoughCut.Web.Models;
@@ -8,7 +9,7 @@ namespace RoughCut.Web.Jobs;
 // Every run holds a generation number; only a run whose number is still current may publish its result.
 public sealed class JobRunner(
     RoughCutDb db, IEnumerable<IJobHandler> handlers, IServiceScopeFactory scopes, ActiveRuns active,
-    ILogger<JobRunner> logger)
+    ToolHost host, ILogger<JobRunner> logger)
 {
     public const int MaxAttempts = 2;   // Q:recovery: at most one automatic retry
 
@@ -20,6 +21,7 @@ public sealed class JobRunner(
     // Claims and runs the oldest queued job. Returns false when there was nothing to run.
     public async Task<bool> RunNextAsync(CancellationToken stopping)
     {
+        await ReleaseExitedToolsAsync(stopping);   // so other computers waiting on this one's tools go on
         if (active.AnyStuck()) return false;   // a quarantined tool still runs: no second heavy job beside it
         var claim = await ClaimNextAsync(stopping);
         if (claim is null) return false;
@@ -55,7 +57,13 @@ public sealed class JobRunner(
             using var cancelRequested = new CancellationTokenSource();
             using var stop = CancellationTokenSource.CreateLinkedTokenSource(stopping, timeLimit.Token, cancelRequested.Token);
             var watcher = WatchForCancelAsync(claim, cancelRequested, stop.Token);
-            var run = new JobRun(claim.JobId, job.ProjectId, claim.Generation, log, (stage, ms) => ReportAsync(claim, stage, ms));
+            var tools = new ConcurrentDictionary<int, DateTime>();   // this run's live tools and their start times
+            var run = new JobRun(claim.JobId, job.ProjectId, claim.Generation, log, (stage, ms) => ReportAsync(claim, stage, ms))
+            {
+                Tools = new ToolWatch(
+                    (pid, at) => { tools[pid] = at; return RecordToolAsync(claim, pid, at); },
+                    pid => tools.TryRemove(pid, out var at) ? ReleaseToolAsync(claim, pid, at) : Task.CompletedTask),
+            };
             try
             {
                 outcome = await handler.RunAsync(run, stop.Token);
@@ -98,7 +106,11 @@ public sealed class JobRunner(
         if (stuckTool is not null)
         {
             active.Stuck(claim.JobId, job.ProjectId, stuckTool.ProcessId, stuckTool.StartedAtUtc);
-            await db.Jobs.Where(j => j.Id == claim.JobId).ExecuteUpdateAsync(set => set
+            // Recorded for any copy of the app, but never over the record of a newer run's tool: if this run was
+            // fenced off meanwhile, this copy still holds its stuck tool in memory (above).
+            await db.Jobs.Where(j => j.Id == claim.JobId && (j.Generation == claim.Generation || j.StuckProcessId == null))
+                .ExecuteUpdateAsync(set => set
+                .SetProperty(j => j.StuckProcessHost, host.Name)
                 .SetProperty(j => j.StuckProcessId, stuckTool.ProcessId)
                 .SetProperty(j => j.StuckProcessStartedAtUtc, stuckTool.StartedAtUtc), CancellationToken.None);
         }
@@ -113,8 +125,10 @@ public sealed class JobRunner(
         for (var attempt = 0; attempt < 3; attempt++)
         {
             db.ChangeTracker.Clear();
-            var job = await db.Jobs.Where(j => j.State == JobState.Queued)
-                .OrderBy(j => j.CreatedAtUtc).FirstOrDefaultAsync(cancellation);
+            // A job whose earlier tool may still run (on this computer or another) waits: a new run would replace
+            // that tool's record and work beside it.
+            var queued = await db.Jobs.Where(j => j.State == JobState.Queued).OrderBy(j => j.CreatedAtUtc).ToListAsync(cancellation);
+            var job = queued.FirstOrDefault(j => j.StuckProcessId is not { } pid || !host.IsAlive(j.StuckProcessHost, pid, j.StuckProcessStartedAtUtc));
             if (job is null) return null;
 
             job.State = JobState.Running;   // saved before any tool starts (F-007)
@@ -211,13 +225,25 @@ public sealed class JobRunner(
     {
         db.ChangeTracker.Clear();
 
-        // Quarantined tools from before the restart: held again while that exact process lives, else released.
-        foreach (var held in await db.Jobs.Where(j => j.StuckProcessId != null).ToListAsync(cancellation))
+        // Quarantined tools from before the restart: this computer's are held again while that exact process lives,
+        // else released. That includes the ordinary tool of a run the crash interrupted: it may outlive the copy that
+        // started it. Another computer's tool is left to that computer; it blocks the job and its project meanwhile.
+        // A record without a computer (from an older version) or under a name this computer no longer has is never
+        // adopted on a matching process ID: the operator is told how to release it once that tool is surely gone.
+        await ReleaseExitedToolsAsync(cancellation);
+        foreach (var held in await db.Jobs.AsNoTracking().Where(j => j.StuckProcessId != null).ToListAsync(cancellation))
         {
-            if (StuckProcess.IsAlive(held.StuckProcessId!.Value, held.StuckProcessStartedAtUtc!.Value))
-                active.Stuck(held.Id, held.ProjectId, held.StuckProcessId.Value, held.StuckProcessStartedAtUtc.Value);
+            if (host.IsLocal(held.StuckProcessHost))
+                active.Stuck(held.Id, held.ProjectId, held.StuckProcessId!.Value, held.StuckProcessStartedAtUtc);
             else
-                (held.StuckProcessId, held.StuckProcessStartedAtUtc) = (null, null);
+                logger.LogWarning(
+                    "Job {JobId} is held by tool process {ProcessId} recorded on {Host}; this computer is {ThisHost}. Only the " +
+                    "computer that started a tool can see it exit and release the job, so it and its project wait. If that " +
+                    "computer is gone or was renamed, or the record predates recorded computers, first make sure process " +
+                    "{ProcessId} no longer runs on any computer that shares this storage, then set StuckProcessHost, " +
+                    "StuckProcessId and StuckProcessStartedAtUtc of job {JobId} in the Jobs table to NULL to release it.",
+                    held.Id, held.StuckProcessId, held.StuckProcessHost ?? "an unrecorded computer", host.Name,
+                    held.StuckProcessId, held.Id);
         }
 
         var orphans = await db.Jobs
@@ -260,6 +286,47 @@ public sealed class JobRunner(
         {
             // The run ended first.
         }
+    }
+
+    // The run's live tool, on its job row. Recorded only for the run that owns the job: a run that lost it gets an
+    // error, so ToolProcess stops the tool rather than leave it running with no record naming it.
+    async Task RecordToolAsync(JobClaim claim, int processId, DateTime startedAtUtc)
+    {
+        using var scope = scopes.CreateScope();
+        var recorded = await scope.ServiceProvider.GetRequiredService<RoughCutDb>().Jobs
+            .Where(j => j.Id == claim.JobId && j.Generation == claim.Generation)
+            .ExecuteUpdateAsync(set => set.SetProperty(j => j.StuckProcessHost, host.Name)
+                .SetProperty(j => j.StuckProcessId, processId)
+                .SetProperty(j => j.StuckProcessStartedAtUtc, startedAtUtc), CancellationToken.None);
+        if (recorded == 0) throw new InvalidOperationException("This run no longer owns its job.");
+    }
+
+    // Cleared only for that exact process (same ID and start time), never for another tool recorded since.
+    async Task ReleaseToolAsync(JobClaim claim, int processId, DateTime startedAtUtc)
+    {
+        using var scope = scopes.CreateScope();
+        await scope.ServiceProvider.GetRequiredService<RoughCutDb>().Jobs
+            .Where(j => j.Id == claim.JobId && j.StuckProcessHost == host.Name && j.StuckProcessId == processId
+                        && j.StuckProcessStartedAtUtc == startedAtUtc)
+            .ExecuteUpdateAsync(set => set.SetProperty(j => j.StuckProcessHost, (string?)null)
+                .SetProperty(j => j.StuckProcessId, (int?)null)
+                .SetProperty(j => j.StuckProcessStartedAtUtc, (DateTime?)null), CancellationToken.None);
+    }
+
+    // Clears the records of this computer's tools that have exited, each only if it still names that exact process.
+    // Another computer's records, and records without a computer, are never cleared here: a process ID cannot be
+    // looked up across computers. A process the app may not inspect counts as alive, so it is never cleared either.
+    // Safe without the worker lock (a standby copy calls it too): it starts nothing and touches only those records.
+    public async Task ReleaseExitedToolsAsync(CancellationToken cancellation)
+    {
+        var recorded = await db.Jobs.AsNoTracking().Where(j => j.StuckProcessId != null && j.StuckProcessHost == host.Name)
+            .Select(j => new { j.Id, j.StuckProcessId, j.StuckProcessStartedAtUtc }).ToListAsync(cancellation);
+        foreach (var tool in recorded.Where(t => !StuckProcess.IsAlive(t.StuckProcessId!.Value, t.StuckProcessStartedAtUtc)))
+            await db.Jobs.Where(j => j.Id == tool.Id && j.StuckProcessHost == host.Name
+                                     && j.StuckProcessId == tool.StuckProcessId && j.StuckProcessStartedAtUtc == tool.StuckProcessStartedAtUtc)
+                .ExecuteUpdateAsync(set => set.SetProperty(j => j.StuckProcessHost, (string?)null)
+                    .SetProperty(j => j.StuckProcessId, (int?)null)
+                    .SetProperty(j => j.StuckProcessStartedAtUtc, (DateTime?)null), cancellation);
     }
 
     // Saves real progress, but only for the run that still owns the job.

@@ -7,10 +7,10 @@ namespace RoughCut.Web.Data;
 // Removed = leftover folders and files deleted; DeletionsFinished = unfinished project deletions completed.
 public sealed record CleanupReport(int Removed, int DeletionsFinished);
 
-// Runs once when the worker starts, after job recovery and before any job runs (F-007, F-008): a crash can
-// leave private files that no record owns. Only the app's own generated folders are touched, and only
+// Runs each time the worker takes the lead, after job recovery and before any job runs (F-007, F-008): a crash
+// can leave private files that no record owns. Only the app's own generated folders are touched, and only
 // names it generated (job, project and file IDs); anything else in storage is left alone.
-public sealed class StartupCleanup(RoughCutDb db, PrivateStorage storage, ProjectDeletion deletion, ActiveRuns active)
+public sealed class StartupCleanup(RoughCutDb db, PrivateStorage storage, ProjectDeletion deletion, ActiveRuns active, ToolHost host)
 {
     // An import still uploading writes to staging; only files untouched this long are leftovers.
     public static readonly TimeSpan StagingAge = TimeSpan.FromHours(1);
@@ -29,9 +29,14 @@ public sealed class StartupCleanup(RoughCutDb db, PrivateStorage storage, Projec
         var removed = 0;
 
         // 2. Work and staging folders of jobs: no job runs yet, so each is a leftover, unless its job is
-        //    quarantined and its stuck tool may still be writing there.
-        removed += RemoveFolders(Path.Combine(storage.Root, "jobs"), folder => !active.Busy(IdOf(folder)));
-        removed += RemoveFolders(Path.Combine(storage.Root, "exports", ".staging"), folder => !active.Busy(IdOf(folder)));
+        //    quarantined and its stuck tool may still be writing there, on this computer or on another one.
+        var recorded = (await db.Jobs.AsNoTracking().Where(j => j.StuckProcessId != null)
+                .Select(j => new { j.Id, j.StuckProcessHost, j.StuckProcessId, j.StuckProcessStartedAtUtc }).ToListAsync(cancellation))
+            .Where(j => host.IsAlive(j.StuckProcessHost, j.StuckProcessId!.Value, j.StuckProcessStartedAtUtc))
+            .Select(j => j.Id).ToHashSet();
+        bool Busy(string folder) => active.Busy(IdOf(folder)) || recorded.Contains(IdOf(folder));
+        removed += RemoveFolders(Path.Combine(storage.Root, "jobs"), folder => !Busy(folder));
+        removed += RemoveFolders(Path.Combine(storage.Root, "exports", ".staging"), folder => !Busy(folder));
 
         // 3. Export folders no published export points to (a crash between moving the folder and saving).
         var published = (await db.Exports.AsNoTracking().Select(e => e.Folder).ToListAsync(cancellation))

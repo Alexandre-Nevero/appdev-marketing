@@ -53,6 +53,8 @@ builder.Services.AddScoped<RoughCut.Web.Media.SetupCheck>();
 builder.Services.AddScoped<RoughCut.Web.Jobs.JobQueue>();
 builder.Services.AddScoped<RoughCut.Web.Jobs.JobRunner>();
 builder.Services.AddSingleton<RoughCut.Web.Jobs.ActiveRuns>();   // which jobs are running right now, in this process
+// Recorded beside each tool's process ID: only this computer can see its own tools exit, in every network mode.
+builder.Services.AddSingleton(new RoughCut.Web.Jobs.ToolHost(Environment.MachineName));
 builder.Services.AddHostedService<RoughCut.Web.Jobs.JobWorker>();
 
 // F-008 project deletion and cleanup.

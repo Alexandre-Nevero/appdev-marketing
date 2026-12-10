@@ -368,6 +368,40 @@ public sealed class RenderTests : IAsyncLifetime
             .Where(p => Path.GetFileName(p) != ".staging"));
     }
 
+    // 2026-12 final review, finding 1: every tool a render starts is recorded on its job while it runs and released only
+    // after its exit is seen, the output check's ffprobe included (not only FFmpeg): deletion and recovery wait for it.
+    [Fact]
+    public async Task Every_tool_the_render_starts_is_recorded_until_its_exit_is_seen()
+    {
+        app.Dispose();
+        await StartAsync(new TestApp(services =>
+        {
+            services.Configure<LocalToolsOptions>(tools =>
+            {
+                tools.FfprobePath = TestTools.Ffprobe();
+                tools.FfmpegPath = TestTools.Ffmpeg();
+            });
+            services.Remove(services.Single(d => d.ImplementationType == typeof(JobWorker)));
+        }));
+        var approval = await ApproveFixtureCutAsync();
+        var job = (await Exports(e => e.RequestAsync(owner, project, approval))).Job!;
+        var handler = app.Services.GetServices<IJobHandler>().OfType<RenderHandler>().Single();
+        var started = new List<int>();
+        var exited = new List<int>();
+        var watch = new ToolWatch(
+            (pid, _) => { lock (started) started.Add(pid); return Task.CompletedTask; },
+            pid => { lock (exited) exited.Add(pid); return Task.CompletedTask; });
+        var run = new JobRun(job.Id, project, 1, new CappedLog(), (_, _) => Task.CompletedTask) { Tools = watch };
+
+        var outcome = await handler.RunAsync(run, CancellationToken.None);
+
+        Assert.True(outcome.Succeeded, run.Log.ToString());
+        // FFmpeg's version, the render, the ffprobe output check and the full decode: four tools, each released.
+        Assert.Equal(4, started.Count);
+        Assert.Equal(started, exited);
+        await outcome.Discard!();
+    }
+
     [Fact]
     public async Task A_damaged_saved_snapshot_with_out_of_order_ranges_starts_no_render()
     {

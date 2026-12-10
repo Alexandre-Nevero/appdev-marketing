@@ -25,6 +25,7 @@ public sealed class JobTestBed : IDisposable
         services.AddScoped<JobQueue>();
         services.AddScoped<JobRunner>();
         services.AddSingleton<ActiveRuns>();
+        services.AddSingleton(new ToolHost(Environment.MachineName));   // this computer, as the app records it
         foreach (var handler in handlers) services.AddSingleton(handler);
         Services = services.BuildServiceProvider();
 

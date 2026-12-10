@@ -36,6 +36,9 @@ public sealed class JobRecord
     // process ID is never mistaken for it. Cleared once the process is gone.
     public int? StuckProcessId { get; set; }
     public DateTime? StuckProcessStartedAtUtc { get; set; }
+    // The computer that runs that process (ToolHost.Name): a process ID means something only there. Null on records
+    // saved before the computer was recorded.
+    public string? StuckProcessHost { get; set; }
 
     public long Revision { get; set; }   // concurrency check: two runs can never both claim the job
 }

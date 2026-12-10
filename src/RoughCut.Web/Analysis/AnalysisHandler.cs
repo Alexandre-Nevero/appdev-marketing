@@ -105,7 +105,7 @@ public sealed class AnalysisHandler(IOptions<LocalToolsOptions> tools, PrivateSt
             var exit = await ToolProcess.RunAsync(ffmpeg,
                 ["-nostdin", "-hide_banner", "-loglevel", "error", "-y", "-i", source.StoredPath,
                  "-vn", "-ac", "1", "-ar", SampleRate.ToString(), "-f", "s16le", pcm],
-                run.Log, cancellation);
+                run.Log, cancellation, watch: run.Tools);
             if (exit != 0 || !File.Exists(pcm))
             {
                 notes.Add("Low-volume detector failed: the audio could not be read.");

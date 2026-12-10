@@ -38,21 +38,21 @@ public sealed partial class TranscribeHandler(
             var extracted = await ToolProcess.RunAsync(options.FfmpegPath!,
                 ["-nostdin", "-hide_banner", "-loglevel", "error", "-y", "-i", source.Value.Path,
                  "-vn", "-ac", "1", "-ar", "16000", "-c:a", "pcm_s16le", audio],
-                run.Log, cancellation);
+                run.Log, cancellation, watch: run.Tools);
             if (extracted != 0) return JobOutcome.Failure(DidNotFinish, retryable: false);
 
             await run.ReportAsync("Transcribing");
             var output = Path.Combine(work, "transcript");
             var transcribed = await ToolProcess.RunAsync(options.WhisperCliPath!,
                 ["-m", options.WhisperModelPath!, "-f", audio, "-l", Language, "-ojf", "-of", output, "-np"],   // -ojf adds word scores
-                run.Log, cancellation);
+                run.Log, cancellation, watch: run.Tools);
             if (transcribed != 0 || !File.Exists(output + ".json")) return JobOutcome.Failure(DidNotFinish, retryable: false);
 
             var parsed = WhisperTranscript.Parse(await File.ReadAllTextAsync(output + ".json", cancellation), source.Value.DurationMs);
             if (parsed is null) return JobOutcome.Failure(DidNotFinish, retryable: false);
             if (!parsed.Lines.Any(l => l.Available)) return JobOutcome.Failure(NothingUsable, retryable: false);
 
-            var version = await VersionAsync(options.WhisperCliPath!, cancellation);
+            var version = await VersionAsync(options.WhisperCliPath!, run.Tools, cancellation);
             return JobOutcome.Success(db => PublishAsync(db, run, parsed, version, options));
         }
         finally
@@ -104,10 +104,10 @@ public sealed partial class TranscribeHandler(
         return source?.StoredPath is { } path && File.Exists(path) ? (path, source.DurationMs) : null;
     }
 
-    static async Task<string?> VersionAsync(string whisper, CancellationToken cancellation)
+    static async Task<string?> VersionAsync(string whisper, ToolWatch? watch, CancellationToken cancellation)
     {
         var log = new CappedLog(maxBytes: 4_096);
-        await ToolProcess.RunAsync(whisper, ["--version"], log, cancellation);
+        await ToolProcess.RunAsync(whisper, ["--version"], log, cancellation, watch: watch);
         var match = VersionPattern().Match(log.ToString());
         return match.Success ? match.Groups[1].Value : null;
     }

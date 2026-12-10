@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.Options;
+using RoughCut.Web.Jobs;
 
 namespace RoughCut.Web.Media;
 
@@ -19,7 +20,8 @@ public sealed class MediaProbe(IOptions<LocalToolsOptions> tools)
     public TimeSpan Timeout { get; init; } = TimeSpan.FromSeconds(900);   // FRD Q:jobs: 900 s per child process
 
     // Returns null when ffprobe cannot read the file as media (not a video, damaged, unreadable).
-    public async Task<ProbeReport?> ProbeAsync(string path, CancellationToken cancellation = default)
+    // A job passes its watch so this ffprobe is recorded like its other tools (an import has no job yet).
+    public async Task<ProbeReport?> ProbeAsync(string path, CancellationToken cancellation = default, ToolWatch? watch = null)
     {
         var ffprobe = tools.Value.FfprobePath;
         if (string.IsNullOrWhiteSpace(ffprobe) || !File.Exists(ffprobe))
@@ -46,7 +48,8 @@ public sealed class MediaProbe(IOptions<LocalToolsOptions> tools)
         using var process = Process.Start(start) ?? throw new ToolUnavailableException("ffprobe could not be started.");
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
         limit.CancelAfter(Timeout);
-        try
+        // Stopped on cancel or time limit with its exit observed, as every job tool is (ToolProcess.SuperviseAsync).
+        return await ToolProcess.SuperviseAsync(process, watch, async () =>
         {
             // Read both outputs at the same time; an unread, full error pipe would make ffprobe hang.
             var output = ReadCappedAsync(process.StandardOutput, MaxOutputChars, limit.Token);
@@ -55,12 +58,7 @@ public sealed class MediaProbe(IOptions<LocalToolsOptions> tools)
             var json = await output;
             await errors;
             return process.ExitCode == 0 && json is not null ? Parse(json) : null;
-        }
-        catch (OperationCanceledException)
-        {
-            process.Kill(entireProcessTree: true);
-            throw;
-        }
+        });
     }
 
     // Returns null if the output is bigger than the cap; the caller treats that as unreadable. Past the cap the

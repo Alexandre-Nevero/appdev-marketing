@@ -12,12 +12,13 @@ public sealed record DeletionResult(ProjectLifecycle? State, string? Error);
 public sealed record UnfinishedDeletion(Guid ProjectId, ProjectLifecycle State, DateTime? RequestedAtUtc);
 
 // F-008 delete and cleanup (US-010, TC-008). In this order:
-// 1. one save marks the project Deleting (all access stops), revokes approvals and cancels its jobs;
-// 2. wait until no job of the project is still running in this process;
+// 1. one save marks the project Deleting (all access stops), revokes approvals and cancels or stops its jobs;
+// 2. wait until no job of the project is still running, in this or any other copy of the app, and no tool of one
+//    is still alive;
 // 3. remove every managed file: original, work folders, staging and exports;
 // 4. purge the private rows, keeping only a tombstone with no title, file name or transcript.
 // If 2 or 3 cannot finish, the project stays CleanupFailed (still blocked) and deleting again retries.
-public sealed class ProjectDeletion(RoughCutDb db, PrivateStorage storage, ActiveRuns runs)
+public sealed class ProjectDeletion(RoughCutDb db, PrivateStorage storage, ActiveRuns runs, ToolHost host)
 {
     const string NotYours = "Sign in or open a project you own.";                                // ERR-004
     const string CleanupBlocked = "Access is blocked, but cleanup is not finished. Retry cleanup."; // ERR-010
@@ -54,6 +55,9 @@ public sealed class ProjectDeletion(RoughCutDb db, PrivateStorage storage, Activ
         for (var attempt = 0; attempt < 3; attempt++)
         {
             db.ChangeTracker.Clear();
+            // BEGIN IMMEDIATE before the reads: no job or approval can be added between reading what to
+            // cancel and saving Deleting (writers re-check Active under the same lock, RoughCutDb.SaveIfActiveAsync).
+            await using var transaction = await db.Database.BeginTransactionAsync(cancellation);
             var project = await db.Projects.SingleOrDefaultAsync(p => p.Id == projectId && p.OwnerId == ownerId, cancellation);
             if (project is null) return null;
             if (project.Lifecycle == ProjectLifecycle.Deleted) return ProjectLifecycle.Deleted;
@@ -62,16 +66,19 @@ public sealed class ProjectDeletion(RoughCutDb db, PrivateStorage storage, Activ
                 (project.Lifecycle, project.DeletionRequestedAtUtc) = (ProjectLifecycle.Deleting, DateTime.UtcNow);
             await PlanService.RevokeApprovalsAsync(db, projectId, cancellation);
 
-            // Cancelled: a run still working sees it at its next cancel check (its tool is killed) and the
-            // runner publishes only for a job that is still Running, so nothing of it can be saved.
+            // Waiting jobs are cancelled. A running one is asked to stop: its run sees it at the next cancel check
+            // (its tool is killed), publishes nothing, and records Cancelled itself. Until then the job says it is
+            // still stopping, which every copy of the app can see (step 2 waits for it).
             var now = DateTime.UtcNow;
             await foreach (var job in db.Jobs.Where(j => j.ProjectId == projectId
-                               && (j.State == JobState.Queued || j.State == JobState.Running || j.State == JobState.CancelRequested))
+                               && (j.State == JobState.Queued || j.State == JobState.Running))
                                .AsAsyncEnumerable().WithCancellation(cancellation))
-                (job.State, job.FinishedAtUtc) = (JobState.Cancelled, now);
+                if (job.State == JobState.Queued) (job.State, job.FinishedAtUtc) = (JobState.Cancelled, now);
+                else job.State = JobState.CancelRequested;
             try
             {
                 await db.SaveChangesAsync(cancellation);
+                await transaction.CommitAsync(cancellation);
                 return project.Lifecycle;
             }
             catch (DbUpdateConcurrencyException)
@@ -82,16 +89,30 @@ public sealed class ProjectDeletion(RoughCutDb db, PrivateStorage storage, Activ
         return null;
     }
 
-    // Step 2: a fenced run stops at its next cancel check and its tool is killed within 5 seconds.
+    // Step 2: a fenced run stops at its next cancel check and its tool is killed within 5 seconds. The job may be
+    // run by another copy of the app, so the database decides too: no job of the project may still be running or
+    // waiting to stop, and no tool recorded for one may still be alive.
     async Task<bool> WorkersStoppedAsync(Guid projectId, CancellationToken cancellation)
     {
         var until = DateTime.UtcNow + WorkerGrace;
-        while (runs.ForProject(projectId).Count > 0)
+        while (runs.ForProject(projectId).Count > 0 || await RecordedAsBusyAsync(projectId, cancellation))
         {
             if (DateTime.UtcNow >= until) return false;   // not proven stopped: never remove files under it
             await Task.Delay(50, cancellation);
         }
         return true;
+    }
+
+    async Task<bool> RecordedAsBusyAsync(Guid projectId, CancellationToken cancellation)
+    {
+        var jobs = await db.Jobs.AsNoTracking()
+            .Where(j => j.ProjectId == projectId
+                        && (j.State == JobState.Running || j.State == JobState.CancelRequested || j.StuckProcessId != null))
+            .Select(j => new { j.State, j.StuckProcessHost, j.StuckProcessId, j.StuckProcessStartedAtUtc })
+            .ToListAsync(cancellation);
+        // Another computer's tool cannot be looked up here, so it counts as running until that computer releases it.
+        return jobs.Any(j => j.State is JobState.Running or JobState.CancelRequested
+                             || (j.StuckProcessId is { } pid && host.IsAlive(j.StuckProcessHost, pid, j.StuckProcessStartedAtUtc)));
     }
 
     // Step 3: every managed path of the project. Folders are named after the job, so leftovers from a crash

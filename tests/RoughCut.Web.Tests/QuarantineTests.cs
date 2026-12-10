@@ -121,6 +121,30 @@ public sealed class QuarantineTests : IDisposable
         Assert.Equal(JobState.Succeeded, bed.Load(next.Id).State);
     }
 
+    // A live stuck tool holds the worker, but not this computer's other tools that have exited: their records are
+    // still cleared, so another computer waiting on them goes on.
+    [Fact]
+    public async Task While_a_stuck_tool_holds_the_worker_this_computers_exited_tools_are_still_released()
+    {
+        var tool = Endless();
+        handler.Behaviour = (_, _) => throw StuckOf(tool);
+        await bed.Submit(key: "stuck");
+        await RunNext();
+        var exited = (await bed.Submit(key: "exited")).Job!;
+        bed.WithDb(db =>
+        {
+            var job = db.Jobs.Single(j => j.Id == exited.Id);
+            (job.State, job.StuckProcessHost, job.StuckProcessId, job.StuckProcessStartedAtUtc) =
+                (JobState.Failed, Environment.MachineName, 2_000_000_001, DateTime.UtcNow.AddMinutes(-5));
+            db.SaveChanges();
+        });
+
+        Assert.False(await RunNext());   // still no second heavy job beside the stuck tool
+
+        Assert.Null(bed.Load(exited.Id).StuckProcessId);
+        Stop(tool);
+    }
+
     [Fact]
     public async Task After_a_restart_a_still_alive_stuck_tool_is_held_again_and_a_gone_one_is_cleared()
     {
@@ -131,9 +155,9 @@ public sealed class QuarantineTests : IDisposable
         {
             foreach (var job in db.Jobs) job.State = JobState.Failed;
             var a = db.Jobs.Single(j => j.Id == alive.Id);
-            (a.StuckProcessId, a.StuckProcessStartedAtUtc) = (tool.Id, tool.StartTime.ToUniversalTime());
+            (a.StuckProcessHost, a.StuckProcessId, a.StuckProcessStartedAtUtc) = (Environment.MachineName, tool.Id, tool.StartTime.ToUniversalTime());
             var g = db.Jobs.Single(j => j.Id == gone.Id);
-            (g.StuckProcessId, g.StuckProcessStartedAtUtc) = (tool.Id, tool.StartTime.ToUniversalTime().AddMinutes(-5));
+            (g.StuckProcessHost, g.StuckProcessId, g.StuckProcessStartedAtUtc) = (Environment.MachineName, tool.Id, tool.StartTime.ToUniversalTime().AddMinutes(-5));
             db.SaveChanges();
         });
 

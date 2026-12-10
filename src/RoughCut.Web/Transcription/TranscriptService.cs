@@ -57,6 +57,9 @@ public sealed class TranscriptService(RoughCutDb db, JobQueue queue, IOptions<Lo
         if (!await Owns(ownerId, projectId, cancellation)) return new(null, NotYours);
         if (string.IsNullOrWhiteSpace(text)) return new(null, CheckFields);
 
+        // SQLite BEGIN IMMEDIATE from reading the current words to the save: no decision on a repeat suggestion
+        // this correction supersedes can be saved in between (it would remove a range the page no longer shows).
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellation);
         var current = await Latest(projectId).AsNoTracking().FirstOrDefaultAsync(cancellation);
         if (current is null || current.Number != expectedRevision) return new(null, Changed);
         if (current.Lines.All(l => l.Index != lineIndex)) return new(null, CheckFields);
@@ -93,11 +96,14 @@ public sealed class TranscriptService(RoughCutDb db, JobQueue queue, IOptions<Lo
         await Plans.PlanService.SupersedeAsync(db, projectId, repeats, cancellation);
         try
         {
-            await db.SaveChangesAsync(cancellation);
+            // Deleted while this correction was prepared: never write private text back (F-008).
+            if (!await db.SaveIfActiveAsync(projectId, cancellation)) return new(null, NotYours);
+            await transaction.CommitAsync(cancellation);
             return new(next.Number, null);
         }
         catch (DbUpdateException)
         {
+            db.ChangeTracker.Clear();   // the failed revision and its revocations stay unsaved
             return new(null, Changed);   // another correction saved this revision number first
         }
     }

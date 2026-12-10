@@ -34,7 +34,7 @@
                             @foreach (var s in Model.Suggestions)
                             {
                                 var leftPct = Math.Clamp(s.Range.Start * 100.0 / Model.SourceMs, 0, 100);
-                                var widthPct = Math.Clamp(s.Range.Length * 100.0 / Model.SourceMs, 0.8, 100 - leftPct);
+                                var widthPct = Math.Clamp(s.Range.Length * 100.0 / Model.SourceMs, Math.Min(0.8, 100 - leftPct), 100 - leftPct);
                                 <span class="d5-monitor-mark" style="inset-inline-start:@leftPct.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)%;inline-size:@widthPct.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)%"></span>
                             }
                         }

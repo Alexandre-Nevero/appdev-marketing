@@ -48,12 +48,12 @@ public sealed class OwnerBootstrapTests : IDisposable
     [Fact]
     public async Task The_first_owner_is_created_and_can_sign_in_with_their_password()
     {
-        var result = await Create("owner@example.com", "Correct-horse-9");
+        var result = await Create("  owner  ", "Correct-horse-9");
 
         Assert.True(result.Succeeded, string.Join(" ", result.Errors));
         using var scope = services.CreateScope();
         var users = scope.ServiceProvider.GetRequiredService<UserManager<IdentityUser>>();
-        var owner = await users.FindByEmailAsync("owner@example.com");
+        var owner = await users.FindByNameAsync("owner");   // the owner signs in by username; surrounding spaces are trimmed
         Assert.NotNull(owner);
         Assert.True(await users.CheckPasswordAsync(owner, "Correct-horse-9"));
         Assert.False(await users.CheckPasswordAsync(owner, "wrong-password"));
@@ -85,13 +85,13 @@ public sealed class OwnerBootstrapTests : IDisposable
 
     [Theory]
     [InlineData("")]
-    [InlineData("not-an-email")]
-    public async Task Something_that_is_not_an_email_address_is_refused(string email)
+    [InlineData("   ")]
+    public async Task A_blank_owner_name_is_refused(string userName)
     {
-        var result = await Create(email, "Correct-horse-9");
+        var result = await Create(userName, "Correct-horse-9");
 
         Assert.False(result.Succeeded);
-        Assert.Contains("email", Assert.Single(result.Errors));
+        Assert.Contains("owner name", Assert.Single(result.Errors));
         Assert.Equal(0, Accounts());
     }
 

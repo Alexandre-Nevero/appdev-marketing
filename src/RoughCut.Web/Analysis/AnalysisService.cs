@@ -57,6 +57,9 @@ public sealed class AnalysisService(RoughCutDb db, JobQueue queue)
         var transcript = await db.TranscriptRevisions.Where(r => r.ProjectId == projectId)
             .MaxAsync(r => (int?)r.Number, cancellation);
         var request = new AnalysisRequest(sha, settings, transcript, await AnalysisRequest.SectionsAsync(db, projectId, cancellation));
-        return await queue.SubmitAsync(ownerId, projectId, JobType.Analyze, request.Key, cancellation);
+        // A finished analysis counts only while its run is the latest one; a later run replaced its suggestions.
+        return await queue.SubmitAsync(ownerId, projectId, JobType.Analyze, request.Key, cancellation,
+            stillCurrent: async done => await db.AnalysisRuns.Where(r => r.ProjectId == projectId)
+                .OrderByDescending(r => r.Number).Select(r => r.JobId).FirstOrDefaultAsync(cancellation) == done.Id);
     }
 }

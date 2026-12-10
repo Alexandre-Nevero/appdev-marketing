@@ -37,7 +37,10 @@ public sealed class ExportService(RoughCutDb db, JobQueue queue, PlanService pla
             .Join(db.Jobs.AsNoTracking(), e => e.JobId, j => j.Id, (_, job) => job).FirstOrDefaultAsync(cancellation);
         if (done is not null) return new(done, null);
 
-        return await queue.SubmitAsync(ownerId, projectId, JobType.Render, RequestKey(approval.Digest), cancellation);
+        // A finished render of the same digest counts only if it was published for this approval: an export of an
+        // earlier, revoked approval is never offered again (F-006), so render again.
+        return await queue.SubmitAsync(ownerId, projectId, JobType.Render, RequestKey(approval.Digest), cancellation,
+            stillCurrent: done => db.Exports.AnyAsync(e => e.JobId == done.Id && e.ApprovalId == approvalId, cancellation));
     }
 
     public async Task<IReadOnlyList<ExportView>> ListAsync(string ownerId, Guid projectId, CancellationToken cancellation = default)

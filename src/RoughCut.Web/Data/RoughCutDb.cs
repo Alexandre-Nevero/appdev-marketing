@@ -126,6 +126,23 @@ public sealed class RoughCutDb(DbContextOptions<RoughCutDb> options) : IdentityD
         return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
     }
 
+    // F-008: a write that belongs to a project commits only while the project is still Active. Deletion blocks
+    // access in its own write first and SQLite has one writer (BEGIN IMMEDIATE), so either this save commits
+    // before deletion starts (and the purge removes it) or it sees the project is no longer Active and saves
+    // nothing. Joins the caller's transaction when there is one.
+    public async Task<bool> SaveIfActiveAsync(Guid projectId, CancellationToken cancellation = default)
+    {
+        await using var transaction = Database.CurrentTransaction is null ? await Database.BeginTransactionAsync(cancellation) : null;
+        if (!await Projects.AnyAsync(p => p.Id == projectId && p.Lifecycle == ProjectLifecycle.Active, cancellation))
+        {
+            ChangeTracker.Clear();
+            return false;
+        }
+        await SaveChangesAsync(cancellation);
+        if (transaction is not null) await transaction.CommitAsync(cancellation);
+        return true;
+    }
+
     // FRD §4 "Compare expected revision in one transaction": an edit made from an older copy then fails
     // with DbUpdateConcurrencyException instead of silently overwriting the newer one.
     void RaiseRevisions()

@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using RoughCut.Web.Analysis;
 using RoughCut.Web.Data;
 using RoughCut.Web.Models;
@@ -37,6 +38,7 @@ public sealed class PlanService(RoughCutDb db)
     const string NotYours = "Sign in or open a project you own.";                             // ERR-004
     const string Changed = "This project changed. Review the current version.";               // ERR-005
     const string ReviewFirst = "Keep or review remaining suggestions before approving.";      // ERR-008
+    const string TakeConflict = "A take you chose to keep is removed by another choice. Change one of them first."; // ERR-001
 
     sealed record SourceFacts(string Sha256, long DurationMs);
 
@@ -69,6 +71,9 @@ public sealed class PlanService(RoughCutDb db)
     {
         var source = await SourceAsync(projectId, ownerId, cancellation);
         if (source is null) return new(null, NotYours);
+        // SQLite BEGIN IMMEDIATE from the checks to the save: a correction or analysis cannot supersede this
+        // suggestion in between, which would save a removal from a suggestion the page no longer shows.
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellation);
         var current = await LatestAsync(db, projectId, cancellation);
         if (current.Number != expectedRevision) return new(null, Changed);
 
@@ -90,7 +95,8 @@ public sealed class PlanService(RoughCutDb db)
             return new(await ViewAsync(projectId, source, current, cancellation), null);   // nothing changes
 
         var decisions = current.Decisions.Where(d => d.CandidateId != candidateId).Append(decision).ToList();
-        return await SaveAsync(projectId, source, current, current.Manual, decisions, cancellation);
+        if (await RemovesAKeptTakeAsync(projectId, decisions, candidateId, cancellation)) return new(null, TakeConflict);
+        return await SaveAsync(transaction, projectId, source, current, current.Manual, decisions, cancellation);
     }
 
     // Bulk action for pending suggestions: keep them. There is no bulk removal (F-004, BR-001).
@@ -99,6 +105,7 @@ public sealed class PlanService(RoughCutDb db)
     {
         var source = await SourceAsync(projectId, ownerId, cancellation);
         if (source is null) return new(null, NotYours);
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellation);
         var current = await LatestAsync(db, projectId, cancellation);
         if (current.Number != expectedRevision) return new(null, Changed);
 
@@ -106,9 +113,11 @@ public sealed class PlanService(RoughCutDb db)
         var pending = await CurrentCandidates(projectId).Select(c => c.Id).ToListAsync(cancellation);
         var keeps = pending.Where(id => !decided.Contains(id))
             .Select(id => new PlanDecision { CandidateId = id, Choice = DecisionChoice.Keep }).ToList();
-        if (keeps.Count == 0) return new(await ViewAsync(projectId, source, current, cancellation), null);
+        // Nothing pending, and no hidden removal for this keep to drop (SaveAsync drops it): nothing changes.
+        if (keeps.Count == 0 && (await HiddenRemovalsAsync(projectId, current.Decisions, cancellation)).Count == 0)
+            return new(await ViewAsync(projectId, source, current, cancellation), null);
 
-        return await SaveAsync(projectId, source, current, current.Manual, [.. current.Decisions, .. keeps], cancellation);
+        return await SaveAsync(transaction, projectId, source, current, current.Manual, [.. current.Decisions, .. keeps], cancellation);
     }
 
     // A separate deliberate action. Fails rather than approve a mixture of versions: the plan revision and the
@@ -122,15 +131,26 @@ public sealed class PlanService(RoughCutDb db)
 
         // SQLite BEGIN IMMEDIATE: edits and corrections wait until this approval is saved or refused.
         await using var transaction = await db.Database.BeginTransactionAsync(cancellation);
+        if (!await db.Projects.AnyAsync(p => p.Id == projectId && p.Lifecycle == ProjectLifecycle.Active, cancellation))
+            return new(null, NotYours);   // deleted after the first check
         var current = await LatestAsync(db, projectId, cancellation);
         if (current.Number != expectedRevision) return new(null, Changed);
 
         var decided = current.Decisions.Select(d => d.CandidateId).ToHashSet();
         if (await CurrentCandidates(projectId).AnyAsync(c => !decided.Contains(c.Id), cancellation))
             return new(null, ReviewFirst);   // pending suggestions: keep or review them first
+        if ((await HiddenRemovalsAsync(projectId, current.Decisions, cancellation)).Count > 0)
+            return new(null, ReviewFirst);   // a cut the page does not show is never approved; keeping drops it
+        if (await RemovesAKeptTakeAsync(projectId, current.Decisions, null, cancellation)) return new(null, TakeConflict);
 
         var (snapshot, transcript) = await SnapshotAsync(projectId, source, current, cancellation);
         if (PlanSnapshot.Digest(snapshot) != digest) return new(null, Changed);
+
+        // Approving the same snapshot again is the same approval: a new ID would orphan its render and export.
+        var same = await db.Approvals.AsNoTracking()
+            .Where(a => a.ProjectId == projectId && a.RevokedAtUtc == null && a.Digest == digest)
+            .OrderByDescending(a => a.ApprovedAtUtc).FirstOrDefaultAsync(cancellation);
+        if (same is not null) return new(same.Id, null);
 
         var approval = new Approval
         {
@@ -142,7 +162,7 @@ public sealed class PlanService(RoughCutDb db)
             ApproverId = ownerId,
         };
         db.Approvals.Add(approval);
-        await db.SaveChangesAsync(cancellation);
+        if (!await db.SaveIfActiveAsync(projectId, cancellation)) return new(null, NotYours);
         await transaction.CommitAsync(cancellation);
         return new(approval.Id, null);
     }
@@ -185,6 +205,23 @@ public sealed class PlanService(RoughCutDb db)
         await RevokeApprovalsAsync(db, projectId, cancellation);
     }
 
+    // F-005 for grouping: confirming or removing a section changes which takes are compared, so it is saved as the
+    // next plan revision (same removals, decisions on the replaced suggestions dropped) and revokes approval. A plan
+    // page loaded before it holds an older revision and digest, so its approval form is refused (ERR-005).
+    // Runs inside the caller's save; the caller holds the write transaction.
+    public static async Task RegroupAsync(RoughCutDb db, Guid projectId, IReadOnlyCollection<Guid> replacedCandidates,
+        CancellationToken cancellation = default)
+    {
+        await foreach (var candidate in db.Candidates.Where(c => c.ProjectId == projectId && replacedCandidates.Contains(c.Id))
+                           .AsAsyncEnumerable().WithCancellation(cancellation))
+            candidate.Superseded = true;
+
+        var current = await LatestAsync(db, projectId, cancellation);
+        db.PlanRevisions.Add(NewRevision(projectId, current, current.Manual,
+            [.. current.Decisions.Where(d => !replacedCandidates.Contains(d.CandidateId))]));
+        await RevokeApprovalsAsync(db, projectId, cancellation);
+    }
+
     async Task<PlanResult> EditAsync(string ownerId, Guid projectId, int expectedRevision, PlanRange range,
         Func<IReadOnlyList<PlanRange>, PlanRange, IReadOnlyList<PlanRange>> change, CancellationToken cancellation)
     {
@@ -192,19 +229,25 @@ public sealed class PlanService(RoughCutDb db)
         if (source is null) return new(null, NotYours);
         if (range.StartMs < 0 || range.EndMs > source.DurationMs || range.StartMs >= range.EndMs) return new(null, CheckFields);
 
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellation);
         var current = await LatestAsync(db, projectId, cancellation);
         if (current.Number != expectedRevision) return new(null, Changed);
 
         var manual = change(current.Manual, range);
         if (manual.SequenceEqual(current.Manual))   // nothing changes: no new revision, approval stays
             return new(await ViewAsync(projectId, source, current, cancellation), null);
-        return await SaveAsync(projectId, source, current, manual, current.Decisions, cancellation);
+        return await SaveAsync(transaction, projectId, source, current, manual, current.Decisions, cancellation);
     }
 
-    // Saves the next revision, unless it would leave nothing of the source (ERR-001, last valid plan stays).
-    async Task<PlanResult> SaveAsync(Guid projectId, SourceFacts source, Revision current, IReadOnlyList<PlanRange> manual,
-        IReadOnlyList<PlanDecision> decisions, CancellationToken cancellation)
+    // Saves the next revision, unless it would leave nothing of the source (ERR-001, last valid plan stays). Runs in
+    // the caller's write transaction, begun before its checks, and commits it. Decisions on superseded suggestions
+    // are dropped, as SupersedeAsync does: such a decision (saved before decisions and supersession were serialized)
+    // would otherwise remove a range the page never shows. Dropping it keeps that material.
+    async Task<PlanResult> SaveAsync(IDbContextTransaction transaction, Guid projectId, SourceFacts source, Revision current,
+        IReadOnlyList<PlanRange> manual, IReadOnlyList<PlanDecision> decisions, CancellationToken cancellation)
     {
+        var superseded = await SupersededAsync(projectId, decisions, cancellation);
+        decisions = [.. decisions.Where(d => !superseded.Contains(d.CandidateId))];
         var next = new Revision(current.Number + 1, manual, decisions);
         if (PlanMath.Kept(source.DurationMs, Effective(next)).Count == 0) return new(null, CheckFields);
 
@@ -212,7 +255,8 @@ public sealed class PlanService(RoughCutDb db)
         await RevokeApprovalsAsync(db, projectId, cancellation);
         try
         {
-            await db.SaveChangesAsync(cancellation);
+            if (!await db.SaveIfActiveAsync(projectId, cancellation)) return new(null, NotYours);
+            await transaction.CommitAsync(cancellation);
         }
         catch (DbUpdateException)
         {
@@ -220,6 +264,21 @@ public sealed class PlanService(RoughCutDb db)
             return new(null, Changed);   // another edit saved this revision number first
         }
         return new(await ViewAsync(projectId, source, next, cancellation), null);
+    }
+
+    async Task<HashSet<Guid>> SupersededAsync(Guid projectId, IReadOnlyList<PlanDecision> decisions, CancellationToken cancellation)
+    {
+        var ids = decisions.Select(d => d.CandidateId).ToList();
+        return [.. await db.Candidates.AsNoTracking().Where(c => c.ProjectId == projectId && c.Superseded && ids.Contains(c.Id))
+            .Select(c => c.Id).ToListAsync(cancellation)];
+    }
+
+    // Removals the plan holds from suggestions superseded since: a cut the page does not show.
+    async Task<List<PlanDecision>> HiddenRemovalsAsync(Guid projectId, IReadOnlyList<PlanDecision> decisions,
+        CancellationToken cancellation)
+    {
+        var superseded = await SupersededAsync(projectId, decisions, cancellation);
+        return [.. decisions.Where(d => d.RemovedStartMs is not null && superseded.Contains(d.CandidateId))];
     }
 
     static PlanRevision NewRevision(Guid projectId, Revision current, IReadOnlyList<PlanRange> manual,
@@ -261,6 +320,43 @@ public sealed class PlanService(RoughCutDb db)
         }
     }
 
+    // A removal of a repeated take says the other take stays (BR-003). Keep only declines the suggestion.
+    // Pairs are compared one by one (no transitive grouping), so with takes A~B and B~C one choice could
+    // remove B while another says "B stays", or the choices together could remove every take. Any choice
+    // whose removal overlaps a take another choice keeps is a conflict the owner resolves.
+    // With `involving`, only conflicts that include that decision count: a choice that does not add a conflict
+    // (for example Keep to resolve one) is never blocked by another conflict saved earlier.
+    async Task<bool> RemovesAKeptTakeAsync(Guid projectId, IReadOnlyList<PlanDecision> decisions, Guid? involving,
+        CancellationToken cancellation)
+    {
+        // Every decision in the plan counts, superseded or not: Effective() removes all of their ranges.
+        var ids = decisions.Select(d => d.CandidateId).ToList();
+        var repeats = await db.Candidates.AsNoTracking()
+            .Where(c => c.ProjectId == projectId && c.Kind == CandidateKind.Repeat && ids.Contains(c.Id))
+            .ToDictionaryAsync(c => c.Id, cancellation);
+
+        // A quiet removal is a pause, often inside the take that stays; only take removals can drop a kept take.
+        var takeRemovals = decisions.Where(d => d.RemovedStartMs is not null && repeats.ContainsKey(d.CandidateId)).ToList();
+        var claims = decisions.Where(d => repeats.ContainsKey(d.CandidateId))
+            .Select(d => (d.CandidateId, Kept: KeptTakes(repeats[d.CandidateId], d.Choice))).ToList();
+        return takeRemovals.Any(d => claims.Any(claim =>
+            claim.CandidateId != d.CandidateId
+            && (involving is null || involving == d.CandidateId || involving == claim.CandidateId)
+            && claim.Kept.Any(take => d.RemovedStartMs < take.EndMs && take.StartMs < d.RemovedEndMs)));
+    }
+
+    static PlanRange[] KeptTakes(Candidate repeat, DecisionChoice choice)
+    {
+        var earlier = new PlanRange(repeat.EarlierStartMs!.Value, repeat.EarlierEndMs!.Value);
+        var later = new PlanRange(repeat.LaterStartMs!.Value, repeat.LaterEndMs!.Value);
+        return choice switch
+        {
+            DecisionChoice.RemoveEarlierTake => [later],
+            DecisionChoice.RemoveLaterTake => [earlier],
+            _ => [],
+        };
+    }
+
     static IReadOnlyList<PlanRange> Effective(Revision revision) => PlanMath.Union(revision.Manual.Concat(
         revision.Decisions.Where(d => d.RemovedStartMs is not null)
             .Select(d => new PlanRange(d.RemovedStartMs!.Value, d.RemovedEndMs!.Value))));
@@ -274,8 +370,12 @@ public sealed class PlanService(RoughCutDb db)
 
         var latest = await db.Approvals.AsNoTracking().Where(a => a.ProjectId == projectId)
             .OrderByDescending(a => a.ApprovedAtUtc).FirstOrDefaultAsync(cancellation);
+        // An approval of a plan that holds a removal from a superseded suggestion (saved before decisions and
+        // supersession were serialized) approved a cut the page never showed: it is not current, so nothing renders
+        // or downloads under it.
+        var hidden = (await HiddenRemovalsAsync(projectId, revision.Decisions, cancellation)).Count > 0;
         var state = latest is null ? ApprovalState.Draft
-            : latest.RevokedAtUtc is null && latest.Digest == digest ? ApprovalState.Approved
+            : latest.RevokedAtUtc is null && latest.Digest == digest && !hidden ? ApprovalState.Approved
             : ApprovalState.Revoked;
 
         var decisions = revision.Decisions.ToDictionary(d => d.CandidateId);

@@ -12,17 +12,25 @@ public sealed class JobQueue(RoughCutDb db)
     const string NotYours = "Sign in or open a project you own.";                // ERR-004
     const string QueueFull = "Processing queue is full. Wait or cancel a job.";  // ERR-007
 
+    // `stillCurrent` says whether a finished job's result is still the current one. A finished job for the same input
+    // is returned only then: after A, B, A the third request runs again instead of returning A's replaced result.
     public async Task<SubmitResult> SubmitAsync(string ownerId, Guid projectId, JobType type, string requestKey,
-        CancellationToken cancellation = default)
+        CancellationToken cancellation = default, Func<JobRecord, Task<bool>>? stillCurrent = null)
     {
+        // One write transaction (SQLite BEGIN IMMEDIATE) from the first check to the save: two submits cannot both
+        // count four waiting jobs and both add a fifth and sixth (FRD Q:jobs).
+        await using var transaction = db.Database.CurrentTransaction is null
+            ? await db.Database.BeginTransactionAsync(cancellation) : null;
         var owned = await db.Projects.AnyAsync(
             p => p.Id == projectId && p.OwnerId == ownerId && p.State == SourceState.Ready
                  && p.Lifecycle == ProjectLifecycle.Active, cancellation);
         if (!owned) return new(null, NotYours);
 
-        // FRD §4: the same input again returns the job that is running or already done.
-        var existing = await SameInput(projectId, type, requestKey).FirstOrDefaultAsync(cancellation);
-        if (existing is not null) return new(existing, null);
+        // FRD §4: the same input again returns the job that is running, or the one already done while its result counts.
+        var active = await Active(projectId, type, requestKey).FirstOrDefaultAsync(cancellation);
+        if (active is not null) return new(active, null);
+        var done = await Done(projectId, type, requestKey).FirstOrDefaultAsync(cancellation);
+        if (done is not null && (stillCurrent is null || await stillCurrent(done))) return new(done, null);
 
         var waiting = await db.Jobs.CountAsync(j => j.OwnerId == ownerId && j.State == JobState.Queued, cancellation);
         if (waiting >= MaxQueuedPerOwner) return new(null, QueueFull);
@@ -31,14 +39,15 @@ public sealed class JobQueue(RoughCutDb db)
         db.Jobs.Add(job);
         try
         {
-            await db.SaveChangesAsync(cancellation);
+            if (!await db.SaveIfActiveAsync(projectId, cancellation)) return new(null, NotYours);   // deleted meanwhile
+            if (transaction is not null) await transaction.CommitAsync(cancellation);
             return new(job, null);
         }
         catch (DbUpdateException)
         {
             // Two submits raced; the unique index let only one in. Return that one.
             db.ChangeTracker.Clear();
-            var winner = await SameInput(projectId, type, requestKey).FirstOrDefaultAsync(cancellation);
+            var winner = await Active(projectId, type, requestKey).FirstOrDefaultAsync(cancellation);
             return winner is not null ? new(winner, null) : throw new InvalidOperationException("Job could not be saved.");
         }
     }
@@ -100,8 +109,12 @@ public sealed class JobQueue(RoughCutDb db)
         _ => type.ToString(),
     };
 
-    IQueryable<JobRecord> SameInput(Guid projectId, JobType type, string requestKey) =>
+    // At most one per input (the unique index); a newer finished job for the same input comes first.
+    IQueryable<JobRecord> Active(Guid projectId, JobType type, string requestKey) =>
         db.Jobs.Where(j => j.ProjectId == projectId && j.Type == type && j.RequestKey == requestKey
-            && (j.State == JobState.Queued || j.State == JobState.Running
-                || j.State == JobState.CancelRequested || j.State == JobState.Succeeded));
+            && (j.State == JobState.Queued || j.State == JobState.Running || j.State == JobState.CancelRequested));
+
+    IQueryable<JobRecord> Done(Guid projectId, JobType type, string requestKey) =>
+        db.Jobs.Where(j => j.ProjectId == projectId && j.Type == type && j.RequestKey == requestKey
+            && j.State == JobState.Succeeded).OrderByDescending(j => j.FinishedAtUtc).ThenByDescending(j => j.CreatedAtUtc);
 }

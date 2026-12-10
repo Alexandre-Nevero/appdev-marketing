@@ -31,6 +31,21 @@ public sealed class PrivateStorageTests : IDisposable
         Assert.Throws<InvalidOperationException>(() => new PrivateStorage(root, contentRoot: app, webRoot: WebRoot));
     }
 
+    // Regression: with no web root (app not run from the project/publish directory), the check
+    // below used to throw an opaque argument error instead of saying what was wrong.
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void A_missing_web_root_is_refused_with_content_root_guidance(string? webRoot)
+    {
+        var ex = Assert.Throws<InvalidOperationException>(
+            () => new PrivateStorage("App_Data", contentRoot: app, webRoot: webRoot!));
+
+        Assert.Contains("web root", ex.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("content root", ex.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
     [Fact]
     public void A_folder_that_only_starts_with_the_web_root_name_is_allowed()
     {

@@ -4,8 +4,11 @@
 // file names are generated here, never taken from user input.
 public sealed class PrivateStorage
 {
-    public PrivateStorage(string root, string contentRoot, string webRoot)
+    public PrivateStorage(string root, string contentRoot, string? webRoot)
     {
+        if (string.IsNullOrWhiteSpace(webRoot))
+            throw new InvalidOperationException(
+                $"No web root was found under content root '{contentRoot}'. Run the app from the project directory or the publish directory, or set the content root explicitly.");
         Root = Path.GetFullPath(root, contentRoot);   // resolves "App_Data" and "..", gives an absolute path
         if (IsInside(Root, Path.GetFullPath(webRoot)))
             throw new InvalidOperationException("Storage:Root must not be inside the public web root.");

@@ -111,6 +111,21 @@ await app.RunStartupBootstrapAsync();
 
 app.UseCutlistHosting();
 
+// Serve sample media (wwwroot/media) directly from disk with full HTTP Range support via
+// StaticFileMiddleware (excluded from MapStaticAssets in RoughCut.Web.csproj). Unmatched
+// /media paths terminate with 404 instead of falling through to the auth fallback (302 SignIn).
+app.UseWhen(
+    context => context.Request.Path.StartsWithSegments("/media"),
+    branch =>
+    {
+        branch.UseStaticFiles();
+        branch.Run(context =>
+        {
+            context.Response.StatusCode = StatusCodes.Status404NotFound;
+            return Task.CompletedTask;
+        });
+    });
+
 // Configure the HTTP request pipeline.
 if (!app.Environment.IsDevelopment())
 {

@@ -5,6 +5,9 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <UserSecretsId>4c95bca6-e943-4cf3-948d-91ce8f92c680</UserSecretsId>
+    <!-- Sample media needs RFC 9110 Range slicing and live disk serving via StaticFileMiddleware,
+         not build-manifest MapStaticAssets endpoints (which replay full-file Content-Length). -->
+    <StaticWebAssetEndpointExclusionPattern>$(StaticWebAssetEndpointExclusionPattern);media/**</StaticWebAssetEndpointExclusionPattern>
   </PropertyGroup>
 
   <ItemGroup>

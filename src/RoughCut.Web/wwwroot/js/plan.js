@@ -66,6 +66,7 @@
     button.addEventListener('click', () => { void playClip(button); });
   }
   // Each take or pause tile owns its video: seek to its start, play only its range, one at a time.
+  const ownerOf = (element) => element.owner ?? element.closest('figure')?.querySelector('[data-play-media]');
   const tileVideos = [...root.querySelectorAll('[data-tile-video]')];
   const seekTile = (element) => {
     if (element.readyState >= 1) element.currentTime = Number(element.dataset.start) / 1000;
@@ -74,24 +75,42 @@
     element.addEventListener('loadedmetadata', () => seekTile(element));
     seekTile(element);
     element.addEventListener('click', () => {
-      element.closest('figure')?.querySelector('[data-play-media]')?.click();
+      (ownerOf(element) ?? element.closest('[data-detail]')?.querySelector('[data-play-media]'))?.click();
     });
     element.addEventListener('play', () => {
       for (const other of tileVideos) if (other !== element) other.pause();
       video?.pause();
-      element.closest('figure')?.querySelector('[data-play-media]')?.setAttribute('aria-pressed', 'true');
+      ownerOf(element)?.setAttribute('aria-pressed', 'true');
     });
     element.addEventListener('timeupdate', () => {
+      const owner = ownerOf(element);
+      if (owner) {
+        const [start, end] = [Number(element.dataset.start), Number(element.dataset.end)];
+        owner.style.setProperty('--progress', String(Math.min(1, Math.max(0, (element.currentTime * 1000 - start) / (end - start)))));
+      }
       if (element.currentTime * 1000 >= Number(element.dataset.end)) element.pause();
     });
     element.addEventListener('pause', () => {
-      element.closest('figure')?.querySelector('[data-play-media]')?.setAttribute('aria-pressed', 'false');
+      ownerOf(element)?.setAttribute('aria-pressed', 'false');
     });
   }
   for (const button of root.querySelectorAll('[data-play-media]')) {
     button.addEventListener('click', async () => {
-      const element = button.closest('figure')?.querySelector('[data-tile-video]');
-      if (!element) return;
+      const figure = button.closest('figure');
+      let element = figure?.querySelector('[data-tile-video]');
+      if (!element) {
+        // Takes share the card's one stage video: switching takes points it at this take's range.
+        element = button.closest('[data-detail]')?.querySelector('[data-stage-video]');
+        if (!element || !figure) return;
+        if (element.owner !== button) {
+          element.owner?.setAttribute('aria-pressed', 'false');
+          element.owner?.style.removeProperty('--progress');
+          element.pause();
+          element.owner = button;
+          element.dataset.start = figure.dataset.start;
+          element.dataset.end = figure.dataset.end;
+        }
+      }
       if (element.dataset.hoverPlaying === 'true' && !element.paused) {
         delete element.dataset.hoverPlaying;
         element.dataset.pinned = 'true';
@@ -215,7 +234,10 @@
     for (const row of rows) {
       if (row.dataset.select === current.dataset.detail) {
         row.setAttribute('aria-current', 'true');
-        row.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+        // Bring the chip into view inside its own strip only. scrollIntoView would also scroll the page,
+        // which on a phone jumps past the video to the queue below it on load.
+        const list = row.closest('.d5r-playlist');
+        if (list) list.scrollLeft += row.getBoundingClientRect().left - list.getBoundingClientRect().left - 8;
       } else row.removeAttribute('aria-current');
     }
     video?.pause();

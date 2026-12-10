@@ -1,5 +1,5 @@
-/* Floating Studio Canvas: Step 2 (Review suggestions) — YouTube / Loom watch-page layout.
-   Pairwise video stage on the left, familiar "Up next" playlist sidebar on the right. */
+/* Floating Studio Canvas: Step 2 (Review suggestions) — Gallery layout.
+   One large player with both takes docked on it, a dark decision panel beside it, queue rail below. */
 /* ai-design-check-ignore-file radius-scale -- D5/studio radii: badge 8, key 12, well 16, card 22 */
 /* ai-design-check-ignore-file no-heavy-headings -- weight 800 is only the Doto dot-matrix readout */
 /* ai-design-check-ignore-file no-stripe-surface -- neutral hatching marks a take or range that comes out */
@@ -39,19 +39,19 @@
 
 .d5r-notice { margin-block-end: 16px; }
 
-/* ---------- YouTube / Loom 2-column studio grid ---------- */
+/* ---------- single-column layout ---------- */
 
 .d5r-layout {
   display: grid;
-  grid-template-columns: minmax(0, 1.85fr) minmax(290px, .78fr);
-  gap: 22px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
   align-items: start;
 }
 
 .d5r-main {
   min-inline-size: 0;
   display: grid;
-  gap: 14px;
+  gap: 18px;
 }
 
 .d5r-stage {
@@ -61,68 +61,74 @@
   align-items: start;
 }
 
+/* ---------- OLED stage card: player left, decision panel right ---------- */
+
 .d5r-card {
   display: grid;
-  justify-items: stretch;
-  align-content: start;
+  grid-template-columns: minmax(0, 1fr) minmax(320px, 380px);
+  align-items: start;
+  gap: 14px;
+  padding: 14px;
+  border-radius: 22px;
+  background: var(--d5-oled, #121311);
+  color: var(--d5-px, #f2f0e9);
+  box-shadow: 0 30px 60px -30px rgb(0 0 0 / .45);
+}
+
+/* "No suggestions" card has no panel: keep the old light plate, single column. */
+.d5r-card:not(:has(.d5r-panel)) {
+  grid-template-columns: minmax(0, 1fr);
   gap: 18px;
   padding: 24px;
-}
-
-.d5r-lead {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 8px 16px;
-}
-
-.d5r-lead h2 {
-  margin: 0;
-  font-size: 1.38rem;
-  font-weight: 650;
-  letter-spacing: -.02em;
-}
-
-.d5r-meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 8px;
-  margin: 0;
-}
-
-.d5r-index-pill {
-  padding: 4px 10px;
-  border-radius: 8px;
-  background: var(--studio-surface-2, #f5f5f3);
+  background: var(--studio-surface, #ffffff);
   color: var(--d5r-ink);
-  font-family: var(--d5r-time);
-  font-size: 13px;
-  font-weight: 800;
-  font-variation-settings: "ROND" 100;
-  box-shadow: inset 0 0 0 1px rgb(0 0 0 / .06);
+  box-shadow:
+    inset 0 1px 0 var(--d5-plate-hi, #ffffff),
+    0 0 0 1px #c9c6be,
+    0 1px 0 1px rgb(0 0 0 / .05);
 }
 
-.d5r-sample-note { margin: 0; color: var(--d5r-ink-3); font-size: 12.5px; }
-.d5r-reason { grid-column: 1 / -1; color: var(--d5r-ink-2); font-size: .94rem; }
-
-.d5r-flag {
-  grid-column: 1 / -1;
-  margin: 0;
-  padding: 10px 14px;
-  border-radius: 12px;
-  font-size: .92rem;
+/* Centred on the stage like a screen in a dark room, so the panel's extra height reads as margin, not a gap. */
+.d5r-media {
+  position: relative;
+  min-inline-size: 0;
+  align-self: center;
 }
 
-/* ---------- pairwise dark OLED video tiles ---------- */
+.d5r-screen,
+.d5r-well {
+  aspect-ratio: 16 / 9;
+  border-radius: 14px;
+  overflow: hidden;
+  background: #000;
+}
+
+.d5r-well { position: relative; }
+
+.d5r-video {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  background: #000;
+  object-fit: cover;
+  cursor: pointer;
+}
+
+/* ---------- take keys docked on the player ---------- */
 
 .d5r-takes {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
-  inline-size: 100%;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  position: absolute;
+  inset-inline-start: 14px;
+  inset-block-end: 14px;
+  z-index: 2;
+  display: flex;
+  gap: 10px;
 }
+
+.d5r-takes > li { min-inline-size: 0; }
 
 .d5r .d5r-tile {
   position: relative;
@@ -139,117 +145,100 @@
 
 .d5r-wide { inline-size: 100%; }
 
-.d5r-tile-head {
-  position: absolute;
-  inset-block-start: 10px;
-  inset-inline: 10px;
-  z-index: 2;
-  display: flex;
-  align-items: start;
-  justify-content: space-between;
-  gap: 8px 12px;
-  flex-wrap: wrap;
-  pointer-events: none;
-}
-
-.d5r-take-id {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 7px;
-  margin: 0;
-  padding: 5px 10px;
-  border-radius: 8px;
-  background: rgb(18 19 17 / .78);
-  backdrop-filter: blur(8px);
-  color: var(--d5-px, #f2f0e9);
-  box-shadow: 0 0 0 1px rgb(255 255 255 / .12);
-}
-
-.d5r-take-id b { font-size: 12.5px; font-weight: 650; line-height: 1.2; }
-.d5r-take-id .hint {
-  color: var(--d5-px-2, #aaa79d);
-  font-family: var(--d5r-time);
-  font-size: 12px;
-  font-weight: 800;
-  font-variation-settings: "ROND" 100;
-}
-
-.d5r-tile .fate {
-  display: inline-flex;
+.d5r-take-key {
+  display: grid;
+  grid-template-columns: auto auto auto auto;
   align-items: center;
-  gap: 7px;
-  padding: 5px 10px;
-  border-radius: 8px;
-  background: rgb(18 19 17 / .82);
-  backdrop-filter: blur(8px);
+  gap: 8px;
+  min-block-size: 48px;
+  padding: 10px 14px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--d5-oled-line, #2c2d29);
+  background: rgb(18 19 17 / .86);
   color: var(--d5-px, #f2f0e9);
-  font-size: 12px;
-  font-weight: 600;
-  white-space: nowrap;
-  box-shadow: 0 0 0 1px rgb(255 255 255 / .14);
-  transition: opacity 180ms var(--ease-out, ease-out), transform 180ms var(--ease-out, ease-out);
-}
-
-.d5r-tile[data-fate="open"] .fate {
-  opacity: 0;
-  transform: translateY(-2px);
-}
-
-.d5r-tile .fate::before { content: ""; flex: none; inline-size: 8px; block-size: 8px; border-radius: 50%; }
-.d5r-tile[data-fate="stays"] .fate::before { background: #2fbf68; }
-.d5r-tile[data-fate="out"] .fate::before {
-  border-radius: 2px;
-  background: repeating-linear-gradient(-55deg, var(--d5-px, #f2f0e9) 0 1.5px, transparent 1.5px 4px);
-}
-
-.d5r-well {
+  font: 600 .95rem var(--d5-ui-font, "Instrument Sans", system-ui, sans-serif);
+  text-align: start;
   position: relative;
-  aspect-ratio: 16 / 9;
-  max-block-size: min(300px, 34svh);
   overflow: hidden;
-  border-radius: 16px;
-  background: var(--d5-oled, #121311);
-  box-shadow:
-    inset 0 0 0 1px var(--d5-oled-line, #2c2d29),
-    0 16px 36px -22px rgb(16 16 14 / .36);
+  cursor: pointer;
+  transition:
+    transform 140ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)),
+    background-color 140ms ease,
+    border-color 140ms ease;
 }
 
-.d5r-video {
-  display: block;
-  inline-size: 100%;
-  block-size: 100%;
-  background: #0b0b0a;
-  object-fit: cover;
-  cursor: pointer;
-  transition: transform 240ms var(--ease-out, ease-out);
+.d5r-take-key:active { transform: scale(.97); }
+
+.d5r-take-key .icon {
+  inline-size: 18px;
+  block-size: 18px;
+  transition: transform 160ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1));
 }
+.d5r-icon-pause { display: none; }
+.d5r-take-key[aria-pressed="true"] .d5r-icon-play { display: none; }
+.d5r-take-key[aria-pressed="true"] .d5r-icon-pause,
+.d5r-play[aria-pressed="true"] .d5r-icon-pause {
+  display: block;
+  animation: d5r-icon-in 160ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1));
+}
+.d5r-play[aria-pressed="true"] .d5r-icon-play { display: none; }
+@keyframes d5r-icon-in {
+  from { opacity: 0; transform: scale(.8); }
+  to { opacity: 1; transform: scale(1); }
+}
+.d5r-take-key[aria-pressed="true"] { border-color: var(--d5-px, #f2f0e9); }
+.d5r-take-key[aria-pressed="true"] .d5r-thumb { filter: brightness(1.07); }
+
+.d5r-take-name { white-space: nowrap; }
+.d5r-take-key .tc { color: var(--d5-px-2, #aaa79d); font-size: 12px; }
+
+.d5r-take-key kbd {
+  display: inline-grid;
+  place-items: center;
+  inline-size: 20px;
+  block-size: 20px;
+  border-radius: 6px;
+  border: 1px solid var(--d5-oled-line, #2c2d29);
+  color: var(--d5-px-2, #aaa79d);
+  font: 650 11.5px/1 var(--d5-ui-font, "Instrument Sans", system-ui, sans-serif);
+  font-variant-numeric: tabular-nums;
+}
+
+.d5r-progress {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: 0;
+  block-size: 2px;
+  background: var(--d5-px, #f2f0e9);
+  transform-origin: left;
+  transform: scaleX(var(--progress, 0));
+  opacity: 0;
+  transition: transform 120ms linear;
+}
+
+.d5r-take-key[aria-pressed="true"] .d5r-progress { opacity: 1; }
 
 @media (hover: hover) and (pointer: fine) {
-  .d5r-well:hover .d5r-video {
-    transform: scale(1.015);
-  }
+  .d5r-take-key:hover { background: rgb(18 19 17 / .95); }
+  .d5r-take-key:hover .icon { transform: scale(1.08); }
 }
 
-.d5r-tile[data-fate="out"] .d5r-well::after {
-  content: "";
+.d5r-take-key:focus-visible {
+  outline: 2px solid var(--d5-px, #f2f0e9);
+  outline-offset: 3px;
+}
+
+/* Fate word stays in the DOM for assistive tech; the panel lines show stays/out. */
+.d5r-tile .fate {
   position: absolute;
-  inset: 0;
-  z-index: 1;
-  background: repeating-linear-gradient(-55deg, rgb(93 91 85 / .5) 0 2px, transparent 2px 6px);
-  pointer-events: none;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
-.d5r .d5r-words {
-  min-block-size: 0;
-  margin: 0;
-  font-size: 1rem;
-  line-height: 1.48;
-}
-
-.d5r-tile[data-fate="out"] .d5r-words {
-  color: var(--d5r-ink-3);
-}
-
+/* Quiet-section play key inside its well. */
 .d5r-play {
   position: absolute;
   inset-block-end: 10px;
@@ -261,31 +250,152 @@
   padding-inline: 14px;
   border-radius: 999px;
   font-size: 13px;
-  --button-ground: rgb(18 19 17 / .82);
-  --button-hover: rgb(28 29 26 / .94);
+  --button-ground: rgb(18 19 17 / .86);
+  --button-hover: rgb(28 29 26 / .95);
   --button-ink: var(--d5-px, #f2f0e9);
   --button-shadow:
     inset 0 1px 0 rgb(255 255 255 / .16),
     0 0 0 1px rgb(255 255 255 / .14),
     0 4px 12px -4px rgb(0 0 0 / .6);
-  backdrop-filter: blur(10px);
 }
 
-.d5r-play .icon { color: var(--d5-px, #f2f0e9); }
+.d5r-play .icon {
+  color: var(--d5-px, #f2f0e9);
+  transition: transform 160ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1));
+}
+@media (hover: hover) and (pointer: fine) {
+  .d5r-play:hover .icon { transform: scale(1.08); }
+}
 
-/* ---------- YouTube-style decision bar ---------- */
+/* ---------- dark decision panel ---------- */
+
+.d5r-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 18px 18px 16px;
+  min-inline-size: 0;
+  color: var(--d5-px, #f2f0e9);
+}
+
+.d5r-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--d5-px-2, #aaa79d);
+  font-size: .82rem;
+}
+
+.d5r-index-pill {
+  padding: 4px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--d5-oled-line, #2c2d29);
+  background: transparent;
+  color: var(--d5-px-2, #aaa79d);
+  font-family: var(--d5r-time);
+  font-size: 13px;
+  font-weight: 800;
+  font-variation-settings: "ROND" 100;
+}
+
+.d5r-sample-note { margin: 0; color: var(--d5-px-2, #aaa79d); font-size: 12.5px; }
+
+.d5r-panel h2 {
+  margin: 0;
+  font-family: var(--d5-ui-font, "Instrument Sans", system-ui, sans-serif);
+  font-size: 1.45rem;
+  font-weight: 650;
+  line-height: 1.2;
+  letter-spacing: -.02em;
+  color: var(--d5-px, #f2f0e9);
+  text-wrap: balance;
+}
+
+.d5r-sub { margin: 0; font-size: .9rem; color: var(--d5-px-2, #aaa79d); }
+
+.d5r-reason { margin: 0; color: var(--d5r-ink-2); font-size: .94rem; }
+.d5r-panel .d5r-reason { color: var(--d5-px-2, #aaa79d); }
+
+/* ---------- both takes' words, difference marked ---------- */
+
+.d5r-lines {
+  display: grid;
+  gap: 12px;
+  padding-block: 12px;
+  border-block: 1px solid var(--d5-oled-line, #2c2d29);
+}
+
+/* Block, not grid: the words and their diff marks are inline runs, so they must flow as one line of text. */
+.d5r-line {
+  position: relative;
+  padding-inline-start: 1.9em;
+  margin: 0;
+  font-family: Literata, Georgia, serif;
+  font-size: 1.08rem;
+  line-height: 1.45;
+  color: var(--d5-px-2, #aaa79d);
+}
+
+.d5r-line-n {
+  position: absolute;
+  inset-inline-start: 0;
+  inset-block-start: .3em;
+  font-size: .8rem;
+  color: var(--d5-px-2, #aaa79d);
+}
+
+.d5r-line mark.diff {
+  background: none;
+  color: var(--d5-px, #f2f0e9);
+  font-weight: 600;
+  text-decoration: underline 1px;
+  text-underline-offset: 4px;
+}
+
+.d5r-card:has([data-take="1"] [aria-pressed="true"]) .d5r-line[data-line="1"],
+.d5r-card:has([data-take="2"] [aria-pressed="true"]) .d5r-line[data-line="2"] {
+  color: var(--d5-px, #f2f0e9);
+}
+
+.d5r-card:has([data-take="1"] [aria-pressed="true"]) .d5r-line[data-line="2"],
+.d5r-card:has([data-take="2"] [aria-pressed="true"]) .d5r-line[data-line="1"] {
+  opacity: .6;
+}
+
+.d5r-card:has(.d5r-tile[data-take="1"][data-fate="out"]) .d5r-line[data-line="1"],
+.d5r-card:has(.d5r-tile[data-take="2"][data-fate="out"]) .d5r-line[data-line="2"] {
+  text-decoration: line-through 1px;
+  opacity: .55;
+}
+
+/* ---------- stacked decision keys ---------- */
 
 .d5r-decide {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-  align-items: stretch;
   gap: 10px;
   inline-size: 100%;
 }
 
-.d5r-decide .btn { min-block-size: 48px; padding-inline: 16px; border-radius: 12px; }
-.d5r-decide .check { grid-column: 1 / -1; }
-.d5r-decide .d5r-keep { justify-self: center; }
+.d5r-decide .btn {
+  min-block-size: 48px;
+  margin: 0;
+  padding-inline: 16px;
+  border-radius: 12px;
+  justify-content: space-between;
+}
+
+.d5r-decide .btn[aria-pressed="true"] {
+  background: var(--d5-px, #f2f0e9);
+  color: var(--d5-oled, #121311);
+  box-shadow: none;
+  transform: translateY(2px);
+}
+
+.d5r-decide .btn[aria-pressed="true"]:hover { background: var(--d5-px, #f2f0e9); }
+
+.d5r-decide .check { color: var(--d5-px, #f2f0e9); font-size: .9rem; }
 
 .d5r-decide kbd {
   display: inline-grid;
@@ -312,8 +422,8 @@
 
 .d5r-decide kbd .icon { inline-size: 11px; block-size: 11px; margin: 0; }
 .d5r-decide .btn[aria-pressed="true"] kbd {
-  background: rgb(255 255 255 / .14);
-  box-shadow: inset 0 0 0 1px rgb(255 255 255 / .3);
+  background: rgb(18 19 17 / .08);
+  box-shadow: inset 0 0 0 1px rgb(18 19 17 / .25);
   color: inherit;
 }
 
@@ -322,9 +432,9 @@
   .d5r-decide kbd { display: none; }
 }
 
-.d5r-two { grid-template-columns: repeat(2, minmax(0, 1fr)); max-inline-size: 460px; justify-self: center; }
+.d5r-two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 
-/* ---------- quiet card footer ---------- */
+/* ---------- panel footer ---------- */
 
 .d5r-card-foot {
   display: flex;
@@ -333,7 +443,7 @@
   justify-content: space-between;
   gap: 8px 16px;
   padding-block-start: 14px;
-  border-block-start: 1px solid var(--d5r-seam);
+  border-block-start: 1px solid var(--d5-oled-line, #2c2d29);
 }
 
 .d5r-outcome {
@@ -341,15 +451,20 @@
   padding: 0;
   background: none;
   box-shadow: none;
-  color: var(--d5r-ink-2);
-  font-size: .9rem;
+  color: var(--d5-px, #f2f0e9);
+  font-size: .95rem;
   font-weight: 500;
 }
 .d5r-outcome::before { content: none; }
 
 .d5r-why { flex: 0 1 auto; }
 .d5r-why[open] { flex-basis: 100%; }
-.d5r-why summary { font-size: .88rem; color: var(--d5r-ink-2); }
+.d5r-why summary {
+  font-size: .88rem;
+  color: var(--d5-px-2, #aaa79d);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 
 .d5r-more {
   display: grid;
@@ -357,36 +472,38 @@
   margin-block-start: 10px;
   padding: 14px 16px;
   border-radius: 12px;
-  background: var(--studio-surface-2, #f5f5f3);
-  color: var(--d5r-ink-2);
+  background: rgb(255 255 255 / .04);
+  color: var(--d5-px-2, #aaa79d);
   font-size: .9rem;
 }
 
-.d5r-more-time { color: var(--d5r-ink); font-weight: 600; }
+.d5r-more a { color: var(--d5-px, #f2f0e9); }
+
+.d5r-more-time { color: var(--d5-px, #f2f0e9); font-weight: 600; }
 
 .d5r-context {
   display: flex;
   flex-wrap: wrap;
   gap: 10px 20px;
   padding-block-start: 8px;
-  border-block-start: 1px solid rgb(0 0 0 / .07);
+  border-block-start: 1px solid var(--d5-oled-line, #2c2d29);
 }
 
 .d5r-said { flex: 1 1 220px; display: grid; gap: 2px; }
 .d5r-said b {
-  color: var(--d5r-ink-3);
+  color: var(--d5-px-2, #aaa79d);
   font-size: 11.5px;
   font-weight: 700;
   letter-spacing: .03em;
   text-transform: uppercase;
 }
-.d5r-said q { quotes: none; color: var(--d5r-ink); font-size: .92rem; line-height: 1.45; }
+.d5r-said q { quotes: none; color: var(--d5-px-2, #aaa79d); font-size: .92rem; line-height: 1.45; }
 
 .d5r-gap {
   display: flex;
   align-items: center;
   gap: 8px;
-  color: var(--d5r-ink-2);
+  color: var(--d5-px-2, #aaa79d);
   font-size: 12.5px;
   font-weight: 650;
 }
@@ -396,24 +513,31 @@
   flex: 1;
   block-size: 9px;
   border-radius: 3px;
-  background: repeating-linear-gradient(-55deg, #cbc8c0 0 2px, transparent 2px 5px);
+  background: repeating-linear-gradient(-55deg, #57554e 0 2px, transparent 2px 5px);
 }
 
-/* ---------- YouTube "Up next" playlist sidebar ---------- */
+/* ---------- queue rail below the stage ---------- */
 
 .d5r-sidebar {
   display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
   gap: 16px;
-  padding: 20px;
-  position: sticky;
-  inset-block-start: 20px;
+  padding: 12px 14px;
+  border-radius: 18px;
+  background: var(--studio-surface, #ffffff);
+  color: var(--d5r-ink);
+  box-shadow:
+    inset 0 1px 0 var(--d5-plate-hi, #ffffff),
+    0 0 0 1px #c9c6be,
+    0 1px 0 1px rgb(0 0 0 / .05);
 }
 
 .d5r-side-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+  display: grid;
+  gap: 6px;
+  align-content: center;
+  min-inline-size: 0;
 }
 
 .d5r-side-title {
@@ -431,18 +555,22 @@
   box-shadow: inset 0 0 0 1px rgb(0 0 0 / .06);
 }
 
+.d5r-playlist-nav { min-inline-size: 0; }
+
 .d5r-playlist {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
   list-style: none;
   margin: 0;
-  padding: 0;
-  display: grid;
-  gap: 8px;
+  padding: 2px;
 }
 
-.d5r-playlist > li { border: 0; }
+.d5r-playlist > li { border: 0; flex: none; }
 
 .d5r-item {
   inline-size: 100%;
+  min-block-size: 44px;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
@@ -539,17 +667,16 @@
   background: repeating-linear-gradient(-55deg, var(--d5-px, #f2f0e9) 0 1.5px, transparent 1.5px 4px);
 }
 
-/* ---------- sidebar footer actions ---------- */
+/* ---------- queue rail actions ---------- */
 
 .d5r-side-actions {
-  display: grid;
+  display: flex;
   gap: 8px;
-  padding-block-start: 14px;
-  border-block-start: 1px solid var(--d5r-seam);
+  align-items: center;
+  flex-wrap: wrap;
 }
 
 .d5r-side-cta {
-  inline-size: 100%;
   min-block-size: 48px;
 }
 
@@ -575,10 +702,6 @@
   --button-shadow-press: 0 0 0 1px rgb(0 0 0 / .14);
   min-block-size: 44px;
   font-size: 13px;
-}
-
-.d5r-side-ghost {
-  inline-size: 100%;
 }
 
 /* ---------- quiet bottom drawers ---------- */
@@ -631,30 +754,214 @@
 /* ---------- responsive ---------- */
 
 @media (max-width: 1040px) {
-  .d5r-layout {
+  .d5r-card {
     grid-template-columns: minmax(0, 1fr);
-  }
-  .d5r-sidebar {
-    position: static;
   }
 }
 
 @media (max-width: 800px) {
-  .d5r-takes { grid-template-columns: minmax(0, 1fr); }
-  .d5r-card { padding: 18px; }
-  .d5r-lead { grid-template-columns: minmax(0, 1fr); }
-  .d5r-meta { justify-content: flex-start; }
+  .d5r-takes {
+    position: static;
+    margin-block-start: 10px;
+  }
+  .d5r-takes > li { flex: 1; min-inline-size: 0; }
+  .d5r-take-key {
+    inline-size: 100%;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 6px;
+    padding-inline: 10px;
+    font-size: .875rem;
+  }
+  .d5r-take-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .d5r-take-key kbd { display: none; }   /* touch screens have no 1 / 2 keys */
+  .d5r-sidebar { grid-template-columns: minmax(0, 1fr); }
 }
 
-@media (max-width: 560px) {
-  .d5r-head h1 { font-size: 1.55rem; }
-  .d5r-card { gap: 14px; padding: 14px; }
-  .d5r-takes { gap: 12px; }
+/* Phones: watch, compare and decide on one screen. The choices ride in a bar pinned to the bottom of the
+   viewport (thumb reach) for as long as the card is on screen; the rest of the page gets denser. */
+@media (max-width: 800px) {
+  /* The tab bar already says "Review"; the heading stays for screen readers only. */
+  .d5r-head {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .d5r-main { gap: 12px; }
+
+  .d5r-panel { position: relative; gap: 10px; padding: 14px 12px 0; }
+  /* The "1 of 2" chip sits beside the heading instead of on its own row. */
+  .d5r-meta { position: absolute; inset-block-start: 14px; inset-inline-end: 12px; margin: 0; }
+  .d5r-panel h2 { padding-inline-end: 64px; }
+  /* Long takes scroll inside their own box, so the choices below never leave the screen. */
+  .d5r-lines {
+    gap: 8px;
+    padding-block: 10px;
+    max-block-size: 24svh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .d5r-decide {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .d5r-decide.d5r-two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .d5r-decide .check { grid-column: 1 / -1; }
+  .d5r-decide .btn {
+    min-block-size: 48px;
+    padding-inline: 6px;
+    justify-content: center;
+    font-size: .9rem;
+    white-space: nowrap;
+  }
+  .d5r-decide kbd { display: none; }   /* touch screens have no arrow keys */
+
+  .d5r-card-foot { padding-block-end: 12px; }
+  .d5r-outcome { font-size: .85rem; }
+
+  /* Next / Check your cut dock as a labelled primary key above the tab bar once available.
+     Keep the words: an arrow alone cannot tell "next suggestion" from "check your cut". */
+  body:has(.step-shell):has(.d5r-side-actions [data-continue]:not([hidden]), .d5r-side-actions [data-review-plan]:not([hidden])) .chassis {
+    padding-block-end: calc(156px + env(safe-area-inset-bottom, 0px));
+  }
+  .d5r-side-actions [data-continue]:not([hidden]),
+  .d5r-side-actions [data-review-plan]:not([hidden]) {
+    position: fixed;
+    inset-inline-end: 12px;
+    inset-block-end: calc(84px + env(safe-area-inset-bottom, 0px));
+    z-index: 41;
+    min-block-size: 52px;
+    margin-block-end: 0;
+  }
+  .d5r-side-actions [data-continue] .icon,
+  .d5r-side-actions [data-review-plan] .icon { inline-size: 20px; block-size: 20px; margin: 0; }
+
+  /* Up next: number and state only; kind and time live in the card above. */
+  .d5r-sidebar { gap: 10px; padding: 10px 12px; }
+  .d5r-item { gap: 8px; padding: 8px 10px; }
+  .d5r-item-kind,
+  .d5r-item-tc { display: none; }
+  .d5r-drawer summary { min-block-size: 44px; }
+}
+
+/* Take thumbnails only appear in the wide gallery layout below. */
+.d5r-thumb { display: none; }
+
+/* Wide screens: the gallery. The picture fills the stage edge to edge; the takes dock on its lower left
+   as thumbnail tiles, and the decision panel floats over its right side, so the eye never leaves the picture. */
+@media (min-width: 1181px) {
+  .d5r-card:has(.d5r-panel) {
+    display: block;
+    position: relative;
+    padding: 0;
+    overflow: hidden;
+    background: #000;
+  }
+  /* Explicit width: block containers now honour justify-items, which would shrink the picture to the video's own size. */
+  .d5r-card:has(.d5r-panel) .d5r-media,
+  .d5r-card:has(.d5r-panel) .d5r-screen,
+  .d5r-card:has(.d5r-panel) .d5r-well { inline-size: 100%; border-radius: 0; }
+  .d5r-card:has(.d5r-panel) .d5r-takes {
+    flex-direction: column;
+    inset-inline-start: 20px;
+    inset-block-end: 20px;
+  }
+  .d5r-card:has(.d5r-panel) .d5r-take-key {
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    row-gap: 10px;
+    inline-size: 224px;
+    padding: 10px 12px 12px;
+    border-radius: 14px;
+    background: var(--d5-oled, #121311);
+  }
+  .d5r-thumb {
+    display: block;
+    grid-column: 1 / -1;
+    inline-size: 100%;
+    aspect-ratio: 16 / 9;
+    object-fit: cover;
+    border-radius: 8px;
+    background: #000;
+    pointer-events: none;
+    transition: filter 180ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1));
+  }
+  .d5r-card:has(.d5r-panel) .d5r-panel {
+    position: absolute;
+    inset-block: 20px;
+    inset-inline-end: 20px;
+    z-index: 3;
+    inline-size: 384px;
+    padding: 24px;
+    border-radius: 16px;
+    background: var(--d5-oled, #121311);
+    box-shadow: 0 24px 48px -24px rgb(0 0 0 / .7);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+}
+
+/* Wide screens fit the window: the picture never runs past the bottom edge (it crops instead), and inside the
+   panel only the words scroll, so the heading and the three choices are always on screen. */
+@media (min-width: 1181px) {
+  .d5r-card:has(.d5r-panel) .d5r-screen,
+  .d5r-card:has(.d5r-panel) .d5r-well { max-block-size: max(460px, calc(100svh - 228px)); }
+  .d5r-card:has(.d5r-panel) .d5r-panel {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: var(--d5-oled-line, #2c2d29) transparent;
+  }
+  .d5r-card:has(.d5r-panel) .d5r-panel > * { flex-shrink: 0; }
+  /* The choices stay pinned to the panel's bottom edge; on a short window only the note under them scrolls. */
+  .d5r-card:has(.d5r-panel) .d5r-decide {
+    position: sticky;
+    inset-block-end: -1px;
+    z-index: 1;
+    padding-block: 10px 2px;
+    background: var(--d5-oled, #121311);
+  }
+}
+
+/* Laptop-height windows: drop the lede and tighten the panel to give the picture and the choices the room. */
+@media (min-width: 1181px) and (max-height: 900px) {
+  .d5r-head .lede { display: none; }
+  .d5r-head { margin-block-end: 10px; }
+  .d5r-card:has(.d5r-panel) .d5r-screen,
+  .d5r-card:has(.d5r-panel) .d5r-well { max-block-size: max(420px, calc(100svh - 196px)); }
+  .d5r-card:has(.d5r-panel) .d5r-panel { inset-block: 14px; inset-inline-end: 14px; padding: 18px 20px; gap: 10px; }
+  .d5r-card:has(.d5r-panel) .d5r-sub { display: none; }
+  .d5r-card:has(.d5r-panel) .d5r-panel h2 { font-size: 1.3rem; }
+  .d5r-card:has(.d5r-panel) .d5r-decide { gap: 8px; }
+  .d5r-card:has(.d5r-panel) .d5r-decide .btn { min-block-size: 44px; }
+  .d5r-card:has(.d5r-panel) .d5r-takes { inset-inline-start: 14px; inset-block-end: 14px; gap: 8px; }
+  .d5r-card:has(.d5r-panel) .d5r-take-key { inline-size: 184px; row-gap: 8px; padding: 8px 10px 10px; font-size: .875rem; }
+  .d5r-card:has(.d5r-panel) .d5r-take-key kbd { display: none; }   /* 1 and 2 still work; the tile is too narrow for the hint */
+  /* The "1 of 2" chip moves beside the heading instead of taking its own row. */
+  .d5r-card:has(.d5r-panel) .d5r-meta { position: absolute; inset-block-start: 18px; inset-inline-end: 20px; margin: 0; }
+  .d5r-card:has(.d5r-panel) .d5r-panel h2 { padding-inline-end: 64px; }
+  .d5r-card:has(.d5r-panel) .d5r-line { font-size: 1rem; }
+}
+
+/* Short phones (iPhone SE class): a smaller picture and a shorter words box keep the choices above the tab bar. */
+@media (max-width: 800px) and (max-height: 800px) {
+  .d5r-screen { aspect-ratio: auto; block-size: 25svh; }
+  .d5r-lines { max-block-size: 11svh; }
+  .d5r-take-key, .d5r-decide .btn { min-block-size: 44px; }
+  .d5r-take-key { padding-block: 8px; }
+  .d5r-panel { gap: 8px; padding-block-start: 10px; }
+  .d5r-meta { inset-block-start: 10px; }
+  .d5r-takes { margin-block-start: 8px; }
 }
 
 @media (max-width: 480px) {
-  .d5r-decide { grid-template-columns: minmax(0, 1fr); }
-  .d5r-two { max-inline-size: none; }
+  .workspace.d5r { inline-size: min(100% - 24px, 1324px); }   /* 12px gutters: the stage is the screen */
+  .d5r-card { padding: 10px; border-radius: 18px; }
+  .d5r-panel h2 { font-size: 1.2rem; }
+  .d5r-sub { display: none; }   /* the heading already says what differs; the keys say what to do */
+  .d5r-line { font-size: 1rem; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -663,9 +970,28 @@
   .d5r-video {
     transition: opacity 120ms ease, background-color 120ms ease;
   }
+  .d5r-take-key {
+    transition: opacity 120ms ease, background-color 120ms ease, border-color 120ms ease;
+  }
+  .d5r-take-key .icon,
+  .d5r-play .icon,
+  .d5r-thumb { transition: none; }
+  .d5r-icon-pause { animation: none; }
+  .d5r-take-key:hover .icon,
+  .d5r-play:hover .icon { transform: none; }
   .d5r-item:active,
-  .d5r-well:hover .d5r-video,
-  .d5r-tile[data-fate="open"] .fate {
+  .d5r-take-key:active,
+  .d5r-decide .btn[aria-pressed="true"] {
     transform: none;
   }
+  .d5r-progress { transition: none; }
+}
+
+.visually-hidden {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }

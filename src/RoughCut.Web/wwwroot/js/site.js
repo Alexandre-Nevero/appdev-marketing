@@ -87,7 +87,7 @@
   // Hover-to-play (120ms intent delay, audio with muted fallback) + click-to-pin on every video player.
   // Uses a monotonic intent counter per player so rapid hover/leave never races play() against pause().
   const HOVER_DELAY_MS = 120;
-  const videos = [...document.querySelectorAll('video')];
+  const videos = [...document.querySelectorAll('video:not([data-thumb])')];   // take thumbnails are stills, not players
   const controllers = new Map();
 
   for (const video of videos) {

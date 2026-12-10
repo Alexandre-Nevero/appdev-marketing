@@ -63,6 +63,27 @@ public static class CutlistHostingExtensions
             cookie.Cookie.SecurePolicy = network.LoopbackOnly
                 ? CookieSecurePolicy.SameAsRequest
                 : CookieSecurePolicy.Always;
+            if (!network.LoopbackOnly)
+            {
+                // Without a trusted proxy the app sees the proxy's plain http, never the browser's https, so the
+                // default absolute sign-in address would be http://. A path-only Location keeps the browser on the
+                // scheme and host it used; forwarded headers are still believed only from a known proxy.
+                cookie.Events.OnRedirectToLogin = context =>
+                {
+                    var target = new Uri(context.RedirectUri, UriKind.RelativeOrAbsolute);
+                    var local = target.IsAbsoluteUri ? target.PathAndQuery : context.RedirectUri;
+                    if (IsAjax(context.Request))
+                    {
+                        context.Response.Headers.Location = local;
+                        context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+                    }
+                    else
+                    {
+                        context.Response.Redirect(local);
+                    }
+                    return Task.CompletedTask;
+                };
+            }
         });
 
         services.AddDataProtection();
@@ -89,22 +110,14 @@ public static class CutlistHostingExtensions
             // Single platform reverse-proxy hop by default; raise via Network:ForwardLimit if chained.
             options.ForwardLimit = network.ForwardLimit;
 
-            if (network.KnownProxies.Length > 0 || network.KnownNetworks.Length > 0)
-            {
-                // Pin trust to the configured proxies/networks, on top of the loopback defaults.
-                foreach (var proxy in network.KnownProxies)
-                    options.KnownProxies.Add(IPAddress.Parse(proxy.Trim()));
-                foreach (var cidr in network.KnownNetworks)
-                    options.KnownIPNetworks.Add(System.Net.IPNetwork.Parse(cidr.Trim()));
-            }
-            else
-            {
-                // Neither configured: the platform proxy (Render/Azure) terminates TLS and its
-                // address is dynamic, so drop the loopback-only trust list and trust the headers
-                // from that single hop (ForwardLimit = 1 above).
-                options.KnownIPNetworks.Clear();
-                options.KnownProxies.Clear();
-            }
+            // Forwarded headers are believed only from a known proxy: the loopback defaults plus the configured
+            // proxies and networks. Any other caller could otherwise claim to be https or another client address.
+            // With neither configured, a platform proxy that is not on loopback is simply not trusted (the request
+            // keeps its real scheme and peer address); UseCutlistHosting logs a warning.
+            foreach (var proxy in network.KnownProxies)
+                options.KnownProxies.Add(IPAddress.Parse(proxy.Trim()));
+            foreach (var cidr in network.KnownNetworks)
+                options.KnownIPNetworks.Add(System.Net.IPNetwork.Parse(cidr.Trim()));
         });
 
         return builder;
@@ -132,12 +145,24 @@ public static class CutlistHostingExtensions
         }
         else
         {
-            // The platform proxy terminates TLS and connects over HTTP: read the real scheme and client.
+            // The platform proxy terminates TLS and connects over HTTP: read the real scheme and client, from a
+            // known proxy only.
+            if (network.KnownProxies.Length == 0 && network.KnownNetworks.Length == 0)
+                app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("Network").LogWarning(
+                    "Cloud mode has no Network:KnownProxies or Network:KnownNetworks: forwarded headers are trusted only from loopback. Set the platform proxy's addresses so the https scheme and client address are read.");
             app.UseForwardedHeaders();
+            // Every cookie is Secure (the antiforgery cookie included), even while the app sees the proxy's plain
+            // http: the browser only ever uses https. Antiforgery's own Always policy would refuse such requests.
+            app.UseCookiePolicy(new CookiePolicyOptions { Secure = CookieSecurePolicy.Always });
         }
 
         return app;
     }
+
+    // Same test the cookie handler uses for script requests: they get 401 with the sign-in address, not a redirect.
+    static bool IsAjax(HttpRequest request) =>
+        string.Equals(request.Query["X-Requested-With"], "XMLHttpRequest", StringComparison.Ordinal)
+        || string.Equals(request.Headers.XRequestedWith, "XMLHttpRequest", StringComparison.Ordinal);
 
     // Cloud containers start with an empty disk: migrate once, then seed the owner if the host asks.
     // Opt-in only (Storage:AutoMigrate), in loopback mode too, and the password is never logged.

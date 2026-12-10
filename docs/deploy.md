@@ -10,8 +10,8 @@ Both hosts run the same opt-in cloud mode. This mode is the Accepted decision in
 | `Network__LoopbackOnly` | `false` | Turns off the owner-local loopback gate (otherwise every visitor gets 403) |
 | `AllowedHosts` | `*` | Accepts the platform hostname (the local default still allows only localhost) |
 | `Network__ForwardLimit` | `1` (default) | Trusts only one reverse-proxy hop for forwarded headers |
-| `Network__KnownProxies` | optional | Allowlist of trusted proxy IPs for forwarded headers; prefer when proxy addresses are known |
-| `Network__KnownNetworks` | optional | Allowlist of trusted proxy networks (CIDR) for forwarded headers; prefer when proxy addresses are known |
+| `Network__KnownProxies` | platform proxy IPs | Forwarded headers are trusted only from these proxies (and loopback) |
+| `Network__KnownNetworks` | platform proxy CIDRs | Forwarded headers are trusted only from these networks (and loopback) |
 | `Storage__AutoMigrate` | `true` | Migrates the SQLite database at startup, and idempotently seeds the owner when `Owner__SeedUsername`/`Owner__SeedPassword` are set and no user exists — independent of `LoopbackOnly` |
 | `Storage__Root` | `/tmp/cutlist-data` | Container-local disk; SQLite locking is unreliable on mounted network shares |
 | `Storage__ReserveBytes` | `104857600` | 100 MiB free-space reserve instead of the 1 GiB default (Azure F1 has 1 GiB total) |
@@ -22,7 +22,7 @@ Both hosts run the same opt-in cloud mode. This mode is the Accepted decision in
 
 > **Ephemeral disk:** `/tmp/cutlist-data` is container-local, so uploads and the database reset when the container restarts. `/demo` keeps working because its sample media is static in `wwwroot`. For durable data, run Cutlist locally (SQLite in `App_Data`).
 
-> **Forwarded headers:** `Network__ForwardLimit` defaults to `1`. Set `Network__KnownProxies` and/or `Network__KnownNetworks` to restrict forwarded-header trust to known proxies. When the allowlists are unset, a dynamic platform proxy fallback applies (see [ADR-0002](adr/ADR-0002-opt-in-cloud-hosting.md)).
+> **Forwarded headers:** `Network__ForwardLimit` defaults to `1`. Forwarded headers are trusted only from loopback and from the proxies in `Network__KnownProxies`/`Network__KnownNetworks`. When both are unset, the platform proxy is not trusted: requests keep the proxy's address and plain `http` scheme, and the app logs a warning at startup. Set the platform's proxy addresses for correct `https` redirects and client addresses. (This replaces the dynamic platform proxy fallback described in [ADR-0002](adr/ADR-0002-opt-in-cloud-hosting.md); a superseding decision record is pending.)
 
 ## Render Free (5 minutes)
 

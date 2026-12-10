@@ -64,15 +64,68 @@ public sealed class DeploymentConfigTests
 
             Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
             var location = response.Headers.Location!;
-            Assert.Equal("/Account/SignIn", location.IsAbsoluteUri ? location.AbsolutePath : location.OriginalString);
+            Assert.Equal("/Account/SignIn", location.IsAbsoluteUri ? location.AbsolutePath : location.OriginalString.Split('?')[0]);
         }
     }
 
+    // Audit 2026-12 (issue 8): without a configured proxy, a caller that is not on loopback cannot make the app
+    // believe it came over https (or from another client address) by sending forwarded headers itself.
     [Fact]
-    public async Task Cloud_mode_uses_the_forwarded_https_scheme()
+    public async Task Cloud_mode_without_known_proxies_ignores_forwarded_headers_from_an_unknown_caller()
     {
         using var root = new TempRoot();
         using var app = CloudApp(root.Path, remoteIp: "203.0.113.7");
+        using var client = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/Projects");
+        request.Headers.Host = "cutlist.onrender.com";
+        request.Headers.Add("X-Forwarded-Proto", "https");
+        request.Headers.Add("X-Forwarded-For", "198.51.100.1");
+        using var response = await client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+        Assert.False(response.Headers.Contains("Strict-Transport-Security"));   // still plain http: no HSTS
+    }
+
+    // 2026-12 final review, finding 5: with no trusted proxy configured, the app sees plain http behind the platform's
+    // TLS proxy. Its sign-in redirect must not send the browser to an absolute http:// address: a path-only Location
+    // keeps the browser on the https address it used. The antiforgery cookie is Secure regardless, like the sign-in
+    // cookie, and forwarded headers from the caller are still not believed.
+    [Fact]
+    public async Task Cloud_mode_without_known_proxies_keeps_the_browser_on_https_and_cookies_secure()
+    {
+        using var root = new TempRoot();
+        using var app = CloudApp(root.Path, remoteIp: "203.0.113.7");
+        using var client = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false, HandleCookies = false });
+
+        using var protectedRequest = new HttpRequestMessage(HttpMethod.Get, "/Projects");
+        protectedRequest.Headers.Host = "cutlist.onrender.com";
+        using var redirect = await client.SendAsync(protectedRequest);
+
+        Assert.Equal(HttpStatusCode.Redirect, redirect.StatusCode);
+        var location = redirect.Headers.Location!;
+        Assert.False(location.IsAbsoluteUri, $"Location {location} leaves the browser's own scheme and host");
+        Assert.Equal("/Account/SignIn?ReturnUrl=%2FProjects", location.OriginalString);
+        // Followed by the browser from https://cutlist.onrender.com/Projects, it stays on https.
+        Assert.Equal("https://cutlist.onrender.com/Account/SignIn?ReturnUrl=%2FProjects",
+            new Uri(new Uri("https://cutlist.onrender.com/Projects"), location).AbsoluteUri);
+
+        using var signInRequest = new HttpRequestMessage(HttpMethod.Get, location.OriginalString);
+        signInRequest.Headers.Host = "cutlist.onrender.com";
+        using var signIn = await client.SendAsync(signInRequest);
+
+        Assert.Equal(HttpStatusCode.OK, signIn.StatusCode);
+        var antiforgery = Assert.Single(signIn.Headers.GetValues("Set-Cookie"), c => c.StartsWith(".AspNetCore.Antiforgery", StringComparison.Ordinal));
+        Assert.Contains("; secure", antiforgery, StringComparison.OrdinalIgnoreCase);
+        Assert.False(signIn.Headers.Contains("Strict-Transport-Security"));   // the request itself was still not https
+    }
+
+    [Fact]
+    public async Task Cloud_mode_uses_the_forwarded_https_scheme_from_a_known_proxy_network()
+    {
+        using var root = new TempRoot();
+        using var app = CloudApp(root.Path, remoteIp: "10.1.2.3",
+            settings: new Dictionary<string, string?> { ["Network:KnownNetworks"] = "10.0.0.0/8" });
         using var client = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
 
         using var request = new HttpRequestMessage(HttpMethod.Get, "/Projects");
@@ -82,7 +135,7 @@ public sealed class DeploymentConfigTests
         using var response = await client.SendAsync(request);
 
         Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
-        Assert.Equal("https", response.Headers.Location?.Scheme);
+        Assert.True(response.Headers.Contains("Strict-Transport-Security"));   // read as https: HSTS is sent
     }
 
     [Fact]
@@ -110,7 +163,7 @@ public sealed class DeploymentConfigTests
         var settings = new Dictionary<string, string?> { ["Network:KnownProxies:0"] = "198.51.100.99" };
 
         // The immediate peer (203.0.113.7) is not the configured proxy, so its forwarded
-        // https scheme is ignored and the sign-in redirect stays http.
+        // https scheme is ignored and the request stays plain http.
         using (var root = new TempRoot())
         {
             using var app = CloudApp(root.Path, remoteIp: "203.0.113.7", settings: settings);
@@ -123,7 +176,7 @@ public sealed class DeploymentConfigTests
             using var response = await client.SendAsync(request);
 
             Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
-            Assert.Equal("http", response.Headers.Location?.Scheme);
+            Assert.False(response.Headers.Contains("Strict-Transport-Security"));   // still plain http: no HSTS
         }
 
         // Control: the configured proxy as immediate peer is trusted, so https is honoured.
@@ -139,7 +192,7 @@ public sealed class DeploymentConfigTests
             using var response = await client.SendAsync(request);
 
             Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
-            Assert.Equal("https", response.Headers.Location?.Scheme);
+            Assert.True(response.Headers.Contains("Strict-Transport-Security"));   // read as https: HSTS is sent
         }
     }
 

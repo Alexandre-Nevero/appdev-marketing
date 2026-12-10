@@ -20,6 +20,12 @@ public sealed record ProbeReport(long Bytes, long DurationMs, IReadOnlyList<Prob
     public long TimeBaseNum { get; init; } = 1;
     public long TimeBaseDen { get; init; }
     public IReadOnlyList<long> VideoFramePts { get; init; } = [];
+
+    // The container as ffprobe read it: its demuxer names (one name covers MP4 and QuickTime) and the ISO base
+    // media file brands from the ftyp box. Null when the file does not say.
+    public string? FormatName { get; init; }
+    public string? MajorBrand { get; init; }
+    public string? CompatibleBrands { get; init; }
 }
 
 
@@ -38,6 +44,7 @@ public static class MediaFormat
         const long MaxBytes = 1_073_741_824;   // FRD Q:input: 1 GiB
         const long MaxDurationMs = 600_000;    // FRD Q:input: 10 minutes
 
+        if (ContainerProblem(probe) is { } container) return Reject(container);
         if (probe.Bytes > MaxBytes) return Reject("It is larger than 1 GiB.");
         if (probe.DurationMs <= 0) return Reject("It has no usable duration.");
         if (probe.DurationMs > MaxDurationMs) return Reject("It is longer than 10 minutes.");
@@ -69,6 +76,33 @@ public static class MediaFormat
         };
 
     }
+    // MP4 brands (ISO/IEC 14496-12 and -14, plus the AVC and Apple MP4 video brands). A file whose major brand is
+    // QuickTime ('qt  ') is a .mov, even when named .mp4; ffprobe reads both with the same demuxer.
+    static readonly HashSet<string> Mp4Brands = new(StringComparer.Ordinal)
+    {
+        "isom", "iso2", "iso3", "iso4", "iso5", "iso6", "mp41", "mp42", "avc1", "M4V",
+    };
+
+    // FRD Q:input "One MP4": the container itself, not the file name. A camera may write its own major brand (for
+    // example Sony "XAVC") and list MP4 brands as compatible; like any ISO media reader, those count.
+    static string? ContainerProblem(ProbeReport probe)
+    {
+        var demuxers = (probe.FormatName ?? "").Split(',', StringSplitOptions.TrimEntries);
+        var brand = probe.MajorBrand?.TrimEnd();
+        if (!demuxers.Contains("mp4") || string.IsNullOrEmpty(brand))
+            return "It is not an MP4 file.";
+        if (brand == "qt") return "It is a QuickTime (.mov) file, not an MP4 file.";
+        return Mp4Brands.Contains(brand) || Brands(probe.CompatibleBrands).Any(Mp4Brands.Contains)
+            ? null : $"Its MP4 brand '{brand}' is not supported.";
+    }
+
+    // ffprobe writes the compatible brands as one string of 4-character codes, e.g. "isomiso2avc1mp41".
+    static IEnumerable<string> Brands(string? codes)
+    {
+        for (var i = 0; codes is not null && i + 4 <= codes.Length; i += 4)
+            yield return codes.Substring(i, 4).TrimEnd();
+    }
+
     // Constant 30 fps means every gap between frames is the same, and that gap is exactly 1/30 s.
     static string? FrameRateProblem(ProbeReport probe)
     {

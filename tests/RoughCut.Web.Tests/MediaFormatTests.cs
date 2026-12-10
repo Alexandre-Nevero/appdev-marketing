@@ -16,7 +16,37 @@ public sealed class MediaFormatTests
     {
         TimeBaseDen = 15_360,
         VideoFramePts = Frames(60, gap: 512),
+        FormatName = "mov,mp4,m4a,3gp,3g2,mj2",
+        MajorBrand = "isom",
+        CompatibleBrands = "isomiso2avc1mp41",
     };
+
+    // Audit 2026-12 (issue 13): "One MP4" is the container, not the file name.
+    [Theory]
+    [InlineData("mov,mp4,m4a,3gp,3g2,mj2", "qt  ", "QuickTime")]
+    [InlineData("mov,mp4,m4a,3gp,3g2,mj2", null, "not an MP4")]
+    [InlineData("mov,mp4,m4a,3gp,3g2,mj2", "3gp4", "brand")]
+    [InlineData("matroska,webm", null, "not an MP4")]
+    [InlineData(null, null, "not an MP4")]
+    public void A_container_that_is_not_MP4_is_refused(string? formatName, string? brand, string mentions) =>
+        AssertRejected(Valid() with { FormatName = formatName, MajorBrand = brand, CompatibleBrands = brand }, mentions);
+
+    [Fact]
+    public void QuickTime_is_refused_even_when_it_lists_MP4_brands_as_compatible() =>
+        AssertRejected(Valid() with { MajorBrand = "qt  ", CompatibleBrands = "qt  isommp42" }, "QuickTime");
+
+    [Fact]
+    public void A_camera_brand_compatible_with_MP4_is_accepted() =>
+        Assert.True(MediaFormat.Check(Valid() with { MajorBrand = "XAVC", CompatibleBrands = "XAVCmp42iso2" }).Supported);
+
+    [Theory]
+    [InlineData("isom")]
+    [InlineData("mp42")]
+    [InlineData("mp41")]
+    [InlineData("iso5")]
+    [InlineData("M4V ")]
+    public void An_MP4_brand_is_accepted(string brand) =>
+        Assert.True(MediaFormat.Check(Valid() with { MajorBrand = brand }).Supported);
 
     // count frames, evenly spaced: 0, gap, 2*gap, ...
     static long[] Frames(int count, long gap) => [.. Enumerable.Range(0, count).Select(i => i * gap)];

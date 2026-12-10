@@ -13,7 +13,8 @@ public sealed class ToolUnavailableException(string message) : Exception(message
 // Fixed executable path, arguments passed one by one (no shell), output capped, time limited.
 public sealed class MediaProbe(IOptions<LocalToolsOptions> tools)
 {
-    const int MaxOutputChars = 16 * 1024 * 1024;
+    // ffprobe output larger than this is treated as unreadable media; tests lower it.
+    public int MaxOutputChars { get; init; } = 16 * 1024 * 1024;
 
     public TimeSpan Timeout { get; init; } = TimeSpan.FromSeconds(900);   // FRD Q:jobs: 900 s per child process
 
@@ -36,7 +37,7 @@ public sealed class MediaProbe(IOptions<LocalToolsOptions> tools)
         start.ArgumentList.Add("-of");
         start.ArgumentList.Add("json");
         start.ArgumentList.Add("-show_entries");
-        start.ArgumentList.Add("format=size,duration"
+        start.ArgumentList.Add("format=size,duration,format_name:format_tags=major_brand,compatible_brands"
             + ":stream=index,codec_type,codec_name,width,height,time_base,start_pts"
             + ":stream_side_data=rotation"
             + ":packet=stream_index,pts");
@@ -48,8 +49,8 @@ public sealed class MediaProbe(IOptions<LocalToolsOptions> tools)
         try
         {
             // Read both outputs at the same time; an unread, full error pipe would make ffprobe hang.
-            var output = ReadCappedAsync(process.StandardOutput, limit.Token);
-            var errors = ReadCappedAsync(process.StandardError, limit.Token);
+            var output = ReadCappedAsync(process.StandardOutput, MaxOutputChars, limit.Token);
+            var errors = ReadCappedAsync(process.StandardError, MaxOutputChars, limit.Token);
             await process.WaitForExitAsync(limit.Token);
             var json = await output;
             await errors;
@@ -62,18 +63,26 @@ public sealed class MediaProbe(IOptions<LocalToolsOptions> tools)
         }
     }
 
-    // Returns null if the output is bigger than the cap; the caller treats that as unreadable.
-    static async Task<string?> ReadCappedAsync(StreamReader reader, CancellationToken cancellation)
+    // Returns null if the output is bigger than the cap; the caller treats that as unreadable. Past the cap the
+    // rest is still read to the end and dropped: a full, unread pipe would block ffprobe until the time limit.
+    static async Task<string?> ReadCappedAsync(StreamReader reader, int maxChars, CancellationToken cancellation)
     {
         var text = new StringBuilder();
         var buffer = new char[81920];
+        var over = false;
         int read;
         while ((read = await reader.ReadAsync(buffer, cancellation)) > 0)
         {
-            if (text.Length + read > MaxOutputChars) return null;
+            if (over) continue;
+            if (text.Length + read > maxChars)
+            {
+                over = true;
+                text.Clear();
+                continue;
+            }
             text.Append(buffer, 0, read);
         }
-        return text.ToString();
+        return over ? null : text.ToString();
     }
 
     static ProbeReport? Parse(string json)
@@ -119,8 +128,12 @@ public sealed class MediaProbe(IOptions<LocalToolsOptions> tools)
                     if (Number(p, "stream_index") == videoIndex && p.TryGetProperty("pts", out var pts))
                         framePts.Add(pts.GetInt64());
 
+            var tags = format.TryGetProperty("tags", out var t) ? t : default;
             return new ProbeReport(bytes, (long)Math.Round(seconds * 1000), streams)
             {
+                FormatName = Text(format, "format_name"),
+                MajorBrand = tags.ValueKind == JsonValueKind.Object ? Text(tags, "major_brand") : null,
+                CompatibleBrands = tags.ValueKind == JsonValueKind.Object ? Text(tags, "compatible_brands") : null,
                 TimeBaseNum = timeBaseNum,
                 TimeBaseDen = timeBaseDen,
                 VideoFramePts = framePts,

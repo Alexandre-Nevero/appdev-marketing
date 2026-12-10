@@ -49,6 +49,11 @@ try {
     Invoke-Ffmpeg -f lavfi -i 'testsrc2=size=2560x1440:rate=30' -f lavfi -i $tone -t 1 @h264 @aac @exact res-1440p.mp4
     Invoke-Ffmpeg -display_rotation 90 -i valid.mp4 -c copy @exact rotated-90.mp4
     Invoke-Ffmpeg -i valid.mp4 -c copy -output_ts_offset 1 @exact start-offset.mp4
+    # Container: the same streams under an .mp4 name. MP4 with brand mp42 is supported; QuickTime (brand
+    # 'qt  ') and Matroska are other containers and are refused.
+    Invoke-Ffmpeg -i valid.mp4 -c copy @exact -brand mp42 mp42.mp4
+    Invoke-Ffmpeg -i valid.mp4 -c copy @exact -f mov quicktime.mp4
+    Invoke-Ffmpeg -i valid.mp4 -c copy @exact -f matroska matroska.mp4
     # 601 s, just over the 600000 ms cap; tiny picture keeps it under 1 MB
     Invoke-Ffmpeg -f lavfi -i 'color=c=gray:size=64x36:rate=30' -f lavfi -i 'anullsrc=r=48000:cl=mono' -t 601 `
         @h264 '-c:a' aac '-b:a' 16k @exact over-10-minutes.mp4

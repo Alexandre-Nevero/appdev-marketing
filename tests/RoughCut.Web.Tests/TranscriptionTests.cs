@@ -19,7 +19,7 @@ public sealed class TranscriptionTests : IAsyncLifetime
     string owner = "";
     Guid project;
 
-    static TestApp WithTools(bool whisper = true) => new(services => services.Configure<LocalToolsOptions>(tools =>
+    internal static TestApp WithTools(bool whisper = true) => new(services => services.Configure<LocalToolsOptions>(tools =>
     {
         tools.FfprobePath = TestTools.Ffprobe();
         tools.FfmpegPath = TestTools.Ffmpeg();
@@ -27,18 +27,23 @@ public sealed class TranscriptionTests : IAsyncLifetime
         tools.WhisperModelPath = whisper ? TestTools.WhisperModel() : null;
     }));
 
-    public async Task InitializeAsync() => await StartAsync(WithTools());
-
-    async Task StartAsync(TestApp testApp)
+    public async Task InitializeAsync()
     {
-        app = testApp;
+        app = WithTools();
+        (owner, project) = await ImportSpeechAsync(app);
+    }
+
+    // The owner and an imported speech recording, ready to transcribe.
+    internal static async Task<(string Owner, Guid Project)> ImportSpeechAsync(TestApp app)
+    {
         await app.CreateOwnerAsync(Email, "Correct-horse-9");
+        var owner = "";
         app.WithDb(db => owner = db.Users.Single().Id);
         using var scope = app.Services.CreateScope();
         await using var upload = File.OpenRead(Path.Combine(Fixtures, "speech.mp4"));
         var result = await scope.ServiceProvider.GetRequiredService<ImportService>()
             .ImportAsync(owner, "Recursion lesson", true, "speech.mp4", upload);
-        project = result.ProjectId ?? throw new InvalidOperationException(string.Join(" ", result.Errors.Select(e => e.Message)));
+        return (owner, result.ProjectId ?? throw new InvalidOperationException(string.Join(" ", result.Errors.Select(e => e.Message))));
     }
 
     public Task DisposeAsync()
@@ -53,19 +58,23 @@ public sealed class TranscriptionTests : IAsyncLifetime
         return await work(scope.ServiceProvider.GetRequiredService<TranscriptService>());
     }
 
-    JobRecord Job(Guid id)
+    JobRecord Job(Guid id) => Job(app, id);
+
+    static JobRecord Job(TestApp app, Guid id)
     {
         JobRecord job = null!;
         app.WithDb(db => job = db.Jobs.AsNoTracking().Single(j => j.Id == id));
         return job;
     }
 
+    Task<JobRecord> UntilFinished(Guid jobId) => UntilFinished(app, jobId);
+
     // The app's own background worker runs the job; wait until it is no longer queued or running.
-    async Task<JobRecord> UntilFinished(Guid jobId)
+    internal static async Task<JobRecord> UntilFinished(TestApp app, Guid jobId)
     {
         for (var i = 0; i < 900; i++)
         {
-            var job = Job(jobId);
+            var job = Job(app, jobId);
             if (job.State is not (JobState.Queued or JobState.Running or JobState.CancelRequested)) return job;
             await Task.Delay(100);
         }
@@ -194,21 +203,48 @@ public sealed class TranscriptionTests : IAsyncLifetime
         Assert.Equal(0, Revisions());
         Assert.Equal(TranscriptState.Unavailable, (await Transcripts(t => t.CurrentAsync(owner, project)))!.State);
     }
+}
+
+// BR-005: missing ASR reduces automation but never blocks manual review. Needs FFmpeg and ffprobe only, never
+// whisper-cli or a model, so it proves the fallback on a computer that has neither.
+[Trait("Category", "RealMedia")]
+public sealed class TranscriptionWithoutWhisperTests : IAsyncLifetime
+{
+    TestApp app = null!;
+    string owner = "";
+    Guid project;
+
+    public async Task InitializeAsync()
+    {
+        app = TranscriptionTests.WithTools(whisper: false);
+        (owner, project) = await TranscriptionTests.ImportSpeechAsync(app);
+    }
+
+    public Task DisposeAsync()
+    {
+        app.Dispose();
+        return Task.CompletedTask;
+    }
+
+    async Task<T> Transcripts<T>(Func<TranscriptService, Task<T>> work)
+    {
+        using var scope = app.Services.CreateScope();
+        return await work(scope.ServiceProvider.GetRequiredService<TranscriptService>());
+    }
 
     [Fact]
     public async Task Without_whisper_the_job_fails_safely_and_manual_review_remains()
     {
-        app.Dispose();
-        await StartAsync(WithTools(whisper: false));
-
         var job = (await Transcripts(t => t.RequestAsync(owner, project))).Job!;
 
-        var failed = await UntilFinished(job.Id);
+        var failed = await TranscriptionTests.UntilFinished(app, job.Id);
         Assert.Equal(JobState.Failed, failed.State);
         Assert.Equal("A local processing dependency is unavailable. Check setup.", failed.Error);   // ERR-006
         var view = (await Transcripts(t => t.CurrentAsync(owner, project)))!;
         Assert.Equal(TranscriptState.Failed, view.State);
         Assert.Empty(view.Lines);
-        Assert.Equal(0, Revisions());
+        var revisions = -1;
+        app.WithDb(db => revisions = db.TranscriptRevisions.Count(r => r.ProjectId == project));
+        Assert.Equal(0, revisions);
     }
 }

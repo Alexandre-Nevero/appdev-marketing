@@ -18,14 +18,22 @@ public sealed class TranscriptService(RoughCutDb db, JobQueue queue, IOptions<Lo
     const string NotYours = "Sign in or open a project you own.";                 // ERR-004
     const string Changed = "This project changed. Review the current version.";   // ERR-005
     const string CheckFields = "Check the highlighted fields or time ranges.";    // ERR-001
+    const string Unavailable = "A local processing dependency is unavailable. Check setup.";   // ERR-006
 
-    // Queues transcription. The same source, model and language again returns the same job (FRD §4).
+    // Queues transcription. The same source, model and language again returns the same job (FRD §4). The model is
+    // named by the checksum of the actual file, and a file that is not the configured model is refused (ERR-006).
     public async Task<SubmitResult> RequestAsync(string ownerId, Guid projectId, CancellationToken cancellation = default)
     {
         var sha = await db.Sources.Where(s => s.ProjectId == projectId).Select(s => s.Sha256).SingleOrDefaultAsync(cancellation);
         if (sha is null) return new(null, NotYours);
-        var key = $"transcribe:{sha}:{tools.Value.WhisperModelSha256 ?? "unrecorded-model"}:{TranscribeHandler.Language}";
-        return await queue.SubmitAsync(ownerId, projectId, JobType.Transcribe, key, cancellation);
+        var model = await WhisperModel.ChecksumAsync(tools.Value.WhisperModelPath, cancellation);
+        if (model is not null && !WhisperModel.Expected(tools.Value.WhisperModelSha256, model)) return new(null, Unavailable);
+        var key = TranscribeHandler.RequestKey(sha, model);
+        // A finished transcription counts only while it made the latest recognised transcript (corrections of it
+        // keep it current); after another model's transcript it runs again.
+        return await queue.SubmitAsync(ownerId, projectId, JobType.Transcribe, key, cancellation,
+            stillCurrent: async done => await db.TranscriptRevisions.Where(r => r.ProjectId == projectId && r.JobId != null)
+                .OrderByDescending(r => r.Number).Select(r => r.JobId).FirstOrDefaultAsync(cancellation) == done.Id);
     }
 
     // Null when the project is not the owner's (ERR-004 without revealing whether it exists).

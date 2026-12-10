@@ -20,14 +20,37 @@ public sealed partial class TranscribeHandler(
 
     public JobType Type => JobType.Transcribe;
 
+    // Source, actual model checksum and language: a different model file is a different request.
+    public static string RequestKey(string sourceSha256, string? modelSha256) =>
+        $"transcribe:{sourceSha256}:{modelSha256 ?? "no-model"}:{Language}";
+
     public async Task<JobOutcome> RunAsync(JobRun run, CancellationToken cancellation)
     {
         var options = tools.Value;
         if (!Exists(options.FfmpegPath) || !Exists(options.WhisperCliPath) || !Exists(options.WhisperModelPath))
             return JobOutcome.Failure(Unavailable, retryable: false);
 
-        var source = await SourceAsync(run.ProjectId, cancellation);
+        var (source, requestKey) = await SourceAsync(run, cancellation);
         if (source is null) return JobOutcome.Failure(DidNotFinish, retryable: false);
+
+        // FRD §5.1: run only the model that was asked for and configured, and record what really ran. Checked before
+        // any tool starts; the file stays held (no swap or change) until whisper has exited.
+        FileStream heldModel;
+        string modelSha256;
+        try
+        {
+            (heldModel, modelSha256) = await WhisperModel.HoldAsync(options.WhisperModelPath!, cancellation);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            return JobOutcome.Failure(Unavailable, retryable: false);
+        }
+        await using var _ = heldModel;
+        if (!WhisperModel.Expected(options.WhisperModelSha256, modelSha256) || !Requested(requestKey, source.Value.Sha256, modelSha256))
+        {
+            run.Log.Append("The Whisper model file is not the model this transcription was requested with.");
+            return JobOutcome.Failure(Unavailable, retryable: false);
+        }
 
         var work = Path.Combine(storage.Root, "jobs", run.JobId.ToString("N"));
         Directory.CreateDirectory(work);
@@ -53,7 +76,7 @@ public sealed partial class TranscribeHandler(
             if (!parsed.Lines.Any(l => l.Available)) return JobOutcome.Failure(NothingUsable, retryable: false);
 
             var version = await VersionAsync(options.WhisperCliPath!, run.Tools, cancellation);
-            return JobOutcome.Success(db => PublishAsync(db, run, parsed, version, options));
+            return JobOutcome.Success(db => PublishAsync(db, run, parsed, version, options, modelSha256));
         }
         finally
         {
@@ -62,8 +85,19 @@ public sealed partial class TranscribeHandler(
         }
     }
 
+    // The job was requested for this source and this model file. A job queued by an older version named the model by
+    // its configured checksum (any letter case) or as "unrecorded-model"; such a job runs the verified current model,
+    // and the transcript records that model's actual checksum.
+    static bool Requested(string requestKey, string sourceSha256, string modelSha256)
+    {
+        var parts = requestKey.Split(':');
+        return parts is ["transcribe", var source, var model, Language] && source == sourceSha256
+            && (string.Equals(model, modelSha256, StringComparison.OrdinalIgnoreCase) || model == "unrecorded-model");
+    }
+
     // Runs inside the runner's success save, so the revision exists only if the job really succeeded.
-    static async Task PublishAsync(RoughCutDb db, JobRun run, WhisperResult parsed, string? version, LocalToolsOptions options)
+    static async Task PublishAsync(RoughCutDb db, JobRun run, WhisperResult parsed, string? version, LocalToolsOptions options,
+        string modelSha256)
     {
         var last = await db.TranscriptRevisions.Where(r => r.ProjectId == run.ProjectId).MaxAsync(r => (int?)r.Number) ?? 0;
         // A new transcript replaces the words repeated-take suggestions compared.
@@ -79,7 +113,7 @@ public sealed partial class TranscribeHandler(
             Tool = "whisper.cpp",
             ToolVersion = version,
             Model = Path.GetFileName(options.WhisperModelPath!),
-            ModelSha256 = options.WhisperModelSha256,
+            ModelSha256 = modelSha256,   // of the file that ran, never the configured value
             Language = parsed.Language ?? Language,
             Timing = "whisper.cpp segment offsets, milliseconds, approximate",
             Lines = [.. parsed.Lines.Select((line, index) => new TranscriptLine
@@ -95,13 +129,15 @@ public sealed partial class TranscribeHandler(
         });
     }
 
-    async Task<(string Path, long DurationMs)?> SourceAsync(Guid projectId, CancellationToken cancellation)
+    async Task<((string Path, long DurationMs, string Sha256)? Source, string RequestKey)> SourceAsync(JobRun run,
+        CancellationToken cancellation)
     {
         using var scope = scopes.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<RoughCutDb>();
-        var source = await db.Sources.AsNoTracking().Where(s => s.ProjectId == projectId)
-            .Select(s => new { s.StoredPath, s.DurationMs }).SingleOrDefaultAsync(cancellation);
-        return source?.StoredPath is { } path && File.Exists(path) ? (path, source.DurationMs) : null;
+        var key = await db.Jobs.AsNoTracking().Where(j => j.Id == run.JobId).Select(j => j.RequestKey).SingleAsync(cancellation);
+        var source = await db.Sources.AsNoTracking().Where(s => s.ProjectId == run.ProjectId)
+            .Select(s => new { s.StoredPath, s.DurationMs, s.Sha256 }).SingleOrDefaultAsync(cancellation);
+        return (source?.StoredPath is { } path && File.Exists(path) ? (path, source.DurationMs, source.Sha256) : null, key);
     }
 
     static async Task<string?> VersionAsync(string whisper, ToolWatch? watch, CancellationToken cancellation)

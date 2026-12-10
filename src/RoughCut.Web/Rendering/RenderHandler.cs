@@ -191,8 +191,16 @@ public sealed partial class RenderHandler(
             }),
             removed = facts.Removed.Select(r => new { sourceStartMs = r.StartMs, sourceEndMs = r.EndMs }),
             outputDurationMs = outputMs,
-            settings = new { },
-            decisions = Array.Empty<object>(),
+            // Exactly what was approved, read back from the frozen snapshot: {} and [] before any analysis.
+            settings = facts.Settings is { } frozen
+                ? (object)new { analysis = frozen.Analysis, thresholdDbfs = frozen.ThresholdDbfs, minimumMs = frozen.MinimumMs, handleMs = frozen.HandleMs }
+                : new { },
+            decisions = facts.Decisions.Select(d => new
+            {
+                candidate = d.Candidate, kind = d.Kind, choice = d.Choice,
+                removed = d.Removed.Select(r => new { sourceStartMs = r.StartMs, sourceEndMs = r.EndMs }),
+                flagsAcknowledged = d.FlagsAcknowledged,
+            }),
             warnings = new[]
             {
                 "This is a rough cut: jump cuts may remain.",

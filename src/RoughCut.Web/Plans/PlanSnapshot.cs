@@ -10,7 +10,12 @@ public sealed record SnapshotDecision(Guid Candidate, string Kind, string Choice
     bool FlagsAcknowledged);
 
 public sealed record SnapshotFacts(string SourceSha256, long SourceMs, int? TranscriptRevision, int PlanRevision,
-    IReadOnlyList<PlanRange> Removed, IReadOnlyList<PlanRange> Kept);
+    IReadOnlyList<PlanRange> Removed, IReadOnlyList<PlanRange> Kept)
+{
+    // The frozen detector settings (null before any analysis) and decisions the approval was given for.
+    public SnapshotSettings? Settings { get; init; }
+    public IReadOnlyList<SnapshotDecision> Decisions { get; init; } = [];
+}
 
 // FRD §6.2: the exact thing an approval binds to. Version 1 of a deterministic serialization: compact UTF-8
 // JSON written field by field in this fixed order, so the same plan always gives the same bytes and digest.
@@ -90,13 +95,24 @@ public static class PlanSnapshot
             throw new FormatException("Unknown approval snapshot format.");
         var transcript = root.GetProperty("transcript");
         var plan = root.GetProperty("plan");
+        var settings = root.GetProperty("settings");
         return new SnapshotFacts(
             root.GetProperty("source").GetProperty("sha256").GetString()!,
             root.GetProperty("source").GetProperty("durationMs").GetInt64(),
             transcript.TryGetProperty("revision", out var revision) ? revision.GetInt32() : null,
             plan.GetProperty("revision").GetInt32(),
             ReadRanges(plan.GetProperty("removed")),
-            ReadRanges(plan.GetProperty("kept")));
+            ReadRanges(plan.GetProperty("kept")))
+        {
+            Settings = settings.TryGetProperty("analysis", out var analysis)
+                ? new SnapshotSettings(analysis.GetInt32(), settings.GetProperty("thresholdDbfs").GetDouble(),
+                    settings.GetProperty("minimumMs").GetInt64(), settings.GetProperty("handleMs").GetInt64())
+                : null,
+            Decisions = [.. root.GetProperty("decisions").EnumerateArray().Select(d => new SnapshotDecision(
+                Guid.Parse(d.GetProperty("candidate").GetString()!), d.GetProperty("kind").GetString()!,
+                d.GetProperty("choice").GetString()!, ReadRanges(d.GetProperty("removed")),
+                d.GetProperty("flagsAcknowledged").GetBoolean()))],
+        };
     }
 
     static List<PlanRange> ReadRanges(JsonElement ranges) =>

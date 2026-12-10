@@ -204,6 +204,45 @@ public sealed class RenderTests : IAsyncLifetime
         Assert.Equal(1, manifest.RootElement.GetProperty("transcript").GetProperty("revision").GetInt32());
     }
 
+    // Audit 2026-12 (issue 10): the manifest records the frozen detector settings and decisions of the approved
+    // snapshot (FRD F-006), not an empty placeholder.
+    [Fact]
+    public async Task The_manifest_records_the_approved_settings_and_decisions()
+    {
+        var quiet = Guid.NewGuid();
+        app.WithDb(db =>
+        {
+            db.AnalysisRuns.Add(new AnalysisRun
+            {
+                ProjectId = project, Number = 1, ThresholdDbfs = -42.5, MinimumMs = 1200, HandleMs = 250,
+                Candidates = [new Candidate { Id = quiet, ProjectId = project, Kind = CandidateKind.Quiet,
+                    MeasuredStartMs = 1250, MeasuredEndMs = 3750, ProposedStartMs = 1500, ProposedEndMs = 3500 }],
+            });
+            db.SaveChanges();
+        });
+        var decided = (await Plans(p => p.DecideAsync(owner, project, 0, quiet, DecisionChoice.Remove, acknowledgeFlags: false))).Plan!;
+        var approval = (await Plans(p => p.ApproveAsync(owner, project, decided.Revision, decided.Digest, reviewed: true))).ApprovalId!.Value;
+        var submitted = await Exports(e => e.RequestAsync(owner, project, approval));
+        var job = await UntilFinished(submitted.Job!.Id);
+        Assert.True(job.State == JobState.Succeeded, $"{job.State}: {job.Error}\n{job.Log}");
+        var export = Assert.Single(await Exports(e => e.ListAsync(owner, project)));
+
+        using var zip = ZipFile.OpenRead(await FileAsync(export.Id, ExportFileKind.Package));
+        using var manifest = JsonDocument.Parse(zip.GetEntry("manifest.json")!.Open());
+        var settings = manifest.RootElement.GetProperty("settings");
+        Assert.Equal(1, settings.GetProperty("analysis").GetInt32());
+        Assert.Equal(-42.5, settings.GetProperty("thresholdDbfs").GetDouble());
+        Assert.Equal(1200, settings.GetProperty("minimumMs").GetInt64());
+        Assert.Equal(250, settings.GetProperty("handleMs").GetInt64());
+        var decision = Assert.Single(manifest.RootElement.GetProperty("decisions").EnumerateArray());
+        Assert.Equal(quiet.ToString(), decision.GetProperty("candidate").GetString());
+        Assert.Equal("quiet", decision.GetProperty("kind").GetString());
+        Assert.Equal("remove", decision.GetProperty("choice").GetString());
+        var removed = Assert.Single(decision.GetProperty("removed").EnumerateArray());
+        Assert.Equal((1500L, 3500L), (removed.GetProperty("sourceStartMs").GetInt64(), removed.GetProperty("sourceEndMs").GetInt64()));
+        Assert.False(decision.GetProperty("flagsAcknowledged").GetBoolean());
+    }
+
     [Fact]
     public async Task Nothing_is_left_in_the_private_work_or_staging_folders()
     {

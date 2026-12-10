@@ -13,7 +13,7 @@ namespace RoughCut.Web.Tests;
 // never from a public URL, and without revealing whether someone else's project exists (ERR-004).
 public sealed class SourcePlaybackTests : IAsyncLifetime
 {
-    const string Email = "owner@example.com";
+    const string Owner = "owner";
     const string Password = "Correct-horse-9";
     static readonly byte[] Original = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Fixtures", "Media", "valid.mp4"));
 
@@ -22,13 +22,13 @@ public sealed class SourcePlaybackTests : IAsyncLifetime
 
     public async Task InitializeAsync()
     {
-        await app.CreateOwnerAsync(Email, Password);
+        await app.CreateOwnerAsync(Owner, Password);
         var storage = app.Services.GetRequiredService<PrivateStorage>();
         app.WithDb(db =>
         {
             db.Users.Add(new IdentityUser { Id = "someone-else", UserName = "other", NormalizedUserName = "OTHER" });
             db.SaveChanges();
-            var ownerId = db.Users.Single(u => u.Email == Email).Id;
+            var ownerId = db.Users.Single(u => u.UserName == Owner).Id;
             mine = Seed(db, storage, ownerId, SourceState.Ready, keepFile: true);
             theirs = Seed(db, storage, "someone-else", SourceState.Ready, keepFile: true);
             rejected = Seed(db, storage, ownerId, SourceState.Rejected, keepFile: false);
@@ -47,11 +47,6 @@ public sealed class SourcePlaybackTests : IAsyncLifetime
         var project = new Project { OwnerId = owner, Title = "Lesson", State = state };
         var folder = Path.Combine(storage.Root, "sources", project.Id.ToString("N"));
         var path = Path.Combine(folder, "original.mp4");
-        if (keepFile)
-        {
-            Directory.CreateDirectory(folder);
-            File.WriteAllBytes(path, Original);
-        }
         db.Projects.Add(project);
         db.Sources.Add(new Source
         {
@@ -61,6 +56,12 @@ public sealed class SourcePlaybackTests : IAsyncLifetime
             StoredPath = state == SourceState.Ready ? path : null,
         });
         db.SaveChanges();
+        // Written only once its source row is saved: the app's start-up cleanup removes original folders no source owns.
+        if (keepFile)
+        {
+            Directory.CreateDirectory(folder);
+            File.WriteAllBytes(path, Original);
+        }
         return project.Id;
     }
 
@@ -74,7 +75,7 @@ public sealed class SourcePlaybackTests : IAsyncLifetime
     [Fact]
     public async Task The_owner_gets_the_original_byte_for_byte()
     {
-        var response = await Get(await app.SignedInClientAsync(Email, Password), mine);
+        var response = await Get(await app.SignedInClientAsync(Owner, Password), mine);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal("video/mp4", response.Content.Headers.ContentType?.MediaType);
@@ -85,7 +86,7 @@ public sealed class SourcePlaybackTests : IAsyncLifetime
     [Fact]
     public async Task Seeking_returns_just_the_requested_bytes()
     {
-        var client = await app.SignedInClientAsync(Email, Password);
+        var client = await app.SignedInClientAsync(Owner, Password);
 
         var start = await Get(client, mine, new RangeHeaderValue(0, 99));
         var end = await Get(client, mine, new RangeHeaderValue(80_000, null));
@@ -111,7 +112,7 @@ public sealed class SourcePlaybackTests : IAsyncLifetime
     [Fact]
     public async Task Someone_elses_project_looks_exactly_like_one_that_does_not_exist()
     {
-        var client = await app.SignedInClientAsync(Email, Password);
+        var client = await app.SignedInClientAsync(Owner, Password);
 
         var other = await Get(client, theirs);
         var missing = await Get(client, Guid.NewGuid());
@@ -124,7 +125,7 @@ public sealed class SourcePlaybackTests : IAsyncLifetime
     [Fact]
     public async Task A_rejected_project_has_no_playable_original()
     {
-        var response = await Get(await app.SignedInClientAsync(Email, Password), rejected);
+        var response = await Get(await app.SignedInClientAsync(Owner, Password), rejected);
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
@@ -132,7 +133,7 @@ public sealed class SourcePlaybackTests : IAsyncLifetime
     [Fact]
     public async Task A_missing_file_is_not_found_rather_than_an_error()
     {
-        var response = await Get(await app.SignedInClientAsync(Email, Password), lost);
+        var response = await Get(await app.SignedInClientAsync(Owner, Password), lost);
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
@@ -140,7 +141,7 @@ public sealed class SourcePlaybackTests : IAsyncLifetime
     [Fact]
     public async Task Private_video_is_never_cached_or_reinterpreted_by_the_browser()
     {
-        var response = await Get(await app.SignedInClientAsync(Email, Password), mine);
+        var response = await Get(await app.SignedInClientAsync(Owner, Password), mine);
 
         Assert.True(response.Headers.CacheControl?.NoStore);
         Assert.Equal("nosniff", Assert.Single(response.Headers.GetValues("X-Content-Type-Options")));

@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Microsoft.EntityFrameworkCore;
 using RoughCut.Web.Analysis;
 using RoughCut.Web.Data;
@@ -24,6 +25,14 @@ public sealed class ReviewController(PlanService plans, TranscriptService transc
     string SourcePath(Guid id) => $"/Projects/{id}/Review";
     string PlanPath(Guid id) => $"/Projects/{id}/Plan";
 
+    // A value that is missing or cannot be read binds as 0 (or null) and only marks the model state invalid.
+    // Edits never go ahead on such a value: "abc" as a start time must not become 0 (ERR-001).
+    IActionResult Unreadable(string errorKey, string path)
+    {
+        TempData[errorKey] = CheckFields;
+        return Redirect(path);
+    }
+
     [HttpGet("/Projects/{id:guid}/Review")]
     public async Task<IActionResult> Source(Guid id, CancellationToken cancellation)
     {
@@ -43,9 +52,10 @@ public sealed class ReviewController(PlanService plans, TranscriptService transc
 
     [HttpPost("/Projects/{id:guid}/Source/Transcript/Correct")]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Correct(Guid id, int expectedRevision, int lineIndex, string? text,
-        CancellationToken cancellation)
+    public async Task<IActionResult> Correct(Guid id, [BindRequired] int expectedRevision, [BindRequired] int lineIndex,
+        string? text, CancellationToken cancellation)
     {
+        if (!ModelState.IsValid) return Unreadable("ReviewError", SourcePath(id));
         var result = await transcripts.CorrectAsync(Owner, id, expectedRevision, lineIndex, text ?? "", cancellation);
         if (result.Error == NotYours) return NotFound();
         if (result.Error is not null) TempData["ReviewError"] = result.Error;
@@ -56,6 +66,8 @@ public sealed class ReviewController(PlanService plans, TranscriptService transc
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> ConfirmSections(Guid id, long[]? startMs, long[]? endMs, CancellationToken cancellation)
     {
+        // Every take needs its own start and end: lists of different lengths are never paired up.
+        if (!ModelState.IsValid || (startMs?.Length ?? 0) != (endMs?.Length ?? 0)) return Unreadable("ReviewError", SourcePath(id));
         var takes = (startMs ?? []).Zip(endMs ?? []).Select(pair => new PlanRange(pair.First, pair.Second)).ToList();
         var result = await sections.ConfirmAsync(Owner, id, takes, cancellation);
         if (result.Error == NotYours) return NotFound();
@@ -78,6 +90,7 @@ public sealed class ReviewController(PlanService plans, TranscriptService transc
     public async Task<IActionResult> Analyze(Guid id, double? thresholdDbfs, long? minimumMs, long? handleMs,
         CancellationToken cancellation)
     {
+        if (!ModelState.IsValid) return Unreadable("ReviewError", SourcePath(id));   // never replaced by defaults
         var defaults = DetectorSettings.Default;
         var settings = new DetectorSettings(thresholdDbfs ?? defaults.ThresholdDbfs, minimumMs ?? defaults.MinimumMs,
             handleMs ?? defaults.HandleMs);
@@ -89,10 +102,10 @@ public sealed class ReviewController(PlanService plans, TranscriptService transc
 
     [HttpPost("/Projects/{id:guid}/Plan/Decide")]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Decide(Guid id, int expectedRevision, Guid candidateId, string? choice,
-        bool acknowledgeFlags, string? returnUrl, CancellationToken cancellation)
+    public async Task<IActionResult> Decide(Guid id, [BindRequired] int expectedRevision, [BindRequired] Guid candidateId,
+        string? choice, bool acknowledgeFlags, string? returnUrl, CancellationToken cancellation)
     {
-        if (!Enum.TryParse<DecisionChoice>(choice, ignoreCase: true, out var decision))
+        if (!ModelState.IsValid || !Enum.TryParse<DecisionChoice>(choice, ignoreCase: true, out var decision))
         {
             TempData["ReviewError"] = CheckFields;
             return Redirect(SourcePath(id));
@@ -107,8 +120,9 @@ public sealed class ReviewController(PlanService plans, TranscriptService transc
 
     [HttpPost("/Projects/{id:guid}/Plan/KeepPending")]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> KeepPending(Guid id, int expectedRevision, CancellationToken cancellation)
+    public async Task<IActionResult> KeepPending(Guid id, [BindRequired] int expectedRevision, CancellationToken cancellation)
     {
+        if (!ModelState.IsValid) return Unreadable("ReviewError", SourcePath(id));
         var result = await plans.KeepPendingAsync(Owner, id, expectedRevision, cancellation);
         if (result.Error == NotYours) return NotFound();
         if (result.Error is not null) TempData["ReviewError"] = result.Error;
@@ -124,9 +138,10 @@ public sealed class ReviewController(PlanService plans, TranscriptService transc
 
     [HttpPost("/Projects/{id:guid}/Plan/Remove")]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Remove(Guid id, int expectedRevision, long startMs, long endMs,
-        CancellationToken cancellation)
+    public async Task<IActionResult> Remove(Guid id, [BindRequired] int expectedRevision, [BindRequired] long startMs,
+        [BindRequired] long endMs, CancellationToken cancellation)
     {
+        if (!ModelState.IsValid) return Unreadable("ApprovalError", PlanPath(id));
         var result = await plans.RemoveAsync(Owner, id, expectedRevision, startMs, endMs, cancellation);
         if (result.Error == NotYours) return NotFound();
         if (result.Error is not null) TempData["ApprovalError"] = result.Error;
@@ -135,9 +150,10 @@ public sealed class ReviewController(PlanService plans, TranscriptService transc
 
     [HttpPost("/Projects/{id:guid}/Plan/Restore")]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Restore(Guid id, int expectedRevision, long startMs, long endMs,
-        CancellationToken cancellation)
+    public async Task<IActionResult> Restore(Guid id, [BindRequired] int expectedRevision, [BindRequired] long startMs,
+        [BindRequired] long endMs, CancellationToken cancellation)
     {
+        if (!ModelState.IsValid) return Unreadable("ApprovalError", PlanPath(id));
         var result = await plans.RestoreAsync(Owner, id, expectedRevision, startMs, endMs, cancellation);
         if (result.Error == NotYours) return NotFound();
         if (result.Error is not null) TempData["ApprovalError"] = result.Error;
@@ -146,9 +162,10 @@ public sealed class ReviewController(PlanService plans, TranscriptService transc
 
     [HttpPost("/Projects/{id:guid}/Plan")]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Approve(Guid id, int expectedRevision, string? digest, bool reviewed,
+    public async Task<IActionResult> Approve(Guid id, [BindRequired] int expectedRevision, string? digest, bool reviewed,
         CancellationToken cancellation)
     {
+        if (!ModelState.IsValid) return Unreadable("ApprovalError", PlanPath(id));
         var result = await plans.ApproveAsync(Owner, id, expectedRevision, digest ?? "", reviewed, cancellation);
         if (result.Error == NotYours) return NotFound();
         if (result.Error is not null)

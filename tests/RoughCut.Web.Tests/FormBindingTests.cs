@@ -1,0 +1,135 @@
+﻿using System.Net;
+using AngleSharp.Html.Parser;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using RoughCut.Web.Data;
+using RoughCut.Web.Jobs;
+using RoughCut.Web.Models;
+
+namespace RoughCut.Web.Tests;
+
+// 2026-12 backend audit, issue 11: a form value that is missing or cannot be read must refuse the edit. MVC binds
+// an unreadable "abc" for a long as 0, so without a check a removal posted as start=abc, end=5000 removes [0, 5000).
+public sealed class FormBindingTests : IAsyncLifetime
+{
+    const string Owner = "owner";
+    const string Password = "Correct-horse-9";
+
+    readonly TestApp app = new(services => services.Remove(services.Single(d => d.ImplementationType == typeof(JobWorker))));
+    readonly Guid project = Guid.NewGuid();
+    HttpClient client = null!;
+    string token = "";
+
+    public async Task InitializeAsync()
+    {
+        await app.CreateOwnerAsync(Owner, Password);
+        app.WithDb(db =>
+        {
+            var owner = db.Users.Single().Id;
+            db.Projects.Add(new Project { Id = project, OwnerId = owner, Title = "Lesson", State = SourceState.Ready });
+            db.Sources.Add(new Source { ProjectId = project, DisplayName = "lesson.mp4", Sha256 = new string('a', 64), DurationMs = 6000 });
+            db.TranscriptRevisions.Add(new TranscriptRevision
+            {
+                ProjectId = project, Number = 1, Tool = "whisper.cpp", Model = "model.bin", Language = "en", Timing = "approximate",
+                Lines = [new TranscriptLine { Index = 0, StartMs = 0, EndMs = 3000, Available = true, RawText = "First.", Text = "First." }],
+            });
+            db.SaveChanges();
+        });
+        client = await app.SignedInClientAsync(Owner, Password);
+        var page = new HtmlParser().ParseDocument(await client.GetStringAsync("/Projects"));
+        token = page.QuerySelector("input[name=__RequestVerificationToken]")!.GetAttribute("value")!;
+    }
+
+    public Task DisposeAsync()
+    {
+        client.Dispose();
+        app.Dispose();
+        return Task.CompletedTask;
+    }
+
+    async Task PostAsync(string path, params (string Name, string Value)[] fields)
+    {
+        var form = fields.Select(f => new KeyValuePair<string, string>(f.Name, f.Value))
+            .Append(new("__RequestVerificationToken", token));
+        using var response = await client.PostAsync($"/Projects/{project}/{path}", new FormUrlEncodedContent(form));
+        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);   // refused like any other ERR-001, not a crash
+    }
+
+    T Count<T>(Func<RoughCutDb, T> read)
+    {
+        T value = default!;
+        app.WithDb(db => value = read(db));
+        return value;
+    }
+
+    [Theory]
+    [InlineData("abc", "5000")]
+    [InlineData("", "5000")]
+    [InlineData("1000", "5e3")]
+    public async Task An_unreadable_removal_range_removes_nothing(string start, string end)
+    {
+        await PostAsync("Plan/Remove", ("expectedRevision", "0"), ("startMs", start), ("endMs", end));
+
+        Assert.Equal(0, Count(db => db.PlanRevisions.Count()));
+    }
+
+    [Fact]
+    public async Task A_removal_without_a_start_removes_nothing()
+    {
+        await PostAsync("Plan/Remove", ("expectedRevision", "0"), ("endMs", "5000"));
+
+        Assert.Equal(0, Count(db => db.PlanRevisions.Count()));
+    }
+
+    [Fact]
+    public async Task A_removal_without_an_expected_revision_removes_nothing()
+    {
+        await PostAsync("Plan/Remove", ("startMs", "1000"), ("endMs", "2000"));
+
+        Assert.Equal(0, Count(db => db.PlanRevisions.Count()));
+    }
+
+    [Fact]
+    public async Task A_correction_of_an_unreadable_line_changes_nothing()
+    {
+        await PostAsync("Source/Transcript/Correct", ("expectedRevision", "1"), ("lineIndex", "first"), ("text", "Changed."));
+
+        Assert.Equal(1, Count(db => db.TranscriptRevisions.Count()));
+    }
+
+    [Fact]
+    public async Task Take_lists_of_different_lengths_confirm_no_section()
+    {
+        // Three starts, two ends: pairing them up would silently drop a take.
+        await PostAsync("Source/Sections", ("startMs", "0"), ("startMs", "2000"), ("startMs", "4000"),
+            ("endMs", "1000"), ("endMs", "3000"));
+
+        Assert.Equal(0, Count(db => db.Sections.Count()));
+    }
+
+    [Fact]
+    public async Task An_unreadable_take_confirms_no_section()
+    {
+        await PostAsync("Source/Sections", ("startMs", "0"), ("startMs", "two"), ("endMs", "1000"), ("endMs", "3000"));
+
+        Assert.Equal(0, Count(db => db.Sections.Count()));
+    }
+
+    [Fact]
+    public async Task Unreadable_detector_settings_are_refused_not_replaced_by_defaults()
+    {
+        await PostAsync("Source/Analyze", ("thresholdDbfs", "loud"), ("minimumMs", "1500"), ("handleMs", "300"));
+
+        Assert.Equal(0, Count(db => db.Jobs.Count()));
+    }
+
+    [Fact]
+    public async Task Readable_values_still_work()
+    {
+        await PostAsync("Plan/Remove", ("expectedRevision", "0"), ("startMs", "1000"), ("endMs", "2000"));
+        await PostAsync("Source/Sections", ("startMs", "0"), ("startMs", "4000"), ("endMs", "1000"), ("endMs", "5000"));
+
+        Assert.Equal(2, Count(db => db.PlanRevisions.Count()));   // the removal, then the grouping change
+        Assert.Equal(1, Count(db => db.Sections.Count()));
+    }
+}

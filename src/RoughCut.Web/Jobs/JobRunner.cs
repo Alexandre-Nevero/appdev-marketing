@@ -155,66 +155,105 @@ public sealed class JobRunner(
     {
         for (var attempt = 0; attempt < 3; attempt++)
         {
-            db.ChangeTracker.Clear();
-            var job = await db.Jobs.SingleOrDefaultAsync(j => j.Id == jobId, cancellation);
-            if (job is null || job.Generation != generation) return false;   // fenced: a newer run owns it
-
-            // One write transaction: a Publish step's checks (for example "is the approval still current?")
-            // and the saved result cannot be split by an edit made in between.
-            await using var transaction = await db.Database.BeginTransactionAsync(cancellation);
-            job.Log = log;
-            var published = false;
-            if (job.State == JobState.CancelRequested)
-            {
-                (job.State, job.FinishedAtUtc) = (JobState.Cancelled, DateTime.UtcNow);   // output is discarded
-            }
-            else if (job.State != JobState.Running)
-            {
-                return false;
-            }
-            else if (outcome.Succeeded && !await db.Projects.AnyAsync(
-                         p => p.Id == job.ProjectId && p.Lifecycle == ProjectLifecycle.Active, cancellation))
-            {
-                // F-008: the project started deleting while this run worked; nothing of it may be published.
-                (job.State, job.FinishedAtUtc) = (JobState.Cancelled, DateTime.UtcNow);
-            }
-            else if (outcome.Succeeded)
-            {
-                // Results and success go into the same save: the job row's concurrency check makes a
-                // cancel that arrives at the same moment win, and then nothing of this run is saved.
-                try
-                {
-                    if (outcome.Publish is not null) await outcome.Publish(db);
-                    (job.State, job.FinishedAtUtc) = (JobState.Succeeded, DateTime.UtcNow);
-                    published = true;
-                }
-                catch (PublishRefusedException refused)
-                {
-                    foreach (var added in db.ChangeTracker.Entries().Where(e => e.State == EntityState.Added).ToList())
-                        added.State = EntityState.Detached;   // none of the run's results are saved
-                    (job.State, job.Error, job.FinishedAtUtc) = (JobState.Failed, refused.Message, DateTime.UtcNow);
-                }
-            }
-            else
-            {
-                job.Error = outcome.Error;   // kept even when the job is retried
-                if (outcome.Retryable && job.Attempts < MaxAttempts)
-                    (job.State, job.StartedAtUtc) = (JobState.Queued, null);
-                else
-                    (job.State, job.FinishedAtUtc) = (JobState.Failed, DateTime.UtcNow);
-            }
-
             try
             {
-                await db.SaveChangesAsync(cancellation);
-                await transaction.CommitAsync(cancellation);
-                return published;
+                if (await FinishOnceAsync(jobId, generation, outcome, log, cancellation) is { } published) return published;
             }
             catch (DbUpdateConcurrencyException)
             {
                 // Cancel arrived at the same moment; read the job again and decide again.
             }
+            catch (Exception error) when (error is not OperationCanceledException || !cancellation.IsCancellationRequested)
+            {
+                // A publish step or the save itself failed part way (a file move, a constraint). Nothing of the run
+                // was committed, so the job must still leave Running: never strand it until the next start (BR-006).
+                return await FailPublicationAsync(jobId, generation, log, error);
+            }
         }
+        return false;
+    }
+
+    // One attempt. Null means a concurrent change was seen and the caller reads the job again.
+    async Task<bool?> FinishOnceAsync(Guid jobId, int generation, JobOutcome outcome, string? log, CancellationToken cancellation)
+    {
+        db.ChangeTracker.Clear();
+        var job = await db.Jobs.SingleOrDefaultAsync(j => j.Id == jobId, cancellation);
+        if (job is null || job.Generation != generation) return false;   // fenced: a newer run owns it
+
+        // One write transaction: a Publish step's checks (for example "is the approval still current?")
+        // and the saved result cannot be split by an edit made in between.
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellation);
+        job.Log = log;
+        var published = false;
+        if (job.State == JobState.CancelRequested)
+        {
+            (job.State, job.FinishedAtUtc) = (JobState.Cancelled, DateTime.UtcNow);   // output is discarded
+        }
+        else if (job.State != JobState.Running)
+        {
+            return false;
+        }
+        else if (outcome.Succeeded && !await db.Projects.AnyAsync(
+                     p => p.Id == job.ProjectId && p.Lifecycle == ProjectLifecycle.Active, cancellation))
+        {
+            // F-008: the project started deleting while this run worked; nothing of it may be published.
+            (job.State, job.FinishedAtUtc) = (JobState.Cancelled, DateTime.UtcNow);
+        }
+        else if (outcome.Succeeded)
+        {
+            // Results and success go into the same save: the job row's concurrency check makes a
+            // cancel that arrives at the same moment win, and then nothing of this run is saved.
+            try
+            {
+                if (outcome.Publish is not null) await outcome.Publish(db);
+                (job.State, job.FinishedAtUtc) = (JobState.Succeeded, DateTime.UtcNow);
+                published = true;
+            }
+            catch (PublishRefusedException refused)
+            {
+                // None of the run's results are saved: rows it added and rows it changed (supersede, revoke).
+                foreach (var entry in db.ChangeTracker.Entries().Where(e => !ReferenceEquals(e.Entity, job)).ToList())
+                    entry.State = EntityState.Detached;
+                (job.State, job.Error, job.FinishedAtUtc) = (JobState.Failed, refused.Message, DateTime.UtcNow);
+            }
+        }
+        else
+        {
+            job.Error = outcome.Error;   // kept even when the job is retried
+            if (outcome.Retryable && job.Attempts < MaxAttempts)
+                (job.State, job.StartedAtUtc) = (JobState.Queued, null);
+            else
+                (job.State, job.FinishedAtUtc) = (JobState.Failed, DateTime.UtcNow);
+        }
+
+        await db.SaveChangesAsync(cancellation);
+        await transaction.CommitAsync(cancellation);
+        return published;
+    }
+
+    // The publication transaction is rolled back by now. Only this run's generation is touched, and only while it
+    // still has the job; a cancel that was requested meanwhile still ends as Cancelled.
+    async Task<bool> FailPublicationAsync(Guid jobId, int generation, string? log, Exception error)
+    {
+        logger.LogWarning("Job {JobId} could not publish its result: {ErrorType}", jobId, error.GetType().Name);
+        db.ChangeTracker.Clear();
+
+        // A commit can fail after it reached the database. A run whose success is saved keeps its result.
+        var state = await db.Jobs.AsNoTracking().Where(j => j.Id == jobId && j.Generation == generation)
+            .Select(j => (JobState?)j.State).SingleOrDefaultAsync(CancellationToken.None);
+        if (state == JobState.Succeeded) return true;
+
+        var now = DateTime.UtcNow;
+        await db.Jobs
+            .Where(j => j.Id == jobId && j.Generation == generation
+                        && (j.State == JobState.Running || j.State == JobState.CancelRequested))
+            .ExecuteUpdateAsync(set => set
+                .SetProperty(j => j.Error, j => j.State == JobState.CancelRequested ? j.Error : DidNotFinish)
+                .SetProperty(j => j.State, j => j.State == JobState.CancelRequested ? JobState.Cancelled : JobState.Failed)
+                .SetProperty(j => j.FinishedAtUtc, now)
+                .SetProperty(j => j.Log, log + $"Publishing the result failed with {error.GetType().Name}.\n")
+                .SetProperty(j => j.Revision, j => j.Revision + 1),   // a cancel read before this cannot overwrite it
+                CancellationToken.None);
         return false;
     }
 

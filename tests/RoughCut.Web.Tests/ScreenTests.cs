@@ -83,12 +83,12 @@ public sealed class ScreenTests(SignedInApp dev) : IClassFixture<SignedInApp>
     }
 
     [Fact]
-    public async Task A_finished_export_lists_the_package_and_offers_the_download()
+    public async Task A_finished_sample_export_offers_the_download_without_claiming_a_package()
     {
+        // The sample has no export package; the live package listing is checked end to end.
         var page = await Load("/preview/export?state=ready");
 
-        var files = page.QuerySelectorAll("#package > li").Select(li => li.TextContent).ToArray();
-        Assert.Contains(files, f => f.Contains("manifest.json"));
+        Assert.Null(page.QuerySelector("#package"));
         Assert.NotNull(page.QuerySelector("a[download]"));
     }
 

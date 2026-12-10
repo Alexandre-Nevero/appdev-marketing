@@ -151,7 +151,7 @@ public sealed class EndToEndWorkflowTests : IAsyncLifetime
         Assert.True(job.State == JobState.Succeeded, $"{job.State}: {job.Error}\n{job.Log}");
 
         var page = await Page($"/Projects/{project}/Review");
-        Assert.Contains("This part of the recording is quiet.", page.Body!.TextContent);
+        Assert.Contains("This part is quiet.", page.Body!.TextContent);
         Assert.Contains(page.QuerySelectorAll("#suggestions > li"), row => row.TextContent.Contains("Quiet section"));
     }
 
@@ -229,6 +229,7 @@ public sealed class EndToEndWorkflowTests : IAsyncLifetime
         var exportId = Guid.Parse(videoHref.GetAttribute("href")!.Split('/')[2]);
         Assert.NotNull(page.QuerySelector($"a[href='/Exports/{exportId}/package']"));
         Assert.NotNull(page.QuerySelector($"video[src='/Exports/{exportId}/video']"));
+        Assert.Contains(page.QuerySelectorAll("#package > li"), li => li.TextContent.Contains("manifest.json"));
 
         var video = await client.GetAsync($"/Exports/{exportId}/video");
         var package = await client.GetAsync($"/Exports/{exportId}/package");
@@ -238,7 +239,8 @@ public sealed class EndToEndWorkflowTests : IAsyncLifetime
         Assert.NotEmpty(await video.Content.ReadAsByteArrayAsync());
         Assert.Equal(HttpStatusCode.OK, package.StatusCode);
         Assert.Equal("application/zip", package.Content.Headers.ContentType?.MediaType);
-        Assert.NotEmpty(await package.Content.ReadAsByteArrayAsync());
+        using var zip = new System.IO.Compression.ZipArchive(new MemoryStream(await package.Content.ReadAsByteArrayAsync()));
+        Assert.Contains(zip.Entries, entry => entry.FullName == "manifest.json");
         return exportId;
     }
 

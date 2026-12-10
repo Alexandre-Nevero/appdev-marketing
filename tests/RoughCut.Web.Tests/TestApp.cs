@@ -86,11 +86,14 @@ public sealed class SignedInApp : IAsyncLifetime
         var token = page.QuerySelector("form input[name=__RequestVerificationToken]")!.GetAttribute("value")!;
         using var response = await Client.PostAsync("/Account/SignIn", new FormUrlEncodedContent(new Dictionary<string, string>
         {
-            ["Email"] = Email,
+            ["UserName"] = Email,
             ["Password"] = Password,
             ["__RequestVerificationToken"] = token,
         }));
         response.EnsureSuccessStatusCode();
+        // A refused sign-in re-renders the form with 200, so check that the redirect left the sign-in page.
+        if (response.RequestMessage?.RequestUri?.AbsolutePath.StartsWith("/Account/SignIn", StringComparison.OrdinalIgnoreCase) != false)
+            throw new InvalidOperationException($"Sign-in failed for {Email}.");
     }
 
     public Task DisposeAsync()

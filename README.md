@@ -79,6 +79,8 @@ The public landing page and four guided workflow screens using labelled NASA Art
 
 ## Run locally
 
+The full test suite runs FFmpeg, ffprobe, and whisper.cpp on the bundled recordings. Put FFmpeg and ffprobe together on `PATH`. Set `WHISPER_CLI` to the absolute path of `whisper-cli` and `WHISPER_MODEL` to the absolute path of `ggml-base.bin`. Use the versions in the [dependency inventory](#dependency-inventory). To save the two Whisper paths for this project, set `LocalTools:WhisperCliPath` and `LocalTools:WhisperModelPath` with `dotnet user-secrets set --project src/RoughCut.Web`.
+
 ```sh
 dotnet test RoughCut.slnx
 dotnet run --project src/RoughCut.Web

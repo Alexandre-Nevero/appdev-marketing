@@ -155,7 +155,7 @@ Required by [FRD §5.1](docs/frd.md#51-minimal-architecture-and-free-dependencie
 | Whisper model `ggml-base.bin` | multilingual base, 147,951,465 bytes, SHA-256 `60ed5bc3…2efe` | huggingface.co/ggerganov/whisper.cpp | MIT (OpenAI Whisper weights) | Speech model for whisper.cpp; checksum checked by Setup | No, downloaded once during setup |
 | Microsoft.EntityFrameworkCore.Sqlite | 10.0.15 | NuGet | MIT | Database access (SQLite) | Yes, as a NuGet package |
 | SQLitePCLRaw (bundle, e_sqlite3) | 2.1.13 | NuGet, via EF Core Sqlite | Apache-2.0 | Native SQLite library | Yes, as a NuGet package |
-| Microsoft.AspNetCore.Identity.EntityFrameworkCore | 10.0.15 | NuGet | MIT | Owner account and cookie sign-in | Yes, as a NuGet package |
+| Microsoft.AspNetCore.Identity.EntityFrameworkCore | 10.0.16 (December security update) | NuGet | MIT | Owner account and cookie sign-in | Yes, as a NuGet package |
 | Microsoft.EntityFrameworkCore.Design, `dotnet-ef` tool | 10.0.15 | NuGet | MIT | Migrations at development time only | No |
 | xUnit, xunit.runner.visualstudio | 2.9.3, 3.1.4 | NuGet | Apache-2.0 | Tests only | No |
 | Microsoft.AspNetCore.Mvc.Testing, Microsoft.NET.Test.Sdk, coverlet.collector, AngleSharp | 10.0.15, 17.14.1, 6.0.4, 1.10.5 | NuGet | MIT | Tests only | No |

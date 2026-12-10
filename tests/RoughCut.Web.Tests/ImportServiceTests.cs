@@ -1,9 +1,11 @@
-﻿using System.Security.Cryptography;
+﻿using System.Data.Common;
+using System.Security.Cryptography;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using RoughCut.Web.Data;
@@ -66,6 +68,85 @@ public sealed class ImportServiceTests : IDisposable
     string[] FilesInStorage() =>
         Directory.Exists(storage.Root) ? Directory.GetFiles(storage.Root, "*", SearchOption.AllDirectories)
             .Where(f => !f.EndsWith(".db")).ToArray() : [];
+
+    // Audit 2026-12 (issue 1): the original is moved into sources/ before the project is saved. When that save fails,
+    // the moved original must go too; nothing else would ever own it.
+    [Fact]
+    public async Task An_original_whose_project_could_not_be_saved_is_removed()
+    {
+        using var db = NewDb();
+        await using var upload = File.OpenRead(Path.Combine(Fixtures, "valid.mp4"));
+
+        // An account that does not exist: the database refuses the project.
+        await Assert.ThrowsAsync<DbUpdateException>(() => Service(db).ImportAsync("no-such-owner", "Lesson", true, "valid.mp4", upload));
+
+        Assert.Empty(FilesInStorage());
+        Assert.Empty(Directory.Exists(Path.Combine(storage.Root, "sources")) ? Directory.GetDirectories(Path.Combine(storage.Root, "sources")) : []);
+    }
+
+    // 2026-12 final review, finding 3: a commit can fail after it took effect (an error reported once it committed).
+    // The original is then owned by a saved project and must stay. Only an original whose project is known not to be
+    // saved is removed; when that cannot be told, it is kept for start-up cleanup (which removes unowned originals).
+    sealed class FailingCommit(bool afterCommit, bool resolutionFails = false) : DbCommandInterceptor, IDbTransactionInterceptor
+    {
+        bool failed;
+
+        public Task TransactionCommittedAsync(DbTransaction transaction, TransactionEndEventData eventData, CancellationToken cancellationToken = default)
+        {
+            if (!afterCommit) return Task.CompletedTask;
+            failed = true;
+            throw new InvalidOperationException("The connection dropped as the commit was acknowledged.");
+        }
+
+        public ValueTask<InterceptionResult> TransactionCommittingAsync(DbTransaction transaction, TransactionEventData eventData,
+            InterceptionResult result, CancellationToken cancellationToken = default)
+        {
+            if (afterCommit) return ValueTask.FromResult(result);
+            failed = true;
+            throw new InvalidOperationException("The connection dropped before the commit.");
+        }
+
+        public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(DbCommand command, CommandEventData eventData,
+            InterceptionResult<DbDataReader> result, CancellationToken cancellationToken = default) =>
+            failed && resolutionFails ? throw new InvalidOperationException("The database is unreachable.") : ValueTask.FromResult(result);
+    }
+
+    async Task<string[]> ImportThroughFailingCommitAsync(FailingCommit interceptor)
+    {
+        using var db = new RoughCutDb(new DbContextOptionsBuilder<RoughCutDb>().UseSqlite(connection).AddInterceptors(interceptor).Options);
+        await using var upload = File.OpenRead(Path.Combine(Fixtures, "valid.mp4"));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Service(db).ImportAsync("owner-1", "Lesson", true, "valid.mp4", upload));
+        return FilesInStorage();
+    }
+
+    [Fact]
+    public async Task A_commit_that_failed_after_it_took_effect_keeps_the_saved_projects_original()
+    {
+        var files = await ImportThroughFailingCommitAsync(new FailingCommit(afterCommit: true));
+
+        using var db = NewDb();
+        var source = db.Sources.Single();
+        Assert.Equal(SourceState.Ready, db.Projects.Single().State);
+        Assert.Equal(source.StoredPath, Assert.Single(files));
+        Assert.Equal(File.ReadAllBytes(Path.Combine(Fixtures, "valid.mp4")), File.ReadAllBytes(source.StoredPath!));
+    }
+
+    [Fact]
+    public async Task A_commit_that_never_took_effect_removes_the_unowned_original()
+    {
+        var files = await ImportThroughFailingCommitAsync(new FailingCommit(afterCommit: false));
+
+        Assert.Equal(0, Projects());
+        Assert.Empty(files);
+    }
+
+    [Fact]
+    public async Task When_the_commit_outcome_cannot_be_told_the_original_is_kept_for_later_cleanup()
+    {
+        var files = await ImportThroughFailingCommitAsync(new FailingCommit(afterCommit: true, resolutionFails: true));
+
+        Assert.Single(files);   // never deleted on a guess; start-up cleanup removes it if no project owns it
+    }
 
     int Projects()
     {

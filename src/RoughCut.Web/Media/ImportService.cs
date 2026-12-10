@@ -1,4 +1,6 @@
-﻿using RoughCut.Web.Data;
+﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using RoughCut.Web.Data;
 using System.Security.Cryptography;
 using RoughCut.Web.Models;
 
@@ -41,6 +43,8 @@ public sealed class ImportService(RoughCutDb db, PrivateStorage storage, MediaPr
         }
 
         var started = System.Diagnostics.Stopwatch.StartNew();
+        string? storedFolder = null;   // the moved original's folder until the project that owns it is saved
+        Guid? committing = null;       // the project whose commit was attempted: if it throws, it may still have committed
         try
         {
             var copied = await CopyAndHashAsync(upload, staging, cancellation);
@@ -71,6 +75,9 @@ public sealed class ImportService(RoughCutDb db, PrivateStorage storage, MediaPr
                 Notes = [.. check.Notes],
             };
 
+            // The move and the save happen under one write transaction (SQLite BEGIN IMMEDIATE): start-up cleanup
+            // holds the same lock while it looks for originals no project owns, so it never sees this one half done.
+            await using var transaction = await db.Database.BeginTransactionAsync(cancellation);
             if (check.Facts is { } facts)
             {
                 source.DurationMs = (long)facts.Duration.TotalMilliseconds;
@@ -80,6 +87,7 @@ public sealed class ImportService(RoughCutDb db, PrivateStorage storage, MediaPr
                 // Keep the original byte for byte, under a generated name, never the uploaded one.
                 var folder = Path.Combine(storage.Root, "sources", project.Id.ToString("N"));
                 Directory.CreateDirectory(folder);
+                storedFolder = folder;
                 source.StoredPath = Path.Combine(folder, "original.mp4");
                 File.Move(staging, source.StoredPath);
             }
@@ -95,6 +103,9 @@ public sealed class ImportService(RoughCutDb db, PrivateStorage storage, MediaPr
                 DurationMs = started.ElapsedMilliseconds,
             });
             await db.SaveChangesAsync(cancellation);
+            committing = project.Id;
+            await transaction.CommitAsync(cancellation);
+            storedFolder = null;   // owned by the saved project from here on
             return new ImportResult(project.Id, []);
         }
         catch (ToolUnavailableException)
@@ -108,6 +119,30 @@ public sealed class ImportService(RoughCutDb db, PrivateStorage storage, MediaPr
         finally
         {
             if (File.Exists(staging)) File.Delete(staging);   // rejected, refused, failed or interrupted
+            // A commit that threw may have taken effect: the saved project then owns the original. Only one known not
+            // to be saved is removed; when that cannot be told it stays for start-up cleanup, which removes it if
+            // no project owns it.
+            if (storedFolder is not null && committing is { } attempted && await SavedAsync(attempted) is not false)
+                storedFolder = null;
+            // Moved into place but never saved: no record will ever own it, so it goes now (F-001, F-008).
+            if (storedFolder is not null)
+                try { Directory.Delete(storedFolder, recursive: true); }
+                catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }   // start-up cleanup retries
+        }
+    }
+
+    // Whether the project was saved, asked through a fresh context (this one's transaction has failed) and without
+    // the request's cancellation. Null when the database cannot say.
+    async Task<bool?> SavedAsync(Guid projectId)
+    {
+        try
+        {
+            await using var fresh = new RoughCutDb((DbContextOptions<RoughCutDb>)db.GetService<IDbContextOptions>());
+            return await fresh.Projects.AsNoTracking().AnyAsync(p => p.Id == projectId, CancellationToken.None);
+        }
+        catch (Exception)
+        {
+            return null;
         }
     }
 

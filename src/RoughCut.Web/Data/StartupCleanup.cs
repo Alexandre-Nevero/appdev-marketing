@@ -9,7 +9,9 @@ public sealed record CleanupReport(int Removed, int DeletionsFinished);
 
 // Runs each time the worker takes the lead, after job recovery and before any job runs (F-007, F-008): a crash
 // can leave private files that no record owns. Only the app's own generated folders are touched, and only
-// names it generated (job, project and file IDs); anything else in storage is left alone.
+// names it generated (job, project and file IDs); anything else in storage is left alone. The app may already be
+// serving imports while this runs: an import moves its original into place and saves its project under one write
+// transaction, and step 4 holds the same lock, so it never takes an original that is being saved for a leftover.
 public sealed class StartupCleanup(RoughCutDb db, PrivateStorage storage, ProjectDeletion deletion, ActiveRuns active, ToolHost host)
 {
     // An import still uploading writes to staging; only files untouched this long are leftovers.
@@ -44,10 +46,13 @@ public sealed class StartupCleanup(RoughCutDb db, PrivateStorage storage, Projec
         removed += RemoveFolders(Path.Combine(storage.Root, "exports"), folder => !published.Contains(Normalize(folder)));
 
         // 4. Original folders no source points to (a crash between moving the upload and saving the project).
+        //    Under the database write lock (SQLite BEGIN IMMEDIATE): an import moving its original waits for it.
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellation);
         var originals = (await db.Sources.AsNoTracking().Where(s => s.StoredPath != null).Select(s => s.StoredPath!)
                 .ToListAsync(cancellation))
             .Select(path => Normalize(Path.GetDirectoryName(path)!)).ToHashSet(StringComparer.OrdinalIgnoreCase);
         removed += RemoveFolders(Path.Combine(storage.Root, "sources"), folder => !originals.Contains(Normalize(folder)));
+        await transaction.CommitAsync(cancellation);
 
         // 5. Upload staging files old enough that no import can still be writing them.
         if (Directory.Exists(storage.Staging))

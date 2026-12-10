@@ -496,6 +496,14 @@ a.step-pill:active {
   block-size: 17px;
 }
 
+/* Icon swap follows aria-pressed, not the hidden attribute: hidden does not reflect on SVG. */
+.d5-mon-key [data-icon-pause],
+.d5-mon-key [data-icon-muted] { display: none; }
+.d5-mon-key[aria-pressed="true"] [data-icon-play],
+.d5-mon-key[aria-pressed="true"] [data-icon-vol] { display: none; }
+.d5-mon-key[aria-pressed="true"] [data-icon-pause],
+.d5-mon-key[aria-pressed="true"] [data-icon-muted] { display: block; }
+
 .d5-mon-key-quiet {
   background: #191a17;
   color: var(--d5-px-2);

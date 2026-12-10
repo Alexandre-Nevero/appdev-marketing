@@ -149,8 +149,8 @@
       root.dataset.playing = String(playing);
       toggleBtn.setAttribute('aria-pressed', String(playing));
       toggleBtn.setAttribute('aria-label', playing ? 'Pause' : 'Play');
-      if (iconPlay) iconPlay.hidden = playing;
-      if (iconPause) iconPause.hidden = !playing;
+      if (iconPlay) iconPlay.toggleAttribute('hidden', playing);
+      if (iconPause) iconPause.toggleAttribute('hidden', !playing);
       if (stateEl) stateEl.textContent = playing ? 'Playing' : (video.currentTime > 0 && !video.ended ? 'Paused' : 'Ready');
       if (ledEl) ledEl.dataset.on = playing ? 'white' : 'green';
     }
@@ -160,8 +160,8 @@
       if (!muteBtn) return;
       muteBtn.setAttribute('aria-pressed', String(muted));
       muteBtn.setAttribute('aria-label', muted ? 'Unmute' : 'Mute');
-      if (iconVol) iconVol.hidden = muted;
-      if (iconMuted) iconMuted.hidden = !muted;
+      if (iconVol) iconVol.toggleAttribute('hidden', muted);
+      if (iconMuted) iconMuted.toggleAttribute('hidden', !muted);
     }
 
     function togglePlay() {
@@ -252,6 +252,10 @@
       }
     });
 
+    video.addEventListener('error', () => {
+      console.warn("[monitor] media failed:", video.currentSrc || video.getAttribute("src"), video.error?.message || video.error?.code || "load error");
+      video.dataset.mediaError = "true";
+    });
     video.addEventListener('loadedmetadata', () => syncTime());
     video.addEventListener('durationchange', () => syncTime());
     video.addEventListener('timeupdate', () => { if (!scrubbing) syncTime(); });

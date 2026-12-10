@@ -377,17 +377,28 @@
             const buttons = [...document.querySelectorAll('[data-cut-play]')];
             for (const button of buttons) {
                 button.addEventListener('click', async () => {
+                    const src = button.dataset.cutPlay;
+                    if (!src) return;
                     if (button.getAttribute('aria-pressed') === 'true') {
-                        if (player.paused) { try { await player.play(); } catch { } } else player.pause();
+                        if (player.paused) {
+                            try { await player.play(); } catch (err) {
+                                if (err?.name !== 'NotAllowedError' && err?.name !== 'AbortError') console.warn('[export] play failed:', player.currentSrc || src, err);
+                            }
+                        } else player.pause();
                         return;
                     }
                     for (const other of buttons) other.setAttribute('aria-pressed', String(other === button));
-                    player.src = button.dataset.cutPlay;
+                    player.pause();
+                    player.removeAttribute('src');
+                    player.load();
+                    player.src = src;
                     player.setAttribute('aria-label', button.dataset.cutAria);
                     const label = player.closest('.d5-bay')?.querySelector('[data-cut-label]');
                     if (label) label.textContent = button.dataset.cutLabel;
                     player.load();
-                    try { await player.play(); } catch { }
+                    try { await player.play(); } catch (err) {
+                        if (err?.name !== 'NotAllowedError' && err?.name !== 'AbortError') console.warn('[export] play failed:', player.currentSrc || src, err);
+                    }
                 });
             }
         });

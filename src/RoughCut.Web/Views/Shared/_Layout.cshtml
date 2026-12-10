@@ -51,7 +51,7 @@
                     Cutlist
                 </a>
                 <span class="grille" aria-hidden="true"></span>
-                <p class="model">Runs on this computer</p>
+                <p class="model">@(Network.Value.LoopbackOnly ? "Runs on this computer" : "Runs on the Cutlist server")</p>
                 @* The places only exist inside the app; the landing and demo pages offer the way in instead. *@
                 @if (User.Identity?.IsAuthenticated == true)
                 {

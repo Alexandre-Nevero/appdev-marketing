@@ -27,7 +27,7 @@
             <div>
                 <p class="d5s-eyebrow">Setup</p>
                 <h1>Set up Cutlist</h1>
-                <p class="d5s-lede">Set up the tools once. After that, editing stays on this computer.</p>
+                <p class="d5s-lede">Set up the tools once. @(Network.Value.LoopbackOnly ? "After that, editing stays on this computer." : "After that, editing runs on the Cutlist server.")</p>
             </div>
             <div class="d5s-meta">
                 <span class="d5s-grille" aria-hidden="true"></span>
@@ -58,7 +58,7 @@
 
         <section class="d5s-panel" aria-labelledby="d5s-tools">
             <div class="d5s-panel-head">
-                <h2 id="d5s-tools">On this computer</h2>
+                <h2 id="d5s-tools">@(Network.Value.LoopbackOnly ? "On this computer" : "On the Cutlist server")</h2>
                 <p class="d5s-panel-note">Local tools only</p>
             </div>
             <ul class="d5s-rows">

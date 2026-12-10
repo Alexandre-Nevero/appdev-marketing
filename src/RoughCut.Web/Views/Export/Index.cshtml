@@ -52,8 +52,8 @@
         ? (sample
             ? (sampleCut is null
                 ? "Every suggestion is kept, so there is no shorter video."
-                : "Made from the sample recording with the choices you just made. Your own videos are made on this computer after you approve.")
-            : "Cutlist made a new file. Your original stays on this computer and is never changed.")
+                : "Made from the sample recording with the choices you just made. " + (Network.Value.LoopbackOnly ? "Your own videos are made on this computer after you approve." : "Your own videos are made on the Cutlist server after you approve."))
+            : "Cutlist made a new file. " + (Network.Value.LoopbackOnly ? "Your original stays on this computer and is never changed." : "Your original stays on the Cutlist server and is never changed."))
         : running ? (sample ? "Preview the render stage for this approved sample plan." : "Cutlist is rendering exactly the plan you approved. The render keeps going if you leave this page.")
         : cleanup ? "Nothing from this project can be played or downloaded until cleanup finishes."
         : Model.State == "deleted" ? "Deleting removed the media for this project."
@@ -196,7 +196,7 @@
     {
         <section class="card standalone d5-panel">
             <h2>Make your video</h2>
-            <p>Cutlist makes a new file from the cut you approved. Your original stays on this computer and is never changed.</p>
+            <p>Cutlist makes a new file from the cut you approved. @(Network.Value.LoopbackOnly ? "Your original stays on this computer and is never changed." : "Your original stays on the Cutlist server and is never changed.")</p>
             <form method="post" action="/Projects/@projectId/Export/Render" asp-antiforgery="true">
                 <input type="hidden" name="approvalId" value="@Model.ApprovalId" />
                 <button class="btn btn-primary" type="submit">@(Model.Render is JobState.Failed or JobState.Cancelled ? "Retry render" : "Make my video")</button>

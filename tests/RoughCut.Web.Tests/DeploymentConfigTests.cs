@@ -278,6 +278,61 @@ public sealed class DeploymentConfigTests
         Assert.Equal("/Projects", response.Headers.Location?.OriginalString);
     }
 
+    // Audit 2026-12: a hosted app uploads the recording, so it must never promise "No upload" or
+    // "stays on this computer", least of all beside the file picker.
+    [Fact]
+    public async Task A_hosted_app_says_recordings_are_uploaded_to_the_server()
+    {
+        using var root = new TempRoot();
+        using var app = CloudApp(root.Path, settings: Seed);
+        // Cookies by hand: in cloud mode every cookie is Secure, which a cookie container never sends to the http test server.
+        using var client = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false, HandleCookies = false });
+
+        var landing = await client.GetStringAsync("/");
+        using var signInPage = await client.GetAsync("/Account/SignIn");
+        var signInHtml = await signInPage.Content.ReadAsStringAsync();
+        var token = new HtmlParser().ParseDocument(signInHtml)
+            .QuerySelector("form input[name=__RequestVerificationToken]")!.GetAttribute("value")!;
+        using var signInPost = new HttpRequestMessage(HttpMethod.Post, "/Account/SignIn")
+        {
+            Content = new FormUrlEncodedContent(new Dictionary<string, string>
+            {
+                ["UserName"] = SeedUser,
+                ["Password"] = SeedPassword,
+                ["__RequestVerificationToken"] = token,
+            }),
+        };
+        signInPost.Headers.TryAddWithoutValidation("Cookie", string.Join("; ", signInPage.Headers.GetValues("Set-Cookie").Select(CookiePair)));
+        using var signedIn = await client.SendAsync(signInPost);
+        using var projectsRequest = new HttpRequestMessage(HttpMethod.Get, "/Projects");
+        projectsRequest.Headers.TryAddWithoutValidation("Cookie",
+            string.Join("; ", signedIn.Headers.GetValues("Set-Cookie").Select(CookiePair)));
+        using var projectsResponse = await client.SendAsync(projectsRequest);
+        Assert.Equal(HttpStatusCode.OK, projectsResponse.StatusCode);
+        var projects = await projectsResponse.Content.ReadAsStringAsync();
+
+        Assert.Contains("uploaded to the Cutlist server for processing", landing);
+        Assert.Contains("uploaded to and stored on the Cutlist server", signInHtml);
+        Assert.Contains("It is uploaded to the Cutlist server for processing.", projects);   // beside the file picker
+        foreach (var page in new[] { landing, signInHtml, projects })
+        {
+            Assert.DoesNotContain("No upload", page);
+            Assert.DoesNotContain("on this computer", page);
+        }
+    }
+
+    [Fact]
+    public async Task A_local_app_keeps_its_on_this_computer_promise()
+    {
+        using var app = new TestApp();
+        using var client = app.CreateClient();
+
+        var landing = await client.GetStringAsync("/");
+
+        Assert.Contains("Runs on your computer. No upload.", landing);
+        Assert.DoesNotContain("Cutlist server", landing);
+    }
+
     [Fact]
     public async Task AutoMigrate_with_only_one_seed_setting_logs_a_warning_and_creates_no_owner()
     {

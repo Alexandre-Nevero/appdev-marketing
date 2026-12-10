@@ -118,7 +118,7 @@
                             <span class="v2-card-meta">
                                 <span class="v2-card-titles">
                                     <span class="v2-card-name">Download</span>
-                                    <span class="v2-card-cat">Made on this computer. You get a new, shorter video; your original is never changed.</span>
+                                    <span class="v2-card-cat">@(Network.Value.LoopbackOnly ? "Made on this computer." : "Made on the Cutlist server.") You get a new, shorter video; your original is never changed.</span>
                                 </span>
                             </span>
                         </a>
@@ -191,7 +191,7 @@
                 <div class="dim-footlocal">
                     <p class="v2-eyebrow">Where it runs</p>
                     <ul class="dim-footlist dim-footlist--inline">
-                        <li><span>Runs on your computer. No upload.</span></li>
+                        <li><span>@(Network.Value.LoopbackOnly ? "Runs on your computer. No upload." : "Your video is uploaded to the Cutlist server for processing.")</span></li>
                     </ul>
                 </div>
                 <div class="dim-footctacol">

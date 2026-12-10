@@ -38,7 +38,7 @@
         <section class="d5p-library" aria-labelledby="projects-heading">
             <div class="d5p-library-head">
                 <div>
-                    <p class="d5p-label">On this computer</p>
+                    <p class="d5p-label">@(Network.Value.LoopbackOnly ? "On this computer" : "On the Cutlist server")</p>
                     <h1 id="projects-heading">Your videos</h1>
                 </div>
                 <a class="btn @(imported is null ? "btn-primary" : null)" href="#add-video">Add another video</a>
@@ -103,7 +103,7 @@
                     </li>
                 }
             </ol>
-            <p class="d5p-footnote">Projects, source files and exports stay on this computer.</p>
+            <p class="d5p-footnote">@(Network.Value.LoopbackOnly ? "Projects, source files and exports stay on this computer." : "Projects, source files and exports are stored on the Cutlist server.")</p>
         </section>
     }
 
@@ -149,7 +149,7 @@
             {
                 <p class="hint">Keep your original. Make a separate copy using the settings below, then choose that copy.</p>
             }
-            <p id="video-limits" class="hint d5p-hint">One MP4, up to 10 minutes. Stays on this computer.</p>
+            <p id="video-limits" class="hint d5p-hint">One MP4, up to 10 minutes. @(Network.Value.LoopbackOnly ? "Stays on this computer." : "It is uploaded to the Cutlist server for processing.")</p>
             <details id="video-format" class="disclosure format-help d5p-details" open="@formatRefused">
                 <summary>Will my video work?</summary>
                 <div>

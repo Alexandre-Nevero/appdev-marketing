@@ -12,7 +12,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Sign in · Cutlist</title>
-    <meta name="description" content="Owner access to Cutlist, the local rough-cut assistant. Your recordings stay on this computer.">
+    <meta name="description" content="@(Network.Value.LoopbackOnly ? "Owner access to Cutlist, the local rough-cut assistant. Your recordings stay on this computer." : "Owner access to Cutlist, the rough-cut assistant. Your recordings are uploaded to and stored on the Cutlist server.")">
     <script>
         try {
             var t = localStorage.getItem('dim-theme');
@@ -61,7 +61,7 @@
             <header class="auth-head">
                 <p class="auth-kicker">Owner access</p>
                 <h1 class="auth-title" id="sign-in-heading">Sign in to Cutlist</h1>
-                <p class="auth-sub">Your recordings stay on this computer.</p>
+                <p class="auth-sub">@(Network.Value.LoopbackOnly ? "Your recordings stay on this computer." : "Your recordings are uploaded to and stored on the Cutlist server.")</p>
             </header>
             <div class="auth-card">
                 <form class="auth-form" method="post" action="/Account/SignIn">

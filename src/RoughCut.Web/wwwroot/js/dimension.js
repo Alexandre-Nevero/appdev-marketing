@@ -9,6 +9,8 @@
     const ext = [items[N - 2], items[N - 1], ...items, items[0], items[1]];
     const M = ext.length;
 
+    const posterFor = (e) => (e.kind === "outcome" ? "/media/sample/sample.jpg" : `${e.file}.jpg`);
+    const srcFor = (e) => `${e.file}.mp4`;
     const clamp = (e, t, n) => (e < t ? t : e > n ? n : e);
     const lerp = (e, t, n) => e + (t - e) * n;
     const smooth = (e) => e * e * (3 - 2 * e);
@@ -86,10 +88,17 @@
         const s = window.innerWidth, a = window.innerHeight, mob = s <= 700;
         let e, t, n, r;
         if (mob) {
+            // Phones: the take panel (name, status, the question, three choices, length, words) sits
+            // under the card and one bottom row holds paging and "How it works"; the card gives way.
+            const TEXT = 270, BAR = 68, TOP = 70;
             e = Math.min(0.78 * s, 360);
             t = 1.25 * e;
-            r = clamp((((a - (t + 22 + 118)) / 2 + t / 2) / a), 0.28, 0.5);
-            n = Math.max(t + 118 + 64, a - 92 + t / 2 - r * a);
+            const room = a - TOP - TEXT - 22 - BAR - 8;
+            if (t > room) { t = Math.max(room, 160); e = t / 1.25; }
+            const cy = TOP + Math.max(0, room - t) / 2 + t / 2;
+            r = cy / a;
+            // The next card starts below the screen; the panel's ground hides the gap.
+            n = Math.max(t + TEXT + 64, a + 40 - (cy - t / 2));
         } else {
             e = Math.min(460, 0.86 * s);
             t = 0.6521739130434783 * e;
@@ -115,7 +124,7 @@
         const ringKx = clamp(clear / d, 1, Math.max(1, (s / 2 - card * 0.6 - 16) / d));
         // Where the ring cannot clear the words (narrow screens), cards dim as they pass behind them.
         const words = hr && { left: Math.min(hr.left, pr.left), right: Math.max(hr.right, pr.right), top: hr.top, bottom: pr.bottom };
-        return { vw: s, vh: a, mobile: mob, cardW: e, cardH: t, pitch: n, centerY: r, ovScale: 0.245 * o, seedScale: 0.5 * o, ringKx, words, introCy };
+        return { vw: s, vh: a, mobile: mob, cardW: e, cardH: t, pitch: n, centerY: r, ovScale: 0.245 * o, seedScale: 0.5 * o, ringKx, words, introCy, panel: mob ? 270 : 0 };
     }
 
     // Sound control insets: 12px inside the active card's bottom-right corner.
@@ -145,6 +154,8 @@
     const elDecide = root.querySelector("[data-dim-decide]");
     const chipBtns = [...root.querySelectorAll("[data-dim-choice]")];
     const elDesc = root.querySelector("[data-dim-desc]");
+    const elCount = root.querySelector("[data-dim-count]");
+    const pagerBtns = [...root.querySelectorAll("[data-dim-step]")];
     const elDisc = root.querySelector("[data-dim-disc]");
     const elYear = root.querySelector("[data-dim-year]");
     const indexBox = root.querySelector("[data-dim-index]");
@@ -169,6 +180,8 @@
     let touchY = 0;
     let idxTimer = 0;
     const choices = new Map();
+    // Phones: a clip with a short panel lends its spare height to the card (k) and centres the rest (dy).
+    let fit = { k: 1, dy: 0 };
     const ea = { spin: 0, spinT: 0, bloom: 0, pile: 0, title: 0, titleStart: false, solo: 0, introDone: false, t0: 0, settledAt: 0 };
     const es = [];
     const blurAt = new Float32Array(16);
@@ -183,6 +196,7 @@
     titleWrap.style.opacity = reduced ? "1" : "0";
 
     const cur = () => items[hidx(b)];
+    const chainY = () => geom.vh * geom.centerY - b * geom.pitch - geom.cardH / 2 + fit.dy;
 
     function applyTheme() {
         dark = document.documentElement.getAttribute("data-theme") !== "light";
@@ -203,7 +217,9 @@
         glow.style.display = dark ? "" : "none";
         poly.setAttribute("stroke", ep);
         root.querySelectorAll(".dim-thread-base").forEach((p) => p.setAttribute("stroke", ep));
-        fade.style.background = `linear-gradient(to top, ${ec} 45%, transparent)`;
+        fade.style.background = geom.mobile
+            ? `linear-gradient(to bottom, ${rgba(ec, 0)}, ${ec} 16px)`
+            : `linear-gradient(to top, ${ec} 45%, transparent)`;
         updateIndexSoon();
     }
 
@@ -249,6 +265,31 @@
         elDecide.hidden = !eo.pair;
         const choice = eo.pair ? choices.get(eo.pair) || "" : "";
         chipBtns.forEach((btn) => btn.setAttribute("aria-pressed", String(btn.dataset.dimChoice === choice)));
+        if (elCount) elCount.textContent = `${String(n + 1).padStart(2, "0")} / ${String(N).padStart(2, "0")}`;
+        pagerBtns.forEach((btn) => {
+            const end = Number(btn.dataset.dimStep) < 0 ? n <= 0 : n >= N - 1;
+            btn.setAttribute("aria-disabled", String(end));
+        });
+        refit();
+    }
+
+    // Pairs fill the panel budget; a single take or the outcome leaves room, which goes to a
+    // larger card (capped by the screen width) and the remainder is split above and below.
+    function refit() {
+        fit = { k: 1, dy: 0 };
+        if (geom.mobile && state === "chain") {
+            const slack = cur().pair ? 0 : Math.max(0, geom.panel - 24 - sideL.offsetHeight);
+            const kMax = Math.max(1, (geom.vw - 32) / geom.cardW);
+            const k = clamp(1 + slack / geom.cardH, 1, kMax);
+            const grow = geom.cardH * (k - 1);
+            fit = { k, dy: (slack - grow) / 2 };
+            const top = geom.vh * geom.centerY + geom.cardH / 2 + 22 + grow + fit.dy;
+            sideL.style.top = `${top.toFixed(1)}px`;
+            fade.style.top = `${(top - 16).toFixed(1)}px`;
+            root.style.setProperty("--dim-sound-right", `${((geom.vw - geom.cardW * k) / 2 + 12).toFixed(1)}px`);
+            root.style.setProperty("--dim-sound-edge", `${(geom.vh * (1 - geom.centerY) - geom.cardH / 2 + 12 - grow - fit.dy).toFixed(1)}px`);
+        }
+        if (cards.length) updateCardTransforms();
     }
 
     function updateIndexSoon() {
@@ -271,7 +312,10 @@
             const card = cards[n];
             if (!card) continue;
             const rot = (seed(13 * hidx(n)) - 0.5) * 22 * clamp(Math.abs(n - b), 0, 1);
-            card.style.transform = `rotate(${rot.toFixed(2)}deg)`;
+            const k = geom.mobile && n === b ? fit.k : 1;
+            card.style.transformOrigin = geom.mobile ? "50% 0" : "";
+            card.style.transform = `rotate(${rot.toFixed(2)}deg) scale(${k.toFixed(4)})`;
+            card.tabIndex = n === b ? 0 : -1;
             card.style.transition = snap ? "none" : "transform 0.8s cubic-bezier(0.22,1,0.36,1)";
         }
     }
@@ -325,16 +369,42 @@
     let soundOn = false;
     try { soundOn = localStorage.getItem("dim-sound") === "on"; } catch { /* private mode */ }
 
+    function teardownVids() {
+        for (const v of cardVids) {
+            if (!v) continue;
+            v.pause();
+            v.removeAttribute("src");
+            v.load();
+        }
+        floatAmt.length = 0;
+    }
+
+    function attachMediaDiagnostics(el, url, hostEl) {
+        el.addEventListener("error", () => {
+            console.warn("[dimension] media failed:", url, el.error?.message || el.error?.code || "load error");
+            el.dataset.mediaError = "true";
+            if (hostEl) hostEl.dataset.mediaError = "true";
+        });
+    }
+
     function syncVideo() {
         for (let n = 0; n < M; n++) {
             const v = cardVids[n];
             if (!v) continue;
             if (state === "chain" && !detailOpen && n === b) {
+                if (!v.getAttribute("src") && v.dataset.src) v.src = v.dataset.src;
                 v.muted = !soundOn;
-                v.play().catch(() => {
+                v.play().catch((err) => {
+                    if (err?.name !== "NotAllowedError" && err?.name !== "AbortError") {
+                        console.warn("[dimension] play failed:", v.currentSrc || v.dataset.src, err);
+                    }
                     // Autoplay with sound needs a gesture; keep the picture moving until one.
                     v.muted = true;
-                    v.play().catch(() => {});
+                    v.play().catch((retryErr) => {
+                        if (retryErr?.name !== "NotAllowedError" && retryErr?.name !== "AbortError") {
+                            console.warn("[dimension] play failed:", v.currentSrc || v.dataset.src, retryErr);
+                        }
+                    });
                 });
             } else {
                 v.muted = true;
@@ -349,6 +419,7 @@
     });
 
     function buildChain() {
+        teardownVids();
         inner.textContent = "";
         cards.length = 0; cardVids.length = 0; pathsU.length = 0; pathsG.length = 0;
         const ep = dark ? "rgba(243,241,236,0.22)" : "rgba(20,20,20,0.18)";
@@ -399,19 +470,29 @@
             card.style.width = `${geom.cardW}px`;
             card.style.height = `${geom.cardH}px`;
             card.style.background = e.color;
-            card.setAttribute("aria-label", e.kind === "outcome" ? `Your cut, ${e.before} to ${e.after}` : `Open ${num}, ${e.name}`);
+            card.setAttribute("aria-label", e.kind === "outcome" ? `Your cut, ${e.before} to ${e.after}` : `Open ${num}, ${e.name}, ${e.take}`);
+            const img = document.createElement("img");
+            img.className = "dim-card-poster";
+            img.src = posterFor(e);
+            img.alt = "";
+            img.setAttribute("aria-hidden", "true");
+            img.draggable = false;
+            img.style.objectPosition = e.pos;
+            attachMediaDiagnostics(img, posterFor(e));
+            card.append(img);
             const vid = document.createElement("video");
-            vid.src = `${e.file}.mp4`;
-            vid.poster = e.kind === "outcome" ? "/media/sample/sample.jpg" : `${e.file}.jpg`;
+            vid.poster = posterFor(e);
             vid.muted = true;
             vid.loop = true;
             vid.playsInline = true;
             vid.preload = "metadata";
+            vid.dataset.src = srcFor(e);
             vid.setAttribute("aria-hidden", "true");
             vid.style.objectPosition = e.pos;
+            attachMediaDiagnostics(vid, srcFor(e), card);
             card.append(vid);
             if (e.kind === "outcome") {
-                const summary = document.createElement("div");
+                const summary = document.createElement("span");
                 summary.className = "dim-outcome-card";
                 summary.innerHTML = `<span class="dim-outcome-before">${e.before}</span><span class="dim-outcome-arrow" aria-hidden="true">&rarr;</span><span class="dim-outcome-after">${e.after}</span><span class="dim-outcome-note">${e.status}</span>`;
                 card.append(summary);
@@ -440,6 +521,8 @@
             sideL.style.maxWidth = "";
             sideR.style.left = "6vw";
             sideR.style.bottom = "6vh";
+            fade.style.top = `${el - 16}px`;
+            fade.style.height = "auto";
             fade.style.display = "";
         } else {
             sideL.style.left = "4.5vw";
@@ -491,7 +574,7 @@
         buildChain();
         updateLabels();
         applyTheme();
-        const t = geom.vh * geom.centerY - b * geom.pitch - geom.cardH / 2;
+        const t = chainY();
         curY = t;
         inner.style.transformOrigin = `50% ${(b * geom.pitch + geom.cardH / 2).toFixed(0)}px`;
         inner.style.transform = `translateY(${t.toFixed(1)}px) scale(0.94)`;
@@ -518,7 +601,7 @@
         pop(sideL, 0.12, "left", geom.mobile ? 0 : -50);
         pop(sideR, 0.18, "right", geom.mobile ? 0 : -50);
         drawThreads(true);
-        const t = geom.vh * geom.centerY - b * geom.pitch - geom.cardH / 2;
+        const t = chainY();
         const y0 = curY;
         killTag("chainy");
         tw({
@@ -537,7 +620,7 @@
         updateCardTransforms();
         syncVideo();
         updateIndexSoon();
-        const t = geom.vh * geom.centerY - b * geom.pitch - geom.cardH / 2;
+        const t = chainY();
         curY = t;
         inner.style.transform = `translateY(${t.toFixed(1)}px)`;
         drawThreads(false);
@@ -574,7 +657,7 @@
         detailEl.setAttribute("aria-label", `${e.name}, ${e.take}`);
         detailEl.innerHTML = `
             <div class="dim-detail-clip">
-                <video class="dim-detail-media" src="${e.file}.mp4" poster="${e.file}.jpg" loop playsinline style="object-position:${e.pos}"></video>
+                <video class="dim-detail-media" src="${srcFor(e)}" poster="${posterFor(e)}" loop playsinline style="object-position:${e.pos}"></video>
                 <div class="dim-detail-shade"></div>
                 <div class="dim-detail-copy">
                     <div class="dim-detail-top" data-line>${e.take} · ${e.length} · ${statusFor(e).text}</div>
@@ -602,9 +685,17 @@
             });
         });
         detailClose.addEventListener("click", closeDetail);
-        detailEl.addEventListener("keydown", (ev) => { if (ev.key === "Escape") closeDetail(); });
+        detailEl.addEventListener("keydown", (ev) => {
+            if (ev.key === "Escape") closeDetail();
+            else if (ev.key === "Tab") { ev.preventDefault(); detailClose.focus(); }
+        });
         detailVideo.muted = !soundOn;
-        detailVideo.play().catch(() => {});
+        attachMediaDiagnostics(detailVideo, srcFor(e));
+        detailVideo.play().catch((err) => {
+            if (err?.name !== "NotAllowedError" && err?.name !== "AbortError") {
+                console.warn("[dimension] play failed:", detailVideo.currentSrc || srcFor(e), err);
+            }
+        });
         detailClose.focus();
     }
 
@@ -848,12 +939,21 @@
         });
     });
 
+    pagerBtns.forEach((btn) => {
+        btn.addEventListener("click", () => {
+            if (state !== "chain" || detailOpen || btn.getAttribute("aria-disabled") === "true") return;
+            go(b + Number(btn.dataset.dimStep));
+        });
+    });
+
     chipBtns.forEach((btn) => {
         btn.addEventListener("click", (ev) => {
             ev.stopPropagation();
             const item = cur();
             if (!item.pair) return;
-            choices.set(item.pair, btn.dataset.dimChoice);
+            const choice = btn.dataset.dimChoice;
+            if (choices.get(item.pair) === choice) choices.delete(item.pair);
+            else choices.set(item.pair, choice);
             updateLabels();
             applyFates();
         });
@@ -884,7 +984,7 @@
             detailEl.remove();
             detailEl = null; detailVideo = null; detail = null; detailOpen = false;
         }
-        cardVids.forEach((v) => { if (v) v.pause(); });
+        teardownVids();
         b = 2;
         choices.clear();
         snap = false;
@@ -911,8 +1011,9 @@
             publishSoundInset();
             if (state === "chain") {
                 buildChain();
+                syncVideo();
                 updateLabels();
-                const t = geom.vh * geom.centerY - b * geom.pitch - geom.cardH / 2;
+                const t = chainY();
                 curY = t;
                 inner.style.transform = `translateY(${t.toFixed(1)}px)`;
                 drawThreads(false);

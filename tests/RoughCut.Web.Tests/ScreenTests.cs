@@ -22,6 +22,41 @@ public sealed class ScreenTests(SignedInApp dev) : IClassFixture<SignedInApp>
     }
 
     [Fact]
+    public async Task Suggestions_pair_each_icon_with_its_type_decision_and_recording_time()
+    {
+        var page = await Load("/demo/source?d1=pending&d2=removed");
+        var rows = page.QuerySelectorAll("#suggestions button");
+        Assert.Equal(2, rows.Length);
+        Assert.Equal("Retake", rows[0].QuerySelector(".d5r-item-kind")?.TextContent);
+        Assert.Equal("To decide", rows[0].QuerySelector("[data-word]")?.TextContent);
+        Assert.Equal("Quiet section", rows[1].QuerySelector(".d5r-item-kind")?.TextContent);
+        Assert.Equal("Removed", rows[1].QuerySelector("[data-word]")?.TextContent);
+        foreach (var row in rows)
+        {
+            Assert.NotNull(row.QuerySelector("svg[aria-hidden=true] use"));
+            var detail = page.QuerySelector($"[data-detail='{row.GetAttribute("data-select")}'] .d5r-more-time");
+            Assert.Contains(row.QuerySelector(".d5r-item-tc")!.TextContent, detail!.TextContent);
+        }
+        Assert.Equal("Keep remaining (1)", page.QuerySelector("[data-keep-rest]")?.TextContent.Trim());
+        var tools = page.QuerySelectorAll(".d5r-drawer > summary");
+        Assert.Equal(["Timeline", "Transcript"], tools.Select(t => t.TextContent.Trim()));
+        Assert.All(tools, t => Assert.NotNull(t.QuerySelector("svg[aria-hidden=true]")));
+        // One drawer open at a time, and the transcript scrolls in its own labelled box a keyboard can reach.
+        Assert.All(page.QuerySelectorAll(".d5r-drawer"), d => Assert.Equal("review-drawers", d.GetAttribute("name")));
+        var transcript = page.QuerySelector(".d5r-drawer ol.transcript");
+        Assert.Equal("0", transcript?.GetAttribute("tabindex"));
+        Assert.False(string.IsNullOrWhiteSpace(transcript?.GetAttribute("aria-label")));
+    }
+
+    [Fact]
+    public async Task Finished_suggestions_still_show_the_decisions_without_a_bulk_action()
+    {
+        var page = await Load("/demo/source?d1=t2&d2=kept");
+        Assert.Equal(["Using take 2", "Kept"], page.QuerySelectorAll("#suggestions [data-word]").Select(t => t.TextContent));
+        Assert.Null(page.QuerySelector("[data-keep-rest]:not([hidden])"));
+    }
+
+    [Fact]
     public async Task Source_review_without_a_transcript_says_so_and_keeps_manual_review()
     {
         var page = await Load("/preview/source?state=asr-failed");

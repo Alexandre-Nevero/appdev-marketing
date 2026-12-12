@@ -36,6 +36,7 @@ public sealed record ReviewScreen
     public Guid? ProjectId { get; init; }
     public Guid? ApprovalId { get; init; }
     public IReadOnlyList<TimeRange> ManualRemoved { get; init; } = [];
+    public bool HasHiddenRemovals { get; init; }
 
     // A non-happy state the screen must show (PRD 6.1), e.g. "asr-failed" or "stale".
     public string? State { get; init; }

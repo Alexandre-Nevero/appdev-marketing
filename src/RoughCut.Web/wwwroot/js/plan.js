@@ -2,6 +2,20 @@
 (() => {
   const root = document.querySelector('[data-plan]');
   if (!root) return;
+
+  // A drawer opens below the stage, often past the fold. Bring what it shows on screen, scrolling only as far
+  // as needed, and leave focus on its toggle. The stylesheet's scroll margin keeps it clear of the phone bars,
+  // and it lets the contents take their space the moment the drawer opens, so this measures the final size.
+  const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  root.querySelectorAll('.d5r-drawer').forEach((drawer) => drawer.addEventListener('toggle', () => {
+    if (drawer.open) drawer.scrollIntoView({ block: 'nearest', behavior: reduceMotion.matches ? 'auto' : 'smooth' });
+  }));
+  // A value the browser refuses may sit in a closed disclosure (Source tools' Settings): open it so the
+  // browser can point at the field instead of failing silently. The stylesheet shows its contents at once.
+  root.addEventListener('invalid', (event) => {
+    for (let closed = event.target.closest('details:not([open])'); closed; closed = closed.parentElement?.closest('details:not([open])')) closed.open = true;
+  }, true);
+
   const video = root.querySelector('[data-video]');
   const status = root.querySelector('[data-playing]');
   const idle = status?.textContent;
@@ -163,6 +177,7 @@
   const cards = [...root.querySelectorAll('[data-detail]')];
   if (!cards.length) return;
   const rows = [...root.querySelectorAll('[data-select]')];
+  const reviewNav = root.querySelector('[data-review-nav]');
   const previous = root.querySelector('[data-previous]');
   const next = root.querySelector('[data-continue]');
   const review = root.querySelector('[data-review-plan]');
@@ -171,14 +186,58 @@
   let active = cards.findIndex((card) => !card.hidden);
   const pending = (card) => card.dataset.value === 'pending';
 
+  // The "Your cut" step in the tab bar opens once nothing is left to decide, and closes again if a
+  // suggestion goes back to pending. It always points at the same plan URL as "Check your cut".
+  function syncPlanStep(ready) {
+    const tab = document.getElementById('plan-step');
+    if (!tab) return;
+    if (ready === (tab.tagName === 'A')) {
+      if (ready) tab.href = review.href;
+      return;
+    }
+    const swap = document.createElement(ready ? 'a' : 'span');
+    swap.className = tab.className;
+    swap.id = tab.id;
+    swap.innerHTML = tab.innerHTML;
+    if (ready) swap.href = review.href;
+    else swap.setAttribute('aria-disabled', 'true');
+    tab.replaceWith(swap);
+  }
+
   function refreshNavigation() {
     const remaining = cards.filter(pending).length;
     pendingCount.textContent = `${remaining} left`;
     previous.hidden = active === 0;
     next.hidden = remaining === 0 || pending(cards[active]);
     review.hidden = remaining > 0;
-    if (keepRest) keepRest.hidden = remaining === 0;
+    if (keepRest) {
+      keepRest.hidden = remaining === 0;
+      keepRest.textContent = `Keep remaining (${remaining})`;
+    }
+    syncPlanStep(remaining === 0);
   }
+
+  // After a first choice by pointer, move on to the next suggestion on its own. The bar filling along
+  // "Next suggestion" shows it coming; any press or key first cancels it, and Previous goes back.
+  // A choice made from the keyboard stays on screen with focus where it was until N moves on.
+  const advanceMs = 900;
+  let advanceTimer = 0;
+  function cancelAdvance() {
+    clearTimeout(advanceTimer);
+    advanceTimer = 0;
+    next.removeAttribute('data-advancing');
+  }
+  function scheduleAdvance() {
+    cancelAdvance();
+    if (next.hidden) return;
+    next.setAttribute('data-advancing', '');
+    advanceTimer = setTimeout(() => {
+      advanceTimer = 0;
+      next.removeAttribute('data-advancing');
+      if (!next.hidden) next.click();
+    }, advanceMs);
+  }
+  document.addEventListener('pointerdown', cancelAdvance, true);
 
   function storeDecisions() {
     if (root.dataset.live === 'true') return;
@@ -212,7 +271,6 @@
     }
     const row = root.querySelector(`[data-select="${n}"]`);
     if (row) {
-      row.dataset.state = value === 'pending' ? 'pending' : value === 'kept' ? 'kept' : 'out';
       row.querySelector('[data-word]').textContent = value === 'kept'
         ? (takes.length ? 'Keeping both' : 'Kept') : value === 'removed' ? 'Removed' : `Using take ${value.slice(1)}`;
     }
@@ -227,10 +285,13 @@
   }
 
   function select(index, focus = false) {
+    cancelAdvance();
     if (index !== active) cards[index].classList.add('decision-enter');
     active = index;
     const current = cards[active];
     for (const card of cards) card.hidden = card !== current;
+    // Keep one set of controls, including its current plan URL, with the active choice.
+    current.querySelector('.d5r-decide').after(reviewNav);
     for (const row of rows) {
       if (row.dataset.select === current.dataset.detail) {
         row.setAttribute('aria-current', 'true');
@@ -253,9 +314,12 @@
     const row = event.target.closest('[data-select]');
     const piece = event.target.closest('[data-piece][data-s]');
     if (choice) {
+      const first = pending(cards[active]);
       setDecision(cards[active], choice.dataset.decide);
       storeDecisions();
       refreshNavigation();
+      // A click's detail counts presses; Enter, Space and the shortcut keys (button.click()) leave it at 0.
+      if (first && event.detail > 0) scheduleAdvance();
     } else if (row) {
       select(cards.findIndex((card) => card.dataset.detail === row.dataset.select), true);
     } else if (piece) {
@@ -275,11 +339,21 @@
     review.focus();
   });
   document.addEventListener('keydown', (event) => {
+    cancelAdvance();
     if (event.metaKey || event.ctrlKey || event.altKey) return;
     const target = event.target;
     if (target instanceof Element && (target.closest('input, textarea, select, video') || target.isContentEditable)) return;
     const card = cards[active];
     if (!card || card.hidden) return;
+    // N always means the way on: the next suggestion while some are left, then "Check your cut".
+    if (event.key.toLowerCase() === 'n') {
+      const forward = !next.hidden ? next : !review.hidden ? review : null;
+      if (forward) {
+        event.preventDefault();
+        forward.click();
+      }
+      return;
+    }
     const buttons = [...card.querySelectorAll('.d5r-decide button')];
     const takes = buttons.filter((button) => button.dataset.decide?.startsWith('t')
       || button.value === 'RemoveLaterTake' || button.value === 'RemoveEarlierTake');

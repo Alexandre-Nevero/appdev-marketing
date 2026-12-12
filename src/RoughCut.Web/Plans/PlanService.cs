@@ -18,6 +18,7 @@ public sealed record PlanView(int Revision, long SourceMs, IReadOnlyList<PlanRan
     public override int GetHashCode() => HashCode.Combine(Revision, Digest);
 
     public IReadOnlyList<CandidateView> Candidates { get; init; } = [];   // current suggestions, with any decision
+    public bool HasHiddenRemovals { get; init; }
     public DetectorSettings? Settings { get; init; }                     // of the latest analysis, if any
 }
 
@@ -384,6 +385,7 @@ public sealed class PlanService(RoughCutDb db)
         return new(revision.Number, source.DurationMs, removed, kept, PlanMath.Total(kept), state,
             state == ApprovalState.Approved ? latest!.Id : null, digest)
         {
+            HasHiddenRemovals = hidden,
             Settings = run is null ? null : new DetectorSettings(run.ThresholdDbfs, run.MinimumMs, run.HandleMs),
             Candidates = [.. candidates
                 .OrderBy(c => c.ProposedStartMs ?? c.EarlierStartMs)

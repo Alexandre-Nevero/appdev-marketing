@@ -1036,6 +1036,10 @@ progress::-moz-progress-bar { background: var(--d5-ink); border-radius: 6px; }
 }
 
 @media (max-width: 480px) {
-  /* One line for the sample note on phones; the full sentence stays in the title. */
-  .project-bar > .sample-note { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-inline-size: 100%; }
+  /* The sample note wraps on phones: "not your video" is the part that matters, and touch has no title tooltip.
+     The dot sits on the first line. */
+  .project-bar > .sample-note { align-items: first baseline; text-wrap: pretty; }
+}
+@media (max-width: 359px) {
+  .project-bar > .sample-note::before { display: none; }   /* the dot's width would push the note to a third line */
 }

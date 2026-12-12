@@ -190,7 +190,8 @@
 .d5r-take-key[aria-pressed="true"] .d5r-thumb { filter: brightness(1.07); }
 
 .d5r-take-name { white-space: nowrap; }
-.d5r-take-key .tc { color: var(--d5-px-2, #aaa79d); font-size: 12px; }
+/* A length is one reading: it never breaks across lines, however narrow the key gets. */
+.d5r-take-key .tc { color: var(--d5-px-2, #aaa79d); font-size: 12px; white-space: nowrap; }
 
 .d5r-take-key kbd {
   display: inline-grid;
@@ -327,6 +328,20 @@
   border-block: 1px solid var(--d5-oled-line, #2c2d29);
 }
 
+/* Where the words box is capped (phones, short laptops) and more words wait below, the last visible line
+   fades out above the bottom rule; the fade lifts at the end of the words. An uncapped box has no scroll
+   range, so its timeline is inactive and nothing fades. Without scroll-driven animations it simply scrolls. */
+@property --d5r-more { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@keyframes d5r-more-below { from, 90% { --d5r-more: 2.25rem; } to { --d5r-more: 0px; } }
+@supports (animation-timeline: scroll()) {
+  .d5r-lines {
+    mask-image: linear-gradient(#000 calc(100% - 1px - var(--d5r-more)), transparent calc(100% - 1px), #000 calc(100% - 1px));
+    animation: d5r-more-below linear both;
+    animation-timeline: scroll(self);
+  }
+  .d5r-lines:focus-visible { mask-image: none; }   /* the mask would also hide the focus ring */
+}
+
 /* Block, not grid: the words and their diff marks are inline runs, so they must flow as one line of text. */
 .d5r-line {
   position: relative;
@@ -386,14 +401,16 @@
   justify-content: space-between;
 }
 
+/* A chosen key stays down and inverts its face (DESIGN.md): an ink key, lit by a warm-white ring so it
+   still reads on the dark panel. */
 .d5r-decide .btn[aria-pressed="true"] {
-  background: var(--d5-px, #f2f0e9);
-  color: var(--d5-oled, #121311);
-  box-shadow: none;
+  background: var(--d5-ink, #171716);
+  color: var(--d5-px, #f2f0e9);
+  box-shadow: inset 0 0 0 2px var(--d5-px, #f2f0e9);
   transform: translateY(2px);
 }
 
-.d5r-decide .btn[aria-pressed="true"]:hover { background: var(--d5-px, #f2f0e9); }
+.d5r-decide .btn[aria-pressed="true"]:hover { background: var(--d5-ink, #171716); }
 
 .d5r-decide .check { color: var(--d5-px, #f2f0e9); font-size: .9rem; }
 
@@ -422,8 +439,8 @@
 
 .d5r-decide kbd .icon { inline-size: 11px; block-size: 11px; margin: 0; }
 .d5r-decide .btn[aria-pressed="true"] kbd {
-  background: rgb(18 19 17 / .08);
-  box-shadow: inset 0 0 0 1px rgb(18 19 17 / .25);
+  background: rgb(242 240 233 / .1);
+  box-shadow: inset 0 0 0 1px rgb(242 240 233 / .35);
   color: inherit;
 }
 
@@ -519,11 +536,11 @@
 /* ---------- queue rail below the stage ---------- */
 
 .d5r-sidebar {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  display: flex;
   align-items: center;
-  gap: 16px;
-  padding: 12px 14px;
+  gap: 12px;
+  min-inline-size: 0;
+  padding: 6px 8px 6px 16px;
   border-radius: 18px;
   background: var(--studio-surface, #ffffff);
   color: var(--d5r-ink);
@@ -548,35 +565,33 @@
   color: var(--d5r-ink);
 }
 
-.d5r-side-count {
-  padding: 4px 10px;
-  font-size: 12.5px;
-  background: var(--studio-surface-2, #f5f5f3);
-  box-shadow: inset 0 0 0 1px rgb(0 0 0 / .06);
+.d5r-playlist-nav {
+  flex: 1;
+  min-inline-size: 0;
+  container-type: inline-size;
 }
-
-.d5r-playlist-nav { min-inline-size: 0; }
 
 .d5r-playlist {
   display: flex;
   gap: 8px;
   overflow-x: auto;
+  scrollbar-width: thin;
+  scroll-snap-type: x proximity;
   list-style: none;
   margin: 0;
   padding: 2px;
 }
 
-.d5r-playlist > li { border: 0; flex: none; }
+.d5r-playlist > li { border: 0; flex: none; scroll-snap-align: start; }
 
 .d5r-item {
   inline-size: 100%;
   min-block-size: 44px;
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 12px;
-  padding: 10px 12px;
-  border-radius: 14px;
+  justify-content: flex-start;
+  gap: 9px;
+  padding: 7px 12px;
+  border-radius: 12px;
+  line-height: 1.3;
   background: var(--studio-surface-2, #f5f5f3);
   color: var(--d5r-ink);
   box-shadow: inset 0 0 0 1px rgb(0 0 0 / .05);
@@ -594,57 +609,48 @@
   transform: scale(0.975);
 }
 
-.d5r-item-num {
-  display: inline-grid;
-  place-items: center;
-  inline-size: 32px;
-  block-size: 32px;
-  border-radius: 9px;
-  background: var(--studio-surface, #ffffff);
-  color: var(--d5r-ink);
-  font-family: var(--d5r-time);
-  font-size: 13px;
-  font-weight: 800;
-  font-variation-settings: "ROND" 100;
-  box-shadow: 0 0 0 1px rgb(0 0 0 / .06);
-}
+.d5r-item .icon { inline-size: 22px; block-size: 22px; }
+.d5r-item:focus-visible { outline-offset: 0; }
 
 .d5r-item-body {
   display: grid;
   gap: 2px;
-  min-inline-size: 0;
+  white-space: nowrap;
 }
 
 .d5r-item-kind {
-  font-size: 13.5px;
+  font-size: .875rem;
   font-weight: 650;
-  color: var(--d5r-ink);
 }
 
 .d5r-item-status {
   display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 12px;
+  align-items: baseline;
+  gap: 10px;
+  font-size: .8125rem;
   color: var(--d5r-ink-2);
 }
 
-.d5r-item-status strong { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.d5r-item-status strong { min-inline-size: 5.25rem; font-weight: 550; }
 
 .d5r-item-tc {
   font-family: var(--d5r-time);
-  font-size: 12px;
+  font-size: .875rem;
   font-weight: 800;
   font-variation-settings: "ROND" 100;
-  color: var(--d5r-ink-3);
 }
 
-.d5r-cue { flex: none; inline-size: 8px; block-size: 8px; border-radius: 50%; }
-.d5r-item[data-state="pending"] .d5r-cue { box-shadow: inset 0 0 0 1.5px var(--d5r-ink-3); }
-.d5r-item[data-state="kept"] .d5r-cue { background: #2fbf68; }
-.d5r-item[data-state="out"] .d5r-cue {
-  border-radius: 2px;
-  background: repeating-linear-gradient(-55deg, var(--d5r-ink-3) 0 1.5px, transparent 1.5px 4px);
+/* Leave the time in the accessible name and the selected clip's Timing & context.
+   Measure the list itself because the number of tools beside it varies by project. */
+@container (max-width: 28rem) {
+  .d5r-item-tc {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .d5r-item { padding-inline: 9px; gap: 7px; }
 }
 
 .d5r-item[aria-current="true"] {
@@ -653,45 +659,74 @@
   box-shadow: 0 6px 18px -8px rgb(0 0 0 / .4);
 }
 
-.d5r-item[aria-current="true"] .d5r-item-num {
-  background: #232420;
-  color: var(--d5-px, #f2f0e9);
-  box-shadow: inset 0 0 0 1px #32332e;
-}
-
-.d5r-item[aria-current="true"] .d5r-item-kind { color: var(--d5-px, #f2f0e9); }
-.d5r-item[aria-current="true"] .d5r-item-status,
-.d5r-item[aria-current="true"] .d5r-item-tc { color: var(--d5-px-2, #aaa79d); }
-.d5r-item[aria-current="true"][data-state="pending"] .d5r-cue { box-shadow: inset 0 0 0 1.5px var(--d5-px, #f2f0e9); }
-.d5r-item[aria-current="true"][data-state="out"] .d5r-cue {
-  background: repeating-linear-gradient(-55deg, var(--d5-px, #f2f0e9) 0 1.5px, transparent 1.5px 4px);
-}
+.d5r-item[aria-current="true"] .d5r-item-status { color: var(--d5-px-2, #aaa79d); }
 
 /* ---------- queue rail actions ---------- */
 
-.d5r-side-actions {
+.d5r-review-nav {
   display: flex;
-  gap: 8px;
   align-items: center;
   flex-wrap: wrap;
-}
-
-.d5r-side-cta {
-  min-block-size: 48px;
-}
-
-.d5r-side-nav {
-  display: flex;
   gap: 8px;
 }
 
-.d5r-side-nav:not(:has(button:not([hidden]))) {
-  display: none;
+.d5r-review-nav [role="status"] {
+  margin-inline-end: auto;
+  font-size: .875rem;
+  font-variant-numeric: tabular-nums;
 }
 
-.d5r-side-nav .btn {
-  flex: 1;
+.d5r-review-nav .btn {
   min-block-size: 44px;
+  margin: 0;
+  padding-inline: 12px;
+}
+
+/* The way on. On the dark panel the next-step key keeps the light key face, so it is the brightest
+   thing under the choices; its words and arrow say where it goes. */
+.d5r-forward {
+  position: relative;
+  overflow: hidden;
+  gap: 8px;
+  font-weight: 650;
+}
+
+.d5r-forward kbd {
+  display: inline-grid;
+  place-items: center;
+  min-inline-size: 20px;
+  block-size: 20px;
+  padding-inline: 4px;
+  border-radius: 6px;
+  box-shadow: inset 0 0 0 1px rgb(23 23 22 / .18);
+  color: var(--d5r-ink-2);
+  font: 650 11.5px/1 "Instrument Sans", system-ui, sans-serif;
+}
+
+@media (hover: none), (max-width: 480px) {
+  .d5r-forward kbd { display: none; }
+}
+
+/* Filling bar: the screen is about to move on to the next suggestion. */
+.d5r-forward::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: 0;
+  block-size: 3px;
+  background: currentColor;
+  opacity: .4;
+  transform: scaleX(0);
+  transform-origin: left center;
+}
+
+.d5r-forward[data-advancing]::after { animation: d5r-advance 900ms linear forwards; }
+
+@keyframes d5r-advance { to { transform: scaleX(1); } }
+
+.d5r-panel .btn:focus-visible {
+  outline: 2px solid var(--d5-px, #f2f0e9);
+  outline-offset: 2px;
 }
 
 .d5r-ghost {
@@ -701,29 +736,96 @@
   --button-shadow: 0 0 0 1px rgb(0 0 0 / .08);
   --button-shadow-press: 0 0 0 1px rgb(0 0 0 / .14);
   min-block-size: 44px;
-  font-size: 13px;
+  padding-inline: 12px;
+  font-size: .875rem;
+  white-space: nowrap;
 }
 
 /* ---------- quiet bottom drawers ---------- */
 
 .d5r-drawers {
-  display: grid;
-  gap: 10px;
+  display: flex;
+  gap: 6px;
 }
 
-.d5r-drawer {
-  padding: 4px 18px;
+.d5r-drawer:not([open]) {
+  display: flex;
+  align-items: center;
+  background: transparent;
+  box-shadow: none;
 }
 
-.d5r-drawer summary {
-  min-block-size: 46px;
-  font-size: 14px;
+.d5r-drawer[open] { padding: 4px 16px 12px; }
+.d5r-drawer > summary {
+  min-block-size: 44px;
+  padding-inline: 10px;
+  gap: 6px;
+  border-radius: 11px;
+  text-decoration: none;
+  font-size: .875rem;
   font-weight: 600;
-  color: var(--d5r-ink-2);
+  white-space: nowrap;
+  color: var(--d5r-ink);
+}
+.d5r-drawer > summary .icon { inline-size: 20px; block-size: 20px; }
+.d5r-drawer > summary::before { display: none; }
+.d5r-drawer > summary::after {
+  content: "";
+  inline-size: 6px;
+  block-size: 6px;
+  margin: 0 2px 3px 4px;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+}
+.d5r-drawer[open] > summary::after { transform: translateY(3px) rotate(225deg); }
+/* The open toggle takes the Suggestions bar's selected surface, so it reads as "showing", and tucks into
+   the card's corner: a 4px inset with a radius 4px tighter than the card's. Its label lines up with the content. */
+.d5r-drawer[open] > summary {
+  margin-inline-start: -12px;
+  padding-inline: 12px;
+  border-radius: 12px;
+  background: var(--studio-ink, #141513);
+  color: var(--d5-px, #f2f0e9);
+  box-shadow: 0 6px 18px -8px rgb(0 0 0 / .4);
+}
+.d5r-drawers:has([open]) { flex-direction: column; }
+
+/* Source tools: the detector settings wait behind one plain disclosure beside "Find suggestions", never a
+   card inside the drawer's card. Opened, they take their own row under the button. */
+.d5r-drawer .d5r-settings { border-radius: 0; background: none; box-shadow: none; }
+.d5r-settings[open] { flex-basis: 100%; }
+.d5r-drawer > .actions { align-items: flex-start; }   /* Transcribe stays level with Find suggestions while Settings is open */
+
+/* Opening a drawer scrolls it into view (plan.js): it stops a little below the top edge, and above the
+   phone's bottom bars where there are any (--d5r-bars, set in the phone layout below). */
+.d5r-sidebar, .d5r-drawer { scroll-margin-block: 12px var(--d5r-bars, 16px); }
+/* feel.css keeps a closing disclosure painted while it fades, which also delays an opening one's size
+   by a frame. A drawer's contents take or give up their space at once, so that scroll measures the
+   final layout, and the sibling a drawer closes never shifts the page after it. Only the opacity fades.
+   Source tools' Settings too: a field the browser refuses there must be focusable the moment it opens. */
+.d5r-drawer.disclosure::details-content,
+.d5r-settings.disclosure::details-content { transition-property: opacity; }
+@media (hover: hover) and (pointer: fine) {
+  .d5r-drawer:not([open]) > summary:hover { background: var(--d5r-paper); }
 }
 
 .d5r-drawer-body {
   padding-block: 4px 14px;
+}
+
+/* The transcript scrolls inside its own box, so opening it never pushes the decision card a screen away.
+   A soft shadow at an edge says more lines wait beyond it; each shadow is covered once that end is reached. */
+.d5r-drawer .transcript {
+  max-block-size: min(60svh, 32rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  background:
+    linear-gradient(var(--studio-surface, #ffffff) 30%, transparent) top / 100% 36px no-repeat local,
+    linear-gradient(transparent, var(--studio-surface, #ffffff) 70%) bottom / 100% 36px no-repeat local,
+    radial-gradient(farthest-side at 50% 0, rgb(0 0 0 / .16), transparent) top / 100% 12px no-repeat scroll,
+    radial-gradient(farthest-side at 50% 100%, rgb(0 0 0 / .16), transparent) bottom / 100% 12px no-repeat scroll;
 }
 
 .d5r-drawer .strip-wrap {
@@ -753,13 +855,15 @@
 
 /* ---------- responsive ---------- */
 
-@media (max-width: 1040px) {
+@media (max-width: 800px) {
   .d5r-card {
     grid-template-columns: minmax(0, 1fr);
   }
 }
 
-@media (max-width: 800px) {
+/* Phones, and laptops whose picture column is narrower than the two keys: the keys sit under the
+   picture and share its width instead of running off it into the decision panel. */
+@media (max-width: 940px) {
   .d5r-takes {
     position: static;
     margin-block-start: 10px;
@@ -773,8 +877,12 @@
     font-size: .875rem;
   }
   .d5r-take-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .d5r-take-key kbd { display: none; }   /* touch screens have no 1 / 2 keys */
-  .d5r-sidebar { grid-template-columns: minmax(0, 1fr); }
+  .d5r-take-key kbd { display: none; }   /* no room for the hint: 1 and 2 still work, touch has neither */
+}
+
+@media (max-width: 800px) {
+  .d5r-drawers { flex-wrap: wrap; justify-content: center; }
+  .d5r-drawers:not(:has([open])) .d5r-drawer { justify-content: center; flex: 1 0 auto; }
 }
 
 /* Phones: watch, compare and decide on one screen. The choices ride in a bar pinned to the bottom of the
@@ -790,11 +898,16 @@
     white-space: nowrap;
   }
   .d5r-main { gap: 12px; }
+  /* The project bar sits closer under the masthead and the card closer under it. That pays for the sample
+     note's second line on a sample project, and gives a real project's choices the same room. */
+  body:has(.d5r) .project-bar { margin-block-start: 8px; }
+  .workspace.d5r { margin-block-start: 10px; }
 
   .d5r-panel { position: relative; gap: 10px; padding: 14px 12px 0; }
   /* The "1 of 2" chip sits beside the heading instead of on its own row. */
   .d5r-meta { position: absolute; inset-block-start: 14px; inset-inline-end: 12px; margin: 0; }
   .d5r-panel h2 { padding-inline-end: 64px; }
+  .d5r-sub { display: none; }   /* the heading already says what differs; the keys say what to do */
   /* Long takes scroll inside their own box, so the choices below never leave the screen. */
   .d5r-lines {
     gap: 8px;
@@ -822,29 +935,38 @@
   .d5r-card-foot { padding-block-end: 12px; }
   .d5r-outcome { font-size: .85rem; }
 
-  /* Next / Check your cut dock as a labelled primary key above the tab bar once available.
-     Keep the words: an arrow alone cannot tell "next suggestion" from "check your cut". */
-  body:has(.step-shell):has(.d5r-side-actions [data-continue]:not([hidden]), .d5r-side-actions [data-review-plan]:not([hidden])) .chassis {
-    padding-block-end: calc(156px + env(safe-area-inset-bottom, 0px));
-  }
-  .d5r-side-actions [data-continue]:not([hidden]),
-  .d5r-side-actions [data-review-plan]:not([hidden]) {
-    position: fixed;
-    inset-inline-end: 12px;
-    inset-block-end: calc(84px + env(safe-area-inset-bottom, 0px));
-    z-index: 41;
-    min-block-size: 52px;
-    margin-block-end: 0;
-  }
-  .d5r-side-actions [data-continue] .icon,
-  .d5r-side-actions [data-review-plan] .icon { inline-size: 20px; block-size: 20px; margin: 0; }
+  /* The picture gives up height first so the comparison, the choices and the dock below all fit. */
+  .d5r-screen { aspect-ratio: auto; block-size: 18svh; }
 
-  /* Up next: number and state only; kind and time live in the card above. */
-  .d5r-sidebar { gap: 10px; padding: 10px 12px; }
-  .d5r-item { gap: 8px; padding: 8px 10px; }
-  .d5r-item-kind,
-  .d5r-item-tc { display: none; }
-  .d5r-drawer summary { min-block-size: 44px; }
+  /* A resting transform would make the card the dock's containing block and pin it inside the card.
+     On phones the card enters with opacity only. */
+  [data-detail]:not([hidden]) { transform: none; }
+  @starting-style {
+    [data-detail]:not([hidden]) { transform: none; }
+  }
+
+  /* The count and the way on ride in one dock just above the tab bar, so "Next suggestion" or
+     "Check your cut" is in thumb reach the moment a choice reveals it. The page keeps room for it. */
+  .d5r-review-nav {
+    position: fixed;
+    inset-inline: 12px;
+    inset-block-end: calc(90px + env(safe-area-inset-bottom, 0px));
+    z-index: 39;
+    flex-wrap: nowrap;
+    gap: 6px;
+    min-block-size: 56px;
+    padding: 6px 6px 6px 16px;
+    border-radius: 18px;
+    background: var(--d5-oled, #121311);
+    color: var(--d5-px, #f2f0e9);
+    box-shadow: 0 12px 28px -12px rgb(0 0 0 / .55);
+  }
+  .d5r-review-nav .btn { padding-inline: 12px; font-size: .9rem; white-space: nowrap; }
+  /* What the bottom bars cover, measured once: the tab bar reaches 72px up the screen and the floating
+     dock 146px, each plus a small gap. The page pads by it, and a drawer scrolled into view stops above it. */
+  body:has(.d5r) { --d5r-bars: calc(88px + env(safe-area-inset-bottom, 0px)); }
+  body:has(.d5r-review-nav) { --d5r-bars: calc(156px + env(safe-area-inset-bottom, 0px)); }
+  body:has(.d5r) .chassis { padding-block-end: var(--d5r-bars); }
 }
 
 /* Take thumbnails only appear in the wide gallery layout below. */
@@ -903,11 +1025,10 @@
   }
 }
 
-/* Wide screens fit the window: the picture never runs past the bottom edge (it crops instead), and inside the
-   panel only the words scroll, so the heading and the three choices are always on screen. */
+/* Give the picture the remaining height after the header. Longer comparisons can scroll in the panel. */
 @media (min-width: 1181px) {
   .d5r-card:has(.d5r-panel) .d5r-screen,
-  .d5r-card:has(.d5r-panel) .d5r-well { max-block-size: max(460px, calc(100svh - 228px)); }
+  .d5r-card:has(.d5r-panel) .d5r-well { max-block-size: max(400px, calc(100svh - 224px)); }
   .d5r-card:has(.d5r-panel) .d5r-panel {
     overflow-y: auto;
     overscroll-behavior: contain;
@@ -915,23 +1036,80 @@
     scrollbar-color: var(--d5-oled-line, #2c2d29) transparent;
   }
   .d5r-card:has(.d5r-panel) .d5r-panel > * { flex-shrink: 0; }
-  /* The choices stay pinned to the panel's bottom edge; on a short window only the note under them scrolls. */
-  .d5r-card:has(.d5r-panel) .d5r-decide {
-    position: sticky;
-    inset-block-end: -1px;
-    z-index: 1;
-    padding-block: 10px 2px;
-    background: var(--d5-oled, #121311);
+  /* The panel is the picture's height and no more. The words box is the one part that gives: long takes
+     scroll in place, and the choices below them stay in view. */
+  .d5r-card:has(.d5r-panel) .d5r-panel > .d5r-lines {
+    flex-shrink: 1;
+    min-block-size: 6rem;
+    overflow-y: auto;
+    overscroll-behavior: contain;
   }
 }
 
+/* Two-column card (801 to 1180px): the card grows with the words, so short takes are never cut, up to the
+   height that still leaves the choices on screen under the header (about 24rem). Longer takes scroll in
+   place with the fade above. */
+@media (min-width: 801px) and (max-width: 1180px) {
+  .d5r-panel .d5r-lines {
+    max-block-size: max(9rem, 100svh - 24rem);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+}
+
+/* On laptops keep the comparison, choices and continuation together beside the picture. */
+@media (min-width: 801px) and (max-height: 900px) {
+  .d5r-head .lede { display: none; }
+  .d5r-decide {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .d5r-decide.d5r-two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .d5r-decide .check { grid-column: 1 / -1; }
+  .d5r-decide .btn { padding-inline: 6px; justify-content: center; }
+  .d5r-decide kbd { display: none; }
+  /* The heading already says what differs; the "1 of 2" chip sits beside it instead of on its own row. */
+  .d5r-panel { position: relative; }
+  .d5r-sub { display: none; }
+  .d5r-meta { position: absolute; inset-block-start: 18px; inset-inline-end: 18px; margin: 0; }
+  .d5r-panel h2 { padding-inline-end: 64px; }
+}
+
+/* Desktop: the whole review fits one window. The Review tab already names the page, so its heading is
+   for screen readers; the queue and the two drawers share one row under the stage, and the picture takes
+   the height that is left. Opening a drawer lets the page grow, because the visitor asked for more. */
+@media (min-width: 801px) {
+  .d5r-head {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .workspace.d5r { padding-block-end: 16px; }
+  .d5r-main { grid-template-columns: minmax(0, 1fr) auto; gap: 12px; }
+  .d5r-stage { grid-column: 1 / -1; }
+  .d5r-main:has(.d5r-drawer[open], .d5r-sidebar[hidden]) :is(.d5r-sidebar, .d5r-drawers) { grid-column: 1 / -1; }
+}
+
+@media (max-width: 1024px) {
+  .d5r-sidebar { gap: 8px; padding-inline-start: 6px; }
+  .d5r-side-head { display: none; }
+}
+@media (min-width: 801px) and (max-width: 920px) {
+  .d5r-main:has(.d5r-drawer:nth-child(3)) { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 540px) {
+  .d5r-sidebar { flex-direction: column; align-items: stretch; padding: 6px; }
+  .d5r-playlist-nav { flex: auto; }
+  .d5r-playlist > li { flex-grow: 1; }
+  .d5r-sidebar .btn { inline-size: 100%; }
+}
 /* Laptop-height windows: drop the lede and tighten the panel to give the picture and the choices the room. */
 @media (min-width: 1181px) and (max-height: 900px) {
-  .d5r-head .lede { display: none; }
-  .d5r-head { margin-block-end: 10px; }
-  .d5r-card:has(.d5r-panel) .d5r-screen,
-  .d5r-card:has(.d5r-panel) .d5r-well { max-block-size: max(420px, calc(100svh - 196px)); }
-  .d5r-card:has(.d5r-panel) .d5r-panel { inset-block: 14px; inset-inline-end: 14px; padding: 18px 20px; gap: 10px; }
+  /* 16px wider than the tall layout: three keys share one row here, each with its shortcut hint. */
+  .d5r-card:has(.d5r-panel) .d5r-panel { inset-block: 14px; inset-inline-end: 14px; inline-size: 400px; padding: 18px 20px; gap: 10px; }
   .d5r-card:has(.d5r-panel) .d5r-sub { display: none; }
   .d5r-card:has(.d5r-panel) .d5r-panel h2 { font-size: 1.3rem; }
   .d5r-card:has(.d5r-panel) .d5r-decide { gap: 8px; }
@@ -945,9 +1123,19 @@
   .d5r-card:has(.d5r-panel) .d5r-line { font-size: 1rem; }
 }
 
+/* Desktop with a mouse: the decision keys carry their shortcut at rest, as the take chips do. */
+@media (hover: hover) and (pointer: fine) and (min-width: 1181px) {
+  .d5r-decide kbd { display: inline-grid; opacity: 1; }
+}
+/* Laptop height packs three keys into the panel: a slimmer hint keeps each label on one line. */
+@media (hover: hover) and (pointer: fine) and (min-width: 1181px) and (max-height: 900px) {
+  .d5r-decide .btn { white-space: nowrap; }
+  .d5r-decide kbd { min-inline-size: 18px; margin-inline-start: 4px; padding-inline: 3px; }
+}
+
 /* Short phones (iPhone SE class): a smaller picture and a shorter words box keep the choices above the tab bar. */
 @media (max-width: 800px) and (max-height: 800px) {
-  .d5r-screen { aspect-ratio: auto; block-size: 25svh; }
+  .d5r-screen { aspect-ratio: auto; block-size: 18svh; }
   .d5r-lines { max-block-size: 11svh; }
   .d5r-take-key, .d5r-decide .btn { min-block-size: 44px; }
   .d5r-take-key { padding-block: 8px; }
@@ -956,11 +1144,29 @@
   .d5r-takes { margin-block-start: 8px; }
 }
 
+/* Phones too short for the choices, the dock and the tab bar on one screen: the dock joins the card
+   right under the choices instead of floating over them, so "Next suggestion" still appears where the
+   thumb just tapped and never hides a choice. */
+@media (max-width: 800px) and (max-height: 700px) {
+  .d5r-review-nav {
+    position: static;
+    min-block-size: 44px;
+    padding: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+  }
+  body:has(.d5r-review-nav) { --d5r-bars: calc(88px + env(safe-area-inset-bottom, 0px)); }   /* only the tab bar floats now */
+}
+/* The shortest phones (iPhone SE first generation) also give up some picture so the choices clear the tab bar. */
+@media (max-width: 800px) and (max-height: 600px) {
+  .d5r-screen { block-size: 14svh; }
+}
+
 @media (max-width: 480px) {
   .workspace.d5r { inline-size: min(100% - 24px, 1324px); }   /* 12px gutters: the stage is the screen */
   .d5r-card { padding: 10px; border-radius: 18px; }
   .d5r-panel h2 { font-size: 1.2rem; }
-  .d5r-sub { display: none; }   /* the heading already says what differs; the keys say what to do */
   .d5r-line { font-size: 1rem; }
 }
 
@@ -985,6 +1191,7 @@
     transform: none;
   }
   .d5r-progress { transition: none; }
+  .d5r-forward[data-advancing]::after { animation: none; transform: scaleX(1); }
 }
 
 .visually-hidden {
@@ -994,4 +1201,44 @@
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+
+/* The sample's "Example: already decided" note needs room: with it, the "1 of 2" chip stays in the
+   flow above the heading instead of floating over it, and the note keeps the readable readout colour. */
+.d5r-meta .d5r-sample-note { color: var(--d5-px-2, #aaa79d); }
+@media (min-width: 801px) {
+  .d5r-card .d5r-panel .d5r-meta:has(.d5r-sample-note) { position: static; }
+  .d5r-card .d5r-panel:has(.d5r-sample-note) h2 { padding-inline-end: 0; }
+}
+/* Phones have no row to spare above the choices; the project bar already says this is the sample. */
+@media (max-width: 800px) {
+  .d5r-meta .d5r-sample-note {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  /* The picture fills the card's width; with a fixed height it would otherwise shrink to its own ratio. */
+  .d5r-media { justify-self: stretch; inline-size: 100%; }
+}
+
+/* Tall gallery windows stack the pause keys like the take keys, so "Remove pause" never wraps. */
+@media (min-width: 1181px) and (min-height: 901px) {
+  .d5r-card:has(.d5r-panel) .d5r-decide.d5r-two { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Narrow phones, and narrow laptops where the keys share the picture's width, show "Take N" so the key
+   never truncates; screen readers still hear "Play take N". */
+@media (max-width: 480px), (min-width: 801px) and (max-width: 940px) {
+  .d5r-take-verb {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .d5r-take-word { text-transform: capitalize; }
 }

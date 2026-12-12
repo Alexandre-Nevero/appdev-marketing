@@ -43,6 +43,7 @@ public static class ReviewScreenBuilder
             ProjectId = project.Id,
             ApprovalId = plan.ApprovalId,
             ManualRemoved = Timeline.Normalize(manual),
+            HasHiddenRemovals = plan.HasHiddenRemovals,
             SourceHref = $"/Projects/{project.Id}/Review",
             PlanHref = $"/Projects/{project.Id}/Plan",
             ExportHref = $"/Projects/{project.Id}/Export",

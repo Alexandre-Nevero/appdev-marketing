@@ -164,6 +164,28 @@ public sealed class AuditRegressionTests : IAsyncLifetime
         });
     }
 
+    // 2026-12 review critique, F8: "Find suggestions" runs on the defaults; the detector settings wait behind one
+    // closed Settings disclosure, in plain words, each field showing its default as the placeholder.
+    [Fact]
+    public async Task Source_tools_keep_detector_settings_in_plain_words_behind_one_disclosure()
+    {
+        SeedThreeTakes();
+        using var client = await app.SignedInClientAsync(Email, Password);
+        var page = new AngleSharp.Html.Parser.HtmlParser().ParseDocument(await client.GetStringAsync($"/Projects/{project}/Review"));
+        var form = page.QuerySelector("form[action$='/Source/Analyze']")!;
+        Assert.Contains(form.Children, c => c.LocalName == "button" && c.TextContent.Trim() == "Find suggestions");
+        var settings = form.QuerySelector("details.disclosure")!;
+        Assert.False(settings.HasAttribute("open"));
+        Assert.Equal("Settings", settings.QuerySelector("summary")!.TextContent.Trim());
+        var fields = settings.QuerySelectorAll("label");
+        Assert.Equal(["Quiet below (dB)", "Shortest quiet section (ms)", "Padding kept each side (ms)"], fields.Select(f => f.TextContent.Trim()));
+        Assert.Equal(["thresholdDbfs", "minimumMs", "handleMs"], fields.Select(f => f.QuerySelector("input")!.GetAttribute("name")));
+        var defaults = Analysis.DetectorSettings.Default;
+        var invariant = System.Globalization.CultureInfo.InvariantCulture;
+        Assert.Equal([defaults.ThresholdDbfs.ToString(invariant), defaults.MinimumMs.ToString(invariant), defaults.HandleMs.ToString(invariant)],
+            fields.Select(f => f.QuerySelector("input")!.GetAttribute("placeholder")));
+    }
+
     // 2026-12 final review, finding 4: a plan saved before decisions and corrections were serialized can hold a
     // removal from a suggestion superseded since: a cut the page does not show. It is never approved, and keeping
     // the remaining suggestions drops it, so the material stays (BR-001).
@@ -182,6 +204,8 @@ public sealed class AuditRegressionTests : IAsyncLifetime
             db.SaveChanges();
         });
         var hidden = await Current();
+        using var client = await app.SignedInClientAsync(Email, Password);
+        Assert.Contains("Undo outdated cuts", await client.GetStringAsync($"/Projects/{project}/Review"));
         // An approval saved before the fix, of exactly this plan: it approved a cut the page never showed.
         app.WithDb(db =>
         {
@@ -198,6 +222,7 @@ public sealed class AuditRegressionTests : IAsyncLifetime
         Assert.Null(kept.Error);
         Assert.Equal(2, kept.Plan!.Revision);
         Assert.Empty(kept.Plan.Removed);
+        Assert.DoesNotContain("/Plan/KeepPending", await client.GetStringAsync($"/Projects/{project}/Review"));
         Assert.Null((await Plans(p => p.ApproveAsync(owner, project, kept.Plan.Revision, kept.Plan.Digest, reviewed: true))).Error);
     }
 

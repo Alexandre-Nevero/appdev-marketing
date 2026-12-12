@@ -89,6 +89,11 @@ public sealed class LandingAndDemoTests
         var review = await Page(reviewResponse);
         Assert.Equal("Review suggestions", review.QuerySelector("main h1")?.TextContent.Trim());
         Assert.Contains("Add video", review.QuerySelector(".steps a[href='/demo']")?.TextContent);
+        // Only "Your cut" carries the hook the review script uses to open or close it; any other
+        // step carrying it would be the one the script locks.
+        var planStep = Assert.Single(review.QuerySelectorAll(".steps #plan-step"));
+        Assert.Contains("Your cut", planStep.TextContent);
+        Assert.Empty(review.QuerySelectorAll(".steps [data-plan-step]"));
     }
 
     [Fact]

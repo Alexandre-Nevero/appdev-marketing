@@ -180,6 +180,8 @@ Focus is a 2px ink outline with a 3px offset, and a 6px radius on the ring. On t
 - **Recording strip (`.strip`):** proportional to source time on the OLED. Kept is grey, pending is readout white, removed is dark hatching. Planned view collapses removals to 3px splice marks.
 - **Check key (`.check input`):** the same travel and skirt as a key, with an indicator dot that goes dark when checked. Used for the consent box and the flagged-join acknowledgement.
 - **Approval:** the acknowledgement stays next to its join. The orange approve key stays disabled until every suggestion is decided, the review box is checked, and any flagged join is acknowledged. No timer, no inferred approval.
+- **Review decision keys (`.d5r-decide`):** equal-weight keys, never a preselected cut. On desktop with a mouse (1181px and up) each key shows its shortcut at rest (←, B and → on a retake; K and R on a pause), as the take chips show 1 and 2. On the sample review (decisions kept in the page), a pointer choice moves on to the next suggestion after 900ms, with the bar along "Next suggestion" showing it coming; a keyboard choice stays on screen, focus where it was, until N. On a live project every choice is saved and the page reloads on the first suggestion still to decide. Short takes are never cut. Long takes scroll in place, in a words box sized to keep the choices on screen (phones, the 801 to 1180px card, and the gallery panel), and the last visible line fades while more words wait below.
+- **Review drawers (`.d5r-drawer`):** Timeline, Transcript and Source tools sit under the stage as one exclusive set (`<details name>`), so opening one closes the other. An opened drawer scrolls into view only as far as it needs, instantly with Reduce Motion, keeps focus on its toggle, and stops above the phone's tab bar and dock (`--d5r-bars`, the same measure the page pads by). The open toggle takes the Suggestions bar's selected ink face. The transcript scrolls in its own focusable box, capped at `min(60svh, 32rem)`, with an edge shadow while more lines wait beyond it. Source tools keep the detector settings behind one closed Settings disclosure, in plain words with each default as the placeholder, so Find suggestions runs on the defaults.
 
 ## Motion
 
@@ -206,7 +208,7 @@ That section renders after `site.css` and `feel.css`, before the scripts, so lat
 - Do show FRD state words and error text. Add practical recovery beside errors.
 - Do keep the orange key unique on each screen, and say what it does.
 - Do label every LED state with a word.
-- Do keep the sample note visible on any screen that uses sample media.
+- Do keep the sample note visible on any screen that uses sample media. On phones it wraps to a second line; it is never cut short.
 - Do not add rounded pills, glowing buttons, purple gradients, mascots or Inter.
 - Do not set body copy or headings in Doto.
 - Do not paint pending suggestions orange, and never make cutting the default.

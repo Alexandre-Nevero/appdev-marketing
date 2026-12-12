@@ -94,8 +94,11 @@
 ::view-transition-group(cutlist-steps) { animation: none; }
 ::view-transition-old(cutlist-masthead), ::view-transition-old(cutlist-steps):not(:only-child) { display: none; }
 ::view-transition-new(cutlist-masthead), ::view-transition-new(cutlist-steps):not(:only-child) { animation: none; }
-/* The previous page may be scrolled past its chrome. Keep its content behind the new chrome. */
-::view-transition-new(cutlist-masthead), ::view-transition-new(cutlist-steps) { background: var(--d5-body); }
+/* The previous page may be scrolled past its chrome. Keep its content behind the new chrome, on the
+   page's own ground (the studio gradient), not the older --d5-body grey. Only the masthead plate is
+   backed: a filled box behind the rounded step dial would show as square corners. On desktop the
+   dial sits on the masthead; on phones it floats over the page like it always does. */
+::view-transition-new(cutlist-masthead) { background: var(--studio-ground, var(--d5-body)); }
 ::view-transition-old(root), ::view-transition-old(cutlist-steps):only-child {
   animation: feel-fade-out calc(var(--feel-base) * .7) var(--feel-in) both;
 }

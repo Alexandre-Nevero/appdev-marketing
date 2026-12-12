@@ -19,13 +19,14 @@ builder.Services.Configure<RoughCut.Web.Media.LocalToolsOptions>(
 
 builder.Configuration.GetSection(RoughCut.Web.Media.LocalToolsOptions.Section));
 
-// FRD §5.1: SQLite database file inside private storage, never under wwwroot.
+// FRD §5.1, ADR-0003: Microsoft SQL Server. Local SQL Server Express by default (a database named after the
+// private-storage root); ConnectionStrings:RoughCut points elsewhere, such as Azure SQL in cloud mode.
 builder.Services.AddDbContext<RoughCut.Web.Data.RoughCutDb>((services, options) =>
 {
     var storage = services.GetRequiredService<RoughCut.Web.Media.PrivateStorage>();
     Directory.CreateDirectory(storage.Root);
-    options.UseSqlite($"Data Source={Path.Combine(storage.Root, "roughcut.db")}")
-        .AddInterceptors(new RoughCut.Web.Data.SqliteBusyTimeout());   // wait for a busy database, do not fail
+    RoughCut.Web.Data.SqlServerStorage.Use(options, services.GetRequiredService<IConfiguration>().GetConnectionString("RoughCut")
+        ?? RoughCut.Web.Data.SqlServerStorage.ConnectionStringFor(storage.Root));
 });
 
 builder.Services.AddIdentityCore<IdentityUser>()

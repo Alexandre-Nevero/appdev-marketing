@@ -1,6 +1,5 @@
-﻿using System.Security.Cryptography;
+using System.Security.Cryptography;
 using Microsoft.AspNetCore.Identity;
-using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -14,23 +13,22 @@ namespace RoughCut.Web.Tests;
 // PRD §6.1/§6.3 Setup screen: tool and model readiness, unsupported versions, manual mode (FRD §5.1).
 public sealed class SetupCheckTests : IDisposable
 {
-    readonly SqliteConnection connection = new("Data Source=:memory:");
+    readonly TestDb database = new();
     readonly string folder = Directory.CreateTempSubdirectory("roughcut-setup-").FullName;
 
     public SetupCheckTests()
     {
-        connection.Open();
         using var db = NewDb();
         db.Database.Migrate();
     }
 
     public void Dispose()
     {
-        connection.Dispose();
+        database.Dispose();
         Directory.Delete(folder, recursive: true);
     }
 
-    RoughCutDb NewDb() => new(new DbContextOptionsBuilder<RoughCutDb>().UseSqlite(connection).Options);
+    RoughCutDb NewDb() => database.NewDb();
 
     async Task<SetupScreen> Check(LocalToolsOptions tools)
     {
@@ -38,63 +36,61 @@ public sealed class SetupCheckTests : IDisposable
         return await new SetupCheck(Options.Create(tools), db).CheckAsync();
     }
 
-    static Tool Row(SetupScreen screen, string name) => Assert.Single(screen.Tools, t => t.Name == name);
+    static Tool Row(SetupScreen screen, string name) => Expect.Single(screen.Tools, t => t.Name == name);
 
     // --- FFmpeg version rules (pure, no tools needed) ---
 
-    [Theory]
-    [InlineData("ffmpeg version 9.1-full_build-www.gyan.dev Copyright (c) 2000-2026", "ffprobe version 9.1-full_build-www.gyan.dev", "Version 9.1, with FFprobe 9.1.")]
-    [InlineData("ffmpeg version n6.1.1 Copyright (c) 2000-2023", "ffprobe version n6.1.1", "Version 6.1, with FFprobe 6.1.")]
+    [TestCase("ffmpeg version 9.1-full_build-www.gyan.dev Copyright (c) 2000-2026", "ffprobe version 9.1-full_build-www.gyan.dev", "Version 9.1, with FFprobe 9.1.")]
+    [TestCase("ffmpeg version n6.1.1 Copyright (c) 2000-2023", "ffprobe version n6.1.1", "Version 6.1, with FFprobe 6.1.")]
     public void FFmpeg_6_or_later_is_ready(string ffmpeg, string ffprobe, string detail)
     {
         var row = SetupCheck.FfmpegRow(ffmpeg, ffprobe);
 
-        Assert.Equal(("FFmpeg", ToolState.Ready, detail), (row.Name, row.State, row.Detail));
+        Assert.That((row.Name, row.State, row.Detail), Is.EqualTo(("FFmpeg", ToolState.Ready, detail)));
     }
 
-    [Fact]
+    [Test]
     public void An_older_FFmpeg_is_unsupported()
     {
         var row = SetupCheck.FfmpegRow("ffmpeg version 4.4.2-0ubuntu0.22.04.1", "ffprobe version 4.4.2-0ubuntu0.22.04.1");
 
-        Assert.Equal(ToolState.Unsupported, row.State);
-        Assert.Equal("Version 4.4 found. Cutlist needs FFmpeg 6.0 or later.", row.Detail);
+        Assert.That(row.State, Is.EqualTo(ToolState.Unsupported));
+        Assert.That(row.Detail, Is.EqualTo("Version 4.4 found. Cutlist needs FFmpeg 6.0 or later."));
     }
 
-    [Fact]
+    [Test]
     public void An_FFmpeg_whose_version_cannot_be_read_is_unsupported()
     {
         var row = SetupCheck.FfmpegRow("ffmpeg version 2024-11-25-git-04ce01df0b-full_build", "ffprobe version 2024-11-25-git");
 
-        Assert.Equal(ToolState.Unsupported, row.State);
-        Assert.Contains("could not be read", row.Detail);
+        Assert.That(row.State, Is.EqualTo(ToolState.Unsupported));
+        Assert.That(row.Detail, Does.Contain("could not be read"));
     }
 
-    [Theory]
-    [InlineData(null, "ffprobe version 9.1")]
-    [InlineData("ffmpeg version 9.1", null)]
+    [TestCase(null, "ffprobe version 9.1")]
+    [TestCase("ffmpeg version 9.1", null)]
     public void FFmpeg_without_both_ffmpeg_and_ffprobe_is_missing(string? ffmpeg, string? ffprobe)
     {
-        Assert.Equal(ToolState.Missing, SetupCheck.FfmpegRow(ffmpeg, ffprobe).State);
+        Assert.That(SetupCheck.FfmpegRow(ffmpeg, ffprobe).State, Is.EqualTo(ToolState.Missing));
     }
 
     // --- whisper.cpp ---
 
-    [Fact]
+    [Test]
     public void Whisper_reports_its_version_when_ready()
     {
         var row = SetupCheck.WhisperRow("whisper.cpp version: 1.9.5");
 
-        Assert.Equal(("whisper.cpp", ToolState.Ready, "Version 1.9.5."), (row.Name, row.State, row.Detail));
+        Assert.That((row.Name, row.State, row.Detail), Is.EqualTo(("whisper.cpp", ToolState.Ready, "Version 1.9.5.")));
     }
 
-    [Fact]
+    [Test]
     public void Missing_whisper_says_manual_review_still_works()
     {
         var row = SetupCheck.WhisperRow(null);
 
-        Assert.Equal(ToolState.Missing, row.State);
-        Assert.Contains("manual review still works", row.Detail);
+        Assert.That(row.State, Is.EqualTo(ToolState.Missing));
+        Assert.That(row.Detail, Does.Contain("manual review still works"));
     }
 
     // --- Speech model checksum ---
@@ -108,81 +104,81 @@ public sealed class SetupCheckTests : IDisposable
 
     static string Sha256Of(string content) => Convert.ToHexStringLower(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(content)));
 
-    [Fact]
+    [Test]
     public async Task A_model_with_the_recorded_checksum_is_ready()
     {
         var screen = await Check(new() { WhisperModelPath = Model("model bytes"), WhisperModelSha256 = Sha256Of("model bytes") });
 
         var row = Row(screen, "Speech model");
-        Assert.Equal((ToolState.Ready, "Checksum verified."), (row.State, row.Detail));
-        Assert.StartsWith("ggml-test.bin", row.Role);
+        Assert.That((row.State, row.Detail), Is.EqualTo((ToolState.Ready, "Checksum verified.")));
+        Assert.That(row.Role, Does.StartWith("ggml-test.bin"));
     }
 
-    [Fact]
+    [Test]
     public async Task A_model_whose_checksum_differs_is_unsupported()
     {
         var screen = await Check(new() { WhisperModelPath = Model("changed bytes"), WhisperModelSha256 = Sha256Of("model bytes") });
 
         var row = Row(screen, "Speech model");
-        Assert.Equal(ToolState.Unsupported, row.State);
-        Assert.Contains("does not match", row.Detail);
+        Assert.That(row.State, Is.EqualTo(ToolState.Unsupported));
+        Assert.That(row.Detail, Does.Contain("does not match"));
     }
 
-    [Fact]
+    [Test]
     public async Task A_model_without_a_recorded_checksum_cannot_be_verified()
     {
         var screen = await Check(new() { WhisperModelPath = Model("model bytes") });
 
-        Assert.Equal(ToolState.Unsupported, Row(screen, "Speech model").State);
+        Assert.That(Row(screen, "Speech model").State, Is.EqualTo(ToolState.Unsupported));
     }
 
-    [Fact]
+    [Test]
     public async Task A_missing_model_is_missing()
     {
         var screen = await Check(new() { WhisperModelPath = Path.Combine(folder, "nowhere.bin"), WhisperModelSha256 = Sha256Of("x") });
 
-        Assert.Equal(ToolState.Missing, Row(screen, "Speech model").State);
+        Assert.That(Row(screen, "Speech model").State, Is.EqualTo(ToolState.Missing));
     }
 
     // --- The whole screen ---
 
-    [Fact]
+    [Test]
     public async Task With_nothing_configured_everything_is_missing_and_there_is_no_manual_mode()
     {
         var screen = await Check(new());
 
-        Assert.All(screen.Tools, t => Assert.Equal(ToolState.Missing, t.State));
-        Assert.Equal(["FFmpeg", "whisper.cpp", "Speech model"], screen.Tools.Select(t => t.Name));
-        Assert.False(screen.ManualMode);   // without FFmpeg nothing can be imported at all
+        Expect.Each(screen.Tools, t => Assert.That(t.State, Is.EqualTo(ToolState.Missing)));
+        Assert.That(screen.Tools.Select(t => t.Name), Is.EqualTo(["FFmpeg", "whisper.cpp", "Speech model"]));
+        Assert.That(screen.ManualMode, Is.False);   // without FFmpeg nothing can be imported at all
     }
 
-    [Fact]
-    [Trait("Category", "RealMedia")]
+    [Test]
+    [Category("RealMedia")]
     public async Task Real_FFmpeg_without_transcription_means_manual_mode()
     {
         var screen = await Check(new() { FfmpegPath = TestTools.Ffmpeg(), FfprobePath = TestTools.Ffprobe() });
 
         var ffmpeg = Row(screen, "FFmpeg");
-        Assert.Equal(ToolState.Ready, ffmpeg.State);
-        Assert.StartsWith("Version ", ffmpeg.Detail);
-        Assert.Equal(ToolState.Missing, Row(screen, "whisper.cpp").State);
-        Assert.True(screen.ManualMode);   // US-003: manual review and export still work without ASR
+        Assert.That(ffmpeg.State, Is.EqualTo(ToolState.Ready));
+        Assert.That(ffmpeg.Detail, Does.StartWith("Version "));
+        Assert.That(Row(screen, "whisper.cpp").State, Is.EqualTo(ToolState.Missing));
+        Assert.That(screen.ManualMode, Is.True);   // US-003: manual review and export still work without ASR
     }
 
-    [Fact]
+    [Test]
     public async Task The_owner_is_shown_once_the_account_exists()
     {
-        Assert.Null((await Check(new())).Owner);
+        Assert.That((await Check(new())).Owner, Is.Null);
         using (var db = NewDb())
         {
             db.Users.Add(new IdentityUser { UserName = "owner@example.com", Email = "owner@example.com" });
             db.SaveChanges();
         }
 
-        Assert.Equal("owner@example.com", (await Check(new())).Owner);
+        Assert.That((await Check(new())).Owner, Is.EqualTo("owner@example.com"));
     }
 
-    [Fact]
+    [Test]
     public void The_shared_settings_record_the_official_base_model_checksum()
     {
         using var app = new TestApp();
@@ -190,15 +186,15 @@ public sealed class SetupCheckTests : IDisposable
         var configured = app.Services.GetRequiredService<IConfiguration>()["LocalTools:WhisperModelSha256"];
 
         // SHA-256 of ggml-base.bin from huggingface.co/ggerganov/whisper.cpp, as downloaded in setup.
-        Assert.Equal("60ed5bc3dd14eea856493d334349b405782ddcaf0028d4b5df4088345fba2efe", configured);
+        Assert.That(configured, Is.EqualTo("60ed5bc3dd14eea856493d334349b405782ddcaf0028d4b5df4088345fba2efe"));
     }
 
-    [Fact]
+    [Test]
     public void The_app_provides_the_setup_check()
     {
         using var app = new TestApp();
         using var scope = app.Services.CreateScope();
 
-        Assert.NotNull(scope.ServiceProvider.GetRequiredService<SetupCheck>());
+        Assert.That(scope.ServiceProvider.GetRequiredService<SetupCheck>(), Is.Not.Null);
     }
 }

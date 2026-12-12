@@ -65,7 +65,7 @@ public sealed class TranscriptService(RoughCutDb db, JobQueue queue, IOptions<Lo
         if (!await Owns(ownerId, projectId, cancellation)) return new(null, NotYours);
         if (string.IsNullOrWhiteSpace(text)) return new(null, CheckFields);
 
-        // SQLite BEGIN IMMEDIATE from reading the current words to the save: no decision on a repeat suggestion
+        // One write transaction (WriteLock) from reading the current words to the save: no decision on a repeat suggestion
         // this correction supersedes can be saved in between (it would remove a range the page no longer shows).
         await using var transaction = await db.Database.BeginTransactionAsync(cancellation);
         var current = await Latest(projectId).AsNoTracking().FirstOrDefaultAsync(cancellation);

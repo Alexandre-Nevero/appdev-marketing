@@ -11,7 +11,7 @@ namespace RoughCut.Web.Tests;
 
 // FRD F-001 and §5.3: the original plays only for its signed-in owner, with seeking (range requests),
 // never from a public URL, and without revealing whether someone else's project exists (ERR-004).
-public sealed class SourcePlaybackTests : IAsyncLifetime
+public sealed class SourcePlaybackTests
 {
     const string Owner = "owner";
     const string Password = "Correct-horse-9";
@@ -20,6 +20,7 @@ public sealed class SourcePlaybackTests : IAsyncLifetime
     readonly TestApp app = new();
     Guid mine, theirs, rejected, lost;
 
+    [SetUp]
     public async Task InitializeAsync()
     {
         await app.CreateOwnerAsync(Owner, Password);
@@ -36,6 +37,7 @@ public sealed class SourcePlaybackTests : IAsyncLifetime
         });
     }
 
+    [TearDown]
     public Task DisposeAsync()
     {
         app.Dispose();
@@ -72,18 +74,18 @@ public sealed class SourcePlaybackTests : IAsyncLifetime
         return await client.SendAsync(request);
     }
 
-    [Fact]
+    [Test]
     public async Task The_owner_gets_the_original_byte_for_byte()
     {
         var response = await Get(await app.SignedInClientAsync(Owner, Password), mine);
 
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.Equal("video/mp4", response.Content.Headers.ContentType?.MediaType);
-        Assert.Equal(Original, await response.Content.ReadAsByteArrayAsync());
-        Assert.Contains("bytes", response.Headers.AcceptRanges);   // tells the browser it can seek
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        Assert.That(response.Content.Headers.ContentType?.MediaType, Is.EqualTo("video/mp4"));
+        Assert.That(await response.Content.ReadAsByteArrayAsync(), Is.EqualTo(Original));
+        Assert.That(response.Headers.AcceptRanges, Does.Contain("bytes"));   // tells the browser it can seek
     }
 
-    [Fact]
+    [Test]
     public async Task Seeking_returns_just_the_requested_bytes()
     {
         var client = await app.SignedInClientAsync(Owner, Password);
@@ -91,25 +93,25 @@ public sealed class SourcePlaybackTests : IAsyncLifetime
         var start = await Get(client, mine, new RangeHeaderValue(0, 99));
         var end = await Get(client, mine, new RangeHeaderValue(80_000, null));
 
-        Assert.Equal(HttpStatusCode.PartialContent, start.StatusCode);
-        Assert.Equal(Original[..100], await start.Content.ReadAsByteArrayAsync());
-        Assert.Equal("bytes 0-99/80962", start.Content.Headers.ContentRange?.ToString());
-        Assert.Equal(HttpStatusCode.PartialContent, end.StatusCode);
-        Assert.Equal(Original[80_000..], await end.Content.ReadAsByteArrayAsync());
+        Assert.That(start.StatusCode, Is.EqualTo(HttpStatusCode.PartialContent));
+        Assert.That(await start.Content.ReadAsByteArrayAsync(), Is.EqualTo(Original[..100]));
+        Assert.That(start.Content.Headers.ContentRange?.ToString(), Is.EqualTo("bytes 0-99/80962"));
+        Assert.That(end.StatusCode, Is.EqualTo(HttpStatusCode.PartialContent));
+        Assert.That(await end.Content.ReadAsByteArrayAsync(), Is.EqualTo(Original[80_000..]));
     }
 
-    [Fact]
+    [Test]
     public async Task Without_signing_in_there_is_no_video_only_the_sign_in_page()
     {
         var anonymous = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
 
         var response = await Get(anonymous, mine);
 
-        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
-        Assert.StartsWith("/Account/SignIn", response.Headers.Location?.PathAndQuery ?? response.Headers.Location?.OriginalString);
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
+        Assert.That(response.Headers.Location?.PathAndQuery ?? response.Headers.Location?.OriginalString, Does.StartWith("/Account/SignIn"));
     }
 
-    [Fact]
+    [Test]
     public async Task Someone_elses_project_looks_exactly_like_one_that_does_not_exist()
     {
         var client = await app.SignedInClientAsync(Owner, Password);
@@ -117,33 +119,33 @@ public sealed class SourcePlaybackTests : IAsyncLifetime
         var other = await Get(client, theirs);
         var missing = await Get(client, Guid.NewGuid());
 
-        Assert.Equal(HttpStatusCode.NotFound, other.StatusCode);
-        Assert.Equal(HttpStatusCode.NotFound, missing.StatusCode);
-        Assert.Equal(await missing.Content.ReadAsStringAsync(), await other.Content.ReadAsStringAsync());
+        Assert.That(other.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
+        Assert.That(missing.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
+        Assert.That(await other.Content.ReadAsStringAsync(), Is.EqualTo(await missing.Content.ReadAsStringAsync()));
     }
 
-    [Fact]
+    [Test]
     public async Task A_rejected_project_has_no_playable_original()
     {
         var response = await Get(await app.SignedInClientAsync(Owner, Password), rejected);
 
-        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
     }
 
-    [Fact]
+    [Test]
     public async Task A_missing_file_is_not_found_rather_than_an_error()
     {
         var response = await Get(await app.SignedInClientAsync(Owner, Password), lost);
 
-        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
     }
 
-    [Fact]
+    [Test]
     public async Task Private_video_is_never_cached_or_reinterpreted_by_the_browser()
     {
         var response = await Get(await app.SignedInClientAsync(Owner, Password), mine);
 
-        Assert.True(response.Headers.CacheControl?.NoStore);
-        Assert.Equal("nosniff", Assert.Single(response.Headers.GetValues("X-Content-Type-Options")));
+        Assert.That(response.Headers.CacheControl?.NoStore, Is.True);
+        Assert.That(Expect.Single(response.Headers.GetValues("X-Content-Type-Options")), Is.EqualTo("nosniff"));
     }
 }

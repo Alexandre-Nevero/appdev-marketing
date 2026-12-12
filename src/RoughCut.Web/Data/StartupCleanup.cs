@@ -46,7 +46,7 @@ public sealed class StartupCleanup(RoughCutDb db, PrivateStorage storage, Projec
         removed += RemoveFolders(Path.Combine(storage.Root, "exports"), folder => !published.Contains(Normalize(folder)));
 
         // 4. Original folders no source points to (a crash between moving the upload and saving the project).
-        //    Under the database write lock (SQLite BEGIN IMMEDIATE): an import moving its original waits for it.
+        //    Under the database write lock (one writer at a time, WriteLock): an import moving its original waits for it.
         await using var transaction = await db.Database.BeginTransactionAsync(cancellation);
         var originals = (await db.Sources.AsNoTracking().Where(s => s.StoredPath != null).Select(s => s.StoredPath!)
                 .ToListAsync(cancellation))

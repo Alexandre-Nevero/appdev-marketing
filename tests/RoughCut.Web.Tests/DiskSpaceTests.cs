@@ -11,8 +11,8 @@ namespace RoughCut.Web.Tests;
 
 // ERR-003 before writing: import and render refuse when free space would fall below the reserve (F-001, F-006).
 // The disk is a stand-in whose free space each test sets; the media and tools are real.
-[Trait("Category", "RealMedia")]
-public sealed class DiskSpaceTests : IAsyncLifetime
+[Category("RealMedia")]
+public sealed class DiskSpaceTests
 {
     const string StorageUnavailable = "Storage is unavailable. Your original has not been replaced.";
     const long Reserve = 1_000_000;
@@ -29,6 +29,7 @@ public sealed class DiskSpaceTests : IAsyncLifetime
     string owner = "";
     string root = "";
 
+    [SetUp]
     public async Task InitializeAsync()
     {
         app = new TestApp(services =>
@@ -45,6 +46,7 @@ public sealed class DiskSpaceTests : IAsyncLifetime
         root = app.Services.GetRequiredService<PrivateStorage>().Root;
     }
 
+    [TearDown]
     public Task DisposeAsync()
     {
         app.Dispose();
@@ -59,7 +61,7 @@ public sealed class DiskSpaceTests : IAsyncLifetime
             .ImportAsync(owner, "Lesson", true, fixture, upload);
     }
 
-    [Fact]
+    [Test]
     public async Task An_import_that_would_eat_into_the_reserve_is_refused_before_anything_is_written()
     {
         var size = new FileInfo(Path.Combine(Fixtures, "valid.mp4")).Length;
@@ -67,14 +69,14 @@ public sealed class DiskSpaceTests : IAsyncLifetime
 
         var result = await ImportAsync("valid.mp4");
 
-        Assert.Null(result.ProjectId);
-        Assert.Equal(StorageUnavailable, Assert.Single(result.Errors).Message);
-        app.WithDb(db => Assert.Empty(db.Projects));
+        Assert.That(result.ProjectId, Is.Null);
+        Assert.That(Expect.Single(result.Errors).Message, Is.EqualTo(StorageUnavailable));
+        app.WithDb(db => Assert.That(db.Projects, Is.Empty));
         var staging = Path.Combine(root, "staging");
-        Assert.Empty(Directory.Exists(staging) ? Directory.GetFiles(staging) : []);
+        Assert.That(Directory.Exists(staging) ? Directory.GetFiles(staging) : [], Is.Empty);
     }
 
-    [Fact]
+    [Test]
     public async Task An_import_that_fits_above_the_reserve_goes_ahead()
     {
         var size = new FileInfo(Path.Combine(Fixtures, "valid.mp4")).Length;
@@ -82,10 +84,10 @@ public sealed class DiskSpaceTests : IAsyncLifetime
 
         var result = await ImportAsync("valid.mp4");
 
-        Assert.NotNull(result.ProjectId);
+        Assert.That(result.ProjectId, Is.Not.Null);
     }
 
-    [Fact]
+    [Test]
     public async Task A_render_without_room_for_its_output_fails_with_the_storage_message()
     {
         var project = (await ImportAsync("render-6s.mp4")).ProjectId!.Value;
@@ -109,17 +111,17 @@ public sealed class DiskSpaceTests : IAsyncLifetime
             await Task.Delay(100);
         }
 
-        Assert.Equal(JobState.Failed, job.State);
-        Assert.Equal(StorageUnavailable, job.Error);
-        app.WithDb(db => Assert.Empty(db.Exports));
+        Assert.That(job.State, Is.EqualTo(JobState.Failed));
+        Assert.That(job.Error, Is.EqualTo(StorageUnavailable));
+        app.WithDb(db => Assert.That(db.Exports, Is.Empty));
     }
 
-    [Fact]
+    [Test]
     public void The_real_disk_reports_free_space_for_the_storage_folder()
     {
         var real = new DiskSpace(Reserve);
 
-        Assert.True(real.FreeBytes(root) > 0);
-        Assert.True(real.HasRoomFor(root, 0) == real.FreeBytes(root) >= Reserve);
+        Assert.That(real.FreeBytes(root) > 0, Is.True);
+        Assert.That(real.HasRoomFor(root, 0) == real.FreeBytes(root) >= Reserve, Is.True);
     }
 }

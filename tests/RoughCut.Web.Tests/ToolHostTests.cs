@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
@@ -16,8 +15,8 @@ namespace RoughCut.Web.Tests;
 // (Jobs.StuckProcessHost). This copy of the app plays "host-b" with a database and storage other computers share;
 // "host-a" is another computer. The HTTP mode (loopback or cloud) says nothing about who else shares them, so the
 // "...in_either_network_mode" tests use the app's own registered ToolHost in both modes. Disposable databases only.
-[Trait("Category", "RealMedia")]
-public sealed class ToolHostTests : IAsyncLifetime
+[Category("RealMedia")]
+public sealed class ToolHostTests
 {
     const string ThisHost = "host-b";
     const string OtherHost = "host-a";
@@ -34,6 +33,7 @@ public sealed class ToolHostTests : IAsyncLifetime
     static string[] Busy(int seconds) =>
         ["-hide_banner", "-loglevel", "error", "-re", "-f", "lavfi", "-i", "testsrc2=size=32x32:rate=5", "-t", $"{seconds}", "-f", "null", "-"];
 
+    [SetUp]
     public Task InitializeAsync() => StartAsync(services => services.AddSingleton(new ToolHost(ThisHost)));
 
     // The app as configured, with its own ToolHost (this computer's name) and the given network mode.
@@ -62,6 +62,7 @@ public sealed class ToolHostTests : IAsyncLifetime
         });
     }
 
+    [TearDown]
     public Task DisposeAsync()
     {
         foreach (var process in spawned)
@@ -157,121 +158,61 @@ public sealed class ToolHostTests : IAsyncLifetime
         return (self.Id, self.StartTime.ToUniversalTime());
     }
 
-    // ---- schema ------------------------------------------------------------------------------------
-
-    [Fact]
-    public void Upgrading_from_the_previous_schema_keeps_every_job_and_its_tool_record()
-    {
-        using var connection = new SqliteConnection("Data Source=:memory:");
-        connection.Open();
-        using var db = new RoughCutDb(new DbContextOptionsBuilder<RoughCutDb>().UseSqlite(connection).Options);
-        var migrator = db.GetService<IMigrator>();
-        migrator.Migrate("20261201113817_AddTranscriptLineConfidence");   // the schema before Jobs.StuckProcessHost
-        var started = new DateTime(2026, 12, 1, 8, 30, 0, DateTimeKind.Utc);
-        var jobId = Guid.NewGuid();
-        var projectId = Guid.NewGuid();
-        Insert(connection, "AspNetUsers", new() { ["Id"] = "owner-1", ["UserName"] = "owner" });
-        Insert(connection, "Projects", new() { ["Id"] = projectId, ["OwnerId"] = "owner-1", ["Title"] = "Lesson" });
-        Insert(connection, "Jobs", new()
-        {
-            ["Id"] = jobId, ["ProjectId"] = projectId, ["OwnerId"] = "owner-1", ["RequestKey"] = "kept", ["Type"] = "Transcribe", ["State"] = "Failed",
-            ["StuckProcessId"] = 4242, ["StuckProcessStartedAtUtc"] = started.ToString("yyyy-MM-dd HH:mm:ss"),
-        });
-
-        migrator.Migrate();
-
-        Assert.Empty(db.Database.GetPendingMigrations());
-        Assert.False(db.Database.HasPendingModelChanges());   // the hand-written migration matches the model
-        var job = db.Jobs.AsNoTracking().Single();
-        Assert.Equal((jobId, projectId, "kept"), (job.Id, job.ProjectId, job.RequestKey));
-        Assert.Equal((4242, started), (job.StuckProcessId, job.StuckProcessStartedAtUtc));
-        Assert.Null(job.StuckProcessHost);   // an older record: its computer is unknown
-    }
-
-    // Fills every required column of an older schema with a neutral value, the given ones with theirs.
-    static void Insert(SqliteConnection connection, string table, Dictionary<string, object> values)
-    {
-        using (var info = connection.CreateCommand())
-        {
-            info.CommandText = $"PRAGMA table_info(\"{table}\")";
-            using var reader = info.ExecuteReader();
-            while (reader.Read())
-            {
-                var (name, type, required, hasDefault) = (reader.GetString(1), reader.GetString(2), reader.GetInt32(3) == 1, !reader.IsDBNull(4));
-                if (required && !hasDefault && !values.ContainsKey(name))
-                    values[name] = type.ToUpperInvariant() switch
-                    {
-                        "INTEGER" => 0,
-                        "REAL" => 0.0,
-                        _ when name.EndsWith("Utc", StringComparison.Ordinal) => "2026-12-01 00:00:00",
-                        _ when name.EndsWith("Id", StringComparison.Ordinal) => Guid.Empty,
-                        _ => "x",
-                    };
-            }
-        }
-        using var insert = connection.CreateCommand();
-        insert.CommandText = $"INSERT INTO \"{table}\" ({string.Join(", ", values.Keys.Select(k => $"\"{k}\""))}) " +
-                             $"VALUES ({string.Join(", ", values.Keys.Select((_, i) => $"$p{i}"))})";
-        foreach (var (value, i) in values.Values.Select((v, i) => (v, i)))
-            insert.Parameters.AddWithValue($"$p{i}", value is Guid g ? g.ToString().ToUpperInvariant() : value);
-        insert.ExecuteNonQuery();
-    }
-
-    [Fact]
+    [Test]
     public void A_fresh_database_stores_the_computer_of_a_tool()
     {
         var job = AddJob(JobState.Failed, OtherHost, 7, DateTime.UtcNow);
 
-        Assert.Equal(OtherHost, Load(job).StuckProcessHost);
+        Assert.That(Load(job).StuckProcessHost, Is.EqualTo(OtherHost));
     }
 
     // ---- two computers -------------------------------------------------------------------------------
 
     // host-a's tool cannot be looked up here: even with an ID that is not running here, it holds deletion, start-up
     // cleanup and recovery until host-a sees it exit and clears it. Then everything goes on.
-    [Fact]
+    [Test]
     public async Task Another_computers_tool_holds_its_job_and_project_until_that_computer_releases_it()
     {
         var (pid, started) = Exited();   // not running on this computer, which proves nothing about host-a
         var job = AddJob(JobState.Running, OtherHost, pid, started);
 
         await RecoverAndCleanAsync();
-        Assert.True(Directory.Exists(work));                          // host-a's tool may still be writing there
-        Assert.Equal(OtherHost, Load(job).StuckProcessHost);          // never cleared from here
-        Assert.Equal(JobState.Queued, Load(job).State);               // the crashed run is fenced and requeued ...
-        Assert.Null(await ClaimAsync());                              // ... but waits for host-a's tool
-        Assert.Equal(ProjectLifecycle.CleanupFailed, (await DeleteAsync()).State);
+        Assert.That(Directory.Exists(work), Is.True);                          // host-a's tool may still be writing there
+        Assert.That(Load(job).StuckProcessHost, Is.EqualTo(OtherHost));          // never cleared from here
+        Assert.That(Load(job).State, Is.EqualTo(JobState.Queued));               // the crashed run is fenced and requeued ...
+        Assert.That(await ClaimAsync(), Is.Null);                              // ... but waits for host-a's tool
+        Assert.That((await DeleteAsync()).State, Is.EqualTo(ProjectLifecycle.CleanupFailed));
 
         await RecoverAndCleanAsync(OtherHost);   // host-a sees its tool has exited: released, the deletion finishes
         app.WithDb(db =>
         {
-            Assert.Equal(ProjectLifecycle.Deleted, db.Projects.Single(p => p.Id == project).Lifecycle);
-            Assert.False(db.Jobs.Any(j => j.Id == job && j.StuckProcessId != null));
+            Assert.That(db.Projects.Single(p => p.Id == project).Lifecycle, Is.EqualTo(ProjectLifecycle.Deleted));
+            Assert.That(db.Jobs.Any(j => j.Id == job && j.StuckProcessId != null), Is.False);
         });
-        Assert.False(Directory.Exists(work));
+        Assert.That(Directory.Exists(work), Is.False);
     }
 
     // The same process ID (and start time) on two computers: host-b's own release never clears host-a's record,
     // and host-b's lookup of its own live process says nothing about host-a's.
-    [Fact]
+    [Test]
     public async Task Colliding_process_ids_on_two_computers_are_never_confused()
     {
         var here = Start(60);
         var started = here.StartTime.ToUniversalTime();
         var job = AddJob(JobState.Queued, OtherHost, here.Id, started);
-        app.WithDb(db => db.Jobs.Where(j => j.Id == job).ExecuteUpdate(s => s.SetProperty(j => j.Generation, 0).SetProperty(j => j.Attempts, 0)));
+        app.WithDb(db => { using var tx = db.Database.BeginTransaction(); db.Jobs.Where(j => j.Id == job).ExecuteUpdate(s => s.SetProperty(j => j.Generation, 0).SetProperty(j => j.Attempts, 0)); tx.Commit(); });
 
         // host-a's record blocks even a claim here; host-b's live process with the same ID is not host-a's tool.
-        Assert.Null(await ClaimAsync());
+        Assert.That(await ClaimAsync(), Is.Null);
         here.Kill();
         here.WaitForExit();
         await RecoverAndCleanAsync();                                 // host-b: its process with that ID has exited
-        Assert.Equal((OtherHost, here.Id), (Load(job).StuckProcessHost, Load(job).StuckProcessId));
-        Assert.Equal(ProjectLifecycle.CleanupFailed, (await DeleteAsync()).State);
+        Assert.That((Load(job).StuckProcessHost, Load(job).StuckProcessId), Is.EqualTo((OtherHost, here.Id)));
+        Assert.That((await DeleteAsync()).State, Is.EqualTo(ProjectLifecycle.CleanupFailed));
     }
 
     // This computer's tool is released here as soon as it has exited: other computers waiting on it go on.
-    [Fact]
+    [Test]
     public async Task This_computers_exited_tool_is_released_by_the_worker()
     {
         var (pid, started) = Exited();
@@ -280,28 +221,28 @@ public sealed class ToolHostTests : IAsyncLifetime
         using (var scope = app.Services.CreateScope())
             await scope.ServiceProvider.GetRequiredService<JobRunner>().RunNextAsync(CancellationToken.None);
 
-        Assert.Null(Load(job).StuckProcessId);
-        Assert.Null(Load(job).StuckProcessHost);
-        Assert.Equal(ProjectLifecycle.Deleted, (await DeleteAsync(OtherHost)).State);   // another computer goes on
+        Assert.That(Load(job).StuckProcessId, Is.Null);
+        Assert.That(Load(job).StuckProcessHost, Is.Null);
+        Assert.That((await DeleteAsync(OtherHost)).State, Is.EqualTo(ProjectLifecycle.Deleted));   // another computer goes on
     }
 
-    [Fact]
+    [Test]
     public async Task A_live_tool_on_this_computer_is_held_until_it_exits()
     {
         var tool = Start(60);
         var job = AddJob(JobState.Running, ThisHost, tool.Id, tool.StartTime.ToUniversalTime());
 
         await RecoverAndCleanAsync();
-        Assert.True(app.Services.GetRequiredService<ActiveRuns>().Busy(job));
-        Assert.Equal(ProjectLifecycle.CleanupFailed, (await DeleteAsync(OtherHost)).State);
+        Assert.That(app.Services.GetRequiredService<ActiveRuns>().Busy(job), Is.True);
+        Assert.That((await DeleteAsync(OtherHost)).State, Is.EqualTo(ProjectLifecycle.CleanupFailed));
 
         tool.Kill();
         tool.WaitForExit();
         await RecoverAndCleanAsync();   // released, so the interrupted deletion finishes
         app.WithDb(db =>
         {
-            Assert.Equal(ProjectLifecycle.Deleted, db.Projects.Single(p => p.Id == project).Lifecycle);
-            Assert.False(db.Jobs.Any(j => j.Id == job && j.StuckProcessId != null));
+            Assert.That(db.Projects.Single(p => p.Id == project).Lifecycle, Is.EqualTo(ProjectLifecycle.Deleted));
+            Assert.That(db.Jobs.Any(j => j.Id == job && j.StuckProcessId != null), Is.False);
         });
     }
 
@@ -311,11 +252,10 @@ public sealed class ToolHostTests : IAsyncLifetime
     // proves nothing (another computer sharing this storage can have one too), and neither does a process the app may
     // not inspect. So it is never adopted or released on a guess, in either network mode: the operator is told how to
     // release it once they have made sure that tool is gone.
-    [Theory]
-    [InlineData(true, false)]
-    [InlineData(true, true)]
-    [InlineData(false, false)]
-    [InlineData(false, true)]
+    [TestCase(true, false)]
+    [TestCase(true, true)]
+    [TestCase(false, false)]
+    [TestCase(false, true)]
     public async Task An_older_record_whose_computer_is_unknown_is_held_in_either_network_mode(bool loopbackOnly, bool colliding)
     {
         await StartInNetworkModeAsync(loopbackOnly);
@@ -325,24 +265,23 @@ public sealed class ToolHostTests : IAsyncLifetime
         await RecoverAndCleanAsync();
         await RunNextAsync();
 
-        Assert.Equal((null, pid), (Load(job).StuckProcessHost, Load(job).StuckProcessId));   // not adopted, not released
-        Assert.False(app.Services.GetRequiredService<ActiveRuns>().Busy(job));
-        Assert.True(Directory.Exists(work));
-        Assert.Equal(JobState.Queued, Load(job).State);
-        Assert.Null(await ClaimAsync());
-        Assert.Equal(ProjectLifecycle.CleanupFailed, (await DeleteAsync()).State);
-        Assert.Contains(logs.Messages, m => m.Contains(job.ToString()) && m.Contains("an unrecorded computer")
+        Assert.That((Load(job).StuckProcessHost, Load(job).StuckProcessId), Is.EqualTo(((string?)null, pid)));   // not adopted, not released
+        Assert.That(app.Services.GetRequiredService<ActiveRuns>().Busy(job), Is.False);
+        Assert.That(Directory.Exists(work), Is.True);
+        Assert.That(Load(job).State, Is.EqualTo(JobState.Queued));
+        Assert.That(await ClaimAsync(), Is.Null);
+        Assert.That((await DeleteAsync()).State, Is.EqualTo(ProjectLifecycle.CleanupFailed));
+        Expect.Some(logs.Messages, m => m.Contains(job.ToString()) && m.Contains("an unrecorded computer")
                                             && m.Contains("StuckProcessHost, StuckProcessId and StuckProcessStartedAtUtc"));
     }
 
     // Two copies of the app can share one storage folder whatever their HTTP mode, so a record naming another computer,
     // even an old name of this one, is never this computer's to look up or release: not with an ID that is not running
     // here, and not with an ID (and start time) that names a live process here.
-    [Theory]
-    [InlineData(true, false)]
-    [InlineData(true, true)]
-    [InlineData(false, false)]
-    [InlineData(false, true)]
+    [TestCase(true, false)]
+    [TestCase(true, true)]
+    [TestCase(false, false)]
+    [TestCase(false, true)]
     public async Task Another_named_computers_tool_is_held_in_either_network_mode(bool loopbackOnly, bool colliding)
     {
         await StartInNetworkModeAsync(loopbackOnly);
@@ -352,20 +291,19 @@ public sealed class ToolHostTests : IAsyncLifetime
         await RecoverAndCleanAsync();
         await RunNextAsync();
 
-        Assert.Equal((OtherHost, pid), (Load(job).StuckProcessHost, Load(job).StuckProcessId));
-        Assert.False(app.Services.GetRequiredService<ActiveRuns>().Busy(job));
-        Assert.True(Directory.Exists(work));                          // host-a's tool may still be writing there
-        Assert.Equal(JobState.Queued, Load(job).State);
-        Assert.Null(await ClaimAsync());
-        Assert.Equal(ProjectLifecycle.CleanupFailed, (await DeleteAsync()).State);
-        Assert.Contains(logs.Messages, m => m.Contains(job.ToString()) && m.Contains(OtherHost));
+        Assert.That((Load(job).StuckProcessHost, Load(job).StuckProcessId), Is.EqualTo((OtherHost, pid)));
+        Assert.That(app.Services.GetRequiredService<ActiveRuns>().Busy(job), Is.False);
+        Assert.That(Directory.Exists(work), Is.True);                          // host-a's tool may still be writing there
+        Assert.That(Load(job).State, Is.EqualTo(JobState.Queued));
+        Assert.That(await ClaimAsync(), Is.Null);
+        Assert.That((await DeleteAsync()).State, Is.EqualTo(ProjectLifecycle.CleanupFailed));
+        Expect.Some(logs.Messages, m => m.Contains(job.ToString()) && m.Contains(OtherHost));
     }
 
     // The single-computer case keeps working in both modes: this computer's own exited tool is released, and the job
     // and project go on.
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
+    [TestCase(true)]
+    [TestCase(false)]
     public async Task This_computers_exited_tool_is_released_in_either_network_mode(bool loopbackOnly)
     {
         await StartInNetworkModeAsync(loopbackOnly);
@@ -373,17 +311,17 @@ public sealed class ToolHostTests : IAsyncLifetime
 
         await RunNextAsync();
 
-        Assert.Null(Load(job).StuckProcessId);
-        Assert.Null(Load(job).StuckProcessHost);
-        Assert.Equal(ProjectLifecycle.Deleted, (await DeleteAsync()).State);
+        Assert.That(Load(job).StuckProcessId, Is.Null);
+        Assert.That(Load(job).StuckProcessHost, Is.Null);
+        Assert.That((await DeleteAsync()).State, Is.EqualTo(ProjectLifecycle.Deleted));
     }
 
-    [Fact]
+    [Test]
     public async Task Jobs_without_a_tool_are_unaffected()
     {
         var job = AddJob(JobState.Queued, null, null, null);
 
-        Assert.Equal(job, (await ClaimAsync())!.JobId);
+        Assert.That((await ClaimAsync())!.JobId, Is.EqualTo(job));
     }
 
     // Formatted log messages, so a test can see the guidance an operator is given.

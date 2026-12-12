@@ -17,8 +17,8 @@ namespace RoughCut.Web.Tests;
 // The whole owner workflow over real HTTP with the real FFmpeg on quiet-gap.mp4:
 // import, review playback, real quiet-section analysis, decisions, approval, render, downloads,
 // another owner seeing nothing, and deletion (F-001 to F-008).
-[Trait("Category", "RealMedia")]
-public sealed class EndToEndWorkflowTests : IAsyncLifetime
+[Category("RealMedia")]
+public sealed class EndToEndWorkflowTests
 {
     const string Email = "owner@example.com";
     const string Password = "Correct-horse-9";
@@ -37,12 +37,14 @@ public sealed class EndToEndWorkflowTests : IAsyncLifetime
     HttpClient client = null!;
     Guid project;
 
+    [SetUp]
     public async Task InitializeAsync()
     {
         await app.CreateOwnerAsync(Email, Password);
         client = await app.SignedInClientAsync(Email, Password);
     }
 
+    [TearDown]
     public Task DisposeAsync()
     {
         client.Dispose();
@@ -50,7 +52,7 @@ public sealed class EndToEndWorkflowTests : IAsyncLifetime
         return Task.CompletedTask;
     }
 
-    [Fact]
+    [Test]
     public async Task The_owner_takes_one_recording_from_import_to_download_and_deletes_it()
     {
         await Step1_AnonymousRequestsGoToSignIn();
@@ -77,23 +79,23 @@ public sealed class EndToEndWorkflowTests : IAsyncLifetime
                  })
         {
             var response = await anonymous.GetAsync(path);
-            Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
             var location = response.Headers.Location!;
-            Assert.StartsWith("/Account/SignIn", location.IsAbsoluteUri ? location.PathAndQuery : location.OriginalString);
+            Assert.That(location.IsAbsoluteUri ? location.PathAndQuery : location.OriginalString, Does.StartWith("/Account/SignIn"));
         }
     }
 
     async Task Step2_SetupShowsTheRealTools()
     {
         var response = await client.GetAsync("/Setup");
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         var page = await Read(response);
 
-        Assert.Contains("FFmpeg", page.Body!.TextContent);
-        Assert.Contains(Email, page.Body.TextContent);
+        Assert.That(page.Body!.TextContent, Does.Contain("FFmpeg"));
+        Assert.That(page.Body.TextContent, Does.Contain(Email));
         var ffmpeg = page.QuerySelectorAll(".tool-row").FirstOrDefault(row => row.TextContent.Contains("FFmpeg"));
-        Assert.NotNull(ffmpeg);
-        Assert.Equal("ready", ffmpeg.QuerySelector(".state")!.GetAttribute("data-state"));
+        Assert.That(ffmpeg, Is.Not.Null);
+        Assert.That(ffmpeg.QuerySelector(".state")!.GetAttribute("data-state"), Is.EqualTo("ready"));
     }
 
     async Task Step3_ImportPutsAReadyProjectOnTheProjectsPage()
@@ -112,29 +114,29 @@ public sealed class EndToEndWorkflowTests : IAsyncLifetime
 
         var imported = await client.PostAsync("/Projects/Import", form);
 
-        Assert.Equal(HttpStatusCode.Redirect, imported.StatusCode);
-        Assert.Equal("/Projects", imported.Headers.Location?.OriginalString);
+        Assert.That(imported.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
+        Assert.That(imported.Headers.Location?.OriginalString, Is.EqualTo("/Projects"));
 
         var page = await Page("/Projects");
         var href = page.QuerySelectorAll("a[href]").Select(a => a.GetAttribute("href")!)
             .FirstOrDefault(h => Regex.IsMatch(h, "^/Projects/[0-9a-f-]{36}/Review$"));
-        Assert.NotNull(href);
+        Assert.That(href, Is.Not.Null);
         project = Guid.Parse(href.Split('/')[2]);
-        Assert.Contains("Pause lesson", page.Body!.TextContent);
-        Assert.Contains("Ready", page.Body.TextContent);
-        Assert.DoesNotContain(page.QuerySelectorAll("a[href]"), a => a.GetAttribute("href")!.StartsWith("/preview"));
+        Assert.That(page.Body!.TextContent, Does.Contain("Pause lesson"));
+        Assert.That(page.Body.TextContent, Does.Contain("Ready"));
+        Expect.None(page.QuerySelectorAll("a[href]"), a => a.GetAttribute("href")!.StartsWith("/preview"));
     }
 
     async Task Step4_ReviewPlaysTheOriginal()
     {
         var review = await client.GetStringAsync($"/Projects/{project}/Review");
-        Assert.Contains($"<video class=\"d5r-video\" src=\"/Projects/{project}/source\"", review);
+        Assert.That(review, Does.Contain($"<video class=\"d5r-video\" src=\"/Projects/{project}/source\""));
 
         var media = await client.GetAsync($"/Projects/{project}/source");
 
-        Assert.Equal(HttpStatusCode.OK, media.StatusCode);
-        Assert.Equal("video/mp4", media.Content.Headers.ContentType?.MediaType);
-        Assert.NotEmpty(await media.Content.ReadAsByteArrayAsync());
+        Assert.That(media.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        Assert.That(media.Content.Headers.ContentType?.MediaType, Is.EqualTo("video/mp4"));
+        Assert.That(await media.Content.ReadAsByteArrayAsync(), Is.Not.Empty);
     }
 
     async Task Step5_AnalyzeFindsTheQuietSection()
@@ -146,13 +148,13 @@ public sealed class EndToEndWorkflowTests : IAsyncLifetime
                 ["__RequestVerificationToken"] = Token(review, "/Source/Analyze")!,
             }));
 
-        Assert.Equal(HttpStatusCode.Redirect, submitted.StatusCode);
+        Assert.That(submitted.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
         var job = await UntilFinished(JobType.Analyze);
-        Assert.True(job.State == JobState.Succeeded, $"{job.State}: {job.Error}\n{job.Log}");
+        Assert.That(job.State == JobState.Succeeded, Is.True, $"{job.State}: {job.Error}\n{job.Log}");
 
         var page = await Page($"/Projects/{project}/Review");
-        Assert.Contains("This part is quiet.", page.Body!.TextContent);
-        Assert.Contains(page.QuerySelectorAll("#suggestions > li"), row => row.TextContent.Contains("Quiet section"));
+        Assert.That(page.Body!.TextContent, Does.Contain("This part is quiet."));
+        Expect.Some(page.QuerySelectorAll("#suggestions > li"), row => row.TextContent.Contains("Quiet section"));
     }
 
     async Task Step6_ApprovalIsRefusedWhileASuggestionIsPending()
@@ -160,8 +162,8 @@ public sealed class EndToEndWorkflowTests : IAsyncLifetime
         var plan = await Page($"/Projects/{project}/Plan");
         var response = await Approve(plan, Revision(plan), Digest(plan));
 
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.Contains(ReviewFirst, await response.Content.ReadAsStringAsync());
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        Assert.That(await response.Content.ReadAsStringAsync(), Does.Contain(ReviewFirst));
     }
 
     async Task Step7_DecidingInvalidatesTheOldApproval()
@@ -171,7 +173,7 @@ public sealed class EndToEndWorkflowTests : IAsyncLifetime
         var oldDigest = Digest(before);
 
         var review = await Page($"/Projects/{project}/Review");
-        var decide = Assert.Single(review.QuerySelectorAll("form[action$='/Plan/Decide']"));
+        var decide = Expect.Single(review.QuerySelectorAll("form[action$='/Plan/Decide']"));
 
         var decided = await client.PostAsync($"/Projects/{project}/Plan/Decide",
             new FormUrlEncodedContent(new Dictionary<string, string>
@@ -183,13 +185,13 @@ public sealed class EndToEndWorkflowTests : IAsyncLifetime
                 ["returnUrl"] = $"/Projects/{project}/Review",
             }));
 
-        Assert.Equal(HttpStatusCode.Redirect, decided.StatusCode);
+        Assert.That(decided.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
 
         var plan = await Page($"/Projects/{project}/Plan");
         var stale = await Approve(plan, revision, oldDigest);
 
-        Assert.Equal(HttpStatusCode.OK, stale.StatusCode);
-        Assert.Contains(Changed, await stale.Content.ReadAsStringAsync());
+        Assert.That(stale.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        Assert.That(await stale.Content.ReadAsStringAsync(), Does.Contain(Changed));
     }
 
     async Task Step8_ApprovalWithCurrentRevisionSucceeds()
@@ -198,18 +200,18 @@ public sealed class EndToEndWorkflowTests : IAsyncLifetime
 
         var approved = await Approve(plan, Revision(plan), Digest(plan));
 
-        Assert.Equal(HttpStatusCode.Redirect, approved.StatusCode);
-        Assert.Equal($"/Projects/{project}/Plan", approved.Headers.Location?.OriginalString);
+        Assert.That(approved.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
+        Assert.That(approved.Headers.Location?.OriginalString, Is.EqualTo($"/Projects/{project}/Plan"));
 
         var page = await Page($"/Projects/{project}/Plan");
-        Assert.Equal("Approved", page.QuerySelector(".plan-tag")!.TextContent.Trim());
-        Assert.NotNull(page.QuerySelector($"a[href='/Projects/{project}/Export']"));
+        Assert.That(page.QuerySelector(".plan-tag")!.TextContent.Trim(), Is.EqualTo("Approved"));
+        Assert.That(page.QuerySelector($"a[href='/Projects/{project}/Export']"), Is.Not.Null);
     }
 
     async Task<Guid> Step9_RenderProducesDownloads()
     {
         var export = await Page($"/Projects/{project}/Export");
-        var render = Assert.Single(export.QuerySelectorAll($"form[action='/Projects/{project}/Export/Render']"));
+        var render = Expect.Single(export.QuerySelectorAll($"form[action='/Projects/{project}/Export/Render']"));
 
         var submitted = await client.PostAsync($"/Projects/{project}/Export/Render",
             new FormUrlEncodedContent(new Dictionary<string, string>
@@ -218,29 +220,29 @@ public sealed class EndToEndWorkflowTests : IAsyncLifetime
                 ["approvalId"] = render.QuerySelector("input[name=approvalId]")!.GetAttribute("value")!,
             }));
 
-        Assert.Equal(HttpStatusCode.Redirect, submitted.StatusCode);
+        Assert.That(submitted.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
         var job = await UntilFinished(JobType.Render);
-        Assert.True(job.State == JobState.Succeeded, $"{job.State}: {job.Error}\n{job.Log}");
+        Assert.That(job.State == JobState.Succeeded, Is.True, $"{job.State}: {job.Error}\n{job.Log}");
 
         var page = await Page($"/Projects/{project}/Export");
         var videoHref = page.QuerySelectorAll("a[href^='/Exports/']")
             .FirstOrDefault(a => a.GetAttribute("href")!.EndsWith("/video"));
-        Assert.NotNull(videoHref);
+        Assert.That(videoHref, Is.Not.Null);
         var exportId = Guid.Parse(videoHref.GetAttribute("href")!.Split('/')[2]);
-        Assert.NotNull(page.QuerySelector($"a[href='/Exports/{exportId}/package']"));
-        Assert.NotNull(page.QuerySelector($"video[src='/Exports/{exportId}/video']"));
-        Assert.Contains(page.QuerySelectorAll("#package > li"), li => li.TextContent.Contains("manifest.json"));
+        Assert.That(page.QuerySelector($"a[href='/Exports/{exportId}/package']"), Is.Not.Null);
+        Assert.That(page.QuerySelector($"video[src='/Exports/{exportId}/video']"), Is.Not.Null);
+        Expect.Some(page.QuerySelectorAll("#package > li"), li => li.TextContent.Contains("manifest.json"));
 
         var video = await client.GetAsync($"/Exports/{exportId}/video");
         var package = await client.GetAsync($"/Exports/{exportId}/package");
 
-        Assert.Equal(HttpStatusCode.OK, video.StatusCode);
-        Assert.Equal("video/mp4", video.Content.Headers.ContentType?.MediaType);
-        Assert.NotEmpty(await video.Content.ReadAsByteArrayAsync());
-        Assert.Equal(HttpStatusCode.OK, package.StatusCode);
-        Assert.Equal("application/zip", package.Content.Headers.ContentType?.MediaType);
+        Assert.That(video.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        Assert.That(video.Content.Headers.ContentType?.MediaType, Is.EqualTo("video/mp4"));
+        Assert.That(await video.Content.ReadAsByteArrayAsync(), Is.Not.Empty);
+        Assert.That(package.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        Assert.That(package.Content.Headers.ContentType?.MediaType, Is.EqualTo("application/zip"));
         using var zip = new System.IO.Compression.ZipArchive(new MemoryStream(await package.Content.ReadAsByteArrayAsync()));
-        Assert.Contains(zip.Entries, entry => entry.FullName == "manifest.json");
+        Expect.Some(zip.Entries, entry => entry.FullName == "manifest.json");
         return exportId;
     }
 
@@ -250,7 +252,7 @@ public sealed class EndToEndWorkflowTests : IAsyncLifetime
         {
             var created = await scope.ServiceProvider.GetRequiredService<UserManager<IdentityUser>>()
                 .CreateAsync(new IdentityUser { UserName = SecondEmail, Email = SecondEmail }, Password);
-            Assert.True(created.Succeeded, string.Join(" ", created.Errors.Select(e => e.Description)));
+            Assert.That(created.Succeeded, Is.True, string.Join(" ", created.Errors.Select(e => e.Description)));
         }
 
         var other = await app.SignedInClientAsync(SecondEmail, Password);
@@ -262,7 +264,7 @@ public sealed class EndToEndWorkflowTests : IAsyncLifetime
                  })
         {
             var response = await other.GetAsync(path);
-            Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
         }
 
         other.Dispose();
@@ -278,8 +280,8 @@ public sealed class EndToEndWorkflowTests : IAsyncLifetime
                 ["confirm"] = "true",
             }));
 
-        Assert.Equal(HttpStatusCode.Redirect, deleted.StatusCode);
-        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"/Projects/{project}/Review")).StatusCode);
+        Assert.That(deleted.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
+        Assert.That((await client.GetAsync($"/Projects/{project}/Review")).StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
     }
 
     async Task<HttpResponseMessage> Approve(IDocument plan, string revision, string digest) =>

@@ -1,5 +1,4 @@
 using Microsoft.AspNetCore.Identity;
-using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using RoughCut.Web.Data;
@@ -8,18 +7,17 @@ using RoughCut.Web.Media;
 namespace RoughCut.Web.Tests;
 
 // PRD §6.5: local event records with durations and counts only, never transcript text, titles or media.
-[Trait("Category", "RealMedia")]
+[Category("RealMedia")]
 public sealed class EventLogTests : IDisposable
 {
     static readonly string Fixtures = Path.Combine(AppContext.BaseDirectory, "Fixtures", "Media");
 
-    readonly SqliteConnection connection = new("Data Source=:memory:");
+    readonly TestDb database = new();
     readonly string app = Directory.CreateTempSubdirectory("roughcut-events-").FullName;
     readonly PrivateStorage storage;
 
     public EventLogTests()
     {
-        connection.Open();
         storage = new PrivateStorage("App_Data", contentRoot: app, webRoot: Path.Combine(app, "wwwroot"));
         using var db = NewDb();
         db.Database.Migrate();
@@ -29,11 +27,11 @@ public sealed class EventLogTests : IDisposable
 
     public void Dispose()
     {
-        connection.Dispose();
+        database.Dispose();
         Directory.Delete(app, recursive: true);
     }
 
-    RoughCutDb NewDb() => new(new DbContextOptionsBuilder<RoughCutDb>().UseSqlite(connection).Options);
+    RoughCutDb NewDb() => database.NewDb();
 
     async Task<ImportResult> Import(string fixture, bool consent = true)
     {
@@ -49,46 +47,46 @@ public sealed class EventLogTests : IDisposable
         return [.. db.Events.OrderBy(e => e.Id)];
     }
 
-    [Fact]
+    [Test]
     public async Task A_supported_import_records_import_validated_with_its_duration()
     {
         var result = await Import("valid.mp4");
 
-        var recorded = Assert.Single(Events());
-        Assert.Equal(EventKind.ImportValidated, recorded.Kind);
-        Assert.Equal(result.ProjectId, recorded.ProjectId);
-        Assert.Equal("owner-1", recorded.OwnerId);
-        Assert.True(recorded.DurationMs >= 0);
+        var recorded = Expect.Single(Events());
+        Assert.That(recorded.Kind, Is.EqualTo(EventKind.ImportValidated));
+        Assert.That(recorded.ProjectId, Is.EqualTo(result.ProjectId));
+        Assert.That(recorded.OwnerId, Is.EqualTo("owner-1"));
+        Assert.That(recorded.DurationMs >= 0, Is.True);
     }
 
-    [Fact]
+    [Test]
     public async Task A_rejected_import_records_import_rejected()
     {
         var result = await Import("vfr.mp4");
 
-        var recorded = Assert.Single(Events());
-        Assert.Equal(EventKind.ImportRejected, recorded.Kind);
-        Assert.Equal(result.ProjectId, recorded.ProjectId);
+        var recorded = Expect.Single(Events());
+        Assert.That(recorded.Kind, Is.EqualTo(EventKind.ImportRejected));
+        Assert.That(recorded.ProjectId, Is.EqualTo(result.ProjectId));
     }
 
-    [Fact]
+    [Test]
     public async Task A_refused_form_records_nothing()
     {
         await Import("valid.mp4", consent: false);
 
-        Assert.Empty(Events());
+        Assert.That(Events(), Is.Empty);
     }
 
-    [Fact]
+    [Test]
     public void An_event_cannot_carry_text_beyond_the_owner_id()
     {
         // The record itself makes leaking a title, file name or transcript impossible.
         var textFields = typeof(AppEvent).GetProperties().Where(p => p.PropertyType == typeof(string)).Select(p => p.Name);
 
-        Assert.Equal(["OwnerId"], textFields);
+        Assert.That(textFields, Is.EqualTo(["OwnerId"]));
     }
 
-    [Fact]
+    [Test]
     public void Database_commands_are_not_written_to_the_console_log()
     {
         // The job worker polls every second; logging each query would bury real warnings.
@@ -96,19 +94,17 @@ public sealed class EventLogTests : IDisposable
         var configuration = (Microsoft.Extensions.Configuration.IConfiguration)testApp.Services
             .GetService(typeof(Microsoft.Extensions.Configuration.IConfiguration))!;
 
-        Assert.Equal("Warning", configuration["Logging:LogLevel:Microsoft.EntityFrameworkCore.Database.Command"]);
+        Assert.That(configuration["Logging:LogLevel:Microsoft.EntityFrameworkCore.Database.Command"], Is.EqualTo("Warning"));
     }
 
-    [Fact]
+    [Test]
     public void The_event_kinds_are_exactly_the_PRD_taxonomy()
     {
-        Assert.Equal(
-            [
+        Assert.That(Enum.GetNames<EventKind>(), Is.EqualTo([
                 "ImportValidated", "ImportRejected", "AnalysisCompleted", "AnalysisFailed",
                 "SuggestionKept", "SuggestionRemoved", "PlanApproved", "PlanRevoked",
                 "RenderCompleted", "RenderFailed", "RenderCancelled", "ExportDownloaded",
                 "CleanupCompleted", "CleanupFailed",
-            ],
-            Enum.GetNames<EventKind>());
+            ]));
     }
 }

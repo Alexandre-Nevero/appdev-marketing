@@ -12,7 +12,7 @@ namespace RoughCut.Web.Tests;
 // 2026-12 backend audit. Issue 2: confirming or removing a section changes what repeated-take suggestions compare,
 // so it is a plan change like any other (F-005): it revokes approval and a form loaded before it cannot approve.
 // Issue 3: a finished job is reused for the same input only while its result is still the current one.
-public sealed class GroupingAndReuseTests : IAsyncLifetime
+public sealed class GroupingAndReuseTests
 {
     const string Changed = "This project changed. Review the current version.";
 
@@ -20,6 +20,7 @@ public sealed class GroupingAndReuseTests : IAsyncLifetime
     string owner = "";
     Guid project;
 
+    [SetUp]
     public async Task InitializeAsync()
     {
         await app.CreateOwnerAsync("owner", "Correct-horse-9");
@@ -33,6 +34,7 @@ public sealed class GroupingAndReuseTests : IAsyncLifetime
         });
     }
 
+    [TearDown]
     public Task DisposeAsync()
     {
         app.Dispose();
@@ -55,49 +57,49 @@ public sealed class GroupingAndReuseTests : IAsyncLifetime
 
     // ---- issue 2 -------------------------------------------------------------------------------------
 
-    [Fact]
+    [Test]
     public async Task A_plan_page_loaded_before_a_section_was_confirmed_cannot_approve()
     {
         var loaded = await Plan();
-        Assert.Null((await Confirm(0)).Error);
+        Assert.That((await Confirm(0)).Error, Is.Null);
 
         var result = await Approve(loaded);
 
-        Assert.Equal(Changed, result.Error);
-        app.WithDb(db => Assert.Empty(db.Approvals));
+        Assert.That(result.Error, Is.EqualTo(Changed));
+        app.WithDb(db => Assert.That(db.Approvals, Is.Empty));
     }
 
-    [Fact]
+    [Test]
     public async Task Confirming_a_section_revokes_the_approval()
     {
-        Assert.Null((await Approve(await Plan())).Error);
+        Assert.That((await Approve(await Plan())).Error, Is.Null);
 
-        Assert.Null((await Confirm(0)).Error);
+        Assert.That((await Confirm(0)).Error, Is.Null);
 
-        Assert.Equal(ApprovalState.Revoked, (await Plan()).Approval);
+        Assert.That((await Plan()).Approval, Is.EqualTo(ApprovalState.Revoked));
     }
 
-    [Fact]
+    [Test]
     public async Task Removing_a_section_revokes_the_approval_even_without_suggestions()
     {
         var section = (await Confirm(0)).SectionId!.Value;
-        Assert.Null((await Approve(await Plan())).Error);
+        Assert.That((await Approve(await Plan())).Error, Is.Null);
 
-        Assert.Null(await Use(s => s.GetRequiredService<SectionService>().RemoveAsync(owner, project, section)));
+        Assert.That(await Use(s => s.GetRequiredService<SectionService>().RemoveAsync(owner, project, section)), Is.Null);
 
-        Assert.Equal(ApprovalState.Revoked, (await Plan()).Approval);
+        Assert.That((await Plan()).Approval, Is.EqualTo(ApprovalState.Revoked));
     }
 
-    [Fact]
+    [Test]
     public async Task The_plan_can_be_approved_again_after_the_grouping_changed()
     {
-        Assert.Null((await Approve(await Plan())).Error);
-        Assert.Null((await Confirm(0)).Error);
+        Assert.That((await Approve(await Plan())).Error, Is.Null);
+        Assert.That((await Confirm(0)).Error, Is.Null);
 
         var again = await Approve(await Plan());
 
-        Assert.Null(again.Error);
-        Assert.Equal(ApprovalState.Approved, (await Plan()).Approval);
+        Assert.That(again.Error, Is.Null);
+        Assert.That((await Plan()).Approval, Is.EqualTo(ApprovalState.Approved));
     }
 
     // ---- issue 3 -------------------------------------------------------------------------------------
@@ -124,15 +126,15 @@ public sealed class GroupingAndReuseTests : IAsyncLifetime
     Task<SubmitResult> Analyze(DetectorSettings settings) =>
         Use(s => s.GetRequiredService<AnalysisService>().RequestAsync(owner, project, settings));
 
-    [Fact]
+    [Test]
     public async Task Asking_again_for_the_current_analysis_returns_its_job()
     {
         var a = FinishedAnalysis(A, 1);
 
-        Assert.Equal(a, (await Analyze(A)).Job!.Id);
+        Assert.That((await Analyze(A)).Job!.Id, Is.EqualTo(a));
     }
 
-    [Fact]
+    [Test]
     public async Task Going_back_to_earlier_settings_analyses_again_instead_of_returning_the_replaced_run()
     {
         FinishedAnalysis(A, 1);
@@ -140,11 +142,11 @@ public sealed class GroupingAndReuseTests : IAsyncLifetime
 
         var again = (await Analyze(A)).Job!;
 
-        Assert.Equal(JobState.Queued, again.State);   // a new run, so A's suggestions become current again
-        app.WithDb(db => Assert.Equal(3, db.Jobs.Count()));
+        Assert.That(again.State, Is.EqualTo(JobState.Queued));   // a new run, so A's suggestions become current again
+        app.WithDb(db => Assert.That(db.Jobs.Count(), Is.EqualTo(3)));
     }
 
-    [Fact]
+    [Test]
     public async Task A_render_of_an_earlier_approval_of_the_same_plan_is_not_reused_for_a_new_one()
     {
         var plan = await Plan();
@@ -160,12 +162,12 @@ public sealed class GroupingAndReuseTests : IAsyncLifetime
             db.SaveChanges();
         });
         var second = (await Approve(await Plan())).ApprovalId!.Value;
-        Assert.NotEqual(first, second);
+        Assert.That(second, Is.Not.EqualTo(first));
 
         var submitted = await Use(s => s.GetRequiredService<ExportService>().RequestAsync(owner, project, second));
 
-        Assert.Null(submitted.Error);
-        Assert.NotEqual(oldJob, submitted.Job!.Id);   // its export belongs to the revoked approval and is never offered
-        Assert.Equal(JobState.Queued, submitted.Job.State);
+        Assert.That(submitted.Error, Is.Null);
+        Assert.That(submitted.Job!.Id, Is.Not.EqualTo(oldJob));   // its export belongs to the revoked approval and is never offered
+        Assert.That(submitted.Job.State, Is.EqualTo(JobState.Queued));
     }
 }

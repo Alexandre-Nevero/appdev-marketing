@@ -11,7 +11,7 @@ namespace RoughCut.Web.Tests;
 // FRD §5.3: "verify process termination, otherwise quarantine the job". A tool that is still alive after
 // its kill counts as running until it really exits: no new job starts, deletion waits, its folder stays.
 // A real ffmpeg process stands in for the stuck tool; each test stops it at the end.
-[Trait("Category", "RealMedia")]
+[Category("RealMedia")]
 public sealed class QuarantineTests : IDisposable
 {
     const string DidNotFinish = "Processing did not finish. No new completed export is available.";
@@ -61,7 +61,7 @@ public sealed class QuarantineTests : IDisposable
 
     // ---- noticing a stuck tool ----------------------------------------------------------------
 
-    [Fact]
+    [Test]
     public async Task A_tool_still_alive_after_its_kill_is_reported_as_stuck_with_its_process()
     {
         using var cancel = new CancellationTokenSource();
@@ -74,28 +74,28 @@ public sealed class QuarantineTests : IDisposable
         await Task.Delay(1_000);
 
         cancel.Cancel();
-        var stuck = await Assert.ThrowsAsync<ToolStuckException>(() => running);
+        var stuck = Assert.ThrowsAsync<ToolStuckException>(() => running);
 
-        Assert.Equal(pid, stuck.ProcessId);
+        Assert.That(stuck.ProcessId, Is.EqualTo(pid));
         using var alive = Process.GetProcessById(stuck.ProcessId);
-        Assert.False(alive.HasExited);
-        Assert.True(StuckProcess.IsAlive(stuck.ProcessId, stuck.StartedAtUtc));
+        Assert.That(alive.HasExited, Is.False);
+        Assert.That(StuckProcess.IsAlive(stuck.ProcessId, stuck.StartedAtUtc), Is.True);
     }
 
-    [Fact]
+    [Test]
     public void A_reused_process_ID_with_another_start_time_is_not_the_stuck_tool()
     {
         var process = Endless();
 
-        Assert.True(StuckProcess.IsAlive(process.Id, process.StartTime.ToUniversalTime()));
-        Assert.False(StuckProcess.IsAlive(process.Id, process.StartTime.ToUniversalTime().AddMinutes(-5)));
+        Assert.That(StuckProcess.IsAlive(process.Id, process.StartTime.ToUniversalTime()), Is.True);
+        Assert.That(StuckProcess.IsAlive(process.Id, process.StartTime.ToUniversalTime().AddMinutes(-5)), Is.False);
         Stop(process);
-        Assert.False(StuckProcess.IsAlive(process.Id, process.StartTime.ToUniversalTime()));
+        Assert.That(StuckProcess.IsAlive(process.Id, process.StartTime.ToUniversalTime()), Is.False);
     }
 
     // ---- quarantine ---------------------------------------------------------------------------
 
-    [Fact]
+    [Test]
     public async Task A_stuck_job_is_recorded_and_holds_the_worker_until_its_tool_exits()
     {
         var tool = Endless();
@@ -105,25 +105,25 @@ public sealed class QuarantineTests : IDisposable
         var next = (await bed.Submit(key: "two")).Job!;
 
         var record = bed.Load(stuckJob.Id);
-        Assert.Equal(JobState.Failed, record.State);
-        Assert.Equal(DidNotFinish, record.Error);
-        Assert.Equal(tool.Id, record.StuckProcessId);
-        Assert.Contains(stuckJob.Id, Active.ForProject(bed.Project));   // still counts as running
+        Assert.That(record.State, Is.EqualTo(JobState.Failed));
+        Assert.That(record.Error, Is.EqualTo(DidNotFinish));
+        Assert.That(record.StuckProcessId, Is.EqualTo(tool.Id));
+        Assert.That(Active.ForProject(bed.Project), Does.Contain(stuckJob.Id));   // still counts as running
 
         handler.Behaviour = (_, _) => Task.FromResult(JobOutcome.Success());
-        Assert.False(await RunNext());                                 // no second heavy job beside it
-        Assert.Equal(JobState.Queued, bed.Load(next.Id).State);
+        Assert.That(await RunNext(), Is.False);                                 // no second heavy job beside it
+        Assert.That(bed.Load(next.Id).State, Is.EqualTo(JobState.Queued));
 
         Stop(tool);
 
-        Assert.Empty(Active.ForProject(bed.Project));
-        Assert.True(await RunNext());
-        Assert.Equal(JobState.Succeeded, bed.Load(next.Id).State);
+        Assert.That(Active.ForProject(bed.Project), Is.Empty);
+        Assert.That(await RunNext(), Is.True);
+        Assert.That(bed.Load(next.Id).State, Is.EqualTo(JobState.Succeeded));
     }
 
     // A live stuck tool holds the worker, but not this computer's other tools that have exited: their records are
     // still cleared, so another computer waiting on them goes on.
-    [Fact]
+    [Test]
     public async Task While_a_stuck_tool_holds_the_worker_this_computers_exited_tools_are_still_released()
     {
         var tool = Endless();
@@ -139,13 +139,13 @@ public sealed class QuarantineTests : IDisposable
             db.SaveChanges();
         });
 
-        Assert.False(await RunNext());   // still no second heavy job beside the stuck tool
+        Assert.That(await RunNext(), Is.False);   // still no second heavy job beside the stuck tool
 
-        Assert.Null(bed.Load(exited.Id).StuckProcessId);
+        Assert.That(bed.Load(exited.Id).StuckProcessId, Is.Null);
         Stop(tool);
     }
 
-    [Fact]
+    [Test]
     public async Task After_a_restart_a_still_alive_stuck_tool_is_held_again_and_a_gone_one_is_cleared()
     {
         var tool = Endless();
@@ -163,14 +163,14 @@ public sealed class QuarantineTests : IDisposable
 
         await bed.UseAsync(async s => { await s.GetRequiredService<JobRunner>().RecoverAsync(); return 0; });
 
-        Assert.Equal([alive.Id], Active.ForProject(bed.Project));
-        Assert.Null(bed.Load(gone.Id).StuckProcessId);
-        Assert.NotNull(bed.Load(alive.Id).StuckProcessId);
+        Assert.That(Active.ForProject(bed.Project), Is.EqualTo([alive.Id]));
+        Assert.That(bed.Load(gone.Id).StuckProcessId, Is.Null);
+        Assert.That(bed.Load(alive.Id).StuckProcessId, Is.Not.Null);
     }
 
     // ---- deletion and start-up cleanup wait for it --------------------------------------------
 
-    [Fact]
+    [Test]
     public async Task Deletion_reports_cleanup_blocked_while_a_stuck_tool_lives_and_finishes_after()
     {
         var tool = Endless();
@@ -201,11 +201,11 @@ public sealed class QuarantineTests : IDisposable
         using (var scope = app.Services.CreateScope())
             done = await scope.ServiceProvider.GetRequiredService<ProjectDeletion>().DeleteAsync(owner, project);
 
-        Assert.Equal(ProjectLifecycle.CleanupFailed, blocked.State);
-        Assert.Equal(ProjectLifecycle.Deleted, done.State);
+        Assert.That(blocked.State, Is.EqualTo(ProjectLifecycle.CleanupFailed));
+        Assert.That(done.State, Is.EqualTo(ProjectLifecycle.Deleted));
     }
 
-    [Fact]
+    [Test]
     public async Task Start_up_cleanup_leaves_the_work_folder_of_a_stuck_tool_alone()
     {
         var tool = Endless();
@@ -221,7 +221,7 @@ public sealed class QuarantineTests : IDisposable
         using (var scope = app.Services.CreateScope())
             await scope.ServiceProvider.GetRequiredService<StartupCleanup>().RunAsync();
 
-        Assert.True(Directory.Exists(busy));
-        Assert.False(Directory.Exists(leftover));
+        Assert.That(Directory.Exists(busy), Is.True);
+        Assert.That(Directory.Exists(leftover), Is.False);
     }
 }

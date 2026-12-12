@@ -75,7 +75,7 @@ public sealed class ImportService(RoughCutDb db, PrivateStorage storage, MediaPr
                 Notes = [.. check.Notes],
             };
 
-            // The move and the save happen under one write transaction (SQLite BEGIN IMMEDIATE): start-up cleanup
+            // The move and the save happen under one write transaction (one writer at a time, WriteLock): start-up cleanup
             // holds the same lock while it looks for originals no project owns, so it never sees this one half done.
             await using var transaction = await db.Database.BeginTransactionAsync(cancellation);
             if (check.Facts is { } facts)

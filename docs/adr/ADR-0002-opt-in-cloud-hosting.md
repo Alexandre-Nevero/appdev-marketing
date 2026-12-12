@@ -1,6 +1,6 @@
 # ADR-0002 — Opt-in Cloud Hosting
 
-Date: 2026-12-09. Status: Accepted. Related decision: DEC-002.
+Date: 2026-12-09. Status: Accepted. Related decision: DEC-002. Hosting target narrowed to Azure for Students (App Service + Azure SQL) by [ADR-0003](ADR-0003-course-required-stack.md); the Render Free target is withdrawn.
 
 ## Context
 

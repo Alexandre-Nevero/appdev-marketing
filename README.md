@@ -28,7 +28,7 @@
 
 Local transcription and candidate detection surface repeated takes and quiet pauses one suggestion at a time. Original speech and human approval stay in control: nothing comes out until you inspect the context and explicitly approve one exact plan revision.
 
-> **Project status:** draft specifications (`PRD` + `FRD`) and an ASP.NET Core MVC app (`.NET 10`) in `src/RoughCut.Web` with an xUnit test suite (`WebApplicationFactory`). SQLite persistence (EF Core), loopback-only Identity cookie sign-in, the durable local job worker, and FFmpeg/`whisper.cpp` execution are implemented. The public `/demo` workflow uses labelled NASA Artemis II sample media (`sample.mp4` plus pre-rendered cuts) and does not probe, process, or export uploaded files. Real-footage ASR evaluation, user study results, and instructor sign-off are not available yet.
+> **Project status:** draft specifications (`PRD` + `FRD`) and an ASP.NET Core MVC app (`.NET 10`) in `src/RoughCut.Web` with an NUnit and Moq test suite (`WebApplicationFactory`). Microsoft SQL Server persistence (EF Core), loopback-only Identity cookie sign-in, the durable local job worker, and FFmpeg/`whisper.cpp` execution are implemented. The public `/demo` workflow uses labelled NASA Artemis II sample media (`sample.mp4` plus pre-rendered cuts) and does not probe, process, or export uploaded files. Real-footage ASR evaluation, user study results, and instructor sign-off are not available yet.
 
 ## Preview
 
@@ -79,6 +79,8 @@ The public landing page and four guided workflow screens using labelled NASA Art
 
 ## Run locally
 
+The app and the tests use Microsoft SQL Server Express on this computer (instance `.\SQLEXPRESS`, Windows sign-in). `create-owner` creates and migrates the app's database (`roughcut_<hash>`, named after the storage folder); each test makes and drops its own. Open either in SQL Server Management Studio. To use another server, set `ConnectionStrings:RoughCut` for the app and `ROUGHCUT_SQLSERVER` (a connection string without a database name) for the tests.
+
 The full test suite runs FFmpeg, ffprobe, and whisper.cpp on the bundled recordings. Put FFmpeg and ffprobe together on `PATH`. Set `WHISPER_CLI` to the absolute path of `whisper-cli` and `WHISPER_MODEL` to the absolute path of `ggml-base.bin`. Use the versions in the [dependency inventory](#dependency-inventory). To save the two Whisper paths for this project, set `LocalTools:WhisperCliPath` and `LocalTools:WhisperModelPath` with `dotnet user-secrets set --project src/RoughCut.Web`.
 
 ```sh
@@ -103,7 +105,7 @@ In `Development`, the `/preview/*` sample screens are also available for signed-
 
 - **Interface:** Floating Studio Canvas (`studio.css`) built on the D5 Field Recorder system ([DESIGN.md](DESIGN.md)) — edge-to-edge gallery-stone ground (`#f6f6f4` → `#e7e6e3`), frosted translucent pill navigation (`999px` capsules), pure-white floating islands, dark `#121311` OLED **D5 field-monitor players** (`monitor.js`) with GPU `scaleX()` scrub rails, intent-safe hover-to-play + click-to-pin (`site.js`), self-hosted `Instrument Sans`, `Doto` dot-matrix readouts, and `Literata` speech excerpts, with signature `#ff5a1f` orange reserved strictly for Approve and Download and full `prefers-reduced-motion` support. The landing page (`/`) runs the Dimension theme (`Poppins` and `Geist`, light/dark/system switch).
 - **Frontend:** ASP.NET Core MVC on `.NET 10`, server-rendered Razor views, plain CSS, minimal vanilla JavaScript, and Phosphor icons. No Bootstrap, jQuery, or SPA framework.
-- **Backend:** EF Core with SQLite, loopback-only ASP.NET Core Identity cookie sign-in, a durable database-backed local `JobWorker`, and separately installed `FFmpeg` and `whisper.cpp`. No mandatory cloud account, paid API, GPU, LLM, or Python service.
+- **Backend:** EF Core with Microsoft SQL Server (local SQL Server Express by default, Azure SQL when hosted), loopback-only ASP.NET Core Identity cookie sign-in, a durable database-backed local `JobWorker`, and separately installed `FFmpeg` and `whisper.cpp`. No mandatory cloud account, paid API, GPU, LLM, or Python service.
 
 ## Documentation
 
@@ -114,7 +116,8 @@ In `Development`, the `/preview/*` sample screens are also available for signed-
 | [Functional requirements (FRD)](docs/frd.md) | Mechanics, errors (`ERR-001` to `ERR-010`), limits (§5), calculations (§6), and acceptance checks (§7). |
 | [Design system](DESIGN.md) | D5 Field Recorder tokens, typography, components, motion, the Dimension landing experiment, and brand mark. |
 | [Product design context](PRODUCT.md) | Brand commitments, frontend/backend seam, and non-goals. |
-| [ADR 0001](docs/adr/ADR-0001-local-review-first.md) & [Decision ledger](docs/decision-ledger.md) | Local review-first architecture rationale and immutable identifiers. |
+| [ADR 0001](docs/adr/ADR-0001-local-review-first.md), [ADR 0003](docs/adr/ADR-0003-course-required-stack.md) & [Decision ledger](docs/decision-ledger.md) | Local review-first architecture, the course-required stack (SQL Server, NUnit, Moq), and immutable identifiers. |
+| [Deploying to Azure](docs/deploy.md) | Azure for Students: App Service plus Azure SQL. |
 | [Context](docs/context.md) | Intake, confirmed inputs, frontend seams, and open unknowns. |
 | [Research](research/2026-11-16-rough-cut-local-automation.md) | Free/OSS options, competitors, licensing, and limited synthetic FFmpeg spike. |
 
@@ -139,7 +142,8 @@ Product specifications are intentionally limited to PRD and FRD (lean CEF profil
 
 ## Dependencies
 
-- `.NET 10` SDK to build and run the MVC app and xUnit tests.
+- `.NET 10` SDK to build and run the MVC app and its NUnit tests.
+- Microsoft SQL Server Express (instance `.\SQLEXPRESS`, Windows sign-in) for the app and the tests; SQL Server Management Studio to inspect the database (`roughcut_<hash>`).
 - Separately installed `FFmpeg` (`6.0+`) and `ffprobe` for local probing and rendering.
 - Optional `whisper.cpp` and an explicitly downloaded local Whisper model for automatic transcription (manual review works without them).
 - Initial recording envelope (`Q:input`, proposed in [FRD §5.2](docs/frd.md#52-numeric-policy)): one MP4 up to `1 GiB` (`10` minutes), H.264 video, AAC audio, constant `30 fps`, up to `1920×1080`, zero rotation, and zero starting timestamps.
@@ -153,11 +157,13 @@ Required by [FRD §5.1](docs/frd.md#51-minimal-architecture-and-free-dependencie
 | FFmpeg + ffprobe | 9.1 `full_build` (Windows) | gyan.dev via `winget install Gyan.FFmpeg` | **GPL v3** (built with `--enable-gpl --enable-version3`) | Probing and rendering, run as a separate process | No, installed separately |
 | whisper.cpp `whisper-cli` | 1.9.5 (release `b5454`, CPU x64) | github.com/ggml-org/whisper.cpp releases | MIT | Local transcription, run as a separate process | No, installed separately |
 | Whisper model `ggml-base.bin` | multilingual base, 147,951,465 bytes, SHA-256 `60ed5bc3…2efe` | huggingface.co/ggerganov/whisper.cpp | MIT (OpenAI Whisper weights) | Speech model for whisper.cpp; checksum checked by Setup | No, downloaded once during setup |
-| Microsoft.EntityFrameworkCore.Sqlite | 10.0.15 | NuGet | MIT | Database access (SQLite) | Yes, as a NuGet package |
-| SQLitePCLRaw (bundle, e_sqlite3) | 2.1.13 | NuGet, via EF Core Sqlite | Apache-2.0 | Native SQLite library | Yes, as a NuGet package |
+| Microsoft.EntityFrameworkCore.SqlServer | 10.0.15 | NuGet | MIT | Database access (Microsoft SQL Server) | Yes, as a NuGet package |
+| Microsoft SQL Server Express | SQL Server 2025 Express (17.0.1165.4), instance `SQLEXPRESS` | microsoft.com | Microsoft license (free edition) | The local database server | No, installed separately |
+| Microsoft.Data.SqlClient | 6.1.7 | NuGet, via EF Core SqlServer | MIT | SQL Server driver | Yes, as a NuGet package |
 | Microsoft.AspNetCore.Identity.EntityFrameworkCore | 10.0.16 (December security update) | NuGet | MIT | Owner account and cookie sign-in | Yes, as a NuGet package |
 | Microsoft.EntityFrameworkCore.Design, `dotnet-ef` tool | 10.0.15 | NuGet | MIT | Migrations at development time only | No |
-| xUnit, xunit.runner.visualstudio | 2.9.3, 3.1.4 | NuGet | Apache-2.0 | Tests only | No |
+| NUnit, NUnit3TestAdapter, NUnit.Analyzers | 4.6.1, 6.4.0, 4.15.0 | NuGet | MIT | Tests only | No |
+| Moq | 4.21.0 | NuGet | BSD-3-Clause | Mocks in tests only | No |
 | Microsoft.AspNetCore.Mvc.Testing, Microsoft.NET.Test.Sdk, coverlet.collector, AngleSharp | 10.0.15, 17.14.1, 6.0.4, 1.10.5 | NuGet | MIT | Tests only | No |
 
 The app only starts FFmpeg and whisper.cpp as separate programs at paths the owner configures; it does not bundle or redistribute them. Distributing the FFmpeg build above would bring GPL v3 obligations, so any future bundling needs a license review first ([FRD §5.1](docs/frd.md#51-minimal-architecture-and-free-dependencies)). Frontend fonts and icons carry their own license files under `src/RoughCut.Web/wwwroot`.

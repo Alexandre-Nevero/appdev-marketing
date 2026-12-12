@@ -7,10 +7,13 @@ using RoughCut.Web.Media;
 
 namespace RoughCut.Web.Tests;
 
-public sealed class LocalToolsOptionsTests(WebApplicationFactory<Program> factory)
-    : IClassFixture<WebApplicationFactory<Program>>
+public sealed class LocalToolsOptionsTests : IDisposable
 {
-    [Fact]
+    readonly TestApp factory = new();   // its own temporary storage, never App_Data
+
+    public void Dispose() => factory.Dispose();
+
+    [Test]
     public void Paths_are_read_from_the_LocalTools_section()
     {
         var app = factory.WithWebHostBuilder(b =>
@@ -25,20 +28,20 @@ public sealed class LocalToolsOptionsTests(WebApplicationFactory<Program> factor
 
         var tools = app.Services.GetRequiredService<IOptions<LocalToolsOptions>>().Value;
 
-        Assert.Equal(@"C:\tools\ffprobe.exe", tools.FfprobePath);
-        Assert.Equal(@"C:\models\ggml-base.bin", tools.WhisperModelPath);
+        Assert.That(tools.FfprobePath, Is.EqualTo(@"C:\tools\ffprobe.exe"));
+        Assert.That(tools.WhisperModelPath, Is.EqualTo(@"C:\models\ggml-base.bin"));
     }
 
-    [Fact]
+    [Test]
     public void Shared_settings_leave_paths_unset()
     {
         var app = factory.WithWebHostBuilder(b => b.UseEnvironment("Test"));
 
         var tools = app.Services.GetRequiredService<IOptions<LocalToolsOptions>>().Value;
 
-        Assert.Null(tools.FfmpegPath);
-        Assert.Null(tools.FfprobePath);
-        Assert.Null(tools.WhisperCliPath);
-        Assert.Null(tools.WhisperModelPath);
+        Assert.That(tools.FfmpegPath, Is.Null);
+        Assert.That(tools.FfprobePath, Is.Null);
+        Assert.That(tools.WhisperCliPath, Is.Null);
+        Assert.That(tools.WhisperModelPath, Is.Null);
     }
 }

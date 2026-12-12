@@ -34,7 +34,14 @@ User-selected: rough-cut workflow, free-tool preference, C#/MVC, and PRD/FRD-onl
 - **Why:** [ADR-0002](adr/ADR-0002-opt-in-cloud-hosting.md).
 - **Invalidated:** none; FRD §5.3 default preserved outside explicit opt-in.
 
-Next decision ID: DEC-003. Next ADR ID: ADR-0003. No task, phase or GitHub projection counters exist at this stage.
+- **ID:** DEC-003
+- **Type:** architecture
+- **State:** Accepted; overlay of FRD §5.1 (stack and dependency inventory) and FRD §6.3 (concurrency wording).
+- **Change:** Microsoft SQL Server through EF Core (local SQL Server Express by default, `ConnectionStrings:RoughCut` for Azure SQL), one writer at a time through an application lock, NUnit and Moq for tests, Azure for Students as the only hosting target (Render and `render.yaml` removed), and no second language (TypeScript `workflows/` removed).
+- **Why:** [ADR-0003](adr/ADR-0003-course-required-stack.md).
+- **Invalidated:** the SQLite provider, its migration history and the xUnit suite; DEC-002's Render Free target.
+
+Next decision ID: DEC-004. Next ADR ID: ADR-0004. No task, phase or GitHub projection counters exist at this stage.
 
 ## 4. Open Items
 

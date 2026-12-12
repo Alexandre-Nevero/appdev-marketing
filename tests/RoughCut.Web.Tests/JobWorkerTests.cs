@@ -9,7 +9,7 @@ namespace RoughCut.Web.Tests;
 // The background worker inside the real app, and the single-instance guard (FRD §5.3, F-007).
 public sealed class JobWorkerTests
 {
-    [Fact]
+    [Test]
     public void Only_one_app_at_a_time_can_hold_the_worker_lock()
     {
         var folder = Directory.CreateTempSubdirectory("roughcut-lock-").FullName;
@@ -17,12 +17,12 @@ public sealed class JobWorkerTests
         {
             using (var first = InstanceLock.TryAcquire(folder))
             {
-                Assert.NotNull(first);
-                Assert.Null(InstanceLock.TryAcquire(folder));   // a second copy of the app does not run jobs
+                Assert.That(first, Is.Not.Null);
+                Assert.That(InstanceLock.TryAcquire(folder), Is.Null);   // a second copy of the app does not run jobs
             }
 
             using var afterwards = InstanceLock.TryAcquire(folder);
-            Assert.NotNull(afterwards);                          // released when the first app stops
+            Assert.That(afterwards, Is.Not.Null);                          // released when the first app stops
         }
         finally
         {
@@ -30,7 +30,7 @@ public sealed class JobWorkerTests
         }
     }
 
-    [Fact]
+    [Test]
     public async Task The_running_app_picks_up_a_submitted_job_and_finishes_it()
     {
         var handler = new TestHandler();
@@ -54,19 +54,19 @@ public sealed class JobWorkerTests
             app.WithDb(db => state = db.Jobs.Single(j => j.Id == jobId).State);
         }
 
-        Assert.Equal(JobState.Succeeded, state);
-        Assert.Equal(1, handler.Runs);
+        Assert.That(state, Is.EqualTo(JobState.Succeeded));
+        Assert.That(handler.Runs, Is.EqualTo(1));
     }
 
     // Audit 2026-12 (issue 6): a copy of the app that started while another one held the worker lock takes over when
     // that copy stops. It first recovers what the other copy left Running, then runs the queue.
-    [Fact]
+    [Test]
     public async Task A_standby_app_takes_over_the_worker_when_the_other_copy_stops()
     {
         var handler = new TestHandler();
         using var app = new TestApp(services => services.AddSingleton<IJobHandler>(handler));
         var other = InstanceLock.TryAcquire(app.Root);   // another copy of the app is running jobs
-        Assert.NotNull(other);
+        Assert.That(other, Is.Not.Null);
         Guid queued = default, interrupted = default;
         try
         {
@@ -84,7 +84,7 @@ public sealed class JobWorkerTests
             });
 
             await Task.Delay(1500);
-            Assert.Equal(0, handler.Runs);   // the other copy holds the lock: this one runs nothing
+            Assert.That(handler.Runs, Is.EqualTo(0));   // the other copy holds the lock: this one runs nothing
         }
         finally
         {
@@ -98,22 +98,22 @@ public sealed class JobWorkerTests
             app.WithDb(db => states = (db.Jobs.Single(j => j.Id == queued).State, db.Jobs.Single(j => j.Id == interrupted).State));
         }
 
-        Assert.Equal((JobState.Succeeded, JobState.Succeeded), states);
-        app.WithDb(db => Assert.Equal(3, db.Jobs.Single(j => j.Id == interrupted).Generation));   // fenced by recovery, then claimed
+        Assert.That(states, Is.EqualTo((JobState.Succeeded, JobState.Succeeded)));
+        app.WithDb(db => Assert.That(db.Jobs.Single(j => j.Id == interrupted).Generation, Is.EqualTo(3)));   // fenced by recovery, then claimed
     }
 
     // A copy on standby runs no job, no recovery and no start-up cleanup, but this computer is the only one that can
     // see its own tools exit. So it still clears the records of its own exited tools, each only while it still names
     // that exact process; the copy running jobs waits on them. Records of another computer, or of an unknown one
     // (saved before computers were recorded), and its own live tools stay.
-    [Fact]
+    [Test]
     public async Task A_standby_app_releases_only_its_own_exited_tools_and_runs_nothing_else()
     {
         const int Gone = 2_000_000_001;   // a process ID no computer here is running
         var handler = new TestHandler();
         using var app = new TestApp(services => services.AddSingleton<IJobHandler>(handler));
         var other = InstanceLock.TryAcquire(app.Root);   // another copy of the app is running jobs
-        Assert.NotNull(other);
+        Assert.That(other, Is.Not.Null);
         try
         {
             await app.CreateOwnerAsync("owner", "Correct-horse-9");
@@ -148,19 +148,19 @@ public sealed class JobWorkerTests
                 app.WithDb(db => released = db.Jobs.Single(j => j.Id == ownExited.Id).StuckProcessId);
             }
 
-            Assert.Null(released);
+            Assert.That(released, Is.Null);
             app.WithDb(db =>
             {
                 JobRecord Load(JobRecord job) => db.Jobs.AsNoTracking().Single(j => j.Id == job.Id);
-                Assert.Null(Load(ownExited).StuckProcessHost);
-                Assert.Equal((Environment.MachineName, self.Id), (Load(ownLive).StuckProcessHost, Load(ownLive).StuckProcessId));
-                Assert.Equal(("host-a", Gone + 1), (Load(foreign).StuckProcessHost, Load(foreign).StuckProcessId));
-                Assert.Equal((null, Gone + 2), (Load(unknown).StuckProcessHost, Load(unknown).StuckProcessId));
-                Assert.Equal(JobState.Queued, Load(queued).State);                                   // no job started
-                Assert.Equal((JobState.Running, 1), (Load(interrupted).State, Load(interrupted).Generation));   // no recovery
+                Assert.That(Load(ownExited).StuckProcessHost, Is.Null);
+                Assert.That((Load(ownLive).StuckProcessHost, Load(ownLive).StuckProcessId), Is.EqualTo((Environment.MachineName, self.Id)));
+                Assert.That((Load(foreign).StuckProcessHost, Load(foreign).StuckProcessId), Is.EqualTo(("host-a", Gone + 1)));
+                Assert.That((Load(unknown).StuckProcessHost, Load(unknown).StuckProcessId), Is.EqualTo(((string?)null, Gone + 2)));
+                Assert.That(Load(queued).State, Is.EqualTo(JobState.Queued));                                   // no job started
+                Assert.That((Load(interrupted).State, Load(interrupted).Generation), Is.EqualTo((JobState.Running, 1)));   // no recovery
             });
-            Assert.True(Directory.Exists(leftover));                                                // no start-up cleanup
-            Assert.Equal(0, handler.Runs);
+            Assert.That(Directory.Exists(leftover), Is.True);                                                // no start-up cleanup
+            Assert.That(handler.Runs, Is.EqualTo(0));
         }
         finally
         {

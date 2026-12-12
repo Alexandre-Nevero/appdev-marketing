@@ -3,10 +3,9 @@ using Microsoft.EntityFrameworkCore.Diagnostics;
 
 namespace RoughCut.Web.Data;
 
-// The background worker and web requests share one SQLite file. Without a busy timeout, a save that meets
-// another save in progress fails at once with "database is locked". This makes every app connection wait
-// up to 5 seconds for the lock instead.
-public sealed class SqliteBusyTimeout : DbConnectionInterceptor
+// Web requests and the background worker share one SQL Server database. This makes every app connection wait
+// up to 5 seconds for a locked row instead of failing at once with a lock-timeout error.
+public sealed class LockTimeout : DbConnectionInterceptor
 {
     public const int Milliseconds = 5_000;
 
@@ -22,7 +21,7 @@ public sealed class SqliteBusyTimeout : DbConnectionInterceptor
     static void Apply(DbConnection connection)
     {
         using var command = connection.CreateCommand();
-        command.CommandText = $"PRAGMA busy_timeout = {Milliseconds};";
+        command.CommandText = $"SET LOCK_TIMEOUT {Milliseconds};";
         command.ExecuteNonQuery();
     }
 }

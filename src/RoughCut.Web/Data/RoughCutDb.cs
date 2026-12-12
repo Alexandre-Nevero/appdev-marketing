@@ -1,13 +1,18 @@
-﻿using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 
 
 namespace RoughCut.Web.Data;
 
-// The app's SQLite database (FRD §5.1, §6.3).
-public sealed class RoughCutDb(DbContextOptions<RoughCutDb> options) : IdentityDbContext<IdentityUser>(options)
+// The app's Microsoft SQL Server database (FRD §5.1, §6.3, ADR-0003).
+public sealed class RoughCutDb : IdentityDbContext<IdentityUser>
 {
+    // Every save runs in a transaction, even a one-command save EF Core would otherwise send bare, so every write
+    // takes the app's write lock first (WriteLock): writes run one at a time.
+    public RoughCutDb(DbContextOptions<RoughCutDb> options) : base(options) =>
+        Database.AutoTransactionBehavior = AutoTransactionBehavior.Always;
+
     public DbSet<Project> Projects => Set<Project>();
     public DbSet<Source> Sources => Set<Source>();
     public DbSet<AppEvent> Events => Set<AppEvent>();
@@ -40,13 +45,14 @@ public sealed class RoughCutDb(DbContextOptions<RoughCutDb> options) : IdentityD
 
         model.Entity<JobRecord>(job =>
         {
-            job.Property(j => j.Type).HasConversion<string>();
-            job.Property(j => j.State).HasConversion<string>();
+            job.Property(j => j.Type).HasConversion<string>().HasMaxLength(32);   // indexed: bounded, not nvarchar(max)
+            job.Property(j => j.State).HasConversion<string>().HasMaxLength(32);
+            job.Property(j => j.RequestKey).HasMaxLength(200);
             job.Property(j => j.Revision).IsConcurrencyToken();
             job.HasOne<Project>().WithMany().HasForeignKey(j => j.ProjectId).OnDelete(DeleteBehavior.Restrict);
             // FRD §4: at most one active job per exact input; a duplicate submit gets the existing one.
             job.HasIndex(j => new { j.ProjectId, j.Type, j.RequestKey }).IsUnique()
-                .HasFilter("\"State\" IN ('Queued', 'Running', 'CancelRequested')");
+                .HasFilter("[State] IN ('Queued', 'Running', 'CancelRequested')");
             job.HasIndex(j => new { j.State, j.CreatedAtUtc });
         });
 
@@ -127,7 +133,7 @@ public sealed class RoughCutDb(DbContextOptions<RoughCutDb> options) : IdentityD
     }
 
     // F-008: a write that belongs to a project commits only while the project is still Active. Deletion blocks
-    // access in its own write first and SQLite has one writer (BEGIN IMMEDIATE), so either this save commits
+    // access in its own write first and writes run one at a time (WriteLock), so either this save commits
     // before deletion starts (and the purge removes it) or it sees the project is no longer Active and saves
     // nothing. Joins the caller's transaction when there is one.
     public async Task<bool> SaveIfActiveAsync(Guid projectId, CancellationToken cancellation = default)
@@ -141,6 +147,17 @@ public sealed class RoughCutDb(DbContextOptions<RoughCutDb> options) : IdentityD
         await SaveChangesAsync(cancellation);
         if (transaction is not null) await transaction.CommitAsync(cancellation);
         return true;
+    }
+
+    // A bulk ExecuteUpdate/ExecuteDelete runs without a transaction unless it is given one; this gives it one when
+    // the caller has none, so it too waits for the write lock (WriteGuard refuses a write without one).
+    public async Task<int> WriteAsync(Func<Task<int>> write, CancellationToken cancellation = default)
+    {
+        if (Database.CurrentTransaction is not null) return await write();
+        await using var transaction = await Database.BeginTransactionAsync(cancellation);
+        var written = await write();
+        await transaction.CommitAsync(cancellation);
+        return written;
     }
 
     // FRD §4 "Compare expected revision in one transaction": an edit made from an older copy then fails

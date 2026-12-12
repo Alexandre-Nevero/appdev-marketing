@@ -1,4 +1,4 @@
-﻿using System.Data.Common;
+using System.Data.Common;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
@@ -19,7 +19,7 @@ namespace RoughCut.Web.Tests;
 // 2026-12 backend audit, issue 5: a check and the write it allows must be one step. Each test pauses one request
 // right after it read what it checks, lets a second request try the same thing, then lets the first one finish.
 // Fixed, the second request waits for the first one's write lock and then sees its result.
-public sealed class AtomicityTests : IAsyncLifetime
+public sealed class AtomicityTests
 {
     const string Password = "Correct-horse-9";
     const string QueueFull = "Processing queue is full. Wait or cancel a job.";
@@ -32,6 +32,7 @@ public sealed class AtomicityTests : IAsyncLifetime
     string owner = "";
     Guid project;
 
+    [SetUp]
     public async Task InitializeAsync()
     {
         await app.CreateOwnerAsync("owner", Password);
@@ -45,6 +46,7 @@ public sealed class AtomicityTests : IAsyncLifetime
         });
     }
 
+    [TearDown]
     public Task DisposeAsync()
     {
         app.Dispose();
@@ -80,10 +82,7 @@ public sealed class AtomicityTests : IAsyncLifetime
         }
     }
 
-    RoughCutDb Paused(RivalAfterRead rival) => new(new DbContextOptionsBuilder<RoughCutDb>()
-        .UseSqlite($"Data Source={Path.Combine(app.Root, "roughcut.db")}")
-        .AddInterceptors(new SqliteBusyTimeout(), rival)
-        .Options);
+    RoughCutDb Paused(RivalAfterRead rival) => new(TestDb.OptionsFor(SqlServerStorage.ConnectionStringFor(app.Root), rival));
 
     async Task<T> Use<T>(Func<IServiceProvider, Task<T>> work)
     {
@@ -91,7 +90,7 @@ public sealed class AtomicityTests : IAsyncLifetime
         return await work(scope.ServiceProvider);
     }
 
-    [Fact]
+    [Test]
     public async Task Two_submits_racing_for_the_last_queue_place_cannot_both_get_it()
     {
         app.WithDb(db =>
@@ -108,12 +107,12 @@ public sealed class AtomicityTests : IAsyncLifetime
         await using (var db = Paused(rival)) first = await new JobQueue(db).SubmitAsync(owner, project, JobType.Analyze, "first");
         await rival.Rival!;
 
-        app.WithDb(db => Assert.Equal(JobQueue.MaxQueuedPerOwner, db.Jobs.Count(j => j.State == JobState.Queued)));
-        Assert.Null(first.Error);
-        Assert.Equal(QueueFull, second!.Error);
+        app.WithDb(db => Assert.That(db.Jobs.Count(j => j.State == JobState.Queued), Is.EqualTo(JobQueue.MaxQueuedPerOwner)));
+        Assert.That(first.Error, Is.Null);
+        Assert.That(second!.Error, Is.EqualTo(QueueFull));
     }
 
-    [Fact]
+    [Test]
     public async Task Two_overlapping_sections_confirmed_at_once_cannot_both_be_saved()
     {
         SectionResult? second = null;
@@ -125,16 +124,16 @@ public sealed class AtomicityTests : IAsyncLifetime
             first = await new SectionService(db).ConfirmAsync(owner, project, [new PlanRange(0, 1000), new PlanRange(4000, 5000)]);
         await rival.Rival!;
 
-        app.WithDb(db => Assert.Single(db.Sections));
-        Assert.Null(first.Error);
-        Assert.NotNull(second!.Error);
+        app.WithDb(db => Expect.Single(db.Sections));
+        Assert.That(first.Error, Is.Null);
+        Assert.That(second!.Error, Is.Not.Null);
     }
 
     // 2026-12 final review, finding 4: a decision checks its suggestion is current, and a correction supersedes the
     // repeat suggestions that compared the old words. Without one write lock around each, a removal decided on a
     // pending suggestion a correction superseded meanwhile lands in the plan: a cut from a hidden suggestion, which
     // the page never shows and an ordinary restore cannot undo.
-    [Fact]
+    [Test]
     public async Task A_correction_racing_a_decision_never_leaves_a_cut_from_a_hidden_suggestion()
     {
         var repeat = Guid.NewGuid();
@@ -161,7 +160,7 @@ public sealed class AtomicityTests : IAsyncLifetime
             db.SaveChanges();
         });
         CorrectionResult? correction = null;
-        var rival = new RivalAfterRead("\"Candidates\"", async () => correction = await Use(s => s.GetRequiredService<TranscriptService>()
+        var rival = new RivalAfterRead("[Candidates]", async () => correction = await Use(s => s.GetRequiredService<TranscriptService>()
             .CorrectAsync(owner, project, 1, 0, "Take one, corrected.")));
 
         PlanResult decision;
@@ -169,19 +168,19 @@ public sealed class AtomicityTests : IAsyncLifetime
             decision = await new PlanService(db).DecideAsync(owner, project, 0, repeat, DecisionChoice.RemoveEarlierTake, false);
         await rival.Rival!;
 
-        Assert.Null(correction!.Error);   // both requests are fine on their own; one waits for the other
+        Assert.That(correction!.Error, Is.Null);   // both requests are fine on their own; one waits for the other
         app.WithDb(db =>
         {
-            Assert.True(db.Candidates.Single(c => c.Id == repeat).Superseded);
+            Assert.That(db.Candidates.Single(c => c.Id == repeat).Superseded, Is.True);
             var latest = db.PlanRevisions.Include(r => r.Decisions).Where(r => r.ProjectId == project)
                 .OrderByDescending(r => r.Number).FirstOrDefault();
-            Assert.DoesNotContain(latest?.Decisions ?? [], d => d.CandidateId == repeat);   // no cut from the hidden suggestion
+            Expect.None(latest?.Decisions ?? [], d => d.CandidateId == repeat);   // no cut from the hidden suggestion
         });
         var plan = await Use(s => s.GetRequiredService<PlanService>().CurrentAsync(owner, project));
-        Assert.Empty(plan!.Removed);   // nothing removed
+        Assert.That(plan!.Removed, Is.Empty);   // nothing removed
     }
 
-    [Fact]
+    [Test]
     public async Task Two_owner_bootstraps_at_once_create_one_owner()
     {
         app.WithDb(db =>
@@ -206,14 +205,14 @@ public sealed class AtomicityTests : IAsyncLifetime
         }
         await rival.Rival!;
 
-        app.WithDb(db => Assert.Single(db.Users));
-        Assert.True(first.Succeeded);
-        Assert.False(second!.Succeeded);
+        app.WithDb(db => Expect.Single(db.Users));
+        Assert.That(first.Succeeded, Is.True);
+        Assert.That(second!.Succeeded, Is.False);
     }
 
     // Issue 1: the worker can take the lead (and clean up) while this copy serves an upload. The import moves its
     // original into sources/ and then saves its project; cleanup must never see the folder without the record.
-    [Fact]
+    [Test]
     public async Task Cleanup_never_removes_an_original_an_import_is_saving()
     {
         ImportResult? imported = null;
@@ -232,7 +231,7 @@ public sealed class AtomicityTests : IAsyncLifetime
         }
         await rival.Rival!;
 
-        var id = Assert.IsType<Guid>(imported!.ProjectId);
-        app.WithDb(db => Assert.True(File.Exists(db.Sources.Single(s => s.ProjectId == id).StoredPath)));
+        var id = Expect.Type<Guid>(imported!.ProjectId);
+        app.WithDb(db => Assert.That(File.Exists(db.Sources.Single(s => s.ProjectId == id).StoredPath), Is.True));
     }
 }

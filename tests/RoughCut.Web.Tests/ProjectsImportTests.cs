@@ -12,8 +12,8 @@ using RoughCut.Web.Models;
 namespace RoughCut.Web.Tests;
 
 // The real Projects page and import (F-001, US-001, TC-001) through the real form, replacing the demo import.
-[Trait("Category", "RealMedia")]
-public sealed class ProjectsImportTests : IAsyncLifetime
+[Category("RealMedia")]
+public sealed class ProjectsImportTests
 {
     const string Email = "owner@example.com";
     const string Password = "Correct-horse-9";
@@ -22,8 +22,10 @@ public sealed class ProjectsImportTests : IAsyncLifetime
     readonly TestApp app = new(services =>
         services.Configure<LocalToolsOptions>(tools => tools.FfprobePath = TestTools.Ffprobe()));
 
+    [SetUp]
     public Task InitializeAsync() => app.CreateOwnerAsync(Email, Password);
 
+    [TearDown]
     public Task DisposeAsync()
     {
         app.Dispose();
@@ -55,73 +57,73 @@ public sealed class ProjectsImportTests : IAsyncLifetime
 
     static string[] Rows(IDocument page) => [.. page.QuerySelectorAll("#project-list > li").Select(li => li.TextContent)];
 
-    [Fact]
+    [Test]
     public async Task Projects_needs_sign_in()
     {
         var anonymous = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
 
         var response = await anonymous.GetAsync("/Projects");
 
-        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
         var location = response.Headers.Location!;
-        Assert.StartsWith("/Account/SignIn", location.IsAbsoluteUri ? location.PathAndQuery : location.OriginalString);
+        Assert.That(location.IsAbsoluteUri ? location.PathAndQuery : location.OriginalString, Does.StartWith("/Account/SignIn"));
     }
 
-    [Fact]
+    [Test]
     public async Task A_supported_recording_becomes_a_ready_row_with_its_media_facts()
     {
         var client = await app.SignedInClientAsync(Email, Password);
 
         var response = await Import(client, "valid.mp4", title: "Lesson 4 - Recursion");
 
-        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
-        Assert.Equal("/Projects", response.Headers.Location?.OriginalString);
-        var row = Assert.Single(Rows(await Page(await client.GetAsync("/Projects"))));
-        Assert.Contains("Lesson 4 - Recursion", row);
-        Assert.Contains("Ready", row);
-        Assert.Contains("00:02", row);   // 2 s from ffprobe, shown like Bennett's design
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
+        Assert.That(response.Headers.Location?.OriginalString, Is.EqualTo("/Projects"));
+        var row = Expect.Single(Rows(await Page(await client.GetAsync("/Projects"))));
+        Assert.That(row, Does.Contain("Lesson 4 - Recursion"));
+        Assert.That(row, Does.Contain("Ready"));
+        Assert.That(row, Does.Contain("00:02"));   // 2 s from ffprobe, shown like Bennett's design
     }
 
-    [Fact]
+    [Test]
     public async Task An_unsupported_recording_becomes_a_rejected_row_that_says_why()
     {
         var client = await app.SignedInClientAsync(Email, Password);
 
         await Import(client, "vfr.mp4", title: "Q&A batch 2");
 
-        var row = Assert.Single(Rows(await Page(await client.GetAsync("/Projects"))));
-        Assert.Contains("Rejected", row);
-        Assert.Contains("Variable frame rate detected.", row);
+        var row = Expect.Single(Rows(await Page(await client.GetAsync("/Projects"))));
+        Assert.That(row, Does.Contain("Rejected"));
+        Assert.That(row, Does.Contain("Variable frame rate detected."));
     }
 
-    [Fact]
+    [Test]
     public async Task Missing_consent_is_refused_on_the_page_and_the_title_is_kept()
     {
         var client = await app.SignedInClientAsync(Email, Password);
 
         var response = await Import(client, "valid.mp4", title: "Lesson draft", consent: false);
 
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         var page = await Page(response);
-        Assert.Equal("Lesson draft", page.QuerySelector("input[name=Title]")!.GetAttribute("value"));
-        Assert.Equal("true", page.QuerySelector("input[name=Consent][type=checkbox]")!.GetAttribute("aria-invalid"));
-        Assert.Contains("Confirm you have permission to process this recording.", page.Body!.TextContent);
-        Assert.Contains("Check the highlighted fields or time ranges.", page.Body.TextContent);   // ERR-001
-        Assert.Empty(Rows(page));
+        Assert.That(page.QuerySelector("input[name=Title]")!.GetAttribute("value"), Is.EqualTo("Lesson draft"));
+        Assert.That(page.QuerySelector("input[name=Consent][type=checkbox]")!.GetAttribute("aria-invalid"), Is.EqualTo("true"));
+        Assert.That(page.Body!.TextContent, Does.Contain("Confirm you have permission to process this recording."));
+        Assert.That(page.Body.TextContent, Does.Contain("Check the highlighted fields or time ranges."));   // ERR-001
+        Assert.That(Rows(page), Is.Empty);
     }
 
-    [Fact]
+    [Test]
     public async Task Missing_file_is_refused_on_the_recording_field()
     {
         var client = await app.SignedInClientAsync(Email, Password);
 
         var page = await Page(await Import(client, fixture: null));
 
-        Assert.Equal("true", page.QuerySelector("input[name=Recording]")!.GetAttribute("aria-invalid"));
-        Assert.Contains("Choose an MP4 recording.", page.Body!.TextContent);
+        Assert.That(page.QuerySelector("input[name=Recording]")!.GetAttribute("aria-invalid"), Is.EqualTo("true"));
+        Assert.That(page.Body!.TextContent, Does.Contain("Choose an MP4 recording."));
     }
 
-    [Fact]
+    [Test]
     public async Task An_import_without_the_antiforgery_token_is_refused()
     {
         var client = await app.SignedInClientAsync(Email, Password);
@@ -129,10 +131,10 @@ public sealed class ProjectsImportTests : IAsyncLifetime
 
         var response = await client.PostAsync("/Projects/Import", form);
 
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
     }
 
-    [Fact]
+    [Test]
     public async Task Without_ffprobe_the_page_says_a_local_dependency_is_unavailable()
     {
         using var noTools = new TestApp();
@@ -141,11 +143,11 @@ public sealed class ProjectsImportTests : IAsyncLifetime
 
         var page = await Page(await Import(client, "valid.mp4"));
 
-        Assert.Contains("A local processing dependency is unavailable. Check setup.", page.Body!.TextContent);   // ERR-006
-        Assert.Empty(Rows(page));
+        Assert.That(page.Body!.TextContent, Does.Contain("A local processing dependency is unavailable. Check setup."));   // ERR-006
+        Assert.That(Rows(page), Is.Empty);
     }
 
-    [Fact]
+    [Test]
     public async Task Only_the_signed_in_owners_projects_are_listed()
     {
         app.WithDb(db =>
@@ -160,15 +162,15 @@ public sealed class ProjectsImportTests : IAsyncLifetime
 
         var page = await Page(await client.GetAsync("/Projects"));
 
-        Assert.DoesNotContain("Not yours", page.Body!.TextContent);
+        Assert.That(page.Body!.TextContent, Does.Not.Contain("Not yours"));
     }
 
-    [Fact]
+    [Test]
     public void The_demo_import_is_gone()
     {
         var web = typeof(Program).Assembly;
 
-        Assert.Null(web.GetType("RoughCut.Web.Controllers.DemoImportController"));
-        Assert.Null(web.GetType("RoughCut.Web.Controllers.DemoImports"));
+        Assert.That(web.GetType("RoughCut.Web.Controllers.DemoImportController"), Is.Null);
+        Assert.That(web.GetType("RoughCut.Web.Controllers.DemoImports"), Is.Null);
     }
 }

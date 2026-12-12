@@ -1,7 +1,6 @@
-﻿using AngleSharp.Html.Parser;
+using AngleSharp.Html.Parser;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
-using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -62,14 +61,14 @@ public sealed class TestApp(Action<IServiceCollection>? services = null, string 
     protected override void Dispose(bool disposing)
     {
         base.Dispose(disposing);
-        SqliteConnection.ClearAllPools();   // Windows keeps the database file open otherwise
+        TestDb.Drop(SqlServerStorage.ConnectionStringFor(root));   // this app's own SQL Server database
         try { Directory.Delete(root, recursive: true); } catch (IOException) { }
     }
 }
 
-// A started Development app with its single owner already signed in. The design previews and the
+// A started Development app with its single owner already signed in, shared by one fixture's tests. The design previews and the
 // sandbox only exist there, and they are used to verify screen states.
-public sealed class SignedInApp : IAsyncLifetime
+public sealed class SignedInApp
 {
     public const string Email = "owner@example.com";
     public const string Password = "Correct-horse-9";

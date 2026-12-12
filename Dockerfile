@@ -38,5 +38,5 @@ ENV ASPNETCORE_ENVIRONMENT=Production \
 USER $APP_UID
 EXPOSE 8080
 
-# Honor Render's injected $PORT (default 10000) and Azure's default 8080.
+# Honor a host-injected $PORT, else Azure App Service's default 8080.
 ENTRYPOINT ["sh", "-c", "exec dotnet RoughCut.Web.dll --urls http://0.0.0.0:${PORT:-8080}"]

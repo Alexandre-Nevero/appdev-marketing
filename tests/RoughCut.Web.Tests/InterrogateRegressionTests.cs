@@ -14,7 +14,7 @@ namespace RoughCut.Web.Tests;
 
 // Regression tests for the seven /interrogate findings: export state, cancel authority, Ready-only render,
 // drawn manual cuts, cleanup retry page, the signed-in Setup owner, and untimed transcript lines.
-public sealed class InterrogateRegressionTests : IAsyncLifetime
+public sealed class InterrogateRegressionTests
 {
     const string Email = "owner@example.com";
     const string Password = "Correct-horse-9";
@@ -27,6 +27,7 @@ public sealed class InterrogateRegressionTests : IAsyncLifetime
     HttpClient client = null!;
     string owner = "";
 
+    [SetUp]
     public async Task InitializeAsync()
     {
         await app.CreateOwnerAsync(Email, Password);
@@ -34,6 +35,7 @@ public sealed class InterrogateRegressionTests : IAsyncLifetime
         client = await app.SignedInClientAsync(Email, Password);
     }
 
+    [TearDown]
     public Task DisposeAsync()
     {
         client.Dispose();
@@ -86,7 +88,7 @@ public sealed class InterrogateRegressionTests : IAsyncLifetime
         page.QuerySelector("input[name=__RequestVerificationToken]")!.GetAttribute("value")!;
 
     // 1. An older approval's succeeded render must never describe a newly approved plan.
-    [Fact]
+    [Test]
     public async Task An_older_approvals_succeeded_render_does_not_make_a_new_approval_show_ready()
     {
         var project = SeedProject(owner).Id;
@@ -119,14 +121,14 @@ public sealed class InterrogateRegressionTests : IAsyncLifetime
 
         var html = await client.GetStringAsync($"/Projects/{project}/Export");
 
-        Assert.DoesNotContain("Your video is ready", html);
-        Assert.DoesNotContain($"/Projects/{project}/source", html);
-        Assert.Contains("Make my video", html);
-        Assert.Contains($"name=\"approvalId\" value=\"{secondApproval}\"", html);
+        Assert.That(html, Does.Not.Contain("Your video is ready"));
+        Assert.That(html, Does.Not.Contain($"/Projects/{project}/source"));
+        Assert.That(html, Does.Contain("Make my video"));
+        Assert.That(html, Does.Contain($"name=\"approvalId\" value=\"{secondApproval}\""));
     }
 
     // 2. A job can only be cancelled through its own project, and only by its owner.
-    [Fact]
+    [Test]
     public async Task Cancelling_another_projects_job_is_not_found_and_leaves_it_untouched()
     {
         var jobProject = SeedProject(owner);
@@ -137,8 +139,8 @@ public sealed class InterrogateRegressionTests : IAsyncLifetime
         var wrongProject = await client.PostAsync($"/Projects/{otherProject.Id}/Jobs/{job.Id}/Cancel",
             Form(token));
 
-        Assert.Equal(HttpStatusCode.NotFound, wrongProject.StatusCode);
-        app.WithDb(db => Assert.Equal(JobState.Running, db.Jobs.AsNoTracking().Single(j => j.Id == job.Id).State));
+        Assert.That(wrongProject.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
+        app.WithDb(db => Assert.That(db.Jobs.AsNoTracking().Single(j => j.Id == job.Id).State, Is.EqualTo(JobState.Running)));
 
         var stranger = await AddUserAsync(SecondEmail);
         var strangersProject = SeedProject(stranger);
@@ -147,12 +149,12 @@ public sealed class InterrogateRegressionTests : IAsyncLifetime
         var wrongOwner = await client.PostAsync($"/Projects/{strangersProject.Id}/Jobs/{strangerJob.Id}/Cancel",
             Form(token));
 
-        Assert.Equal(HttpStatusCode.NotFound, wrongOwner.StatusCode);
-        app.WithDb(db => Assert.Equal(JobState.Running, db.Jobs.AsNoTracking().Single(j => j.Id == strangerJob.Id).State));
+        Assert.That(wrongOwner.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
+        app.WithDb(db => Assert.That(db.Jobs.AsNoTracking().Single(j => j.Id == strangerJob.Id).State, Is.EqualTo(JobState.Running)));
     }
 
     // 3. Manual cuts are drawn as removed pieces, and overlapping marks never exceed the source length.
-    [Fact]
+    [Test]
     public async Task Manual_cuts_are_drawn_as_removed_pieces_and_overlaps_never_exceed_the_source()
     {
         var manualOnly = new ReviewScreen
@@ -161,9 +163,9 @@ public sealed class InterrogateRegressionTests : IAsyncLifetime
             Suggestions = [new Suggestion(1, SuggestionKind.QuietSection, new TimeRange(1000, 1500), Decision.Pending, "r")],
         };
 
-        Assert.Contains(manualOnly.Pieces(), p => p.Suggestion is null && p.Decision == "removed"
+        Expect.Some(manualOnly.Pieces(), p => p.Suggestion is null && p.Decision == "removed"
             && p.Range == new TimeRange(2000, 3000));
-        Assert.Equal(manualOnly.SourceMs, manualOnly.Pieces().Sum(p => p.Range.Length));
+        Assert.That(manualOnly.Pieces().Sum(p => p.Range.Length), Is.EqualTo(manualOnly.SourceMs));
 
         var overlapping = new ReviewScreen
         {
@@ -176,8 +178,8 @@ public sealed class InterrogateRegressionTests : IAsyncLifetime
         };
 
         var pieces = overlapping.Pieces();
-        Assert.Equal(overlapping.SourceMs, pieces.Sum(p => p.Range.Length));
-        Assert.All(pieces, p => Assert.True(p.Range.Length > 0 && p.Range.End <= overlapping.SourceMs));
+        Assert.That(pieces.Sum(p => p.Range.Length), Is.EqualTo(overlapping.SourceMs));
+        Expect.Each(pieces, p => Assert.That(p.Range.Length > 0 && p.Range.End <= overlapping.SourceMs, Is.True));
 
         // The live strip draws a manual cut as a cut piece, without a suggestion number.
         var project = SeedProject(owner).Id;
@@ -192,12 +194,11 @@ public sealed class InterrogateRegressionTests : IAsyncLifetime
 
         var page = await Page($"/Projects/{project}/Review");
 
-        Assert.Contains(page.QuerySelectorAll(".strip .seg-cut"),
-            s => s.GetAttribute("data-decision") == "removed" && s.GetAttribute("data-s") is null);
+        Expect.Some(page.QuerySelectorAll(".strip .seg-cut"), s => s.GetAttribute("data-decision") == "removed" && s.GetAttribute("data-s") is null);
     }
 
     // 4. A cleanup that cannot finish answers 409 with the retry page, not a bare text conflict.
-    [Fact]
+    [Test]
     public async Task A_failed_cleanup_renders_the_retry_page_with_409()
     {
         var folder = Directory.CreateTempSubdirectory("roughcut-held-").FullName;
@@ -214,16 +215,16 @@ public sealed class InterrogateRegressionTests : IAsyncLifetime
             var response = await client.PostAsync($"/Projects/{project}/Delete", Form(Token(await Page("/Projects")), confirm: "true"));
             var html = await response.Content.ReadAsStringAsync();
 
-            Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
-            Assert.Contains("Access is blocked, but cleanup is not finished. Retry cleanup.", html);
-            Assert.Contains("Retry cleanup", html);
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
+            Assert.That(html, Does.Contain("Access is blocked, but cleanup is not finished. Retry cleanup."));
+            Assert.That(html, Does.Contain("Retry cleanup"));
         }
 
         Directory.Delete(folder, recursive: true);
     }
 
     // 5. Only a Ready project can be rendered; an owned Rejected project is a plain 404.
-    [Fact]
+    [Test]
     public async Task Rendering_an_owned_rejected_project_is_not_found()
     {
         var project = SeedProject(owner, SourceState.Rejected).Id;
@@ -231,12 +232,12 @@ public sealed class InterrogateRegressionTests : IAsyncLifetime
         var response = await client.PostAsync($"/Projects/{project}/Export/Render",
             Form(Token(await Page("/Projects")), approvalId: Guid.NewGuid().ToString()));
 
-        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
-        app.WithDb(db => Assert.Empty(db.Jobs.Where(j => j.Type == JobType.Render)));
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
+        app.WithDb(db => Assert.That(db.Jobs.Where(j => j.Type == JobType.Render), Is.Empty));
     }
 
     // 6. Setup shows the signed-in user, never whichever account happens to be first in AspNetUsers.
-    [Fact]
+    [Test]
     public async Task Setup_shows_the_signed_in_users_email()
     {
         await AddUserAsync(SecondEmail);
@@ -244,12 +245,12 @@ public sealed class InterrogateRegressionTests : IAsyncLifetime
 
         var html = await second.GetStringAsync("/Setup");
 
-        Assert.Contains($"Signed in as {SecondEmail}", html);
-        Assert.DoesNotContain(Email, html);
+        Assert.That(html, Does.Contain($"Signed in as {SecondEmail}"));
+        Assert.That(html, Does.Not.Contain(Email));
     }
 
     // 7. Untimed transcript lines stay readable and never show an invented 00:00.0.
-    [Fact]
+    [Test]
     public async Task Untimed_transcript_lines_keep_their_words_without_a_fake_timestamp()
     {
         var project = SeedProject(owner).Id;
@@ -278,11 +279,11 @@ public sealed class InterrogateRegressionTests : IAsyncLifetime
 
         var html = await client.GetStringAsync($"/Projects/{project}/Review");
 
-        Assert.Contains("Hmm, lost the place.", html);
-        Assert.Contains("Timing unavailable", html);
-        Assert.Contains("Timing uncertain", html);
-        Assert.Contains("Back on track.", html);
-        Assert.DoesNotContain("00:00.0", html);
+        Assert.That(html, Does.Contain("Hmm, lost the place."));
+        Assert.That(html, Does.Contain("Timing unavailable"));
+        Assert.That(html, Does.Contain("Timing uncertain"));
+        Assert.That(html, Does.Contain("Back on track."));
+        Assert.That(html, Does.Not.Contain("00:00.0"));
     }
 
     async Task<string> AddUserAsync(string email)
@@ -290,7 +291,7 @@ public sealed class InterrogateRegressionTests : IAsyncLifetime
         using var scope = app.Services.CreateScope();
         var created = await scope.ServiceProvider.GetRequiredService<UserManager<IdentityUser>>()
             .CreateAsync(new IdentityUser { UserName = email, Email = email }, Password);
-        Assert.True(created.Succeeded, string.Join(" ", created.Errors.Select(e => e.Description)));
+        Assert.That(created.Succeeded, Is.True, string.Join(" ", created.Errors.Select(e => e.Description)));
         return scope.ServiceProvider.GetRequiredService<RoughCutDb>().Users.Single(u => u.Email == email).Id;
     }
 

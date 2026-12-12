@@ -72,7 +72,7 @@ public sealed class PlanService(RoughCutDb db)
     {
         var source = await SourceAsync(projectId, ownerId, cancellation);
         if (source is null) return new(null, NotYours);
-        // SQLite BEGIN IMMEDIATE from the checks to the save: a correction or analysis cannot supersede this
+        // One write transaction (WriteLock) from the checks to the save: a correction or analysis cannot supersede this
         // suggestion in between, which would save a removal from a suggestion the page no longer shows.
         await using var transaction = await db.Database.BeginTransactionAsync(cancellation);
         var current = await LatestAsync(db, projectId, cancellation);
@@ -130,7 +130,7 @@ public sealed class PlanService(RoughCutDb db)
         if (source is null) return new(null, NotYours);
         if (!reviewed) return new(null, ReviewFirst);
 
-        // SQLite BEGIN IMMEDIATE: edits and corrections wait until this approval is saved or refused.
+        // One write transaction (WriteLock): edits and corrections wait until this approval is saved or refused.
         await using var transaction = await db.Database.BeginTransactionAsync(cancellation);
         if (!await db.Projects.AnyAsync(p => p.Id == projectId && p.Lifecycle == ProjectLifecycle.Active, cancellation))
             return new(null, NotYours);   // deleted after the first check

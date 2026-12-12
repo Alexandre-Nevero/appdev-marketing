@@ -5,19 +5,31 @@ using Microsoft.AspNetCore.Mvc.Testing;
 
 namespace RoughCut.Web.Tests;
 
-public sealed class SandboxTests(SignedInApp dev) : IClassFixture<SignedInApp>
+public sealed class SandboxTests
 {
-    public static TheoryData<string> Mockups => new()
+    // One signed-in Development app for every test in this fixture (started once, stopped after the last one).
+    static SignedInApp dev = null!;
+
+    [OneTimeSetUp]
+    public static async Task StartAppAsync()
     {
+        dev = new SignedInApp();
+        await dev.InitializeAsync();
+    }
+
+    [OneTimeTearDown]
+    public static Task StopAppAsync() => dev.DisposeAsync();
+
+    public static readonly string[] Mockups =
+    [
         "/_design-sandbox",
         "/_design-sandbox/d1/first", "/_design-sandbox/d1/review", "/_design-sandbox/d1/approve",
         "/_design-sandbox/d2/first", "/_design-sandbox/d2/review", "/_design-sandbox/d2/approve",
         "/_design-sandbox/d3/first", "/_design-sandbox/d3/review", "/_design-sandbox/d3/approve",
         "/_design-sandbox/d4/first", "/_design-sandbox/d4/review", "/_design-sandbox/d4/approve",
-    };
+    ];
 
-    [Theory]
-    [MemberData(nameof(Mockups))]
+    [TestCaseSource(nameof(Mockups))]
     public async Task Each_mockup_renders_in_development_and_labels_its_data_as_sample(string path)
     {
         var client = dev.Client;
@@ -26,13 +38,12 @@ public sealed class SandboxTests(SignedInApp dev) : IClassFixture<SignedInApp>
 
         response.EnsureSuccessStatusCode();
         var page = new HtmlParser().ParseDocument(await response.Content.ReadAsStringAsync());
-        Assert.Contains("Sample data", page.Body!.TextContent);
+        Assert.That(page.Body!.TextContent, Does.Contain("Sample data"));
     }
 
-    [Theory]
-    [InlineData("s3=kept&s1=use-a&s2=kept&s4=removed", "09:01.8", "Take 4 of a repeated take comes out", true)]
-    [InlineData("s3=kept&s1=kept&s2=kept&s4=kept", "09:12.0", "No cuts.", true)]
-    [InlineData("s3=kept&s1=removed&s2=kept&s4=kept", "09:12.0", "still has decisions to finish", false)]
+    [TestCase("s3=kept&s1=use-a&s2=kept&s4=removed", "09:01.8", "Take 4 of a repeated take comes out", true)]
+    [TestCase("s3=kept&s1=kept&s2=kept&s4=kept", "09:12.0", "No cuts.", true)]
+    [TestCase("s3=kept&s1=removed&s2=kept&s4=kept", "09:12.0", "still has decisions to finish", false)]
     public async Task D4_approval_uses_the_selected_sample_plan(
         string query, string runtime, string evidence, bool canApprove)
     {
@@ -40,14 +51,13 @@ public sealed class SandboxTests(SignedInApp dev) : IClassFixture<SignedInApp>
         var page = new HtmlParser().ParseDocument(
             await client.GetStringAsync($"/_design-sandbox/d4/approve?{query}"));
 
-        Assert.Equal(runtime, page.QuerySelector(".runtime span:last-child")!.TextContent);
-        Assert.Contains(evidence, page.QuerySelector(".approve-main")!.TextContent);
-        Assert.Equal(canApprove, page.QuerySelector("[data-approve]") is not null);
+        Assert.That(page.QuerySelector(".runtime span:last-child")!.TextContent, Is.EqualTo(runtime));
+        Assert.That(page.QuerySelector(".approve-main")!.TextContent, Does.Contain(evidence));
+        Assert.That(page.QuerySelector("[data-approve]") is not null, Is.EqualTo(canApprove));
     }
 
-    [Theory]
-    [InlineData("/_design-sandbox")]
-    [InlineData("/_design-sandbox/d2/review")]
+    [TestCase("/_design-sandbox")]
+    [TestCase("/_design-sandbox/d2/review")]
     public async Task Sandbox_is_not_served_outside_development(string path)
     {
         using var app = new TestApp(environment: "Production");
@@ -56,6 +66,6 @@ public sealed class SandboxTests(SignedInApp dev) : IClassFixture<SignedInApp>
 
         var response = await client.GetAsync(path);
 
-        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
     }
 }

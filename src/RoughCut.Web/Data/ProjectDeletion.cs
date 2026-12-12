@@ -55,7 +55,7 @@ public sealed class ProjectDeletion(RoughCutDb db, PrivateStorage storage, Activ
         for (var attempt = 0; attempt < 3; attempt++)
         {
             db.ChangeTracker.Clear();
-            // BEGIN IMMEDIATE before the reads: no job or approval can be added between reading what to
+            // The write lock (WriteLock) before the reads: no job or approval can be added between reading what to
             // cancel and saving Deleting (writers re-check Active under the same lock, RoughCutDb.SaveIfActiveAsync).
             await using var transaction = await db.Database.BeginTransactionAsync(cancellation);
             var project = await db.Projects.SingleOrDefaultAsync(p => p.Id == projectId && p.OwnerId == ownerId, cancellation);
@@ -167,8 +167,8 @@ public sealed class ProjectDeletion(RoughCutDb db, PrivateStorage storage, Activ
     async Task<DeletionResult> FailedAsync(string ownerId, Guid projectId, CancellationToken cancellation)
     {
         db.ChangeTracker.Clear();
-        await db.Projects.Where(p => p.Id == projectId)
-            .ExecuteUpdateAsync(set => set.SetProperty(p => p.Lifecycle, ProjectLifecycle.CleanupFailed), cancellation);
+        await db.WriteAsync(() => db.Projects.Where(p => p.Id == projectId)
+            .ExecuteUpdateAsync(set => set.SetProperty(p => p.Lifecycle, ProjectLifecycle.CleanupFailed), cancellation), cancellation);
         db.Events.Add(new AppEvent { Kind = EventKind.CleanupFailed, OwnerId = ownerId, ProjectId = projectId });
         await db.SaveChangesAsync(cancellation);
         return new(ProjectLifecycle.CleanupFailed, CleanupBlocked);

@@ -8,12 +8,13 @@ namespace RoughCut.Web.Tests;
 
 // F-007 and F-008 after a crash: on start, before any job runs, unfinished deletions are retried and
 // private folders that no record owns any more are removed. Folders still in use are kept.
-public sealed class StartupCleanupTests : IAsyncLifetime
+public sealed class StartupCleanupTests
 {
     TestApp app = null!;
     string owner = "";
     string root = "";
 
+    [SetUp]
     public async Task InitializeAsync()
     {
         // No background worker: each test runs the clean-up itself, except the one that checks the worker.
@@ -23,6 +24,7 @@ public sealed class StartupCleanupTests : IAsyncLifetime
         root = app.Root;
     }
 
+    [TearDown]
     public Task DisposeAsync()
     {
         app.Dispose();
@@ -45,10 +47,10 @@ public sealed class StartupCleanupTests : IAsyncLifetime
         return path;
     }
 
-    Task<CleanupReport> RunAsync()
+    async Task<CleanupReport> RunAsync()
     {
-        using var scope = app.Services.CreateScope();
-        return scope.ServiceProvider.GetRequiredService<StartupCleanup>().RunAsync();
+        using var scope = app.Services.CreateScope();   // awaited inside, so the scope outlives the clean-up
+        return await scope.ServiceProvider.GetRequiredService<StartupCleanup>().RunAsync();
     }
 
     Guid Project(ProjectLifecycle lifecycle, string? stored = null)
@@ -63,7 +65,7 @@ public sealed class StartupCleanupTests : IAsyncLifetime
         return id;
     }
 
-    [Fact]
+    [Test]
     public async Task Work_and_staging_folders_left_by_a_crash_are_removed()
     {
         var work = Folder("jobs", Guid.NewGuid().ToString("N"));
@@ -71,12 +73,12 @@ public sealed class StartupCleanupTests : IAsyncLifetime
 
         var report = await RunAsync();
 
-        Assert.False(Directory.Exists(work));
-        Assert.False(Directory.Exists(staged));
-        Assert.Equal(2, report.Removed);
+        Assert.That(Directory.Exists(work), Is.False);
+        Assert.That(Directory.Exists(staged), Is.False);
+        Assert.That(report.Removed, Is.EqualTo(2));
     }
 
-    [Fact]
+    [Test]
     public async Task An_export_folder_without_a_record_is_removed_and_a_published_one_is_kept()
     {
         var project = Project(ProjectLifecycle.Active);
@@ -92,11 +94,11 @@ public sealed class StartupCleanupTests : IAsyncLifetime
 
         await RunAsync();
 
-        Assert.False(Directory.Exists(orphan));
-        Assert.True(Directory.Exists(published));
+        Assert.That(Directory.Exists(orphan), Is.False);
+        Assert.That(Directory.Exists(published), Is.True);
     }
 
-    [Fact]
+    [Test]
     public async Task An_original_without_a_project_is_removed_and_a_kept_original_stays()
     {
         var kept = Folder("sources", Guid.NewGuid().ToString("N"));
@@ -105,11 +107,11 @@ public sealed class StartupCleanupTests : IAsyncLifetime
 
         await RunAsync();
 
-        Assert.False(Directory.Exists(orphan));
-        Assert.True(Directory.Exists(kept));
+        Assert.That(Directory.Exists(orphan), Is.False);
+        Assert.That(Directory.Exists(kept), Is.True);
     }
 
-    [Fact]
+    [Test]
     public async Task Old_upload_staging_files_go_and_recent_ones_stay_for_an_import_in_progress()
     {
         var old = StagingFile(TimeSpan.FromHours(2));
@@ -117,11 +119,11 @@ public sealed class StartupCleanupTests : IAsyncLifetime
 
         await RunAsync();
 
-        Assert.False(File.Exists(old));
-        Assert.True(File.Exists(recent));
+        Assert.That(File.Exists(old), Is.False);
+        Assert.That(File.Exists(recent), Is.True);
     }
 
-    [Fact]
+    [Test]
     public async Task An_unfinished_deletion_is_retried_and_completed()
     {
         var folder = Folder("sources", Guid.NewGuid().ToString("N"));
@@ -130,12 +132,12 @@ public sealed class StartupCleanupTests : IAsyncLifetime
 
         var report = await RunAsync();
 
-        Assert.Equal(1, report.DeletionsFinished);
-        Assert.False(Directory.Exists(folder));
-        app.WithDb(db => Assert.Equal(ProjectLifecycle.Deleted, db.Projects.AsNoTracking().Single(p => p.Id == project).Lifecycle));
+        Assert.That(report.DeletionsFinished, Is.EqualTo(1));
+        Assert.That(Directory.Exists(folder), Is.False);
+        app.WithDb(db => Assert.That(db.Projects.AsNoTracking().Single(p => p.Id == project).Lifecycle, Is.EqualTo(ProjectLifecycle.Deleted)));
     }
 
-    [Fact]
+    [Test]
     public async Task Files_outside_the_managed_folders_are_never_touched()
     {
         var mine = Path.Combine(root, "notes.txt");
@@ -144,11 +146,11 @@ public sealed class StartupCleanupTests : IAsyncLifetime
 
         await RunAsync();
 
-        Assert.True(File.Exists(mine));
-        Assert.True(Directory.Exists(odd));
+        Assert.That(File.Exists(mine), Is.True);
+        Assert.That(Directory.Exists(odd), Is.True);
     }
 
-    [Fact]
+    [Test]
     public async Task The_worker_cleans_up_once_when_the_app_starts()
     {
         app.Dispose();
@@ -159,6 +161,6 @@ public sealed class StartupCleanupTests : IAsyncLifetime
         await app.CreateOwnerAsync("owner@example.com", "Correct-horse-9");   // starts the app and its worker
         for (var i = 0; i < 100 && Directory.Exists(work); i++) await Task.Delay(100);
 
-        Assert.False(Directory.Exists(work));
+        Assert.That(Directory.Exists(work), Is.False);
     }
 }

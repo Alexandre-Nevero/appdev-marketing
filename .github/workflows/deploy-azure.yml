@@ -18,7 +18,22 @@ jobs:
         with:
           dotnet-version: 10.0.x
 
-      # Runs deployment config tests only; full Release suite has pre-existing unrelated failures on main.
+      # The tests need Microsoft SQL Server (ADR-0003). The runner has no SQL Server Express, so a throwaway
+      # SQL Server container stands in; its password is generated for this run only and masked in the log.
+      - name: Start SQL Server for the tests
+        run: |
+          SA_PASSWORD="Ci-$(openssl rand -hex 16)!"
+          echo "::add-mask::$SA_PASSWORD"
+          docker run -d --name mssql -e ACCEPT_EULA=Y -e MSSQL_SA_PASSWORD="$SA_PASSWORD" -p 1433:1433 mcr.microsoft.com/mssql/server:2022-latest
+          echo "ROUGHCUT_SQLSERVER=Server=localhost,1433;User ID=sa;Password=$SA_PASSWORD;TrustServerCertificate=true" >> "$GITHUB_ENV"
+          for i in $(seq 1 30); do
+            docker exec mssql /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P "$SA_PASSWORD" -C -Q "SELECT 1" > /dev/null 2>&1 && exit 0
+            sleep 2
+          done
+          echo "SQL Server did not start in time." >&2
+          exit 1
+
+      # Runs the deployment config tests (NUnit) before publishing.
       - name: Restore and Test
         run: dotnet test tests/RoughCut.Web.Tests/RoughCut.Web.Tests.csproj -c Release --filter "FullyQualifiedName~DeploymentConfigTests" --verbosity minimal
 

@@ -10,7 +10,7 @@ namespace RoughCut.Web.Tests;
 
 // 2026-12 backend audit, issue 11: a form value that is missing or cannot be read must refuse the edit. MVC binds
 // an unreadable "abc" for a long as 0, so without a check a removal posted as start=abc, end=5000 removes [0, 5000).
-public sealed class FormBindingTests : IAsyncLifetime
+public sealed class FormBindingTests
 {
     const string Owner = "owner";
     const string Password = "Correct-horse-9";
@@ -20,6 +20,7 @@ public sealed class FormBindingTests : IAsyncLifetime
     HttpClient client = null!;
     string token = "";
 
+    [SetUp]
     public async Task InitializeAsync()
     {
         await app.CreateOwnerAsync(Owner, Password);
@@ -40,6 +41,7 @@ public sealed class FormBindingTests : IAsyncLifetime
         token = page.QuerySelector("input[name=__RequestVerificationToken]")!.GetAttribute("value")!;
     }
 
+    [TearDown]
     public Task DisposeAsync()
     {
         client.Dispose();
@@ -52,7 +54,7 @@ public sealed class FormBindingTests : IAsyncLifetime
         var form = fields.Select(f => new KeyValuePair<string, string>(f.Name, f.Value))
             .Append(new("__RequestVerificationToken", token));
         using var response = await client.PostAsync($"/Projects/{project}/{path}", new FormUrlEncodedContent(form));
-        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);   // refused like any other ERR-001, not a crash
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));   // refused like any other ERR-001, not a crash
     }
 
     T Count<T>(Func<RoughCutDb, T> read)
@@ -62,74 +64,73 @@ public sealed class FormBindingTests : IAsyncLifetime
         return value;
     }
 
-    [Theory]
-    [InlineData("abc", "5000")]
-    [InlineData("", "5000")]
-    [InlineData("1000", "5e3")]
+    [TestCase("abc", "5000")]
+    [TestCase("", "5000")]
+    [TestCase("1000", "5e3")]
     public async Task An_unreadable_removal_range_removes_nothing(string start, string end)
     {
         await PostAsync("Plan/Remove", ("expectedRevision", "0"), ("startMs", start), ("endMs", end));
 
-        Assert.Equal(0, Count(db => db.PlanRevisions.Count()));
+        Assert.That(Count(db => db.PlanRevisions.Count()), Is.EqualTo(0));
     }
 
-    [Fact]
+    [Test]
     public async Task A_removal_without_a_start_removes_nothing()
     {
         await PostAsync("Plan/Remove", ("expectedRevision", "0"), ("endMs", "5000"));
 
-        Assert.Equal(0, Count(db => db.PlanRevisions.Count()));
+        Assert.That(Count(db => db.PlanRevisions.Count()), Is.EqualTo(0));
     }
 
-    [Fact]
+    [Test]
     public async Task A_removal_without_an_expected_revision_removes_nothing()
     {
         await PostAsync("Plan/Remove", ("startMs", "1000"), ("endMs", "2000"));
 
-        Assert.Equal(0, Count(db => db.PlanRevisions.Count()));
+        Assert.That(Count(db => db.PlanRevisions.Count()), Is.EqualTo(0));
     }
 
-    [Fact]
+    [Test]
     public async Task A_correction_of_an_unreadable_line_changes_nothing()
     {
         await PostAsync("Source/Transcript/Correct", ("expectedRevision", "1"), ("lineIndex", "first"), ("text", "Changed."));
 
-        Assert.Equal(1, Count(db => db.TranscriptRevisions.Count()));
+        Assert.That(Count(db => db.TranscriptRevisions.Count()), Is.EqualTo(1));
     }
 
-    [Fact]
+    [Test]
     public async Task Take_lists_of_different_lengths_confirm_no_section()
     {
         // Three starts, two ends: pairing them up would silently drop a take.
         await PostAsync("Source/Sections", ("startMs", "0"), ("startMs", "2000"), ("startMs", "4000"),
             ("endMs", "1000"), ("endMs", "3000"));
 
-        Assert.Equal(0, Count(db => db.Sections.Count()));
+        Assert.That(Count(db => db.Sections.Count()), Is.EqualTo(0));
     }
 
-    [Fact]
+    [Test]
     public async Task An_unreadable_take_confirms_no_section()
     {
         await PostAsync("Source/Sections", ("startMs", "0"), ("startMs", "two"), ("endMs", "1000"), ("endMs", "3000"));
 
-        Assert.Equal(0, Count(db => db.Sections.Count()));
+        Assert.That(Count(db => db.Sections.Count()), Is.EqualTo(0));
     }
 
-    [Fact]
+    [Test]
     public async Task Unreadable_detector_settings_are_refused_not_replaced_by_defaults()
     {
         await PostAsync("Source/Analyze", ("thresholdDbfs", "loud"), ("minimumMs", "1500"), ("handleMs", "300"));
 
-        Assert.Equal(0, Count(db => db.Jobs.Count()));
+        Assert.That(Count(db => db.Jobs.Count()), Is.EqualTo(0));
     }
 
-    [Fact]
+    [Test]
     public async Task Readable_values_still_work()
     {
         await PostAsync("Plan/Remove", ("expectedRevision", "0"), ("startMs", "1000"), ("endMs", "2000"));
         await PostAsync("Source/Sections", ("startMs", "0"), ("startMs", "4000"), ("endMs", "1000"), ("endMs", "5000"));
 
-        Assert.Equal(2, Count(db => db.PlanRevisions.Count()));   // the removal, then the grouping change
-        Assert.Equal(1, Count(db => db.Sections.Count()));
+        Assert.That(Count(db => db.PlanRevisions.Count()), Is.EqualTo(2));   // the removal, then the grouping change
+        Assert.That(Count(db => db.Sections.Count()), Is.EqualTo(1));
     }
 }

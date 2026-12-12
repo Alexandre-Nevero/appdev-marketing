@@ -13,7 +13,7 @@ public sealed class OwnerBootstrap(UserManager<IdentityUser> users, RoughCutDb d
         userName = userName.Trim();
         if (userName.Length == 0)
             return Failed("Enter an owner name.");
-        // One write transaction (SQLite BEGIN IMMEDIATE) from the check to the save: two bootstraps at once (a
+        // One write transaction (one writer at a time, WriteLock) from the check to the save: two bootstraps at once (a
         // command and a cloud seed) cannot both see no owner. UserManager saves through this same context.
         await using var transaction = await db.Database.BeginTransactionAsync();
         if (await users.Users.AnyAsync())

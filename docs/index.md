@@ -23,13 +23,14 @@ Read the owner of the concern, not the entire directory. Precedence: active scop
 | Concern | Base owner | Active decision | Affected IDs/sections | Consolidate by |
 |---|---|---|---|---|
 | Opt-in cloud hosting and container FFmpeg inventory | [FRD](frd.md) | [ADR-0002](adr/ADR-0002-opt-in-cloud-hosting.md) (Accepted, DEC-002) | FRD §5.3 (loopback-only scoped to explicit opt-in); FRD §5.1 (Debian `ffmpeg` >= 6.0, GPLv2+/GPLv3+ inventory) | Next FRD revision |
+| Course-required stack: SQL Server, NUnit and Moq; Azure-only hosting | [FRD](frd.md) | [ADR-0003](adr/ADR-0003-course-required-stack.md) (Accepted, DEC-003) | FRD §5.1 (SQL Server replaces SQLite; NUnit and Moq), FRD §6.3 (one writer at a time); DEC-002's Render target removed | Next FRD revision |
 
 ## 1. Build Specification Suite
 
 | Document | File | Status | Last updated |
 |---|---|---|---|
 | Product requirements | [prd.md](prd.md) | draft | 2026-11-16 |
-| Functional requirements | [frd.md](frd.md) | draft | 2026-11-16 |
+| Functional requirements | [frd.md](frd.md) | draft | 2026-12-12 |
 
 Framework records are listed in §0, not expanded into additional build specs. No standalone system design, data model, QA plan, security spec, methods spec or pitch document.
 

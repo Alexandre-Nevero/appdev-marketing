@@ -14,7 +14,7 @@ namespace RoughCut.Web.Tests;
 
 // F-003 suggestions meeting F-004 decisions and F-005 approval: US-004 to US-007, BR-001, TC-003, TC-005.
 // A ready 6-second project with one seeded analysis: a quiet span and a flagged repeated-take pair.
-public sealed class SuggestionTests : IAsyncLifetime
+public sealed class SuggestionTests
 {
     const string Sha = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
     const string Changed = "This project changed. Review the current version.";
@@ -32,6 +32,7 @@ public sealed class SuggestionTests : IAsyncLifetime
 
     static PlanRange R(long start, long end) => new(start, end);
 
+    [SetUp]
     public async Task InitializeAsync()
     {
         await app.CreateOwnerAsync("owner@example.com", "Correct-horse-9");
@@ -66,6 +67,7 @@ public sealed class SuggestionTests : IAsyncLifetime
         });
     }
 
+    [TearDown]
     public Task DisposeAsync()
     {
         app.Dispose();
@@ -93,121 +95,120 @@ public sealed class SuggestionTests : IAsyncLifetime
 
     // ---- suggestions are pending, never removals (BR-001) ------------------------------------
 
-    [Fact]
+    [Test]
     public async Task Suggestions_arrive_pending_and_nothing_is_removed()
     {
         var plan = await Current();
 
-        Assert.Equal([R(0, 6000)], plan.Kept);
-        Assert.Equal(2, plan.Candidates.Count);
-        Assert.All(plan.Candidates, c => Assert.Null(c.Decision));
+        Assert.That(plan.Kept, Is.EqualTo([R(0, 6000)]));
+        Assert.That(plan.Candidates.Count, Is.EqualTo(2));
+        Expect.Each(plan.Candidates, c => Assert.That(c.Decision, Is.Null));
         var quiet = plan.Candidates.Single(c => c.Kind == CandidateKind.Quiet);
-        Assert.Equal(R(1300, 3700), quiet.Proposed);
-        Assert.Equal(R(1000, 4000), quiet.Measured);
+        Assert.That(quiet.Proposed, Is.EqualTo(R(1300, 3700)));
+        Assert.That(quiet.Measured, Is.EqualTo(R(1000, 4000)));
         var repeat = plan.Candidates.Single(c => c.Kind == CandidateKind.Repeat);
-        Assert.Equal(["Numbers differ: three, four"], repeat.Flags);
-        Assert.Equal("we need four steps", repeat.LaterText);
-        Assert.Equal(new DetectorSettings(-40, 1500, 300), plan.Settings);
+        Assert.That(repeat.Flags, Is.EqualTo(["Numbers differ: three, four"]));
+        Assert.That(repeat.LaterText, Is.EqualTo("we need four steps"));
+        Assert.That(plan.Settings, Is.EqualTo(new DetectorSettings(-40, 1500, 300)));
     }
 
-    [Fact]
+    [Test]
     public async Task Approval_is_refused_while_any_suggestion_is_pending()
     {
         await Decide(0, QuietId, DecisionChoice.Keep);
 
-        Assert.Equal(ReviewFirst, (await Approve()).Error);
-        app.WithDb(db => Assert.Empty(db.Approvals));
+        Assert.That((await Approve()).Error, Is.EqualTo(ReviewFirst));
+        app.WithDb(db => Assert.That(db.Approvals, Is.Empty));
     }
 
-    [Fact]
+    [Test]
     public async Task Keeping_all_pending_suggestions_is_one_action_and_then_approval_works()
     {
         var result = await Plans(p => p.KeepPendingAsync(owner, project, 0));
 
-        Assert.Null(result.Error);
-        Assert.All(result.Plan!.Candidates, c => Assert.Equal(DecisionChoice.Keep, c.Decision));
-        Assert.Equal([R(0, 6000)], result.Plan.Kept);
-        Assert.Null((await Approve()).Error);
+        Assert.That(result.Error, Is.Null);
+        Expect.Each(result.Plan!.Candidates, c => Assert.That(c.Decision, Is.EqualTo(DecisionChoice.Keep)));
+        Assert.That(result.Plan.Kept, Is.EqualTo([R(0, 6000)]));
+        Assert.That((await Approve()).Error, Is.Null);
     }
 
     // ---- decisions -----------------------------------------------------------------------------
 
-    [Fact]
+    [Test]
     public async Task Removing_a_quiet_suggestion_removes_only_its_proposed_interior()
     {
         var result = await Decide(0, QuietId, DecisionChoice.Remove);
 
-        Assert.Null(result.Error);
-        Assert.Equal(1, result.Plan!.Revision);
-        Assert.Equal([R(1300, 3700)], result.Plan.Removed);
-        Assert.Equal([R(0, 1300), R(3700, 6000)], result.Plan.Kept);
+        Assert.That(result.Error, Is.Null);
+        Assert.That(result.Plan!.Revision, Is.EqualTo(1));
+        Assert.That(result.Plan.Removed, Is.EqualTo([R(1300, 3700)]));
+        Assert.That(result.Plan.Kept, Is.EqualTo([R(0, 1300), R(3700, 6000)]));
     }
 
-    [Fact]
+    [Test]
     public async Task A_flagged_removal_needs_its_own_acknowledgement()
     {
         var unacknowledged = await Decide(0, RepeatId, DecisionChoice.RemoveLaterTake);
         var acknowledged = await Decide(0, RepeatId, DecisionChoice.RemoveLaterTake, acknowledge: true);
 
-        Assert.Equal(ReviewFirst, unacknowledged.Error);
-        Assert.Null(acknowledged.Error);
-        Assert.Equal([R(4000, 5000)], acknowledged.Plan!.Removed);
-        Assert.True(acknowledged.Plan.Candidates.Single(c => c.Id == RepeatId).FlagsAcknowledged);
+        Assert.That(unacknowledged.Error, Is.EqualTo(ReviewFirst));
+        Assert.That(acknowledged.Error, Is.Null);
+        Assert.That(acknowledged.Plan!.Removed, Is.EqualTo([R(4000, 5000)]));
+        Assert.That(acknowledged.Plan.Candidates.Single(c => c.Id == RepeatId).FlagsAcknowledged, Is.True);
     }
 
-    [Fact]
+    [Test]
     public async Task A_repeat_suggestion_can_keep_both_takes_or_remove_the_earlier_one()
     {
         var both = await Decide(0, RepeatId, DecisionChoice.Keep);
         var earlier = await Decide(1, RepeatId, DecisionChoice.RemoveEarlierTake, acknowledge: true);
 
-        Assert.Equal([R(0, 6000)], both.Plan!.Kept);
-        Assert.Equal([R(0, 1000)], earlier.Plan!.Removed);
+        Assert.That(both.Plan!.Kept, Is.EqualTo([R(0, 6000)]));
+        Assert.That(earlier.Plan!.Removed, Is.EqualTo([R(0, 1000)]));
     }
 
-    [Theory]
-    [InlineData("quiet", DecisionChoice.RemoveEarlierTake)]
-    [InlineData("quiet", DecisionChoice.RemoveLaterTake)]
-    [InlineData("repeat", DecisionChoice.Remove)]
+    [TestCase("quiet", DecisionChoice.RemoveEarlierTake)]
+    [TestCase("quiet", DecisionChoice.RemoveLaterTake)]
+    [TestCase("repeat", DecisionChoice.Remove)]
     public async Task A_choice_that_does_not_fit_the_suggestion_is_refused(string kind, DecisionChoice choice)
     {
         var result = await Decide(0, kind == "quiet" ? QuietId : RepeatId, choice, acknowledge: true);
 
-        Assert.Equal(CheckFields, result.Error);
-        Assert.Equal(0, (await Current()).Revision);
+        Assert.That(result.Error, Is.EqualTo(CheckFields));
+        Assert.That((await Current()).Revision, Is.EqualTo(0));
     }
 
-    [Fact]
+    [Test]
     public async Task Deciding_from_an_older_revision_is_refused()
     {
         await Decide(0, QuietId, DecisionChoice.Keep);
 
-        Assert.Equal(Changed, (await Decide(0, QuietId, DecisionChoice.Remove)).Error);
+        Assert.That((await Decide(0, QuietId, DecisionChoice.Remove)).Error, Is.EqualTo(Changed));
     }
 
-    [Fact]
+    [Test]
     public async Task Changing_a_removal_back_to_keep_restores_the_range()
     {
         await Decide(0, QuietId, DecisionChoice.Remove);
 
         var restored = await Decide(1, QuietId, DecisionChoice.Keep);
 
-        Assert.Equal([R(0, 6000)], restored.Plan!.Kept);
-        Assert.Equal(2, restored.Plan.Revision);
+        Assert.That(restored.Plan!.Kept, Is.EqualTo([R(0, 6000)]));
+        Assert.That(restored.Plan.Revision, Is.EqualTo(2));
     }
 
-    [Fact]
+    [Test]
     public async Task Manual_and_suggested_removals_are_unioned_not_summed()
     {
         await Plans(p => p.RemoveAsync(owner, project, 0, 3000, 4500));
 
         var result = await Decide(1, QuietId, DecisionChoice.Remove);
 
-        Assert.Equal([R(1300, 4500)], result.Plan!.Removed);
-        Assert.Equal(2800, result.Plan.OutputMs);   // 6000 - (4500 - 1300)
+        Assert.That(result.Plan!.Removed, Is.EqualTo([R(1300, 4500)]));
+        Assert.That(result.Plan.OutputMs, Is.EqualTo(2800));   // 6000 - (4500 - 1300)
     }
 
-    [Fact]
+    [Test]
     public async Task A_manual_edit_keeps_every_decision_already_made()
     {
         await Decide(0, QuietId, DecisionChoice.Remove);
@@ -215,22 +216,22 @@ public sealed class SuggestionTests : IAsyncLifetime
 
         var result = await Plans(p => p.RemoveAsync(owner, project, 2, 5500, 6000));
 
-        Assert.Equal([R(1300, 3700), R(5500, 6000)], result.Plan!.Removed);
-        Assert.Equal(DecisionChoice.Remove, result.Plan.Candidates.Single(c => c.Id == QuietId).Decision);
-        Assert.Equal(DecisionChoice.Keep, result.Plan.Candidates.Single(c => c.Id == RepeatId).Decision);
+        Assert.That(result.Plan!.Removed, Is.EqualTo([R(1300, 3700), R(5500, 6000)]));
+        Assert.That(result.Plan.Candidates.Single(c => c.Id == QuietId).Decision, Is.EqualTo(DecisionChoice.Remove));
+        Assert.That(result.Plan.Candidates.Single(c => c.Id == RepeatId).Decision, Is.EqualTo(DecisionChoice.Keep));
     }
 
-    [Fact]
+    [Test]
     public async Task Restoring_a_manual_range_does_not_undo_a_decided_removal()
     {
         await Decide(0, QuietId, DecisionChoice.Remove);
 
         var result = await Plans(p => p.RestoreAsync(owner, project, 1, 1000, 4000));
 
-        Assert.Equal([R(1300, 3700)], result.Plan!.Removed);   // the decision still says remove
+        Assert.That(result.Plan!.Removed, Is.EqualTo([R(1300, 3700)]));   // the decision still says remove
     }
 
-    [Fact]
+    [Test]
     public async Task A_decision_revokes_an_existing_approval()
     {
         await Plans(p => p.KeepPendingAsync(owner, project, 0));
@@ -238,10 +239,10 @@ public sealed class SuggestionTests : IAsyncLifetime
 
         await Decide(1, QuietId, DecisionChoice.Remove);
 
-        Assert.Equal(ApprovalState.Revoked, (await Current()).Approval);
+        Assert.That((await Current()).Approval, Is.EqualTo(ApprovalState.Revoked));
     }
 
-    [Fact]
+    [Test]
     public async Task The_snapshot_names_the_settings_and_every_decision_in_a_fixed_order()
     {
         await Decide(0, RepeatId, DecisionChoice.RemoveLaterTake, acknowledge: true);
@@ -258,12 +259,12 @@ public sealed class SuggestionTests : IAsyncLifetime
             "\"plan\":{\"revision\":2,\"removed\":[[4000,5000]],\"kept\":[[0,4000],[5000,6000]]}," +
             "\"acknowledgements\":{\"sourceContextAndJoinsReviewed\":true}}")));
 
-        Assert.Equal(expected, (await Current()).Digest);
+        Assert.That((await Current()).Digest, Is.EqualTo(expected));
     }
 
     // ---- superseding ---------------------------------------------------------------------------
 
-    [Fact]
+    [Test]
     public async Task A_superseded_suggestion_cannot_be_decided_and_its_removal_no_longer_applies()
     {
         await Decide(0, QuietId, DecisionChoice.Remove);
@@ -279,13 +280,13 @@ public sealed class SuggestionTests : IAsyncLifetime
         });
 
         var plan = await Current();
-        Assert.Equal([R(0, 6000)], plan.Kept);                 // material is kept again, not silently removed
-        Assert.DoesNotContain(plan.Candidates, c => c.Id == QuietId);
-        Assert.Equal(ApprovalState.Revoked, plan.Approval);
-        Assert.Equal(CheckFields, (await Decide(plan.Revision, QuietId, DecisionChoice.Remove)).Error);
+        Assert.That(plan.Kept, Is.EqualTo([R(0, 6000)]));                 // material is kept again, not silently removed
+        Expect.None(plan.Candidates, c => c.Id == QuietId);
+        Assert.That(plan.Approval, Is.EqualTo(ApprovalState.Revoked));
+        Assert.That((await Decide(plan.Revision, QuietId, DecisionChoice.Remove)).Error, Is.EqualTo(CheckFields));
     }
 
-    [Fact]
+    [Test]
     public async Task A_transcript_correction_supersedes_repeated_take_suggestions_only()
     {
         app.WithDb(db =>
@@ -301,47 +302,46 @@ public sealed class SuggestionTests : IAsyncLifetime
         await Use(s => s.GetRequiredService<TranscriptService>().CorrectAsync(owner, project, 1, 0, "we need 3 steps"));
 
         var plan = await Current();
-        Assert.Equal([QuietId], plan.Candidates.Select(c => c.Id));
+        Assert.That(plan.Candidates.Select(c => c.Id), Is.EqualTo([QuietId]));
     }
 
     // ---- confirmed sections and takes ---------------------------------------------------------
 
-    [Fact]
+    [Test]
     public async Task The_owner_confirms_a_section_of_takes()
     {
         var result = await Sections(s => s.ConfirmAsync(owner, project, [R(0, 2000), R(2500, 4500)]));
 
-        Assert.Null(result.Error);
-        var section = Assert.Single(await Sections(s => s.ListAsync(owner, project)));
-        Assert.Equal(result.SectionId, section.Id);
-        Assert.Equal([R(0, 2000), R(2500, 4500)], section.Takes.Select(t => t.Range));
+        Assert.That(result.Error, Is.Null);
+        var section = Expect.Single(await Sections(s => s.ListAsync(owner, project)));
+        Assert.That(section.Id, Is.EqualTo(result.SectionId));
+        Assert.That(section.Takes.Select(t => t.Range), Is.EqualTo([R(0, 2000), R(2500, 4500)]));
     }
 
-    [Theory]
-    [InlineData(new long[] { 0, 2000 })]                          // one take: nothing to compare
-    [InlineData(new long[] { 0, 2000, 1500, 3000 })]              // overlapping takes
-    [InlineData(new long[] { 2500, 4500, 0, 2000 })]              // out of source order
-    [InlineData(new long[] { 0, 2000, 4000, 6001 })]              // past the end
-    [InlineData(new long[] { 0, 2000, 3000, 3000 })]              // empty take
+    [TestCase(new long[] { 0, 2000 })]                          // one take: nothing to compare
+    [TestCase(new long[] { 0, 2000, 1500, 3000 })]              // overlapping takes
+    [TestCase(new long[] { 2500, 4500, 0, 2000 })]              // out of source order
+    [TestCase(new long[] { 0, 2000, 4000, 6001 })]              // past the end
+    [TestCase(new long[] { 0, 2000, 3000, 3000 })]              // empty take
     public async Task Invalid_sections_are_refused(long[] bounds)
     {
         var takes = bounds.Chunk(2).Select(b => R(b[0], b[1])).ToList();
 
-        Assert.Equal(CheckFields, (await Sections(s => s.ConfirmAsync(owner, project, takes))).Error);
-        Assert.Empty(await Sections(s => s.ListAsync(owner, project)));
+        Assert.That((await Sections(s => s.ConfirmAsync(owner, project, takes))).Error, Is.EqualTo(CheckFields));
+        Assert.That(await Sections(s => s.ListAsync(owner, project)), Is.Empty);
     }
 
-    [Fact]
+    [Test]
     public async Task A_take_belongs_to_one_section_only()
     {
         await Sections(s => s.ConfirmAsync(owner, project, [R(0, 2000), R(2500, 4500)]));
 
         var overlapping = await Sections(s => s.ConfirmAsync(owner, project, [R(4000, 5000), R(5000, 6000)]));
 
-        Assert.Equal(CheckFields, overlapping.Error);
+        Assert.That(overlapping.Error, Is.EqualTo(CheckFields));
     }
 
-    [Fact]
+    [Test]
     public async Task Removing_a_section_supersedes_its_repeated_take_suggestions()
     {
         var sectionId = (await Sections(s => s.ConfirmAsync(owner, project, [R(0, 1000), R(4000, 5000)]))).SectionId!.Value;
@@ -353,40 +353,40 @@ public sealed class SuggestionTests : IAsyncLifetime
             db.SaveChanges();
         });
 
-        Assert.Null(await Sections(s => s.RemoveAsync(owner, project, sectionId)));
+        Assert.That(await Sections(s => s.RemoveAsync(owner, project, sectionId)), Is.Null);
 
-        Assert.Equal([QuietId], (await Current()).Candidates.Select(c => c.Id));
-        Assert.Empty(await Sections(s => s.ListAsync(owner, project)));
+        Assert.That((await Current()).Candidates.Select(c => c.Id), Is.EqualTo([QuietId]));
+        Assert.That(await Sections(s => s.ListAsync(owner, project)), Is.Empty);
     }
 
-    [Fact]
+    [Test]
     public async Task Another_owner_cannot_see_or_change_sections_or_decide()
     {
-        Assert.Equal(NotYours, (await Sections(s => s.ConfirmAsync("someone-else", project, [R(0, 1000), R(2000, 3000)]))).Error);
-        Assert.Empty(await Sections(s => s.ListAsync("someone-else", project)));
-        Assert.Equal(NotYours, (await Plans(p => p.DecideAsync("someone-else", project, 0, QuietId, DecisionChoice.Remove, false))).Error);
-        Assert.Equal(NotYours, (await Plans(p => p.KeepPendingAsync("someone-else", project, 0))).Error);
+        Assert.That((await Sections(s => s.ConfirmAsync("someone-else", project, [R(0, 1000), R(2000, 3000)]))).Error, Is.EqualTo(NotYours));
+        Assert.That(await Sections(s => s.ListAsync("someone-else", project)), Is.Empty);
+        Assert.That((await Plans(p => p.DecideAsync("someone-else", project, 0, QuietId, DecisionChoice.Remove, false))).Error, Is.EqualTo(NotYours));
+        Assert.That((await Plans(p => p.KeepPendingAsync("someone-else", project, 0))).Error, Is.EqualTo(NotYours));
     }
 
     // ---- requesting analysis ------------------------------------------------------------------
 
-    [Fact]
+    [Test]
     public async Task Analysis_settings_outside_the_limits_are_refused_without_a_job()
     {
         var result = await Use(s => s.GetRequiredService<AnalysisService>()
             .RequestAsync(owner, project, new DetectorSettings(-70, 1500, 300)));
 
-        Assert.Equal(CheckFields, result.Error);
-        app.WithDb(db => Assert.Empty(db.Jobs));
+        Assert.That(result.Error, Is.EqualTo(CheckFields));
+        app.WithDb(db => Assert.That(db.Jobs, Is.Empty));
     }
 
-    [Fact]
+    [Test]
     public async Task Asking_twice_with_the_same_inputs_returns_the_same_analysis_job()
     {
         var first = await Use(s => s.GetRequiredService<AnalysisService>().RequestAsync(owner, project, DetectorSettings.Default));
         var second = await Use(s => s.GetRequiredService<AnalysisService>().RequestAsync(owner, project, DetectorSettings.Default));
 
-        Assert.Equal(JobType.Analyze, first.Job!.Type);
-        Assert.Equal(first.Job.Id, second.Job!.Id);
+        Assert.That(first.Job!.Type, Is.EqualTo(JobType.Analyze));
+        Assert.That(second.Job!.Id, Is.EqualTo(first.Job.Id));
     }
 }

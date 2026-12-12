@@ -17,7 +17,7 @@ namespace RoughCut.Web.Tests;
 // Regressions for the 2026-12 audit: deletion racing a correction (BR-006, F-008), a repeated take that one
 // choice keeps and another removes (BR-003), a repeated approval stranding its export (F-005, F-006),
 // and a cut that ends at the end of the recording (F-004).
-public sealed class AuditRegressionTests : IAsyncLifetime
+public sealed class AuditRegressionTests
 {
     const string Sha = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
     const string Changed = "This project changed. Review the current version.";
@@ -33,6 +33,7 @@ public sealed class AuditRegressionTests : IAsyncLifetime
     string owner = "";
     Guid project;
 
+    [SetUp]
     public async Task InitializeAsync()
     {
         await app.CreateOwnerAsync(Email, Password);
@@ -51,6 +52,7 @@ public sealed class AuditRegressionTests : IAsyncLifetime
         });
     }
 
+    [TearDown]
     public Task DisposeAsync()
     {
         app.Dispose();
@@ -119,10 +121,7 @@ public sealed class AuditRegressionTests : IAsyncLifetime
     async Task<(CorrectionResult Result, DeletionResult Deletion)> CorrectWhileDeletingAsync(string table)
     {
         var interceptor = new DeleteDuringRead(table, () => Use(s => s.GetRequiredService<ProjectDeletion>().DeleteAsync(owner, project)));
-        var options = new DbContextOptionsBuilder<RoughCutDb>()
-            .UseSqlite($"Data Source={Path.Combine(app.Root, "roughcut.db")}")
-            .AddInterceptors(new SqliteBusyTimeout(), interceptor)
-            .Options;
+        var options = TestDb.OptionsFor(SqlServerStorage.ConnectionStringFor(app.Root), interceptor);
 
         CorrectionResult result;
         await using (var db = new RoughCutDb(options))
@@ -135,61 +134,60 @@ public sealed class AuditRegressionTests : IAsyncLifetime
 
     // The deletion finishes after the correction's "is the project active" check but before it reads and writes:
     // the correction is refused and writes nothing back.
-    [Fact]
+    [Test]
     public async Task A_correction_racing_deletion_never_restores_the_transcript()
     {
-        var (result, deletion) = await CorrectWhileDeletingAsync("\"Projects\"");
+        var (result, deletion) = await CorrectWhileDeletingAsync("[Projects]");
 
-        Assert.Equal(ProjectLifecycle.Deleted, deletion.State);
-        Assert.NotNull(result.Error);
+        Assert.That(deletion.State, Is.EqualTo(ProjectLifecycle.Deleted));
+        Assert.That(result.Error, Is.Not.Null);
         app.WithDb(db =>
         {
-            Assert.Equal(ProjectLifecycle.Deleted, db.Projects.Single(p => p.Id == project).Lifecycle);
-            Assert.Empty(db.TranscriptRevisions.Where(r => r.ProjectId == project));
+            Assert.That(db.Projects.Single(p => p.Id == project).Lifecycle, Is.EqualTo(ProjectLifecycle.Deleted));
+            Assert.That(db.TranscriptRevisions.Where(r => r.ProjectId == project), Is.Empty);
         });
     }
 
     // The deletion arrives while the correction holds the private lines and its write lock: it waits for the
     // correction to finish, then removes every revision, the correction's own included.
-    [Fact]
+    [Test]
     public async Task A_deletion_arriving_during_a_correction_waits_and_still_removes_every_revision()
     {
         var (_, deletion) = await CorrectWhileDeletingAsync("TranscriptRevisions");
 
-        Assert.Equal(ProjectLifecycle.Deleted, deletion.State);
+        Assert.That(deletion.State, Is.EqualTo(ProjectLifecycle.Deleted));
         app.WithDb(db =>
         {
-            Assert.Equal(ProjectLifecycle.Deleted, db.Projects.Single(p => p.Id == project).Lifecycle);
-            Assert.Empty(db.TranscriptRevisions.Where(r => r.ProjectId == project));
+            Assert.That(db.Projects.Single(p => p.Id == project).Lifecycle, Is.EqualTo(ProjectLifecycle.Deleted));
+            Assert.That(db.TranscriptRevisions.Where(r => r.ProjectId == project), Is.Empty);
         });
     }
 
     // 2026-12 review critique, F8: "Find suggestions" runs on the defaults; the detector settings wait behind one
     // closed Settings disclosure, in plain words, each field showing its default as the placeholder.
-    [Fact]
+    [Test]
     public async Task Source_tools_keep_detector_settings_in_plain_words_behind_one_disclosure()
     {
         SeedThreeTakes();
         using var client = await app.SignedInClientAsync(Email, Password);
         var page = new AngleSharp.Html.Parser.HtmlParser().ParseDocument(await client.GetStringAsync($"/Projects/{project}/Review"));
         var form = page.QuerySelector("form[action$='/Source/Analyze']")!;
-        Assert.Contains(form.Children, c => c.LocalName == "button" && c.TextContent.Trim() == "Find suggestions");
+        Expect.Some(form.Children, c => c.LocalName == "button" && c.TextContent.Trim() == "Find suggestions");
         var settings = form.QuerySelector("details.disclosure")!;
-        Assert.False(settings.HasAttribute("open"));
-        Assert.Equal("Settings", settings.QuerySelector("summary")!.TextContent.Trim());
+        Assert.That(settings.HasAttribute("open"), Is.False);
+        Assert.That(settings.QuerySelector("summary")!.TextContent.Trim(), Is.EqualTo("Settings"));
         var fields = settings.QuerySelectorAll("label");
-        Assert.Equal(["Quiet below (dB)", "Shortest quiet section (ms)", "Padding kept each side (ms)"], fields.Select(f => f.TextContent.Trim()));
-        Assert.Equal(["thresholdDbfs", "minimumMs", "handleMs"], fields.Select(f => f.QuerySelector("input")!.GetAttribute("name")));
+        Assert.That(fields.Select(f => f.TextContent.Trim()), Is.EqualTo(["Quiet below (dB)", "Shortest quiet section (ms)", "Padding kept each side (ms)"]));
+        Assert.That(fields.Select(f => f.QuerySelector("input")!.GetAttribute("name")), Is.EqualTo(["thresholdDbfs", "minimumMs", "handleMs"]));
         var defaults = Analysis.DetectorSettings.Default;
         var invariant = System.Globalization.CultureInfo.InvariantCulture;
-        Assert.Equal([defaults.ThresholdDbfs.ToString(invariant), defaults.MinimumMs.ToString(invariant), defaults.HandleMs.ToString(invariant)],
-            fields.Select(f => f.QuerySelector("input")!.GetAttribute("placeholder")));
+        Assert.That(fields.Select(f => f.QuerySelector("input")!.GetAttribute("placeholder")), Is.EqualTo([defaults.ThresholdDbfs.ToString(invariant), defaults.MinimumMs.ToString(invariant), defaults.HandleMs.ToString(invariant)]));
     }
 
     // 2026-12 final review, finding 4: a plan saved before decisions and corrections were serialized can hold a
     // removal from a suggestion superseded since: a cut the page does not show. It is never approved, and keeping
     // the remaining suggestions drops it, so the material stays (BR-001).
-    [Fact]
+    [Test]
     public async Task A_stored_removal_from_a_hidden_suggestion_is_never_approved_and_keeping_drops_it()
     {
         SeedThreeTakes();
@@ -205,54 +203,54 @@ public sealed class AuditRegressionTests : IAsyncLifetime
         });
         var hidden = await Current();
         using var client = await app.SignedInClientAsync(Email, Password);
-        Assert.Contains("Undo outdated cuts", await client.GetStringAsync($"/Projects/{project}/Review"));
+        Assert.That(await client.GetStringAsync($"/Projects/{project}/Review"), Does.Contain("Undo outdated cuts"));
         // An approval saved before the fix, of exactly this plan: it approved a cut the page never showed.
         app.WithDb(db =>
         {
             db.Approvals.Add(new Approval { ProjectId = project, PlanRevision = 1, Digest = hidden.Digest, Snapshot = "{}", ApproverId = owner });
             db.SaveChanges();
         });
-        Assert.NotEqual(ApprovalState.Approved, (await Current()).Approval);
-        Assert.Null(await Plans(p => p.ApprovedSnapshotAsync(project)));   // nothing renders or downloads under it
+        Assert.That((await Current()).Approval, Is.Not.EqualTo(ApprovalState.Approved));
+        Assert.That(await Plans(p => p.ApprovedSnapshotAsync(project)), Is.Null);   // nothing renders or downloads under it
 
         var approval = await Plans(p => p.ApproveAsync(owner, project, hidden.Revision, hidden.Digest, reviewed: true));
-        Assert.Equal("Keep or review remaining suggestions before approving.", approval.Error);
+        Assert.That(approval.Error, Is.EqualTo("Keep or review remaining suggestions before approving."));
 
         var kept = await Plans(p => p.KeepPendingAsync(owner, project, hidden.Revision));
-        Assert.Null(kept.Error);
-        Assert.Equal(2, kept.Plan!.Revision);
-        Assert.Empty(kept.Plan.Removed);
-        Assert.DoesNotContain("/Plan/KeepPending", await client.GetStringAsync($"/Projects/{project}/Review"));
-        Assert.Null((await Plans(p => p.ApproveAsync(owner, project, kept.Plan.Revision, kept.Plan.Digest, reviewed: true))).Error);
+        Assert.That(kept.Error, Is.Null);
+        Assert.That(kept.Plan!.Revision, Is.EqualTo(2));
+        Assert.That(kept.Plan.Removed, Is.Empty);
+        Assert.That(await client.GetStringAsync($"/Projects/{project}/Review"), Does.Not.Contain("/Plan/KeepPending"));
+        Assert.That((await Plans(p => p.ApproveAsync(owner, project, kept.Plan.Revision, kept.Plan.Digest, reviewed: true))).Error, Is.Null);
     }
 
     // ---- Bug 3: one choice keeps a take that another choice removes ----------------------------
 
-    [Fact]
+    [Test]
     public async Task A_choice_that_removes_a_take_another_choice_keeps_is_refused()
     {
         SeedThreeTakes();
         var first = await Plans(p => p.DecideAsync(owner, project, 0, FirstPair, DecisionChoice.RemoveLaterTake, false));
-        Assert.Null(first.Error);   // B out, A stays
+        Assert.That(first.Error, Is.Null);   // B out, A stays
 
         var second = await Plans(p => p.DecideAsync(owner, project, 1, SecondPair, DecisionChoice.RemoveLaterTake, false));
 
-        Assert.Equal(TakeConflict, second.Error);   // C out "and B stays" would be false: B is already out
-        Assert.Equal(1, (await Current()).Revision);
+        Assert.That(second.Error, Is.EqualTo(TakeConflict));   // C out "and B stays" would be false: B is already out
+        Assert.That((await Current()).Revision, Is.EqualTo(1));
     }
 
-    [Fact]
+    [Test]
     public async Task Choices_that_remove_every_take_of_a_passage_are_refused()
     {
         SeedThreeTakes();
-        Assert.Null((await Plans(p => p.DecideAsync(owner, project, 0, FirstPair, DecisionChoice.RemoveEarlierTake, false))).Error);
+        Assert.That((await Plans(p => p.DecideAsync(owner, project, 0, FirstPair, DecisionChoice.RemoveEarlierTake, false))).Error, Is.Null);
 
         var second = await Plans(p => p.DecideAsync(owner, project, 1, SecondPair, DecisionChoice.RemoveEarlierTake, false));
 
-        Assert.Equal(TakeConflict, second.Error);   // A out for B, then B out for C would leave the first choice's B gone
+        Assert.That(second.Error, Is.EqualTo(TakeConflict));   // A out for B, then B out for C would leave the first choice's B gone
     }
 
-    [Fact]
+    [Test]
     public async Task A_plan_saved_with_conflicting_choices_cannot_be_approved()
     {
         SeedThreeTakes();
@@ -273,11 +271,11 @@ public sealed class AuditRegressionTests : IAsyncLifetime
 
         var result = await Plans(p => p.ApproveAsync(owner, project, plan.Revision, plan.Digest, true));
 
-        Assert.Equal(TakeConflict, result.Error);
-        app.WithDb(db => Assert.Empty(db.Approvals));
+        Assert.That(result.Error, Is.EqualTo(TakeConflict));
+        app.WithDb(db => Assert.That(db.Approvals, Is.Empty));
     }
 
-    [Fact]
+    [Test]
     public async Task A_saved_conflict_can_be_resolved_one_choice_at_a_time()
     {
         SeedThreeTakes();
@@ -297,29 +295,29 @@ public sealed class AuditRegressionTests : IAsyncLifetime
 
         var resolved = await Plans(p => p.DecideAsync(owner, project, 1, SecondPair, DecisionChoice.Keep, false));
 
-        Assert.Null(resolved.Error);
-        Assert.Null((await Plans(async p => await p.ApproveAsync(owner, project, 2, (await Current()).Digest, true))).Error);
+        Assert.That(resolved.Error, Is.Null);
+        Assert.That((await Plans(async p => await p.ApproveAsync(owner, project, 2, (await Current()).Digest, true))).Error, Is.Null);
     }
 
-    [Fact]
+    [Test]
     public async Task Consistent_choices_across_overlapping_pairs_are_accepted()
     {
         SeedThreeTakes();
-        Assert.Null((await Plans(p => p.DecideAsync(owner, project, 0, FirstPair, DecisionChoice.RemoveEarlierTake, false))).Error);
+        Assert.That((await Plans(p => p.DecideAsync(owner, project, 0, FirstPair, DecisionChoice.RemoveEarlierTake, false))).Error, Is.Null);
         var second = await Plans(p => p.DecideAsync(owner, project, 1, SecondPair, DecisionChoice.Keep, false));
 
-        Assert.Null(second.Error);   // A out, B and C both stay
-        Assert.Null((await Plans(async p => await p.ApproveAsync(owner, project, 2, (await Current()).Digest, true))).Error);
+        Assert.That(second.Error, Is.Null);   // A out, B and C both stay
+        Assert.That((await Plans(async p => await p.ApproveAsync(owner, project, 2, (await Current()).Digest, true))).Error, Is.Null);
     }
 
     // ---- Bug 4: approving the same plan twice ---------------------------------------------------
 
-    [Fact]
+    [Test]
     public async Task Approving_the_same_plan_again_keeps_its_export_downloadable()
     {
         var plan = await Current();
         var first = await Plans(p => p.ApproveAsync(owner, project, 0, plan.Digest, true));
-        Assert.Null(first.Error);
+        Assert.That(first.Error, Is.Null);
 
         // The render of the first approval finished and was published.
         var folder = Directory.CreateDirectory(Path.Combine(app.Root, "exports", Guid.NewGuid().ToString("N"))).FullName;
@@ -342,25 +340,25 @@ public sealed class AuditRegressionTests : IAsyncLifetime
 
         var again = await Plans(p => p.ApproveAsync(owner, project, 0, plan.Digest, true));
 
-        Assert.Null(again.Error);
-        Assert.Equal(first.ApprovalId, again.ApprovalId);
+        Assert.That(again.Error, Is.Null);
+        Assert.That(again.ApprovalId, Is.EqualTo(first.ApprovalId));
         var file = await Use(s => s.GetRequiredService<ExportService>().FileAsync(owner, export.Id, ExportFileKind.Video));
-        Assert.Null(file.Error);
+        Assert.That(file.Error, Is.Null);
         var render = await Use(s => s.GetRequiredService<ExportService>().RequestAsync(owner, project, again.ApprovalId!.Value));
-        Assert.Equal(job.Id, render.Job?.Id);
-        app.WithDb(db => Assert.Single(db.Approvals));
+        Assert.That(render.Job?.Id, Is.EqualTo(job.Id));
+        app.WithDb(db => Expect.Single(db.Approvals));
     }
 
     // ---- Bug 5: a cut that ends where the recording ends ----------------------------------------
 
-    [Fact]
+    [Test]
     public async Task The_plan_page_shows_a_cut_of_the_last_half_second()
     {
-        Assert.Null((await Plans(p => p.RemoveAsync(owner, project, 0, 5970, 6000))).Error);   // marker starts at 99.5 %
+        Assert.That((await Plans(p => p.RemoveAsync(owner, project, 0, 5970, 6000))).Error, Is.Null);   // marker starts at 99.5 %
         var client = await app.SignedInClientAsync(Email, Password);
 
         var response = await client.GetAsync($"/Projects/{project}/Plan");
 
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
     }
 }

@@ -26,7 +26,7 @@ public sealed class SectionService(RoughCutDb db)
         if (durationMs is null) return new(null, NotYours);
         if (takes.Count < 2 || !RenderPlan.IsValid(durationMs.Value, takes)) return new(null, CheckFields);
 
-        // BEGIN IMMEDIATE before the overlap check: two overlapping sections confirmed at once cannot both pass it.
+        // The write lock (WriteLock) before the overlap check: two overlapping sections confirmed at once cannot both pass it.
         await using var transaction = await db.Database.BeginTransactionAsync(cancellation);
         var others = await db.Sections.AsNoTracking().Where(s => s.ProjectId == projectId)
             .SelectMany(s => s.Takes).Select(t => new PlanRange(t.StartMs, t.EndMs)).ToListAsync(cancellation);

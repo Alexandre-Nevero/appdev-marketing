@@ -11,8 +11,8 @@ using RoughCut.Web.Plans;
 namespace RoughCut.Web.Tests;
 
 // F-003 analysis job with the real FFmpeg: US-004, TC-003. quiet-gap.mp4 is silent from exactly 1 s to 4 s.
-[Trait("Category", "RealMedia")]
-public sealed class AnalysisTests : IAsyncLifetime
+[Category("RealMedia")]
+public sealed class AnalysisTests
 {
     const string Changed = "This project changed. Review the current version.";
     static readonly string Fixtures = Path.Combine(AppContext.BaseDirectory, "Fixtures", "Media");
@@ -35,6 +35,7 @@ public sealed class AnalysisTests : IAsyncLifetime
         if (!worker) services.Remove(services.Single(d => d.ImplementationType == typeof(JobWorker)));
     });
 
+    [SetUp]
     public Task InitializeAsync() => StartAsync(WithTools());
 
     async Task StartAsync(TestApp testApp)
@@ -50,6 +51,7 @@ public sealed class AnalysisTests : IAsyncLifetime
         project = result.ProjectId ?? throw new InvalidOperationException(string.Join(" ", result.Errors.Select(e => e.Message)));
     }
 
+    [TearDown]
     public Task DisposeAsync()
     {
         app.Dispose();
@@ -67,7 +69,7 @@ public sealed class AnalysisTests : IAsyncLifetime
     async Task<JobRecord> AnalyseAsync(DetectorSettings settings)
     {
         var submitted = await Use(s => s.GetRequiredService<AnalysisService>().RequestAsync(owner, project, settings));
-        Assert.Null(submitted.Error);
+        Assert.That(submitted.Error, Is.Null);
         for (var i = 0; i < 900; i++)
         {
             JobRecord job = null!;
@@ -108,70 +110,70 @@ public sealed class AnalysisTests : IAsyncLifetime
         });
     }
 
-    [Fact]
+    [Test]
     public async Task The_measured_silence_is_proposed_without_its_handles_and_stays_pending()
     {
         var job = await AnalyseAsync(Defaults);
 
-        Assert.True(job.State == JobState.Succeeded, $"{job.State}: {job.Error}\n{job.Log}");
+        Assert.That(job.State == JobState.Succeeded, Is.True, $"{job.State}: {job.Error}\n{job.Log}");
         var plan = await Current();
-        var quiet = Assert.Single(plan.Candidates);
-        Assert.Equal(CandidateKind.Quiet, quiet.Kind);
-        Assert.InRange(quiet.Measured!.Value.StartMs, 970, 1030);   // AAC edges blur the exact boundary slightly
-        Assert.InRange(quiet.Measured.Value.EndMs, 3970, 4030);
-        Assert.Equal(quiet.Measured.Value.StartMs + 300, quiet.Proposed!.Value.StartMs);
-        Assert.Equal(quiet.Measured.Value.EndMs - 300, quiet.Proposed.Value.EndMs);
-        Assert.Null(quiet.Decision);
-        Assert.Equal([R(0, 6000)], plan.Kept);   // nothing is removed by analysis (BR-001)
-        Assert.Equal(Defaults, plan.Settings);
+        var quiet = Expect.Single(plan.Candidates);
+        Assert.That(quiet.Kind, Is.EqualTo(CandidateKind.Quiet));
+        Assert.That(quiet.Measured!.Value.StartMs, Is.InRange(970, 1030));   // AAC edges blur the exact boundary slightly
+        Assert.That(quiet.Measured.Value.EndMs, Is.InRange(3970, 4030));
+        Assert.That(quiet.Proposed!.Value.StartMs, Is.EqualTo(quiet.Measured.Value.StartMs + 300));
+        Assert.That(quiet.Proposed.Value.EndMs, Is.EqualTo(quiet.Measured.Value.EndMs - 300));
+        Assert.That(quiet.Decision, Is.Null);
+        Assert.That(plan.Kept, Is.EqualTo([R(0, 6000)]));   // nothing is removed by analysis (BR-001)
+        Assert.That(plan.Settings, Is.EqualTo(Defaults));
     }
 
-    [Fact]
+    [Test]
     public async Task Without_a_transcript_repeated_takes_are_not_compared_and_it_says_so()
     {
         await AnalyseAsync(Defaults);
 
-        Assert.Contains(LatestRun().Notes, n => n.StartsWith("No transcript"));
-        Assert.DoesNotContain((await Current()).Candidates, c => c.Kind == CandidateKind.Repeat);
+        Expect.Some(LatestRun().Notes, n => n.StartsWith("No transcript"));
+        Expect.None((await Current()).Candidates, c => c.Kind == CandidateKind.Repeat);
     }
 
-    [Fact]
+    [Test]
     public async Task Similar_confirmed_takes_become_a_flagged_pending_pair()
     {
         SeedTranscriptAndSection();
 
         await AnalyseAsync(Defaults);
 
-        var pair = Assert.Single((await Current()).Candidates, c => c.Kind == CandidateKind.Repeat);
-        Assert.Equal(R(0, 1000), pair.Earlier);
-        Assert.Equal(R(4000, 5000), pair.Later);
-        Assert.Equal("today we need three steps for this loop", pair.EarlierText);
-        Assert.Equal("today we need four steps for this loop", pair.LaterText);
-        Assert.Equal(1 - 1.0 / 8, pair.Similarity!.Value, 6);   // one word of eight differs
-        Assert.Contains("Numbers differ: three, four", pair.Flags);
-        Assert.Null(pair.Decision);
+        var pair = Expect.Single((await Current()).Candidates, c => c.Kind == CandidateKind.Repeat);
+        Assert.That(pair.Earlier, Is.EqualTo(R(0, 1000)));
+        Assert.That(pair.Later, Is.EqualTo(R(4000, 5000)));
+        Assert.That(pair.EarlierText, Is.EqualTo("today we need three steps for this loop"));
+        Assert.That(pair.LaterText, Is.EqualTo("today we need four steps for this loop"));
+        Assert.That(pair.Similarity!.Value, Is.EqualTo(1 - 1.0 / 8).Within(1e-6));   // one word of eight differs
+        Assert.That(pair.Flags, Does.Contain("Numbers differ: three, four"));
+        Assert.That(pair.Decision, Is.Null);
     }
 
-    [Fact]
+    [Test]
     public async Task Dissimilar_takes_are_not_suggested()
     {
         SeedTranscriptAndSection(later: "and that is how loops work");
 
         await AnalyseAsync(Defaults);
 
-        Assert.DoesNotContain((await Current()).Candidates, c => c.Kind == CandidateKind.Repeat);
+        Expect.None((await Current()).Candidates, c => c.Kind == CandidateKind.Repeat);
     }
 
-    [Fact]
+    [Test]
     public async Task No_suggestions_gives_an_all_kept_plan_and_an_explanation()
     {
         await AnalyseAsync(new DetectorSettings(-40, 5000, 300));   // the 3 s gap is shorter than 5 s
 
-        Assert.Empty((await Current()).Candidates);
-        Assert.Contains(LatestRun().Notes, n => n.StartsWith("No suggestions"));
+        Assert.That((await Current()).Candidates, Is.Empty);
+        Expect.Some(LatestRun().Notes, n => n.StartsWith("No suggestions"));
     }
 
-    [Fact]
+    [Test]
     public async Task Running_again_supersedes_old_suggestions_and_their_decisions_stop_applying()
     {
         await AnalyseAsync(Defaults);
@@ -181,15 +183,15 @@ public sealed class AnalysisTests : IAsyncLifetime
         await AnalyseAsync(new DetectorSettings(-40, 1500, 400));
 
         var plan = await Current();
-        var second = Assert.Single(plan.Candidates);
-        Assert.NotEqual(first.Id, second.Id);
-        Assert.Equal(second.Measured!.Value.StartMs + 400, second.Proposed!.Value.StartMs);
-        Assert.Null(second.Decision);
-        Assert.Equal([R(0, 6000)], plan.Kept);   // the old removal no longer applies: material is kept
-        Assert.Equal(2, LatestRun().Number);
+        var second = Expect.Single(plan.Candidates);
+        Assert.That(second.Id, Is.Not.EqualTo(first.Id));
+        Assert.That(second.Proposed!.Value.StartMs, Is.EqualTo(second.Measured!.Value.StartMs + 400));
+        Assert.That(second.Decision, Is.Null);
+        Assert.That(plan.Kept, Is.EqualTo([R(0, 6000)]));   // the old removal no longer applies: material is kept
+        Assert.That(LatestRun().Number, Is.EqualTo(2));
     }
 
-    [Fact]
+    [Test]
     public async Task Without_FFmpeg_the_low_volume_detector_fails_visibly_and_take_comparison_still_runs()
     {
         app.Services.GetRequiredService<IOptions<LocalToolsOptions>>().Value.FfmpegPath = null;
@@ -197,12 +199,12 @@ public sealed class AnalysisTests : IAsyncLifetime
 
         var job = await AnalyseAsync(Defaults);
 
-        Assert.Equal(JobState.Succeeded, job.State);
-        Assert.Contains(LatestRun().Notes, n => n.StartsWith("Low-volume detector did not run"));
-        Assert.Single((await Current()).Candidates, c => c.Kind == CandidateKind.Repeat);
+        Assert.That(job.State, Is.EqualTo(JobState.Succeeded));
+        Expect.Some(LatestRun().Notes, n => n.StartsWith("Low-volume detector did not run"));
+        Expect.Single((await Current()).Candidates, c => c.Kind == CandidateKind.Repeat);
     }
 
-    [Fact]
+    [Test]
     public async Task A_transcript_that_changes_during_analysis_stops_publication()
     {
         app.Dispose();
@@ -226,19 +228,18 @@ public sealed class AnalysisTests : IAsyncLifetime
 
         var outcome = await handler.RunAsync(run, CancellationToken.None);
 
-        Assert.True(outcome.Succeeded);
+        Assert.That(outcome.Succeeded, Is.True);
         using var scope = app.Services.CreateScope();
-        var refused = await Assert.ThrowsAsync<PublishRefusedException>(
-            () => outcome.Publish!(scope.ServiceProvider.GetRequiredService<RoughCutDb>()));
-        Assert.Equal(Changed, refused.Message);
+        var refused = Assert.ThrowsAsync<PublishRefusedException>(() => outcome.Publish!(scope.ServiceProvider.GetRequiredService<RoughCutDb>()));
+        Assert.That(refused.Message, Is.EqualTo(Changed));
     }
 
-    [Fact]
+    [Test]
     public async Task Nothing_is_left_in_the_private_work_folder()
     {
         await AnalyseAsync(Defaults);
 
         var jobs = Path.Combine(root, "jobs");
-        Assert.Empty(Directory.Exists(jobs) ? Directory.GetFileSystemEntries(jobs) : []);
+        Assert.That(Directory.Exists(jobs) ? Directory.GetFileSystemEntries(jobs) : [], Is.Empty);
     }
 }

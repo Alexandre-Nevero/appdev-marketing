@@ -37,26 +37,26 @@ public sealed class JobPublicationTests : IDisposable
         await then(db);
     }, discard: () => { discarded(); return Task.CompletedTask; });
 
-    [Fact]
+    [Test]
     public async Task A_publish_step_that_throws_fails_the_job_and_discards_its_files()
     {
         var discarded = 0;
         handler.Behaviour = (_, _) => Task.FromResult(Publishing(_ => throw new IOException("move failed"), () => discarded++));
         var job = (await bed.Submit()).Job!;
 
-        Assert.True(await RunNext());   // the worker pass itself does not fail
+        Assert.That(await RunNext(), Is.True);   // the worker pass itself does not fail
 
         var finished = bed.Load(job.Id);
-        Assert.Equal(JobState.Failed, finished.State);
-        Assert.Equal(DidNotFinish, finished.Error);
-        Assert.NotNull(finished.FinishedAtUtc);
-        Assert.Equal(1, discarded);
-        Assert.Equal(0, Events());
-        Assert.Equal("Lesson", Title());
-        Assert.False(active.Busy(job.Id));
+        Assert.That(finished.State, Is.EqualTo(JobState.Failed));
+        Assert.That(finished.Error, Is.EqualTo(DidNotFinish));
+        Assert.That(finished.FinishedAtUtc, Is.Not.Null);
+        Assert.That(discarded, Is.EqualTo(1));
+        Assert.That(Events(), Is.EqualTo(0));
+        Assert.That(Title(), Is.EqualTo("Lesson"));
+        Assert.That(active.Busy(job.Id), Is.False);
     }
 
-    [Fact]
+    [Test]
     public async Task A_save_that_breaks_a_constraint_fails_the_job_and_discards_its_files()
     {
         var discarded = 0;
@@ -68,15 +68,15 @@ public sealed class JobPublicationTests : IDisposable
         }, () => discarded++));
         var job = (await bed.Submit()).Job!;
 
-        Assert.True(await RunNext());
+        Assert.That(await RunNext(), Is.True);
 
-        Assert.Equal(JobState.Failed, bed.Load(job.Id).State);
-        Assert.Equal(1, discarded);
-        Assert.Equal(0, Events());
-        Assert.Equal("Lesson", Title());
+        Assert.That(bed.Load(job.Id).State, Is.EqualTo(JobState.Failed));
+        Assert.That(discarded, Is.EqualTo(1));
+        Assert.That(Events(), Is.EqualTo(0));
+        Assert.That(Title(), Is.EqualTo("Lesson"));
     }
 
-    [Fact]
+    [Test]
     public async Task A_refused_publish_keeps_rows_it_changed_unchanged_too()
     {
         handler.Behaviour = (_, _) => Task.FromResult(Publishing(
@@ -85,12 +85,12 @@ public sealed class JobPublicationTests : IDisposable
 
         await RunNext();
 
-        Assert.Equal(JobState.Failed, bed.Load(job.Id).State);
-        Assert.Equal(0, Events());
-        Assert.Equal("Lesson", Title());   // a modified row is part of the run's results as much as an added one
+        Assert.That(bed.Load(job.Id).State, Is.EqualTo(JobState.Failed));
+        Assert.That(Events(), Is.EqualTo(0));
+        Assert.That(Title(), Is.EqualTo("Lesson"));   // a modified row is part of the run's results as much as an added one
     }
 
-    [Fact]
+    [Test]
     public async Task A_failed_publication_cannot_be_overwritten_by_a_late_cancel()
     {
         handler.Behaviour = (_, _) => Task.FromResult(Publishing(_ => throw new IOException("move failed"), () => { }));
@@ -99,7 +99,7 @@ public sealed class JobPublicationTests : IDisposable
 
         var cancelled = await bed.UseAsync(s => s.GetRequiredService<JobQueue>().CancelAsync("owner-1", job.Id));
 
-        Assert.Equal(JobState.Failed, cancelled!.State);
-        Assert.Equal(JobState.Failed, bed.Load(job.Id).State);
+        Assert.That(cancelled!.State, Is.EqualTo(JobState.Failed));
+        Assert.That(bed.Load(job.Id).State, Is.EqualTo(JobState.Failed));
     }
 }

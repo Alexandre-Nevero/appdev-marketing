@@ -15,8 +15,8 @@ namespace RoughCut.Web.Tests;
 
 // F-006 with the real FFmpeg on the 6-second sync-marker fixture: US-008, TC-006, Q:render.
 // render-6s.mp4 flashes a white frame and starts a 1 kHz beep together at 0, 1, 2, 3, 4 and 5 s.
-[Trait("Category", "RealMedia")]
-public sealed class RenderTests : IAsyncLifetime
+[Category("RealMedia")]
+public sealed class RenderTests
 {
     const string Email = "owner@example.com";
     const string Password = "Correct-horse-9";
@@ -36,6 +36,7 @@ public sealed class RenderTests : IAsyncLifetime
         tools.FfmpegPath = ffmpeg ? TestTools.Ffmpeg() : null;
     }));
 
+    [SetUp]
     public Task InitializeAsync() => StartAsync(WithTools());
 
     async Task StartAsync(TestApp testApp)
@@ -51,6 +52,7 @@ public sealed class RenderTests : IAsyncLifetime
         project = result.ProjectId ?? throw new InvalidOperationException(string.Join(" ", result.Errors.Select(e => e.Message)));
     }
 
+    [TearDown]
     public Task DisposeAsync()
     {
         app.Dispose();
@@ -95,22 +97,22 @@ public sealed class RenderTests : IAsyncLifetime
     {
         var approval = await ApproveFixtureCutAsync();
         var submitted = await Exports(e => e.RequestAsync(owner, project, approval));
-        Assert.Null(submitted.Error);
+        Assert.That(submitted.Error, Is.Null);
         var job = await UntilFinished(submitted.Job!.Id);
-        Assert.True(job.State == JobState.Succeeded, $"{job.State}: {job.Error}\n{job.Log}");
-        return (job, Assert.Single(await Exports(e => e.ListAsync(owner, project))));
+        Assert.That(job.State == JobState.Succeeded, Is.True, $"{job.State}: {job.Error}\n{job.Log}");
+        return (job, Expect.Single(await Exports(e => e.ListAsync(owner, project))));
     }
 
     async Task<string> FileAsync(Guid exportId, ExportFileKind kind)
     {
         var file = await Exports(e => e.FileAsync(owner, exportId, kind));
-        Assert.Null(file.Error);
+        Assert.That(file.Error, Is.Null);
         return file.Path!;
     }
 
     // ---- the rough cut ------------------------------------------------------------------------
 
-    [Fact]
+    [Test]
     public async Task The_rough_cut_has_the_approved_length_one_H264_and_one_AAC_stream()
     {
         var (_, export) = await RenderAsync();
@@ -118,16 +120,16 @@ public sealed class RenderTests : IAsyncLifetime
 
         var report = await Use(s => s.GetRequiredService<MediaProbe>().ProbeAsync(video));
 
-        Assert.NotNull(report);
-        Assert.InRange(report.DurationMs, 4000 - 34, 4000 + 34);   // within one frame at 30 fps
-        Assert.Equal(["h264"], report.Streams.Where(s => s.Type == "video").Select(s => s.Codec));
-        Assert.Equal(["aac"], report.Streams.Where(s => s.Type == "audio").Select(s => s.Codec));
-        Assert.Equal(4000, export.OutputMs);
-        Assert.Equal(1, export.PlanRevision);
-        Assert.True(export.Current);
+        Assert.That(report, Is.Not.Null);
+        Assert.That(report.DurationMs, Is.InRange(4000 - 34, 4000 + 34));   // within one frame at 30 fps
+        Assert.That(report.Streams.Where(s => s.Type == "video").Select(s => s.Codec), Is.EqualTo(["h264"]));
+        Assert.That(report.Streams.Where(s => s.Type == "audio").Select(s => s.Codec), Is.EqualTo(["aac"]));
+        Assert.That(export.OutputMs, Is.EqualTo(4000));
+        Assert.That(export.PlanRevision, Is.EqualTo(1));
+        Assert.That(export.Current, Is.True);
     }
 
-    [Fact]
+    [Test]
     public async Task Flashes_and_beeps_stay_together_within_50_ms_at_their_mapped_times()
     {
         var (_, export) = await RenderAsync();
@@ -137,47 +139,47 @@ public sealed class RenderTests : IAsyncLifetime
         var beeps = await BeepOnsetsAsync(video);
 
         // Kept [0,1500) and [3500,6000): source markers 0, 1, 4, 5 s land at 0, 1, 2, 3 s.
-        Assert.Equal(4, flashes.Count);
-        Assert.Equal(4, beeps.Count);
+        Assert.That(flashes.Count, Is.EqualTo(4));
+        Assert.That(beeps.Count, Is.EqualTo(4));
         long[] expected = [0, 1000, 2000, 3000];
         for (var i = 0; i < 4; i++)
         {
-            Assert.InRange(flashes[i], expected[i] - 34, expected[i] + 34);
-            Assert.InRange(Math.Abs(flashes[i] - beeps[i]), 0, 50);
+            Assert.That(flashes[i], Is.InRange(expected[i] - 34, expected[i] + 34));
+            Assert.That(Math.Abs(flashes[i] - beeps[i]), Is.InRange(0, 50));
         }
     }
 
     // ---- the package --------------------------------------------------------------------------
 
-    [Fact]
+    [Test]
     public async Task The_package_holds_the_video_a_versioned_manifest_and_a_summary_and_says_no_transcript()
     {
         var (job, export) = await RenderAsync();
         using var zip = ZipFile.OpenRead(await FileAsync(export.Id, ExportFileKind.Package));
 
-        Assert.Equal(["manifest.json", "rough-cut.mp4", "summary.txt"], zip.Entries.Select(e => e.FullName).Order());
+        Assert.That(zip.Entries.Select(e => e.FullName).Order(), Is.EqualTo(["manifest.json", "rough-cut.mp4", "summary.txt"]));
 
         using var manifest = JsonDocument.Parse(zip.GetEntry("manifest.json")!.Open());
         var m = manifest.RootElement;
-        Assert.Equal("roughcut-export/1", m.GetProperty("format").GetString());
-        Assert.Equal(export.Id, m.GetProperty("exportId").GetGuid());
-        Assert.Equal(job.Id, m.GetProperty("jobId").GetGuid());
-        Assert.Equal(1, m.GetProperty("planRevision").GetInt32());
-        Assert.Equal(64, m.GetProperty("approval").GetProperty("digest").GetString()!.Length);
-        Assert.Equal(64, m.GetProperty("source").GetProperty("sha256").GetString()!.Length);
-        Assert.Equal(6000, m.GetProperty("source").GetProperty("durationMs").GetInt64());
-        Assert.Equal("unavailable", m.GetProperty("transcript").GetProperty("state").GetString());
-        Assert.False(string.IsNullOrEmpty(m.GetProperty("tools").GetProperty("ffmpeg").GetString()));
-        Assert.Equal(4000, m.GetProperty("outputDurationMs").GetInt64());
-        Assert.Equal("[[0,1500,0,1500],[3500,6000,1500,4000]]", Ranges(m.GetProperty("ranges")));
+        Assert.That(m.GetProperty("format").GetString(), Is.EqualTo("roughcut-export/1"));
+        Assert.That(m.GetProperty("exportId").GetGuid(), Is.EqualTo(export.Id));
+        Assert.That(m.GetProperty("jobId").GetGuid(), Is.EqualTo(job.Id));
+        Assert.That(m.GetProperty("planRevision").GetInt32(), Is.EqualTo(1));
+        Assert.That(m.GetProperty("approval").GetProperty("digest").GetString()!.Length, Is.EqualTo(64));
+        Assert.That(m.GetProperty("source").GetProperty("sha256").GetString()!.Length, Is.EqualTo(64));
+        Assert.That(m.GetProperty("source").GetProperty("durationMs").GetInt64(), Is.EqualTo(6000));
+        Assert.That(m.GetProperty("transcript").GetProperty("state").GetString(), Is.EqualTo("unavailable"));
+        Assert.That(string.IsNullOrEmpty(m.GetProperty("tools").GetProperty("ffmpeg").GetString()), Is.False);
+        Assert.That(m.GetProperty("outputDurationMs").GetInt64(), Is.EqualTo(4000));
+        Assert.That(Ranges(m.GetProperty("ranges")), Is.EqualTo("[[0,1500,0,1500],[3500,6000,1500,4000]]"));
 
         var summary = new StreamReader(zip.GetEntry("summary.txt")!.Open()).ReadToEnd();
-        Assert.Contains("00:01.5", summary);
-        Assert.Contains("00:03.5", summary);
-        Assert.Contains("4000 ms", summary);
+        Assert.That(summary, Does.Contain("00:01.5"));
+        Assert.That(summary, Does.Contain("00:03.5"));
+        Assert.That(summary, Does.Contain("4000 ms"));
     }
 
-    [Fact]
+    [Test]
     public async Task The_package_includes_the_approved_transcript_revision_with_source_times()
     {
         app.WithDb(db =>
@@ -196,17 +198,17 @@ public sealed class RenderTests : IAsyncLifetime
 
         using var transcript = JsonDocument.Parse(zip.GetEntry("transcript.json")!.Open());
         var line = transcript.RootElement.GetProperty("lines")[0];
-        Assert.Equal(1, transcript.RootElement.GetProperty("revision").GetInt32());
-        Assert.Equal("Beep one.", line.GetProperty("text").GetString());
-        Assert.Equal("Beep won.", line.GetProperty("recognisedText").GetString());
-        Assert.Equal(0, line.GetProperty("startMs").GetInt64());
+        Assert.That(transcript.RootElement.GetProperty("revision").GetInt32(), Is.EqualTo(1));
+        Assert.That(line.GetProperty("text").GetString(), Is.EqualTo("Beep one."));
+        Assert.That(line.GetProperty("recognisedText").GetString(), Is.EqualTo("Beep won."));
+        Assert.That(line.GetProperty("startMs").GetInt64(), Is.EqualTo(0));
         using var manifest = JsonDocument.Parse(zip.GetEntry("manifest.json")!.Open());
-        Assert.Equal(1, manifest.RootElement.GetProperty("transcript").GetProperty("revision").GetInt32());
+        Assert.That(manifest.RootElement.GetProperty("transcript").GetProperty("revision").GetInt32(), Is.EqualTo(1));
     }
 
     // Audit 2026-12 (issue 10): the manifest records the frozen detector settings and decisions of the approved
     // snapshot (FRD F-006), not an empty placeholder.
-    [Fact]
+    [Test]
     public async Task The_manifest_records_the_approved_settings_and_decisions()
     {
         var quiet = Guid.NewGuid();
@@ -224,41 +226,40 @@ public sealed class RenderTests : IAsyncLifetime
         var approval = (await Plans(p => p.ApproveAsync(owner, project, decided.Revision, decided.Digest, reviewed: true))).ApprovalId!.Value;
         var submitted = await Exports(e => e.RequestAsync(owner, project, approval));
         var job = await UntilFinished(submitted.Job!.Id);
-        Assert.True(job.State == JobState.Succeeded, $"{job.State}: {job.Error}\n{job.Log}");
-        var export = Assert.Single(await Exports(e => e.ListAsync(owner, project)));
+        Assert.That(job.State == JobState.Succeeded, Is.True, $"{job.State}: {job.Error}\n{job.Log}");
+        var export = Expect.Single(await Exports(e => e.ListAsync(owner, project)));
 
         using var zip = ZipFile.OpenRead(await FileAsync(export.Id, ExportFileKind.Package));
         using var manifest = JsonDocument.Parse(zip.GetEntry("manifest.json")!.Open());
         var settings = manifest.RootElement.GetProperty("settings");
-        Assert.Equal(1, settings.GetProperty("analysis").GetInt32());
-        Assert.Equal(-42.5, settings.GetProperty("thresholdDbfs").GetDouble());
-        Assert.Equal(1200, settings.GetProperty("minimumMs").GetInt64());
-        Assert.Equal(250, settings.GetProperty("handleMs").GetInt64());
-        var decision = Assert.Single(manifest.RootElement.GetProperty("decisions").EnumerateArray());
-        Assert.Equal(quiet.ToString(), decision.GetProperty("candidate").GetString());
-        Assert.Equal("quiet", decision.GetProperty("kind").GetString());
-        Assert.Equal("remove", decision.GetProperty("choice").GetString());
-        var removed = Assert.Single(decision.GetProperty("removed").EnumerateArray());
-        Assert.Equal((1500L, 3500L), (removed.GetProperty("sourceStartMs").GetInt64(), removed.GetProperty("sourceEndMs").GetInt64()));
-        Assert.False(decision.GetProperty("flagsAcknowledged").GetBoolean());
+        Assert.That(settings.GetProperty("analysis").GetInt32(), Is.EqualTo(1));
+        Assert.That(settings.GetProperty("thresholdDbfs").GetDouble(), Is.EqualTo(-42.5));
+        Assert.That(settings.GetProperty("minimumMs").GetInt64(), Is.EqualTo(1200));
+        Assert.That(settings.GetProperty("handleMs").GetInt64(), Is.EqualTo(250));
+        var decision = Expect.Single(manifest.RootElement.GetProperty("decisions").EnumerateArray());
+        Assert.That(decision.GetProperty("candidate").GetString(), Is.EqualTo(quiet.ToString()));
+        Assert.That(decision.GetProperty("kind").GetString(), Is.EqualTo("quiet"));
+        Assert.That(decision.GetProperty("choice").GetString(), Is.EqualTo("remove"));
+        var removed = Expect.Single(decision.GetProperty("removed").EnumerateArray());
+        Assert.That((removed.GetProperty("sourceStartMs").GetInt64(), removed.GetProperty("sourceEndMs").GetInt64()), Is.EqualTo((1500L, 3500L)));
+        Assert.That(decision.GetProperty("flagsAcknowledged").GetBoolean(), Is.False);
     }
 
-    [Fact]
+    [Test]
     public async Task Nothing_is_left_in_the_private_work_or_staging_folders()
     {
         var (job, _) = await RenderAsync();
 
-        Assert.Empty(Directory.Exists(Path.Combine(root, "jobs")) ? Directory.GetFileSystemEntries(Path.Combine(root, "jobs")) : []);
+        Assert.That(Directory.Exists(Path.Combine(root, "jobs")) ? Directory.GetFileSystemEntries(Path.Combine(root, "jobs")) : [], Is.Empty);
         // The published folder is named after its job, so deletion can find it even after a crash (F-008).
-        Assert.Equal([job.Id.ToString("N")],
-            Directory.GetDirectories(Path.Combine(root, "exports")).Select(Path.GetFileName).Where(n => n != ".staging"));
+        Assert.That(Directory.GetDirectories(Path.Combine(root, "exports")).Select(Path.GetFileName).Where(n => n != ".staging"), Is.EqualTo([job.Id.ToString("N")]));
         var staging = Path.Combine(root, "exports", ".staging");
-        Assert.Empty(Directory.Exists(staging) ? Directory.GetFileSystemEntries(staging) : []);
+        Assert.That(Directory.Exists(staging) ? Directory.GetFileSystemEntries(staging) : [], Is.Empty);
     }
 
     // ---- authority ----------------------------------------------------------------------------
 
-    [Fact]
+    [Test]
     public async Task A_render_request_for_an_approval_that_is_no_longer_current_is_refused()
     {
         var approval = await ApproveFixtureCutAsync();
@@ -266,11 +267,11 @@ public sealed class RenderTests : IAsyncLifetime
 
         var result = await Exports(e => e.RequestAsync(owner, project, approval));
 
-        Assert.Equal(Changed, result.Error);
-        app.WithDb(db => Assert.Empty(db.Jobs.Where(j => j.Type == JobType.Render)));
+        Assert.That(result.Error, Is.EqualTo(Changed));
+        app.WithDb(db => Assert.That(db.Jobs.Where(j => j.Type == JobType.Render), Is.Empty));
     }
 
-    [Fact]
+    [Test]
     public async Task An_approval_revoked_while_the_render_waits_or_runs_publishes_nothing()
     {
         var approval = await ApproveFixtureCutAsync();
@@ -279,16 +280,16 @@ public sealed class RenderTests : IAsyncLifetime
 
         var finished = await UntilFinished(job.Id);
 
-        Assert.Equal(JobState.Failed, finished.State);
-        Assert.Equal(Changed, finished.Error);
-        Assert.Empty(await Exports(e => e.ListAsync(owner, project)));
+        Assert.That(finished.State, Is.EqualTo(JobState.Failed));
+        Assert.That(finished.Error, Is.EqualTo(Changed));
+        Assert.That(await Exports(e => e.ListAsync(owner, project)), Is.Empty);
         var exports = Path.Combine(root, "exports");
-        Assert.Empty(Directory.Exists(exports)
+        Assert.That(Directory.Exists(exports)
             ? Directory.GetFileSystemEntries(exports, "*", SearchOption.AllDirectories).Where(p => !p.EndsWith(".staging"))
-            : []);
+            : [], Is.Empty);
     }
 
-    [Fact]
+    [Test]
     public async Task Asking_again_for_the_same_approval_returns_the_same_job()
     {
         var approval = await ApproveFixtureCutAsync();
@@ -298,26 +299,26 @@ public sealed class RenderTests : IAsyncLifetime
         await UntilFinished(first.Job!.Id);
         var afterwards = await Exports(e => e.RequestAsync(owner, project, approval));
 
-        Assert.Equal(first.Job!.Id, second.Job!.Id);
-        Assert.Equal(first.Job.Id, afterwards.Job!.Id);
-        Assert.Single(await Exports(e => e.ListAsync(owner, project)));
+        Assert.That(second.Job!.Id, Is.EqualTo(first.Job!.Id));
+        Assert.That(afterwards.Job!.Id, Is.EqualTo(first.Job.Id));
+        Assert.That(await Exports(e => e.ListAsync(owner, project)), Has.Exactly(1).Items);
     }
 
-    [Fact]
+    [Test]
     public async Task A_later_edit_marks_the_export_superseded_and_blocks_its_download()
     {
         var (_, export) = await RenderAsync();
 
         await Plans(p => p.RestoreAsync(owner, project, 1, 2000, 2500));
 
-        var listed = Assert.Single(await Exports(e => e.ListAsync(owner, project)));
-        Assert.False(listed.Current);
-        Assert.Equal(1, listed.PlanRevision);
-        Assert.Equal(Changed, (await Exports(e => e.FileAsync(owner, export.Id, ExportFileKind.Video))).Error);
-        Assert.Equal(Changed, (await Exports(e => e.FileAsync(owner, export.Id, ExportFileKind.Package))).Error);
+        var listed = Expect.Single(await Exports(e => e.ListAsync(owner, project)));
+        Assert.That(listed.Current, Is.False);
+        Assert.That(listed.PlanRevision, Is.EqualTo(1));
+        Assert.That((await Exports(e => e.FileAsync(owner, export.Id, ExportFileKind.Video))).Error, Is.EqualTo(Changed));
+        Assert.That((await Exports(e => e.FileAsync(owner, export.Id, ExportFileKind.Package))).Error, Is.EqualTo(Changed));
     }
 
-    [Fact]
+    [Test]
     public async Task Another_owner_cannot_request_list_or_download()
     {
         var (_, export) = await RenderAsync();
@@ -328,12 +329,12 @@ public sealed class RenderTests : IAsyncLifetime
         });
         var approval = (await Plans(p => p.ApprovedSnapshotAsync(project)))!.Id;
 
-        Assert.Equal(NotYours, (await Exports(e => e.RequestAsync("someone-else", project, approval))).Error);
-        Assert.Empty(await Exports(e => e.ListAsync("someone-else", project)));
-        Assert.Equal(NotYours, (await Exports(e => e.FileAsync("someone-else", export.Id, ExportFileKind.Video))).Error);
+        Assert.That((await Exports(e => e.RequestAsync("someone-else", project, approval))).Error, Is.EqualTo(NotYours));
+        Assert.That(await Exports(e => e.ListAsync("someone-else", project)), Is.Empty);
+        Assert.That((await Exports(e => e.FileAsync("someone-else", export.Id, ExportFileKind.Video))).Error, Is.EqualTo(NotYours));
     }
 
-    [Fact]
+    [Test]
     public async Task The_owner_downloads_over_HTTP_privately_and_others_get_nothing()
     {
         var (_, export) = await RenderAsync();
@@ -344,17 +345,17 @@ public sealed class RenderTests : IAsyncLifetime
         var unknown = await client.GetAsync($"/Exports/{Guid.NewGuid()}/video");
         var anonymous = await app.CreateClient(new() { AllowAutoRedirect = false }).GetAsync($"/Exports/{export.Id}/video");
 
-        Assert.Equal(HttpStatusCode.OK, video.StatusCode);
-        Assert.Equal("video/mp4", video.Content.Headers.ContentType!.MediaType);
-        Assert.Equal("no-store", video.Headers.CacheControl!.ToString());
-        Assert.Equal("rough-cut.mp4", video.Content.Headers.ContentDisposition!.FileName?.Trim('"'));
-        Assert.Equal(HttpStatusCode.OK, package.StatusCode);
-        Assert.Equal("application/zip", package.Content.Headers.ContentType!.MediaType);
-        Assert.Equal(HttpStatusCode.NotFound, unknown.StatusCode);
-        Assert.NotEqual(HttpStatusCode.OK, anonymous.StatusCode);
+        Assert.That(video.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        Assert.That(video.Content.Headers.ContentType!.MediaType, Is.EqualTo("video/mp4"));
+        Assert.That(video.Headers.CacheControl!.ToString(), Is.EqualTo("no-store"));
+        Assert.That(video.Content.Headers.ContentDisposition!.FileName?.Trim('"'), Is.EqualTo("rough-cut.mp4"));
+        Assert.That(package.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        Assert.That(package.Content.Headers.ContentType!.MediaType, Is.EqualTo("application/zip"));
+        Assert.That(unknown.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
+        Assert.That(anonymous.StatusCode, Is.Not.EqualTo(HttpStatusCode.OK));
     }
 
-    [Fact]
+    [Test]
     public async Task Without_FFmpeg_the_render_fails_with_the_setup_message()
     {
         app.Dispose();
@@ -364,12 +365,12 @@ public sealed class RenderTests : IAsyncLifetime
         var job = (await Exports(e => e.RequestAsync(owner, project, approval))).Job!;
         var finished = await UntilFinished(job.Id);
 
-        Assert.Equal(JobState.Failed, finished.State);
-        Assert.Equal(Unavailable, finished.Error);
-        Assert.Empty(await Exports(e => e.ListAsync(owner, project)));
+        Assert.That(finished.State, Is.EqualTo(JobState.Failed));
+        Assert.That(finished.Error, Is.EqualTo(Unavailable));
+        Assert.That(await Exports(e => e.ListAsync(owner, project)), Is.Empty);
     }
 
-    [Fact]
+    [Test]
     public async Task An_approval_revoked_during_the_render_is_refused_at_publication_and_its_files_removed()
     {
         // No background worker here: the test runs the handler itself, so it can edit mid-render.
@@ -394,22 +395,22 @@ public sealed class RenderTests : IAsyncLifetime
 
         var outcome = await handler.RunAsync(run, CancellationToken.None);
 
-        Assert.True(outcome.Succeeded);   // the render itself was fine; the approval changed meanwhile
+        Assert.That(outcome.Succeeded, Is.True);   // the render itself was fine; the approval changed meanwhile
         using (var scope = app.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<RoughCutDb>();
-            var refused = await Assert.ThrowsAsync<PublishRefusedException>(() => outcome.Publish!(db));
-            Assert.Equal(Changed, refused.Message);
+            var refused = Assert.ThrowsAsync<PublishRefusedException>(() => outcome.Publish!(db));
+            Assert.That(refused.Message, Is.EqualTo(Changed));
         }
         await outcome.Discard!();
         var exports = Path.Combine(root, "exports");
-        Assert.Empty(Directory.GetFileSystemEntries(exports, "*", SearchOption.AllDirectories)
-            .Where(p => Path.GetFileName(p) != ".staging"));
+        Assert.That(Directory.GetFileSystemEntries(exports, "*", SearchOption.AllDirectories)
+            .Where(p => Path.GetFileName(p) != ".staging"), Is.Empty);
     }
 
     // 2026-12 final review, finding 1: every tool a render starts is recorded on its job while it runs and released only
     // after its exit is seen, the output check's ffprobe included (not only FFmpeg): deletion and recovery wait for it.
-    [Fact]
+    [Test]
     public async Task Every_tool_the_render_starts_is_recorded_until_its_exit_is_seen()
     {
         app.Dispose();
@@ -434,14 +435,14 @@ public sealed class RenderTests : IAsyncLifetime
 
         var outcome = await handler.RunAsync(run, CancellationToken.None);
 
-        Assert.True(outcome.Succeeded, run.Log.ToString());
+        Assert.That(outcome.Succeeded, Is.True, run.Log.ToString());
         // FFmpeg's version, the render, the ffprobe output check and the full decode: four tools, each released.
-        Assert.Equal(4, started.Count);
-        Assert.Equal(started, exited);
+        Assert.That(started.Count, Is.EqualTo(4));
+        Assert.That(exited, Is.EqualTo(started));
         await outcome.Discard!();
     }
 
-    [Fact]
+    [Test]
     public async Task A_damaged_saved_snapshot_with_out_of_order_ranges_starts_no_render()
     {
         var approval = await ApproveFixtureCutAsync();
@@ -455,12 +456,12 @@ public sealed class RenderTests : IAsyncLifetime
         var job = (await Exports(e => e.RequestAsync(owner, project, approval))).Job!;
         var finished = await UntilFinished(job.Id);
 
-        Assert.Equal(JobState.Failed, finished.State);
-        Assert.Equal("Check the highlighted fields or time ranges.", finished.Error);
-        Assert.Empty(await Exports(e => e.ListAsync(owner, project)));
+        Assert.That(finished.State, Is.EqualTo(JobState.Failed));
+        Assert.That(finished.Error, Is.EqualTo("Check the highlighted fields or time ranges."));
+        Assert.That(await Exports(e => e.ListAsync(owner, project)), Is.Empty);
     }
 
-    [Fact]
+    [Test]
     public async Task A_changed_original_is_not_rendered()
     {
         var approval = await ApproveFixtureCutAsync();
@@ -471,12 +472,12 @@ public sealed class RenderTests : IAsyncLifetime
         var job = (await Exports(e => e.RequestAsync(owner, project, approval))).Job!;
         var finished = await UntilFinished(job.Id);
 
-        Assert.Equal(JobState.Failed, finished.State);
-        Assert.Equal(Changed, finished.Error);
-        Assert.Empty(await Exports(e => e.ListAsync(owner, project)));
+        Assert.That(finished.State, Is.EqualTo(JobState.Failed));
+        Assert.That(finished.Error, Is.EqualTo(Changed));
+        Assert.That(await Exports(e => e.ListAsync(owner, project)), Is.Empty);
     }
 
-    [Fact]
+    [Test]
     public async Task A_render_that_cannot_be_checked_is_not_published()
     {
         // The checker cannot read the output (here: it is pointed at the wrong program), so nothing counts.
@@ -486,9 +487,9 @@ public sealed class RenderTests : IAsyncLifetime
         var job = (await Exports(e => e.RequestAsync(owner, project, approval))).Job!;
         var finished = await UntilFinished(job.Id);
 
-        Assert.Equal(JobState.Failed, finished.State);
-        Assert.Equal("Processing did not finish. No new completed export is available.", finished.Error);
-        Assert.Empty(await Exports(e => e.ListAsync(owner, project)));
+        Assert.That(finished.State, Is.EqualTo(JobState.Failed));
+        Assert.That(finished.Error, Is.EqualTo("Processing did not finish. No new completed export is available."));
+        Assert.That(await Exports(e => e.ListAsync(owner, project)), Is.Empty);
     }
 
     // ---- independent measurement helpers -------------------------------------------------------
@@ -534,7 +535,7 @@ public sealed class RenderTests : IAsyncLifetime
                 ["-v", "error", "-y", "-i", video, .. output, file]) { UseShellExecute = false, RedirectStandardError = true })!;
             var errors = await process.StandardError.ReadToEndAsync();
             await process.WaitForExitAsync();
-            Assert.True(process.ExitCode == 0, errors);
+            Assert.That(process.ExitCode == 0, Is.True, errors);
             return await File.ReadAllBytesAsync(file);
         }
         finally { File.Delete(file); }

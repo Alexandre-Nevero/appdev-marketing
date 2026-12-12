@@ -1,7 +1,6 @@
-﻿using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
-using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using RoughCut.Web.Data;
@@ -12,11 +11,10 @@ namespace RoughCut.Web.Tests;
 // F-001 Projects list: the owner's projects as the rows Bennett's Projects page shows (ProjectSummary).
 public sealed class ProjectListTests : IDisposable
 {
-    readonly SqliteConnection connection = new("Data Source=:memory:");
+    readonly TestDb database = new();
 
     public ProjectListTests()
     {
-        connection.Open();
         using var db = NewDb();
         db.Database.Migrate();
         db.Users.AddRange(
@@ -25,9 +23,9 @@ public sealed class ProjectListTests : IDisposable
         db.SaveChanges();
     }
 
-    public void Dispose() => connection.Dispose();
+    public void Dispose() => database.Dispose();
 
-    RoughCutDb NewDb() => new(new DbContextOptionsBuilder<RoughCutDb>().UseSqlite(connection).Options);
+    RoughCutDb NewDb() => database.NewDb();
 
     Guid Add(string owner, string title, SourceState state, DateTime createdUtc, Action<Source>? source = null)
     {
@@ -74,13 +72,13 @@ public sealed class ProjectListTests : IDisposable
 
     static DateTime Utc(int day, int hour) => new(2026, 11, day, hour, 0, 0, DateTimeKind.Utc);
 
-    [Fact]
+    [Test]
     public async Task An_owner_without_projects_gets_an_empty_list()
     {
-        Assert.Empty(await List("owner-1"));
+        Assert.That(await List("owner-1"), Is.Empty);
     }
 
-    [Fact]
+    [Test]
     public async Task Only_the_owners_own_projects_are_listed()
     {
         Add("owner-1", "Mine", SourceState.Ready, Utc(20, 9));
@@ -88,10 +86,10 @@ public sealed class ProjectListTests : IDisposable
 
         var rows = await List("owner-1");
 
-        Assert.Equal("Mine", Assert.Single(rows).Title);
+        Assert.That(Expect.Single(rows).Title, Is.EqualTo("Mine"));
     }
 
-    [Fact]
+    [Test]
     public async Task Newest_projects_come_first()
     {
         Add("owner-1", "Oldest", SourceState.Ready, Utc(18, 11));
@@ -100,10 +98,10 @@ public sealed class ProjectListTests : IDisposable
 
         var rows = await List("owner-1");
 
-        Assert.Equal(["Newest", "Middle", "Oldest"], rows.Select(r => r.Title));
+        Assert.That(rows.Select(r => r.Title), Is.EqualTo(["Newest", "Middle", "Oldest"]));
     }
 
-    [Fact]
+    [Test]
     public async Task A_ready_project_shows_its_media_facts_and_import_time()
     {
         Add("owner-1", "Lesson 4", SourceState.Ready, Utc(21, 14), s =>
@@ -112,58 +110,58 @@ public sealed class ProjectListTests : IDisposable
             (s.Width, s.Height, s.FramesPerSecond) = (1920, 1080, 30);
         });
 
-        var row = Assert.Single(await List("owner-1"));
+        var row = Expect.Single(await List("owner-1"));
 
-        Assert.Equal(SourceState.Ready, row.State);
-        Assert.Equal(new DateTimeOffset(2026, 11, 21, 14, 0, 0, TimeSpan.Zero), row.ImportedAt);
-        Assert.Equal(new MediaFacts(TimeSpan.FromSeconds(402), "H.264", "AAC", 30, 1920, 1080), row.Media);
-        Assert.Null(row.RejectionReason);
+        Assert.That(row.State, Is.EqualTo(SourceState.Ready));
+        Assert.That(row.ImportedAt, Is.EqualTo(new DateTimeOffset(2026, 11, 21, 14, 0, 0, TimeSpan.Zero)));
+        Assert.That(row.Media, Is.EqualTo(new MediaFacts(TimeSpan.FromSeconds(402), "H.264", "AAC", 30, 1920, 1080)));
+        Assert.That(row.RejectionReason, Is.Null);
     }
 
-    [Fact]
+    [Test]
     public async Task A_rejected_project_shows_its_reason_and_no_media()
     {
         const string reason = "This recording is outside the supported format. Variable frame rate detected. The supported format needs a constant 30 fps.";
         Add("owner-1", "Q&A batch 2", SourceState.Rejected, Utc(20, 17), s => s.Rejection = reason);
 
-        var row = Assert.Single(await List("owner-1"));
+        var row = Expect.Single(await List("owner-1"));
 
-        Assert.Equal(SourceState.Rejected, row.State);
-        Assert.Equal(reason, row.RejectionReason);
-        Assert.Null(row.Media);
+        Assert.That(row.State, Is.EqualTo(SourceState.Rejected));
+        Assert.That(row.RejectionReason, Is.EqualTo(reason));
+        Assert.That(row.Media, Is.Null);
     }
 
-    [Fact]
+    [Test]
     public async Task A_ready_project_carries_its_id_and_links_to_its_source()
     {
         var id = Add("owner-1", "Lesson 4", SourceState.Ready, Utc(21, 14));
 
-        var row = Assert.Single(await List("owner-1"));
+        var row = Expect.Single(await List("owner-1"));
 
-        Assert.Equal(id, row.Id);
-        Assert.Equal($"/Projects/{id}/Review", row.ReviewUrl);
+        Assert.That(row.Id, Is.EqualTo(id));
+        Assert.That(row.ReviewUrl, Is.EqualTo($"/Projects/{id}/Review"));
     }
 
-    [Fact]
+    [Test]
     public async Task A_rejected_project_has_no_review_link()
     {
         var id = Add("owner-1", "Q&A batch 2", SourceState.Rejected, Utc(20, 17), s => s.Rejection = "Variable frame rate detected.");
 
-        var row = Assert.Single(await List("owner-1"));
+        var row = Expect.Single(await List("owner-1"));
 
-        Assert.Equal(id, row.Id);
-        Assert.Null(row.ReviewUrl);
+        Assert.That(row.Id, Is.EqualTo(id));
+        Assert.That(row.ReviewUrl, Is.Null);
     }
 
-    [Fact]
+    [Test]
     public async Task A_ready_project_without_suggestions_has_no_pending_count()
     {
         Add("owner-1", "Lesson 4", SourceState.Ready, Utc(21, 14));
 
-        Assert.Null(Assert.Single(await List("owner-1")).Pending);
+        Assert.That(Expect.Single(await List("owner-1")).Pending, Is.Null);
     }
 
-    [Fact]
+    [Test]
     public async Task Pending_counts_the_suggestions_the_newest_plan_has_not_decided()
     {
         var project = Add("owner-1", "Lesson 4", SourceState.Ready, Utc(21, 14));
@@ -172,10 +170,10 @@ public sealed class ProjectListTests : IDisposable
         AddCandidate(project);
         AddPlan(project, 1, decided);
 
-        Assert.Equal(2, Assert.Single(await List("owner-1")).Pending);
+        Assert.That(Expect.Single(await List("owner-1")).Pending, Is.EqualTo(2));
     }
 
-    [Fact]
+    [Test]
     public async Task Pending_is_zero_when_every_suggestion_is_decided()
     {
         var project = Add("owner-1", "Lesson 4", SourceState.Ready, Utc(21, 14));
@@ -183,10 +181,10 @@ public sealed class ProjectListTests : IDisposable
         var second = AddCandidate(project);
         AddPlan(project, 1, first, second);
 
-        Assert.Equal(0, Assert.Single(await List("owner-1")).Pending);
+        Assert.That(Expect.Single(await List("owner-1")).Pending, Is.EqualTo(0));
     }
 
-    [Fact]
+    [Test]
     public async Task Pending_ignores_superseded_suggestions_and_older_plan_decisions()
     {
         var project = Add("owner-1", "Lesson 4", SourceState.Ready, Utc(21, 14));
@@ -195,15 +193,15 @@ public sealed class ProjectListTests : IDisposable
         AddPlan(project, 1, live);   // decided in a superseded plan
         AddPlan(project, 2);         // the newest plan decides nothing
 
-        Assert.Equal(1, Assert.Single(await List("owner-1")).Pending);
+        Assert.That(Expect.Single(await List("owner-1")).Pending, Is.EqualTo(1));
     }
 
-    [Fact]
+    [Test]
     public void The_app_provides_the_project_list()
     {
-        using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(b => b.UseEnvironment("Test"));
+        using var factory = new TestApp();
         using var scope = factory.Services.CreateScope();
 
-        Assert.NotNull(scope.ServiceProvider.GetRequiredService<ProjectList>());
+        Assert.That(scope.ServiceProvider.GetRequiredService<ProjectList>(), Is.Not.Null);
     }
 }

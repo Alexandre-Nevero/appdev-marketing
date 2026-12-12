@@ -108,11 +108,11 @@ public sealed class JobRunner(
             active.Stuck(claim.JobId, job.ProjectId, stuckTool.ProcessId, stuckTool.StartedAtUtc);
             // Recorded for any copy of the app, but never over the record of a newer run's tool: if this run was
             // fenced off meanwhile, this copy still holds its stuck tool in memory (above).
-            await db.Jobs.Where(j => j.Id == claim.JobId && (j.Generation == claim.Generation || j.StuckProcessId == null))
+            await db.WriteAsync(() => db.Jobs.Where(j => j.Id == claim.JobId && (j.Generation == claim.Generation || j.StuckProcessId == null))
                 .ExecuteUpdateAsync(set => set
                 .SetProperty(j => j.StuckProcessHost, host.Name)
                 .SetProperty(j => j.StuckProcessId, stuckTool.ProcessId)
-                .SetProperty(j => j.StuckProcessStartedAtUtc, stuckTool.StartedAtUtc), CancellationToken.None);
+                .SetProperty(j => j.StuckProcessStartedAtUtc, stuckTool.StartedAtUtc), CancellationToken.None));
         }
         var published = await FinishAsync(claim.JobId, claim.Generation, outcome, log.ToString(), CancellationToken.None);
         if (!published && outcome.Discard is not null) await outcome.Discard();   // cancelled, fenced or refused
@@ -244,7 +244,7 @@ public sealed class JobRunner(
         if (state == JobState.Succeeded) return true;
 
         var now = DateTime.UtcNow;
-        await db.Jobs
+        await db.WriteAsync(() => db.Jobs
             .Where(j => j.Id == jobId && j.Generation == generation
                         && (j.State == JobState.Running || j.State == JobState.CancelRequested))
             .ExecuteUpdateAsync(set => set
@@ -253,7 +253,7 @@ public sealed class JobRunner(
                 .SetProperty(j => j.FinishedAtUtc, now)
                 .SetProperty(j => j.Log, log + $"Publishing the result failed with {error.GetType().Name}.\n")
                 .SetProperty(j => j.Revision, j => j.Revision + 1),   // a cancel read before this cannot overwrite it
-                CancellationToken.None);
+                CancellationToken.None));
         return false;
     }
 
@@ -332,11 +332,12 @@ public sealed class JobRunner(
     async Task RecordToolAsync(JobClaim claim, int processId, DateTime startedAtUtc)
     {
         using var scope = scopes.CreateScope();
-        var recorded = await scope.ServiceProvider.GetRequiredService<RoughCutDb>().Jobs
+        var fresh = scope.ServiceProvider.GetRequiredService<RoughCutDb>();
+        var recorded = await fresh.WriteAsync(() => fresh.Jobs
             .Where(j => j.Id == claim.JobId && j.Generation == claim.Generation)
             .ExecuteUpdateAsync(set => set.SetProperty(j => j.StuckProcessHost, host.Name)
                 .SetProperty(j => j.StuckProcessId, processId)
-                .SetProperty(j => j.StuckProcessStartedAtUtc, startedAtUtc), CancellationToken.None);
+                .SetProperty(j => j.StuckProcessStartedAtUtc, startedAtUtc), CancellationToken.None));
         if (recorded == 0) throw new InvalidOperationException("This run no longer owns its job.");
     }
 
@@ -344,12 +345,13 @@ public sealed class JobRunner(
     async Task ReleaseToolAsync(JobClaim claim, int processId, DateTime startedAtUtc)
     {
         using var scope = scopes.CreateScope();
-        await scope.ServiceProvider.GetRequiredService<RoughCutDb>().Jobs
+        var fresh = scope.ServiceProvider.GetRequiredService<RoughCutDb>();
+        await fresh.WriteAsync(() => fresh.Jobs
             .Where(j => j.Id == claim.JobId && j.StuckProcessHost == host.Name && j.StuckProcessId == processId
                         && j.StuckProcessStartedAtUtc == startedAtUtc)
             .ExecuteUpdateAsync(set => set.SetProperty(j => j.StuckProcessHost, (string?)null)
                 .SetProperty(j => j.StuckProcessId, (int?)null)
-                .SetProperty(j => j.StuckProcessStartedAtUtc, (DateTime?)null), CancellationToken.None);
+                .SetProperty(j => j.StuckProcessStartedAtUtc, (DateTime?)null), CancellationToken.None));
     }
 
     // Clears the records of this computer's tools that have exited, each only if it still names that exact process.
@@ -361,11 +363,11 @@ public sealed class JobRunner(
         var recorded = await db.Jobs.AsNoTracking().Where(j => j.StuckProcessId != null && j.StuckProcessHost == host.Name)
             .Select(j => new { j.Id, j.StuckProcessId, j.StuckProcessStartedAtUtc }).ToListAsync(cancellation);
         foreach (var tool in recorded.Where(t => !StuckProcess.IsAlive(t.StuckProcessId!.Value, t.StuckProcessStartedAtUtc)))
-            await db.Jobs.Where(j => j.Id == tool.Id && j.StuckProcessHost == host.Name
+            await db.WriteAsync(() => db.Jobs.Where(j => j.Id == tool.Id && j.StuckProcessHost == host.Name
                                      && j.StuckProcessId == tool.StuckProcessId && j.StuckProcessStartedAtUtc == tool.StuckProcessStartedAtUtc)
                 .ExecuteUpdateAsync(set => set.SetProperty(j => j.StuckProcessHost, (string?)null)
                     .SetProperty(j => j.StuckProcessId, (int?)null)
-                    .SetProperty(j => j.StuckProcessStartedAtUtc, (DateTime?)null), cancellation);
+                    .SetProperty(j => j.StuckProcessStartedAtUtc, (DateTime?)null), cancellation), cancellation);
     }
 
     // Saves real progress, but only for the run that still owns the job.
@@ -373,8 +375,8 @@ public sealed class JobRunner(
     {
         using var scope = scopes.CreateScope();
         var fresh = scope.ServiceProvider.GetRequiredService<RoughCutDb>();
-        await fresh.Jobs
+        await fresh.WriteAsync(() => fresh.Jobs
             .Where(j => j.Id == claim.JobId && j.Generation == claim.Generation && j.State == JobState.Running)
-            .ExecuteUpdateAsync(set => set.SetProperty(j => j.Stage, stage).SetProperty(j => j.ProcessedMs, processedMs));
+            .ExecuteUpdateAsync(set => set.SetProperty(j => j.Stage, stage).SetProperty(j => j.ProcessedMs, processedMs)));
     }
 }

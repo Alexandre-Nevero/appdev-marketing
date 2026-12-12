@@ -1,5 +1,4 @@
 using Microsoft.AspNetCore.Identity;
-using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using RoughCut.Web.Data;
@@ -8,20 +7,20 @@ using RoughCut.Web.Models;
 
 namespace RoughCut.Web.Tests;
 
-// A real in-memory SQLite database plus the job services, with test handlers instead of real tools.
+// A real SQL Server test database plus the job services, with test handlers instead of real tools.
 public sealed class JobTestBed : IDisposable
 {
-    readonly SqliteConnection connection = new("Data Source=:memory:");
+    readonly TestDb database = new();
+    public string ConnectionString => database.ConnectionString;
     public ServiceProvider Services { get; }
     public Guid Project { get; private set; }
     public Guid OtherOwnersProject { get; private set; }
 
     public JobTestBed(params IJobHandler[] handlers)
     {
-        connection.Open();
         var services = new ServiceCollection();
         services.AddLogging();
-        services.AddDbContext<RoughCutDb>(o => o.UseSqlite(connection));
+        services.AddDbContext<RoughCutDb>(o => SqlServerStorage.Use(o, database.ConnectionString));
         services.AddScoped<JobQueue>();
         services.AddScoped<JobRunner>();
         services.AddSingleton<ActiveRuns>();
@@ -75,7 +74,7 @@ public sealed class JobTestBed : IDisposable
     public void Dispose()
     {
         Services.Dispose();
-        connection.Dispose();
+        database.Dispose();
     }
 }
 

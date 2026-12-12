@@ -9,8 +9,8 @@ using RoughCut.Web.Transcription;
 namespace RoughCut.Web.Tests;
 
 // F-002 end to end with the real FFmpeg, whisper.cpp and model: US-002, US-003, TC-002.
-[Trait("Category", "RealMedia")]
-public sealed class TranscriptionTests : IAsyncLifetime
+[Category("RealMedia")]
+public sealed class TranscriptionTests
 {
     const string Email = "owner@example.com";
     static readonly string Fixtures = Path.Combine(AppContext.BaseDirectory, "Fixtures", "Media");
@@ -27,6 +27,7 @@ public sealed class TranscriptionTests : IAsyncLifetime
         tools.WhisperModelPath = whisper ? TestTools.WhisperModel() : null;
     }));
 
+    [SetUp]
     public async Task InitializeAsync()
     {
         app = WithTools();
@@ -46,6 +47,7 @@ public sealed class TranscriptionTests : IAsyncLifetime
         return (owner, result.ProjectId ?? throw new InvalidOperationException(string.Join(" ", result.Errors.Select(e => e.Message))));
     }
 
+    [TearDown]
     public Task DisposeAsync()
     {
         app.Dispose();
@@ -88,36 +90,36 @@ public sealed class TranscriptionTests : IAsyncLifetime
         return count;
     }
 
-    [Fact]
+    [Test]
     public async Task Speech_becomes_a_first_transcript_revision_with_source_times_and_provenance()
     {
-        Assert.Equal(TranscriptState.Unavailable, (await Transcripts(t => t.CurrentAsync(owner, project)))!.State);
+        Assert.That((await Transcripts(t => t.CurrentAsync(owner, project)))!.State, Is.EqualTo(TranscriptState.Unavailable));
 
         var job = (await Transcripts(t => t.RequestAsync(owner, project))).Job!;
         var finished = await UntilFinished(job.Id);
-        Assert.True(finished.State == JobState.Succeeded, $"{finished.State}: {finished.Error}\n{finished.Log}");
+        Assert.That(finished.State == JobState.Succeeded, Is.True, $"{finished.State}: {finished.Error}\n{finished.Log}");
 
         var view = (await Transcripts(t => t.CurrentAsync(owner, project)))!;
-        Assert.Equal((TranscriptState.Ready, 1), (view.State, view.Revision));
-        Assert.True(view.Lines.Count >= 3, $"only {view.Lines.Count} lines");
-        Assert.All(view.Lines, l =>
+        Assert.That((view.State, view.Revision), Is.EqualTo((TranscriptState.Ready, 1)));
+        Assert.That(view.Lines.Count >= 3, Is.True, $"only {view.Lines.Count} lines");
+        Expect.Each(view.Lines, l =>
         {
-            Assert.True(l.Available);
-            Assert.InRange(l.StartMs!.Value, 0, 13_100);
-            Assert.True(l.EndMs > l.StartMs && l.EndMs <= 13_100);
+            Assert.That(l.Available, Is.True);
+            Assert.That(l.StartMs!.Value, Is.InRange(0, 13_100));
+            Assert.That(l.EndMs > l.StartMs && l.EndMs <= 13_100, Is.True);
         });
-        Assert.Equal(view.Lines.OrderBy(l => l.StartMs).Select(l => l.Index), view.Lines.Select(l => l.Index));
-        Assert.Contains("recursion", string.Join(" ", view.Lines.Select(l => l.Text)), StringComparison.OrdinalIgnoreCase);
-        Assert.All(view.Lines, l => Assert.NotNull(l.LowConfidence));   // whisper's word scores were read for every line
+        Assert.That(view.Lines.Select(l => l.Index), Is.EqualTo(view.Lines.OrderBy(l => l.StartMs).Select(l => l.Index)));
+        Assert.That(string.Join(" ", view.Lines.Select(l => l.Text)), Does.Contain("recursion").IgnoreCase);
+        Expect.Each(view.Lines, l => Assert.That(l.LowConfidence, Is.Not.Null));   // whisper's word scores were read for every line
 
         TranscriptRevision revision = null!;
         app.WithDb(db => revision = db.TranscriptRevisions.AsNoTracking().Single(r => r.ProjectId == project));
-        Assert.Equal(("whisper.cpp", "ggml-base.bin", "en"), (revision.Tool, revision.Model, revision.Language));
-        Assert.Matches(@"^\d+\.\d+", revision.ToolVersion);
-        Assert.Equal(job.Id, revision.JobId);
+        Assert.That((revision.Tool, revision.Model, revision.Language), Is.EqualTo(("whisper.cpp", "ggml-base.bin", "en")));
+        Assert.That(revision.ToolVersion, Does.Match(@"^\d+\.\d+"));
+        Assert.That(revision.JobId, Is.EqualTo(job.Id));
     }
 
-    [Fact]
+    [Test]
     public async Task The_job_leaves_no_work_files_behind()
     {
         var job = (await Transcripts(t => t.RequestAsync(owner, project))).Job!;
@@ -125,19 +127,19 @@ public sealed class TranscriptionTests : IAsyncLifetime
 
         var storage = app.Services.GetRequiredService<PrivateStorage>();
         var jobs = Path.Combine(storage.Root, "jobs");
-        Assert.True(!Directory.Exists(jobs) || Directory.GetFileSystemEntries(jobs).Length == 0);
+        Assert.That(!Directory.Exists(jobs) || Directory.GetFileSystemEntries(jobs).Length == 0, Is.True);
     }
 
-    [Fact]
+    [Test]
     public async Task Asking_twice_for_the_same_transcript_returns_the_same_job()
     {
         var first = (await Transcripts(t => t.RequestAsync(owner, project))).Job!;
         var second = (await Transcripts(t => t.RequestAsync(owner, project))).Job!;
 
-        Assert.Equal(first.Id, second.Id);
+        Assert.That(second.Id, Is.EqualTo(first.Id));
     }
 
-    [Fact]
+    [Test]
     public async Task A_correction_is_a_new_revision_and_the_recognised_words_are_kept()
     {
         await UntilFinished((await Transcripts(t => t.RequestAsync(owner, project))).Job!.Id);
@@ -145,19 +147,19 @@ public sealed class TranscriptionTests : IAsyncLifetime
 
         var corrected = await Transcripts(t => t.CorrectAsync(owner, project, expectedRevision: 1, lineIndex: 0, "Hello, this is take one."));
 
-        Assert.Null(corrected.Error);
-        Assert.Equal(2, corrected.Revision);
+        Assert.That(corrected.Error, Is.Null);
+        Assert.That(corrected.Revision, Is.EqualTo(2));
         var after = (await Transcripts(t => t.CurrentAsync(owner, project)))!;
-        Assert.Equal((2, "Hello, this is take one.", true), (after.Revision, after.Lines[0].Text, after.Lines[0].Edited));
-        Assert.Equal(before.Lines[0].RawText, after.Lines[0].RawText);              // what whisper heard is kept
-        Assert.Equal(before.Lines.Select(l => l.LowConfidence), after.Lines.Select(l => l.LowConfidence));   // and how sure it was
-        Assert.Equal((before.Lines[0].StartMs, before.Lines[0].EndMs), (after.Lines[0].StartMs, after.Lines[0].EndMs));
-        Assert.Equal(before.Lines.Skip(1).Select(l => l.Text), after.Lines.Skip(1).Select(l => l.Text));
-        Assert.All(after.Lines.Skip(1), l => Assert.False(l.Edited));
-        Assert.Equal(2, Revisions());                                                // revision 1 still exists
+        Assert.That((after.Revision, after.Lines[0].Text, after.Lines[0].Edited), Is.EqualTo((2, "Hello, this is take one.", true)));
+        Assert.That(after.Lines[0].RawText, Is.EqualTo(before.Lines[0].RawText));              // what whisper heard is kept
+        Assert.That(after.Lines.Select(l => l.LowConfidence), Is.EqualTo(before.Lines.Select(l => l.LowConfidence)));   // and how sure it was
+        Assert.That((after.Lines[0].StartMs, after.Lines[0].EndMs), Is.EqualTo((before.Lines[0].StartMs, before.Lines[0].EndMs)));
+        Assert.That(after.Lines.Skip(1).Select(l => l.Text), Is.EqualTo(before.Lines.Skip(1).Select(l => l.Text)));
+        Expect.Each(after.Lines.Skip(1), l => Assert.That(l.Edited, Is.False));
+        Assert.That(Revisions(), Is.EqualTo(2));                                                // revision 1 still exists
     }
 
-    [Fact]
+    [Test]
     public async Task A_correction_made_from_an_older_revision_is_refused()
     {
         await UntilFinished((await Transcripts(t => t.RequestAsync(owner, project))).Job!.Id);
@@ -165,32 +167,31 @@ public sealed class TranscriptionTests : IAsyncLifetime
 
         var stale = await Transcripts(t => t.CorrectAsync(owner, project, expectedRevision: 1, lineIndex: 1, "Second fix."));
 
-        Assert.Equal("This project changed. Review the current version.", stale.Error);   // ERR-005
-        Assert.Equal(2, Revisions());
+        Assert.That(stale.Error, Is.EqualTo("This project changed. Review the current version."));   // ERR-005
+        Assert.That(Revisions(), Is.EqualTo(2));
     }
 
-    [Theory]
-    [InlineData("")]
-    [InlineData("   ")]
+    [TestCase("")]
+    [TestCase("   ")]
     public async Task A_blank_correction_is_refused(string text)
     {
         await UntilFinished((await Transcripts(t => t.RequestAsync(owner, project))).Job!.Id);
 
         var result = await Transcripts(t => t.CorrectAsync(owner, project, 1, 0, text));
 
-        Assert.Equal("Check the highlighted fields or time ranges.", result.Error);   // ERR-001
-        Assert.Equal(1, Revisions());
+        Assert.That(result.Error, Is.EqualTo("Check the highlighted fields or time ranges."));   // ERR-001
+        Assert.That(Revisions(), Is.EqualTo(1));
     }
 
-    [Fact]
+    [Test]
     public async Task Someone_else_cannot_request_read_or_correct_the_transcript()
     {
-        Assert.Equal("Sign in or open a project you own.", (await Transcripts(t => t.RequestAsync("someone-else", project))).Error);
-        Assert.Null(await Transcripts(t => t.CurrentAsync("someone-else", project)));
-        Assert.Equal("Sign in or open a project you own.", (await Transcripts(t => t.CorrectAsync("someone-else", project, 1, 0, "x"))).Error);
+        Assert.That((await Transcripts(t => t.RequestAsync("someone-else", project))).Error, Is.EqualTo("Sign in or open a project you own."));
+        Assert.That(await Transcripts(t => t.CurrentAsync("someone-else", project)), Is.Null);
+        Assert.That((await Transcripts(t => t.CorrectAsync("someone-else", project, 1, 0, "x"))).Error, Is.EqualTo("Sign in or open a project you own."));
     }
 
-    [Fact]
+    [Test]
     public async Task Cancelling_during_transcription_stops_it_and_keeps_no_transcript()
     {
         var job = (await Transcripts(t => t.RequestAsync(owner, project))).Job!;
@@ -199,27 +200,29 @@ public sealed class TranscriptionTests : IAsyncLifetime
         using (var scope = app.Services.CreateScope())
             await scope.ServiceProvider.GetRequiredService<JobQueue>().CancelAsync(owner, job.Id);
 
-        Assert.Equal(JobState.Cancelled, (await UntilFinished(job.Id)).State);
-        Assert.Equal(0, Revisions());
-        Assert.Equal(TranscriptState.Unavailable, (await Transcripts(t => t.CurrentAsync(owner, project)))!.State);
+        Assert.That((await UntilFinished(job.Id)).State, Is.EqualTo(JobState.Cancelled));
+        Assert.That(Revisions(), Is.EqualTo(0));
+        Assert.That((await Transcripts(t => t.CurrentAsync(owner, project)))!.State, Is.EqualTo(TranscriptState.Unavailable));
     }
 }
 
 // BR-005: missing ASR reduces automation but never blocks manual review. Needs FFmpeg and ffprobe only, never
 // whisper-cli or a model, so it proves the fallback on a computer that has neither.
-[Trait("Category", "RealMedia")]
-public sealed class TranscriptionWithoutWhisperTests : IAsyncLifetime
+[Category("RealMedia")]
+public sealed class TranscriptionWithoutWhisperTests
 {
     TestApp app = null!;
     string owner = "";
     Guid project;
 
+    [SetUp]
     public async Task InitializeAsync()
     {
         app = TranscriptionTests.WithTools(whisper: false);
         (owner, project) = await TranscriptionTests.ImportSpeechAsync(app);
     }
 
+    [TearDown]
     public Task DisposeAsync()
     {
         app.Dispose();
@@ -232,19 +235,19 @@ public sealed class TranscriptionWithoutWhisperTests : IAsyncLifetime
         return await work(scope.ServiceProvider.GetRequiredService<TranscriptService>());
     }
 
-    [Fact]
+    [Test]
     public async Task Without_whisper_the_job_fails_safely_and_manual_review_remains()
     {
         var job = (await Transcripts(t => t.RequestAsync(owner, project))).Job!;
 
         var failed = await TranscriptionTests.UntilFinished(app, job.Id);
-        Assert.Equal(JobState.Failed, failed.State);
-        Assert.Equal("A local processing dependency is unavailable. Check setup.", failed.Error);   // ERR-006
+        Assert.That(failed.State, Is.EqualTo(JobState.Failed));
+        Assert.That(failed.Error, Is.EqualTo("A local processing dependency is unavailable. Check setup."));   // ERR-006
         var view = (await Transcripts(t => t.CurrentAsync(owner, project)))!;
-        Assert.Equal(TranscriptState.Failed, view.State);
-        Assert.Empty(view.Lines);
+        Assert.That(view.State, Is.EqualTo(TranscriptState.Failed));
+        Assert.That(view.Lines, Is.Empty);
         var revisions = -1;
         app.WithDb(db => revisions = db.TranscriptRevisions.Count(r => r.ProjectId == project));
-        Assert.Equal(0, revisions);
+        Assert.That(revisions, Is.EqualTo(0));
     }
 }

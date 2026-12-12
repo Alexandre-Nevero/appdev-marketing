@@ -14,7 +14,7 @@ namespace RoughCut.Web.Tests;
 // artifact and checksum"). The checksum comes from the model file itself, not from configuration, and a model that
 // is not the configured one, or changed after the request, is never run. No tool is started in these tests: every
 // refusal happens before anything is spawned, and the tool paths point at plain files.
-public sealed class WhisperModelIdentityTests : IAsyncLifetime
+public sealed class WhisperModelIdentityTests
 {
     const string Unavailable = "A local processing dependency is unavailable. Check setup.";
 
@@ -25,6 +25,7 @@ public sealed class WhisperModelIdentityTests : IAsyncLifetime
     Guid project;
     string model = "";
 
+    [SetUp]
     public async Task InitializeAsync()
     {
         model = Path.Combine(tools, "ggml-test.bin");
@@ -53,6 +54,7 @@ public sealed class WhisperModelIdentityTests : IAsyncLifetime
         });
     }
 
+    [TearDown]
     public Task DisposeAsync()
     {
         app.Dispose();
@@ -76,26 +78,26 @@ public sealed class WhisperModelIdentityTests : IAsyncLifetime
         return handler.RunAsync(new JobRun(jobId, project, 1, new CappedLog(), (_, _) => Task.CompletedTask), CancellationToken.None);
     });
 
-    [Fact]
+    [Test]
     public async Task The_request_names_the_model_file_by_its_actual_checksum()
     {
         var job = (await Request()).Job!;
 
-        Assert.Contains(Sha("model one"), job.RequestKey);
+        Assert.That(job.RequestKey, Does.Contain(Sha("model one")));
     }
 
-    [Fact]
+    [Test]
     public async Task A_model_that_is_not_the_configured_one_is_refused_before_anything_runs()
     {
         options.WhisperModelSha256 = Sha("the model the owner set up");
 
         var result = await Request();
 
-        Assert.Equal(Unavailable, result.Error);
-        app.WithDb(db => Assert.Empty(db.Jobs));
+        Assert.That(result.Error, Is.EqualTo(Unavailable));
+        app.WithDb(db => Assert.That(db.Jobs, Is.Empty));
     }
 
-    [Fact]
+    [Test]
     public async Task A_model_replaced_after_the_request_is_never_run()
     {
         var job = (await Request()).Job!;
@@ -103,13 +105,13 @@ public sealed class WhisperModelIdentityTests : IAsyncLifetime
 
         var outcome = await Run(job.Id);
 
-        Assert.False(outcome.Succeeded);
-        Assert.Equal(Unavailable, outcome.Error);
+        Assert.That(outcome.Succeeded, Is.False);
+        Assert.That(outcome.Error, Is.EqualTo(Unavailable));
     }
 
     // A job queued before this check existed named no model checksum. It is not refused as a setup problem; it runs
     // past the model check to the first tool start (here the stand-in tool, which is not a program, so starting fails).
-    [Fact]
+    [Test]
     public async Task A_job_queued_by_an_older_version_passes_the_model_check()
     {
         var job = Guid.NewGuid();
@@ -120,10 +122,10 @@ public sealed class WhisperModelIdentityTests : IAsyncLifetime
             db.SaveChanges();
         });
 
-        await Assert.ThrowsAsync<System.ComponentModel.Win32Exception>(() => Run(job));
+        Assert.ThrowsAsync<System.ComponentModel.Win32Exception>(() => Run(job));
     }
 
-    [Fact]
+    [Test]
     public async Task A_new_model_file_gets_a_new_request_instead_of_the_old_transcript()
     {
         var first = (await Request()).Job!;
@@ -132,7 +134,7 @@ public sealed class WhisperModelIdentityTests : IAsyncLifetime
 
         var second = (await Request()).Job!;
 
-        Assert.NotEqual(first.RequestKey, second.RequestKey);
-        Assert.Contains(Sha("model two"), second.RequestKey);
+        Assert.That(second.RequestKey, Is.Not.EqualTo(first.RequestKey));
+        Assert.That(second.RequestKey, Does.Contain(Sha("model two")));
     }
 }

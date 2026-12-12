@@ -17,7 +17,7 @@ public sealed class JobQueue(RoughCutDb db)
     public async Task<SubmitResult> SubmitAsync(string ownerId, Guid projectId, JobType type, string requestKey,
         CancellationToken cancellation = default, Func<JobRecord, Task<bool>>? stillCurrent = null)
     {
-        // One write transaction (SQLite BEGIN IMMEDIATE) from the first check to the save: two submits cannot both
+        // One write transaction (one writer at a time, WriteLock) from the first check to the save: two submits cannot both
         // count four waiting jobs and both add a fifth and sixth (FRD Q:jobs).
         await using var transaction = db.Database.CurrentTransaction is null
             ? await db.Database.BeginTransactionAsync(cancellation) : null;

@@ -1,7 +1,7 @@
 ---
 schema_version: 2.1.0
 status: draft
-last_updated: 2026-11-16
+last_updated: 2026-12-12
 doc: frd
 owns: per-feature inputs, validation, outputs, UI states, errors, concurrency, technical limits, calculations, acceptance checks
 ---
@@ -184,7 +184,7 @@ Proposed internal identifiers; show the safe message, not command lines, paths o
 
 ### 5.1 Minimal architecture and free dependencies
 
-Proposed stack: C# ASP.NET Core MVC on .NET 10 LTS, Razor views, EF Core with SQLite, private local files, and one database-backed queue processed by a hosted background service. Controllers validate requests and return views; application services own transcript, plan and approval logic; the worker owns long-running native processes. No separate Python service, message broker, workflow platform, vector database or mandatory LLM.
+Proposed stack: C# ASP.NET Core MVC on .NET 10 LTS, Razor views, EF Core with Microsoft SQL Server ([ADR-0003](adr/ADR-0003-course-required-stack.md); NUnit and Moq for tests), private local files, and one database-backed queue processed by a hosted background service. Controllers validate requests and return views; application services own transcript, plan and approval logic; the worker owns long-running native processes. No separate Python service, message broker, workflow platform, vector database or mandatory LLM.
 
 Use separately installed `ffprobe`/FFmpeg for media processing and `whisper.cpp` for local speech recognition. A multilingual Whisper base model is the initial candidate; record the exact artifact and checksum, then benchmark before choosing a larger model. Whisper.net is an alternative integration, not an additional required dependency. Setup may require internet; cached-model processing must not. No mandatory paid APIs, subscription, GPU or cloud account. Hardware, electricity, disk, maintenance and license obligations still have costs.
 
@@ -243,7 +243,7 @@ Before rendering and before publishing its artifact, recheck source identity, cu
 | Job/attempt | Type, input snapshot, request identity, state, generation/lease, attempt count, progress, bounded error/log reference and cancellation |
 | Artifact/cleanup | Owning job and snapshot, private paths, validation result, manifest, superseded status and retryable deletion tombstone |
 
-Foreign keys enforce ownership relationships; unique request and artifact identities prevent duplicate visible submissions. SQLite concurrency versions are application-managed. Sensitive payload is purged during deletion; a tombstone must not retain transcript/media. Missing or uncertain values remain unavailable/uncertain, never invented zero or a safety percentage.
+Foreign keys enforce ownership relationships; unique request and artifact identities prevent duplicate visible submissions. Concurrency versions are application-managed, and writes run one at a time (ADR-0003). Sensitive payload is purged during deletion; a tombstone must not retain transcript/media. Missing or uncertain values remain unavailable/uncertain, never invented zero or a safety percentage.
 
 ## 7. Acceptance Checks and Evaluation
 

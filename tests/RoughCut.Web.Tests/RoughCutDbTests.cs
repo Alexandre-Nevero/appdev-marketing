@@ -1,7 +1,7 @@
-﻿using Microsoft.AspNetCore.Identity;
+using Microsoft.Data.SqlClient;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
-using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using RoughCut.Web.Data;
@@ -10,14 +10,13 @@ using RoughCut.Web.Models;
 
 namespace RoughCut.Web.Tests;
 
-// Real SQLite (in memory), built by the real migrations: FRD §5.1, §6.3 and §4.
+// Real SQL Server, built by the real migrations: FRD §5.1, §6.3 and §4.
 public sealed class RoughCutDbTests : IDisposable
 {
-    readonly SqliteConnection connection = new("Data Source=:memory:");
+    readonly TestDb database = new();
 
     public RoughCutDbTests()
     {
-        connection.Open();                     // the in-memory database lives as long as this connection
         using var db = NewContext();
         db.Database.Migrate();                 // proves the migrations create the schema
         db.Users.Add(new IdentityUser { Id = "owner-1", UserName = "owner", NormalizedUserName = "OWNER" });
@@ -25,9 +24,9 @@ public sealed class RoughCutDbTests : IDisposable
 
     }
 
-    public void Dispose() => connection.Dispose();
+    public void Dispose() => database.Dispose();
 
-    RoughCutDb NewContext() => new(new DbContextOptionsBuilder<RoughCutDb>().UseSqlite(connection).Options);
+    RoughCutDb NewContext() => database.NewDb();
 
     Guid AddProject(string title = "Lesson 1")
     {
@@ -38,7 +37,7 @@ public sealed class RoughCutDbTests : IDisposable
         return project.Id;
     }
 
-    [Fact]
+    [Test]
     public void A_saved_project_can_be_read_back()
     {
         var id = AddProject("Lesson 4 - Recursion");
@@ -46,13 +45,13 @@ public sealed class RoughCutDbTests : IDisposable
         using var db = NewContext();
         var project = db.Projects.Single(p => p.Id == id);
 
-        Assert.Equal("owner-1", project.OwnerId);
-        Assert.Equal("Lesson 4 - Recursion", project.Title);
-        Assert.Equal(SourceState.Uploading, project.State);
-        Assert.Equal(0, project.Revision);
+        Assert.That(project.OwnerId, Is.EqualTo("owner-1"));
+        Assert.That(project.Title, Is.EqualTo("Lesson 4 - Recursion"));
+        Assert.That(project.State, Is.EqualTo(SourceState.Uploading));
+        Assert.That(project.Revision, Is.EqualTo(0));
     }
 
-    [Fact]
+    [Test]
     public void Every_saved_change_raises_the_revision_by_one()
     {
         var id = AddProject();
@@ -69,10 +68,10 @@ public sealed class RoughCutDbTests : IDisposable
         }
 
         using var check = NewContext();
-        Assert.Equal(2, check.Projects.Single(p => p.Id == id).Revision);
+        Assert.That(check.Projects.Single(p => p.Id == id).Revision, Is.EqualTo(2));
     }
 
-    [Fact]
+    [Test]
     public void An_edit_made_from_an_older_copy_is_refused()
     {
         var id = AddProject();
@@ -87,22 +86,51 @@ public sealed class RoughCutDbTests : IDisposable
 
         Assert.Throws<DbUpdateConcurrencyException>(() => second.SaveChanges());
         using var check = NewContext();
-        Assert.Equal("First edit", check.Projects.Single(p => p.Id == id).Title);
+        Assert.That(check.Projects.Single(p => p.Id == id).Title, Is.EqualTo("First edit"));
     }
 
-    [Fact]
-    public void The_app_keeps_its_database_in_private_storage()
+    [Test]
+    public void The_app_uses_its_own_sql_server_database_for_its_private_storage()
     {
-        using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(b => b.UseEnvironment("Test"));
+        using var factory = new TestApp();
         using var scope = factory.Services.CreateScope();
 
         var db = scope.ServiceProvider.GetRequiredService<RoughCutDb>();
         var storage = scope.ServiceProvider.GetRequiredService<PrivateStorage>();
 
-        Assert.Equal($"Data Source={Path.Combine(storage.Root, "roughcut.db")}", db.Database.GetConnectionString());
+        // ADR-0003: Microsoft SQL Server on the local instance, a database named after the storage root.
+        Assert.That(db.Database.IsSqlServer(), Is.True);
+        var used = new SqlConnectionStringBuilder(db.Database.GetConnectionString());
+        Assert.That(used.InitialCatalog, Is.EqualTo(SqlServerStorage.DatabaseNameFor(storage.Root)));
+        // The local SQL Server Express instance, unless this machine names another server (CI does).
+        var server = Environment.GetEnvironmentVariable(SqlServerStorage.ServerVariable) is { Length: > 0 } configured
+            ? new SqlConnectionStringBuilder(configured).DataSource
+            : SqlServerStorage.LocalServer;
+        Assert.That(used.DataSource, Is.EqualTo(server));
     }
 
-    [Fact]
+    [Test]
+    public void A_connection_string_points_the_app_at_another_sql_server()
+    {
+        const string elsewhere = "Server=tcp:example.database.windows.net,1433;Database=cutlist;Encrypt=true";
+        using var factory = new TestApp().WithWebHostBuilder(b => b
+            .UseSetting("ConnectionStrings:RoughCut", elsewhere));
+        using var scope = factory.Services.CreateScope();
+
+        var used = new SqlConnectionStringBuilder(scope.ServiceProvider.GetRequiredService<RoughCutDb>().Database.GetConnectionString());
+        Assert.That((used.DataSource, used.InitialCatalog), Is.EqualTo(("tcp:example.database.windows.net,1433", "cutlist")));
+    }
+
+    [Test]
+    public void The_migrations_match_the_model()
+    {
+        using var db = NewContext();
+
+        Assert.That(db.Database.GetPendingMigrations(), Is.Empty);
+        Assert.That(db.Database.HasPendingModelChanges(), Is.False);
+    }
+
+    [Test]
     public void A_project_for_an_account_that_does_not_exist_is_refused()
     {
         using var db = NewContext();
@@ -111,7 +139,7 @@ public sealed class RoughCutDbTests : IDisposable
         Assert.Throws<DbUpdateException>(() => db.SaveChanges());
     }
 
-    [Fact]
+    [Test]
     public void An_account_that_owns_projects_cannot_be_deleted_by_accident()
     {
         AddProject();

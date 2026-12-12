@@ -1,25 +1,23 @@
-﻿using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
-using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using RoughCut.Web.Data;
 
 namespace RoughCut.Web.Tests;
 
-// FRD §5.3: "local account bootstrap rather than open registration". Real SQLite, real Identity.
+// FRD §5.3: "local account bootstrap rather than open registration". Real SQL Server, real Identity.
 public sealed class OwnerBootstrapTests : IDisposable
 {
-    readonly SqliteConnection connection = new("Data Source=:memory:");
+    readonly TestDb database = new();
     readonly ServiceProvider services;
 
     public OwnerBootstrapTests()
     {
-        connection.Open();
         var collection = new ServiceCollection();
         collection.AddLogging();
-        collection.AddDbContext<RoughCutDb>(o => o.UseSqlite(connection));
+        collection.AddDbContext<RoughCutDb>(o => SqlServerStorage.Use(o, database.ConnectionString));
         collection.AddIdentityCore<IdentityUser>().AddEntityFrameworkStores<RoughCutDb>();
         collection.AddScoped<OwnerBootstrap>();
         services = collection.BuildServiceProvider();
@@ -30,7 +28,7 @@ public sealed class OwnerBootstrapTests : IDisposable
     public void Dispose()
     {
         services.Dispose();
-        connection.Dispose();
+        database.Dispose();
     }
 
     async Task<OwnerBootstrap.Result> Create(string email, string password)
@@ -45,62 +43,60 @@ public sealed class OwnerBootstrapTests : IDisposable
         return scope.ServiceProvider.GetRequiredService<RoughCutDb>().Users.Count();
     }
 
-    [Fact]
+    [Test]
     public async Task The_first_owner_is_created_and_can_sign_in_with_their_password()
     {
         var result = await Create("  owner  ", "Correct-horse-9");
 
-        Assert.True(result.Succeeded, string.Join(" ", result.Errors));
+        Assert.That(result.Succeeded, Is.True, string.Join(" ", result.Errors));
         using var scope = services.CreateScope();
         var users = scope.ServiceProvider.GetRequiredService<UserManager<IdentityUser>>();
         var owner = await users.FindByNameAsync("owner");   // the owner signs in by username; surrounding spaces are trimmed
-        Assert.NotNull(owner);
-        Assert.True(await users.CheckPasswordAsync(owner, "Correct-horse-9"));
-        Assert.False(await users.CheckPasswordAsync(owner, "wrong-password"));
+        Assert.That(owner, Is.Not.Null);
+        Assert.That(await users.CheckPasswordAsync(owner, "Correct-horse-9"), Is.True);
+        Assert.That(await users.CheckPasswordAsync(owner, "wrong-password"), Is.False);
     }
 
-    [Fact]
+    [Test]
     public async Task A_second_owner_is_refused()
     {
         await Create("owner@example.com", "Correct-horse-9");
 
         var second = await Create("someone@example.com", "Another-horse-9");
 
-        Assert.False(second.Succeeded);
-        Assert.Contains("already exists", Assert.Single(second.Errors));
-        Assert.Equal(1, Accounts());
+        Assert.That(second.Succeeded, Is.False);
+        Assert.That(Expect.Single(second.Errors), Does.Contain("already exists"));
+        Assert.That(Accounts(), Is.EqualTo(1));
     }
 
-    [Theory]
-    [InlineData("short")]              // too short
-    [InlineData("alllowercase-only")]  // no capital letter, no digit
+    [TestCase("short")]              // too short
+    [TestCase("alllowercase-only")]  // no capital letter, no digit
     public async Task A_weak_password_is_refused_and_nothing_is_created(string password)
     {
         var result = await Create("owner@example.com", password);
 
-        Assert.False(result.Succeeded);
-        Assert.NotEmpty(result.Errors);
-        Assert.Equal(0, Accounts());
+        Assert.That(result.Succeeded, Is.False);
+        Assert.That(result.Errors, Is.Not.Empty);
+        Assert.That(Accounts(), Is.EqualTo(0));
     }
 
-    [Theory]
-    [InlineData("")]
-    [InlineData("   ")]
+    [TestCase("")]
+    [TestCase("   ")]
     public async Task A_blank_owner_name_is_refused(string userName)
     {
         var result = await Create(userName, "Correct-horse-9");
 
-        Assert.False(result.Succeeded);
-        Assert.Contains("owner name", Assert.Single(result.Errors));
-        Assert.Equal(0, Accounts());
+        Assert.That(result.Succeeded, Is.False);
+        Assert.That(Expect.Single(result.Errors), Does.Contain("owner name"));
+        Assert.That(Accounts(), Is.EqualTo(0));
     }
 
-    [Fact]
+    [Test]
     public void The_app_provides_the_bootstrap()
     {
-        using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(b => b.UseEnvironment("Test"));
+        using var factory = new TestApp();
         using var scope = factory.Services.CreateScope();
 
-        Assert.NotNull(scope.ServiceProvider.GetRequiredService<OwnerBootstrap>());
+        Assert.That(scope.ServiceProvider.GetRequiredService<OwnerBootstrap>(), Is.Not.Null);
     }
 }

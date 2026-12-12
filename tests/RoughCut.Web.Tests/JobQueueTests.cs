@@ -15,68 +15,68 @@ public sealed class JobQueueTests : IDisposable
     Task<JobRecord?> Cancel(Guid job, string owner = "owner-1") =>
         bed.UseAsync(s => s.GetRequiredService<JobQueue>().CancelAsync(owner, job));
 
-    [Fact]
+    [Test]
     public async Task A_submitted_job_is_saved_as_queued_before_anything_runs()
     {
         var result = await bed.Submit();
 
-        Assert.Null(result.Error);
+        Assert.That(result.Error, Is.Null);
         var job = bed.Load(result.Job!.Id);
-        Assert.Equal(JobState.Queued, job.State);
-        Assert.Equal((0, 0), (job.Attempts, job.Generation));
+        Assert.That(job.State, Is.EqualTo(JobState.Queued));
+        Assert.That((job.Attempts, job.Generation), Is.EqualTo((0, 0)));
     }
 
-    [Fact]
+    [Test]
     public async Task Submitting_the_same_input_twice_returns_the_existing_job()
     {
         var first = await bed.Submit(key: "transcript-v1");
         var second = await bed.Submit(key: "transcript-v1");
 
-        Assert.Equal(first.Job!.Id, second.Job!.Id);
-        Assert.Equal(1, bed.Use(s => s.GetRequiredService<RoughCut.Web.Data.RoughCutDb>().Jobs.Count()));
+        Assert.That(second.Job!.Id, Is.EqualTo(first.Job!.Id));
+        Assert.That(bed.Use(s => s.GetRequiredService<RoughCut.Web.Data.RoughCutDb>().Jobs.Count()), Is.EqualTo(1));
     }
 
-    [Fact]
+    [Test]
     public async Task A_different_input_is_a_new_job()
     {
         var first = await bed.Submit(key: "transcript-v1");
         var second = await bed.Submit(key: "transcript-v2");
 
-        Assert.NotEqual(first.Job!.Id, second.Job!.Id);
+        Assert.That(second.Job!.Id, Is.Not.EqualTo(first.Job!.Id));
     }
 
-    [Fact]
+    [Test]
     public async Task At_most_five_jobs_can_wait_per_owner()
     {
-        for (var i = 1; i <= 5; i++) Assert.Null((await bed.Submit(key: $"k{i}")).Error);
+        for (var i = 1; i <= 5; i++) Assert.That((await bed.Submit(key: $"k{i}")).Error, Is.Null);
 
         var sixth = await bed.Submit(key: "k6");
 
-        Assert.Null(sixth.Job);
-        Assert.Equal("Processing queue is full. Wait or cancel a job.", sixth.Error);   // ERR-007
+        Assert.That(sixth.Job, Is.Null);
+        Assert.That(sixth.Error, Is.EqualTo("Processing queue is full. Wait or cancel a job."));   // ERR-007
     }
 
-    [Fact]
+    [Test]
     public async Task Someone_elses_project_cannot_get_jobs()
     {
         var result = await bed.Submit(project: bed.OtherOwnersProject);
 
-        Assert.Null(result.Job);
-        Assert.Equal("Sign in or open a project you own.", result.Error);   // ERR-004
+        Assert.That(result.Job, Is.Null);
+        Assert.That(result.Error, Is.EqualTo("Sign in or open a project you own."));   // ERR-004
     }
 
-    [Fact]
+    [Test]
     public async Task Cancelling_a_queued_job_cancels_it_at_once()
     {
         var job = (await bed.Submit()).Job!;
 
         var cancelled = await Cancel(job.Id);
 
-        Assert.Equal(JobState.Cancelled, cancelled!.State);
-        Assert.NotNull(bed.Load(job.Id).FinishedAtUtc);
+        Assert.That(cancelled!.State, Is.EqualTo(JobState.Cancelled));
+        Assert.That(bed.Load(job.Id).FinishedAtUtc, Is.Not.Null);
     }
 
-    [Fact]
+    [Test]
     public async Task Cancelling_a_running_job_asks_the_worker_to_stop()
     {
         var job = (await bed.Submit()).Job!;
@@ -88,10 +88,10 @@ public sealed class JobQueueTests : IDisposable
 
         var cancelled = await Cancel(job.Id);
 
-        Assert.Equal(JobState.CancelRequested, cancelled!.State);
+        Assert.That(cancelled!.State, Is.EqualTo(JobState.CancelRequested));
     }
 
-    [Fact]
+    [Test]
     public async Task Cancelling_twice_is_harmless_and_a_finished_job_stays_finished()
     {
         var job = (await bed.Submit()).Job!;
@@ -99,19 +99,19 @@ public sealed class JobQueueTests : IDisposable
 
         var again = await Cancel(job.Id);
 
-        Assert.Equal(JobState.Cancelled, again!.State);
+        Assert.That(again!.State, Is.EqualTo(JobState.Cancelled));
     }
 
-    [Fact]
+    [Test]
     public async Task Someone_else_cannot_cancel_your_job()
     {
         var job = (await bed.Submit()).Job!;
 
-        Assert.Null(await Cancel(job.Id, owner: "owner-2"));
-        Assert.Equal(JobState.Queued, bed.Load(job.Id).State);
+        Assert.That(await Cancel(job.Id, owner: "owner-2"), Is.Null);
+        Assert.That(bed.Load(job.Id).State, Is.EqualTo(JobState.Queued));
     }
 
-    [Fact]
+    [Test]
     public async Task A_cancelled_input_can_be_submitted_again_as_a_new_job()
     {
         var first = (await bed.Submit(key: "k")).Job!;
@@ -119,10 +119,10 @@ public sealed class JobQueueTests : IDisposable
 
         var again = await bed.Submit(key: "k");
 
-        Assert.NotEqual(first.Id, again.Job!.Id);
+        Assert.That(again.Job!.Id, Is.Not.EqualTo(first.Id));
     }
 
-    [Fact]
+    [Test]
     public async Task The_export_screen_gets_the_projects_jobs_as_rows()
     {
         await bed.Submit(JobType.Transcribe, key: "a");
@@ -130,8 +130,8 @@ public sealed class JobQueueTests : IDisposable
 
         var rows = await bed.UseAsync(s => s.GetRequiredService<JobQueue>().ForProjectAsync("owner-1", bed.Project));
 
-        Assert.Equal(["Render", "Transcription"], rows.Select(r => r.Name));   // newest first
-        Assert.All(rows, r => Assert.Equal(JobState.Queued, r.State));
-        Assert.Empty(await bed.UseAsync(s => s.GetRequiredService<JobQueue>().ForProjectAsync("owner-2", bed.Project)));
+        Assert.That(rows.Select(r => r.Name), Is.EqualTo(["Render", "Transcription"]));   // newest first
+        Expect.Each(rows, r => Assert.That(r.State, Is.EqualTo(JobState.Queued)));
+        Assert.That(await bed.UseAsync(s => s.GetRequiredService<JobQueue>().ForProjectAsync("owner-2", bed.Project)), Is.Empty);
     }
 }

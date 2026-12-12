@@ -12,14 +12,17 @@ using RoughCut.Web.Models;
 
 namespace RoughCut.Web.Tests;
 
-public sealed class ProjectsPageTests(WebApplicationFactory<Program> factory)
-    : IClassFixture<WebApplicationFactory<Program>>
+public sealed class ProjectsPageTests : IDisposable
 {
+    readonly TestApp factory = new();   // its own temporary storage, never App_Data
+
+    public void Dispose() => factory.Dispose();
+
     const string ProjectsView = "~/Views/Projects/Index.cshtml";
     const string ProbePath = "/test/probe";
     static readonly DateTimeOffset Imported = new(2026, 11, 21, 14, 5, 0, TimeSpan.Zero);
 
-    [Fact]
+    [Test]
     public async Task Projects_without_projects_leads_with_a_complete_import_form()
     {
         // Projects needs sign-in (FRD §5.3), so this uses the real app with a signed-in owner and no projects.
@@ -27,16 +30,16 @@ public sealed class ProjectsPageTests(WebApplicationFactory<Program> factory)
         await app.CreateOwnerAsync("owner@example.com", "Correct-horse-9");
         var page = await Load(await app.SignedInClientAsync("owner@example.com", "Correct-horse-9"), "/Projects");
 
-        Assert.Null(page.QuerySelector("#project-list"));
+        Assert.That(page.QuerySelector("#project-list"), Is.Null);
         var form = page.QuerySelector("form[method=post][enctype='multipart/form-data']");
-        Assert.NotNull(form);
-        Assert.NotNull(form.QuerySelector("input[name=__RequestVerificationToken]"));
-        Assert.NotNull(form.QuerySelector("input[name=Title][required]"));
-        Assert.NotNull(form.QuerySelector("input[name=Consent][type=checkbox][required]"));
-        Assert.NotNull(form.QuerySelector("input[name=Recording][type=file][accept*='mp4'][required]"));
+        Assert.That(form, Is.Not.Null);
+        Assert.That(form.QuerySelector("input[name=__RequestVerificationToken]"), Is.Not.Null);
+        Assert.That(form.QuerySelector("input[name=Title][required]"), Is.Not.Null);
+        Assert.That(form.QuerySelector("input[name=Consent][type=checkbox][required]"), Is.Not.Null);
+        Assert.That(form.QuerySelector("input[name=Recording][type=file][accept*='mp4'][required]"), Is.Not.Null);
     }
 
-    [Fact]
+    [Test]
     public async Task Each_project_shows_its_source_state_and_rejected_projects_say_why()
     {
         var model = new ProjectsViewModel
@@ -53,16 +56,16 @@ public sealed class ProjectsPageTests(WebApplicationFactory<Program> factory)
         var page = await Load(Probe(c => c.View(ProjectsView, model)), ProbePath);
 
         var rows = page.QuerySelectorAll("#project-list > li").Select(li => li.TextContent).ToArray();
-        Assert.Equal(4, rows.Length);
-        Assert.Contains("Ready", rows[0]);
-        Assert.Contains("06:42", rows[0]);
-        Assert.Contains("Validating", rows[1]);
-        Assert.Contains("Rejected", rows[2]);
-        Assert.Contains("Variable frame rate detected.", rows[2]);
-        Assert.Contains("Uploading", rows[3]);
+        Assert.That(rows.Length, Is.EqualTo(4));
+        Assert.That(rows[0], Does.Contain("Ready"));
+        Assert.That(rows[0], Does.Contain("06:42"));
+        Assert.That(rows[1], Does.Contain("Validating"));
+        Assert.That(rows[2], Does.Contain("Rejected"));
+        Assert.That(rows[2], Does.Contain("Variable frame rate detected."));
+        Assert.That(rows[3], Does.Contain("Uploading"));
     }
 
-    [Fact]
+    [Test]
     public async Task Refused_import_keeps_the_typed_title_and_marks_each_invalid_field()
     {
         var page = await Load(Probe(c =>
@@ -74,18 +77,18 @@ public sealed class ProjectsPageTests(WebApplicationFactory<Program> factory)
         }), ProbePath);
 
         var title = page.QuerySelector<IHtmlInputElement>("input[name=Title]")!;
-        Assert.Equal("Lesson draft", title.Value);
-        Assert.Null(title.GetAttribute("aria-invalid"));
-        Assert.Equal("true", page.QuerySelector("input[name=Consent][type=checkbox]")!.GetAttribute("aria-invalid"));
-        Assert.Equal("true", page.QuerySelector("input[name=Recording]")!.GetAttribute("aria-invalid"));
+        Assert.That(title.Value, Is.EqualTo("Lesson draft"));
+        Assert.That(title.GetAttribute("aria-invalid"), Is.Null);
+        Assert.That(page.QuerySelector("input[name=Consent][type=checkbox]")!.GetAttribute("aria-invalid"), Is.EqualTo("true"));
+        Assert.That(page.QuerySelector("input[name=Recording]")!.GetAttribute("aria-invalid"), Is.EqualTo("true"));
 
         var text = page.Body!.TextContent;
-        Assert.Contains("Confirm you have permission to process this recording.", text);
-        Assert.Contains("This recording is outside the supported format.", text);
-        Assert.Contains("Storage is unavailable. Your original has not been replaced.", text);
+        Assert.That(text, Does.Contain("Confirm you have permission to process this recording."));
+        Assert.That(text, Does.Contain("This recording is outside the supported format."));
+        Assert.That(text, Does.Contain("Storage is unavailable. Your original has not been replaced."));
     }
 
-    [Fact]
+    [Test]
     public async Task Sample_preview_is_not_served_outside_development()
     {
         using var app = new TestApp(environment: "Production");
@@ -94,10 +97,10 @@ public sealed class ProjectsPageTests(WebApplicationFactory<Program> factory)
 
         var response = await client.GetAsync("/preview/projects");
 
-        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
     }
 
-    [Fact]
+    [Test]
     public async Task Sample_preview_needs_sign_in_even_in_development()
     {
         using var app = new TestApp(environment: "Development");
@@ -105,9 +108,9 @@ public sealed class ProjectsPageTests(WebApplicationFactory<Program> factory)
 
         var response = await client.GetAsync("/preview/projects");
 
-        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
         var location = response.Headers.Location!;
-        Assert.StartsWith("/Account/SignIn", location.IsAbsoluteUri ? location.PathAndQuery : location.OriginalString);
+        Assert.That(location.IsAbsoluteUri ? location.PathAndQuery : location.OriginalString, Does.StartWith("/Account/SignIn"));
     }
 
     HttpClient Probe(Func<Controller, IActionResult> render) =>

@@ -14,7 +14,7 @@ namespace RoughCut.Web.Tests;
 
 // F-008 delete and cleanup: US-010, TC-008. Files are seeded in the app's private storage; a test handler
 // stands in for a running tool so the race with a live job can be controlled.
-public sealed class DeletionTests : IAsyncLifetime
+public sealed class DeletionTests
 {
     const string Email = "owner@example.com";
     const string Password = "Correct-horse-9";
@@ -28,6 +28,7 @@ public sealed class DeletionTests : IAsyncLifetime
     Guid project;
     Guid oldJob;
 
+    [SetUp]
     public async Task InitializeAsync()
     {
         app = new TestApp(services => services.AddSingleton<IJobHandler>(handler));
@@ -37,6 +38,7 @@ public sealed class DeletionTests : IAsyncLifetime
         project = Seed();
     }
 
+    [TearDown]
     public Task DisposeAsync()
     {
         app.Dispose();
@@ -121,62 +123,62 @@ public sealed class DeletionTests : IAsyncLifetime
 
     void AssertNoPrivateRowsLeft() => app.WithDb(db =>
     {
-        Assert.Empty(db.Sources.Where(s => s.ProjectId == project));
-        Assert.Empty(db.TranscriptRevisions.Where(r => r.ProjectId == project));
-        Assert.Empty(db.Set<TranscriptLine>());
-        Assert.Empty(db.PlanRevisions.Where(r => r.ProjectId == project));
-        Assert.Empty(db.Approvals.Where(a => a.ProjectId == project));
-        Assert.Empty(db.Exports.Where(e => e.ProjectId == project));
-        Assert.Empty(db.Jobs.Where(j => j.ProjectId == project));
-        Assert.Empty(db.Sections.Where(s => s.ProjectId == project));
-        Assert.Empty(db.Candidates.Where(c => c.ProjectId == project));
-        Assert.Empty(db.AnalysisRuns.Where(r => r.ProjectId == project));
+        Assert.That(db.Sources.Where(s => s.ProjectId == project), Is.Empty);
+        Assert.That(db.TranscriptRevisions.Where(r => r.ProjectId == project), Is.Empty);
+        Assert.That(db.Set<TranscriptLine>(), Is.Empty);
+        Assert.That(db.PlanRevisions.Where(r => r.ProjectId == project), Is.Empty);
+        Assert.That(db.Approvals.Where(a => a.ProjectId == project), Is.Empty);
+        Assert.That(db.Exports.Where(e => e.ProjectId == project), Is.Empty);
+        Assert.That(db.Jobs.Where(j => j.ProjectId == project), Is.Empty);
+        Assert.That(db.Sections.Where(s => s.ProjectId == project), Is.Empty);
+        Assert.That(db.Candidates.Where(c => c.ProjectId == project), Is.Empty);
+        Assert.That(db.AnalysisRuns.Where(r => r.ProjectId == project), Is.Empty);
     });
 
     // ---- full cleanup -------------------------------------------------------------------------
 
-    [Fact]
+    [Test]
     public async Task Deleting_removes_every_managed_file_and_private_row_and_keeps_only_a_tombstone()
     {
         var result = await Delete();
 
-        Assert.Equal(ProjectLifecycle.Deleted, result.State);
-        Assert.Null(result.Error);
-        Assert.False(File.Exists(Original));
-        Assert.False(Directory.Exists(Path.GetDirectoryName(Original)));   // its private folder goes too
-        Assert.False(Directory.Exists(ExportFolder));
-        Assert.False(Directory.Exists(WorkFolder));
-        Assert.False(Directory.Exists(StagingFolder));
+        Assert.That(result.State, Is.EqualTo(ProjectLifecycle.Deleted));
+        Assert.That(result.Error, Is.Null);
+        Assert.That(File.Exists(Original), Is.False);
+        Assert.That(Directory.Exists(Path.GetDirectoryName(Original)), Is.False);   // its private folder goes too
+        Assert.That(Directory.Exists(ExportFolder), Is.False);
+        Assert.That(Directory.Exists(WorkFolder), Is.False);
+        Assert.That(Directory.Exists(StagingFolder), Is.False);
         AssertNoPrivateRowsLeft();
         var tombstone = Tombstone();
-        Assert.Equal(ProjectLifecycle.Deleted, tombstone.Lifecycle);
-        Assert.DoesNotContain("Private", tombstone.Title);   // the title is private payload too
-        Assert.NotNull(tombstone.DeletedAtUtc);
-        app.WithDb(db => Assert.Contains(db.Events, e => e.Kind == EventKind.CleanupCompleted && e.ProjectId == project));
+        Assert.That(tombstone.Lifecycle, Is.EqualTo(ProjectLifecycle.Deleted));
+        Assert.That(tombstone.Title, Does.Not.Contain("Private"));   // the title is private payload too
+        Assert.That(tombstone.DeletedAtUtc, Is.Not.Null);
+        app.WithDb(db => Expect.Some(db.Events, e => e.Kind == EventKind.CleanupCompleted && e.ProjectId == project));
     }
 
-    [Fact]
+    [Test]
     public async Task A_deleted_project_is_no_longer_listed()
     {
         await Delete();
 
         var projects = await Use(s => s.GetRequiredService<ProjectList>().ForOwnerAsync(owner));
 
-        Assert.Empty(projects);
+        Assert.That(projects, Is.Empty);
     }
 
-    [Fact]
+    [Test]
     public async Task Deleting_again_is_harmless_and_reports_deleted()
     {
         await Delete();
 
         var again = await Delete();
 
-        Assert.Equal(ProjectLifecycle.Deleted, again.State);
-        Assert.Null(again.Error);
+        Assert.That(again.State, Is.EqualTo(ProjectLifecycle.Deleted));
+        Assert.That(again.Error, Is.Null);
     }
 
-    [Fact]
+    [Test]
     public async Task Another_owner_cannot_delete_or_learn_anything()
     {
         app.WithDb(db =>
@@ -187,15 +189,15 @@ public sealed class DeletionTests : IAsyncLifetime
 
         var result = await Delete(who: "someone-else");
 
-        Assert.Equal(NotYours, result.Error);
-        Assert.Null(result.State);
-        Assert.Equal(ProjectLifecycle.Active, Tombstone().Lifecycle);
-        Assert.True(File.Exists(Original));
+        Assert.That(result.Error, Is.EqualTo(NotYours));
+        Assert.That(result.State, Is.Null);
+        Assert.That(Tombstone().Lifecycle, Is.EqualTo(ProjectLifecycle.Active));
+        Assert.That(File.Exists(Original), Is.True);
     }
 
     // ---- honest, retryable failure -------------------------------------------------------------
 
-    [Fact]
+    [Test]
     public async Task A_file_that_cannot_be_removed_leaves_access_blocked_and_cleanup_retryable()
     {
         Guid? exportId = null;
@@ -206,36 +208,35 @@ public sealed class DeletionTests : IAsyncLifetime
             failed = await Delete();
 
             // Access is blocked at once, even though cleanup is not finished.
-            Assert.Null(await Use(s => s.GetRequiredService<PlanService>().CurrentAsync(owner, project)));
-            Assert.Equal(NotYours, (await Use(s => s.GetRequiredService<ExportService>().FileAsync(owner, exportId!.Value, ExportFileKind.Video))).Error);
-            Assert.NotNull((await Use(s => s.GetRequiredService<JobQueue>().SubmitAsync(owner, project, JobType.Transcribe, "again"))).Error);
-            Assert.Empty(await Use(s => s.GetRequiredService<ProjectList>().ForOwnerAsync(owner)));
-            Assert.Null(await Use(s => s.GetRequiredService<Transcription.TranscriptService>().CurrentAsync(owner, project)));
-            Assert.Empty(await Use(s => s.GetRequiredService<Analysis.SectionService>().ListAsync(owner, project)));
-            Assert.Equal(NotYours, (await Use(s => s.GetRequiredService<Analysis.AnalysisService>()
-                .RequestAsync(owner, project, Analysis.DetectorSettings.Default))).Error);
+            Assert.That(await Use(s => s.GetRequiredService<PlanService>().CurrentAsync(owner, project)), Is.Null);
+            Assert.That((await Use(s => s.GetRequiredService<ExportService>().FileAsync(owner, exportId!.Value, ExportFileKind.Video))).Error, Is.EqualTo(NotYours));
+            Assert.That((await Use(s => s.GetRequiredService<JobQueue>().SubmitAsync(owner, project, JobType.Transcribe, "again"))).Error, Is.Not.Null);
+            Assert.That(await Use(s => s.GetRequiredService<ProjectList>().ForOwnerAsync(owner)), Is.Empty);
+            Assert.That(await Use(s => s.GetRequiredService<Transcription.TranscriptService>().CurrentAsync(owner, project)), Is.Null);
+            Assert.That(await Use(s => s.GetRequiredService<Analysis.SectionService>().ListAsync(owner, project)), Is.Empty);
+            Assert.That((await Use(s => s.GetRequiredService<Analysis.AnalysisService>()
+                .RequestAsync(owner, project, Analysis.DetectorSettings.Default))).Error, Is.EqualTo(NotYours));
             var client = await app.SignedInClientAsync(Email, Password);
-            Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"/Projects/{project}/source")).StatusCode);
+            Assert.That((await client.GetAsync($"/Projects/{project}/source")).StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
         }
 
-        Assert.Equal(ProjectLifecycle.CleanupFailed, failed.State);
-        Assert.Equal(CleanupBlocked, failed.Error);
-        Assert.Equal(ProjectLifecycle.CleanupFailed, Tombstone().Lifecycle);   // never reported as deleted
-        app.WithDb(db => Assert.Contains(db.Events, e => e.Kind == EventKind.CleanupFailed && e.ProjectId == project));
-        Assert.Contains(await Use(s => s.GetRequiredService<ProjectDeletion>().UnfinishedAsync(owner)),
-            d => d.ProjectId == project && d.State == ProjectLifecycle.CleanupFailed);
+        Assert.That(failed.State, Is.EqualTo(ProjectLifecycle.CleanupFailed));
+        Assert.That(failed.Error, Is.EqualTo(CleanupBlocked));
+        Assert.That(Tombstone().Lifecycle, Is.EqualTo(ProjectLifecycle.CleanupFailed));   // never reported as deleted
+        app.WithDb(db => Expect.Some(db.Events, e => e.Kind == EventKind.CleanupFailed && e.ProjectId == project));
+        Expect.Some(await Use(s => s.GetRequiredService<ProjectDeletion>().UnfinishedAsync(owner)), d => d.ProjectId == project && d.State == ProjectLifecycle.CleanupFailed);
 
         var retried = await Delete();
 
-        Assert.Equal(ProjectLifecycle.Deleted, retried.State);
-        Assert.False(File.Exists(Original));
+        Assert.That(retried.State, Is.EqualTo(ProjectLifecycle.Deleted));
+        Assert.That(File.Exists(Original), Is.False);
         AssertNoPrivateRowsLeft();
-        Assert.Empty(await Use(s => s.GetRequiredService<ProjectDeletion>().UnfinishedAsync(owner)));
+        Assert.That(await Use(s => s.GetRequiredService<ProjectDeletion>().UnfinishedAsync(owner)), Is.Empty);
     }
 
     // ---- live jobs ----------------------------------------------------------------------------
 
-    [Fact]
+    [Test]
     public async Task A_queued_job_is_cancelled()
     {
         app.Dispose();
@@ -258,11 +259,11 @@ public sealed class DeletionTests : IAsyncLifetime
             return await deletion.DeleteAsync(owner, project);
         });
 
-        Assert.Equal(JobState.Cancelled, seen);   // cancelled before any file was touched
-        Assert.Equal(ProjectLifecycle.Deleted, result.State);
+        Assert.That(seen, Is.EqualTo(JobState.Cancelled));   // cancelled before any file was touched
+        Assert.That(result.State, Is.EqualTo(ProjectLifecycle.Deleted));
     }
 
-    [Fact]
+    [Test]
     public async Task A_running_job_is_stopped_before_files_are_removed()
     {
         handler.Behaviour = async (run, cancellation) =>
@@ -275,11 +276,11 @@ public sealed class DeletionTests : IAsyncLifetime
 
         var result = await Delete();
 
-        Assert.Equal(ProjectLifecycle.Deleted, result.State);
-        Assert.Empty(app.Services.GetRequiredService<ActiveRuns>().ForProject(project));
+        Assert.That(result.State, Is.EqualTo(ProjectLifecycle.Deleted));
+        Assert.That(app.Services.GetRequiredService<ActiveRuns>().ForProject(project), Is.Empty);
     }
 
-    [Fact]
+    [Test]
     public async Task A_job_that_will_not_stop_is_reported_and_can_never_publish()
     {
         var release = new TaskCompletionSource();
@@ -296,22 +297,22 @@ public sealed class DeletionTests : IAsyncLifetime
 
         var blocked = await Delete(grace: TimeSpan.FromMilliseconds(500));
 
-        Assert.Equal(ProjectLifecycle.CleanupFailed, blocked.State);   // honest: the worker has not stopped
-        Assert.Equal(CleanupBlocked, blocked.Error);
-        Assert.True(File.Exists(Original));                            // nothing removed under a live run
+        Assert.That(blocked.State, Is.EqualTo(ProjectLifecycle.CleanupFailed));   // honest: the worker has not stopped
+        Assert.That(blocked.Error, Is.EqualTo(CleanupBlocked));
+        Assert.That(File.Exists(Original), Is.True);                            // nothing removed under a live run
 
         release.SetResult();
         for (var i = 0; i < 100 && app.Services.GetRequiredService<ActiveRuns>().ForProject(project).Count > 0; i++)
             await Task.Delay(50);
 
-        Assert.True(discarded);
-        app.WithDb(db => Assert.DoesNotContain(db.Events, e => e.Kind == EventKind.AnalysisCompleted));
-        Assert.Equal(ProjectLifecycle.Deleted, (await Delete()).State);
+        Assert.That(discarded, Is.True);
+        app.WithDb(db => Expect.None(db.Events, e => e.Kind == EventKind.AnalysisCompleted));
+        Assert.That((await Delete()).State, Is.EqualTo(ProjectLifecycle.Deleted));
     }
 
     // ---- HTTP ---------------------------------------------------------------------------------
 
-    [Fact]
+    [Test]
     public async Task The_owner_deletes_through_a_confirmed_antiforgery_form()
     {
         var client = await app.SignedInClientAsync(Email, Password);
@@ -324,15 +325,15 @@ public sealed class DeletionTests : IAsyncLifetime
             new FormUrlEncodedContent(new Dictionary<string, string> { ["__RequestVerificationToken"] = token }));
         var unknown = await client.PostAsync($"/Projects/{Guid.NewGuid()}/Delete",
             new FormUrlEncodedContent(new Dictionary<string, string> { ["__RequestVerificationToken"] = token, ["confirm"] = "true" }));
-        Assert.Equal(ProjectLifecycle.Active, Tombstone().Lifecycle);
+        Assert.That(Tombstone().Lifecycle, Is.EqualTo(ProjectLifecycle.Active));
 
         var deleted = await client.PostAsync($"/Projects/{project}/Delete",
             new FormUrlEncodedContent(new Dictionary<string, string> { ["__RequestVerificationToken"] = token, ["confirm"] = "true" }));
 
-        Assert.Equal(HttpStatusCode.BadRequest, forged.StatusCode);
-        Assert.Equal(HttpStatusCode.BadRequest, unconfirmed.StatusCode);
-        Assert.Equal(HttpStatusCode.NotFound, unknown.StatusCode);
-        Assert.Equal(HttpStatusCode.Redirect, deleted.StatusCode);
-        Assert.Equal(ProjectLifecycle.Deleted, Tombstone().Lifecycle);
+        Assert.That(forged.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+        Assert.That(unconfirmed.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+        Assert.That(unknown.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
+        Assert.That(deleted.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
+        Assert.That(Tombstone().Lifecycle, Is.EqualTo(ProjectLifecycle.Deleted));
     }
 }

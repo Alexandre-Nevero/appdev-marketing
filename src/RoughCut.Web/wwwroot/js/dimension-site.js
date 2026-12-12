@@ -10,7 +10,12 @@
     root.removeAttribute("data-theme");
     if (mode === "light") root.setAttribute("data-theme", "light");
     else if (mode === "dark") root.setAttribute("data-theme", "dark");
-    for (const b of btns) b.setAttribute("aria-pressed", String(b.dataset.dimTheme === mode));
+    for (const b of btns) {
+      const on = b.dataset.dimTheme === mode;
+      b.setAttribute("aria-pressed", String(on));
+      // Roving tab stop: only the chosen theme is in the Tab order, so the hero's button comes sooner.
+      b.tabIndex = on ? 0 : -1;
+    }
   };
   let saved = null;
   try { saved = localStorage.getItem(KEY); } catch { /* private mode */ }
@@ -19,6 +24,17 @@
   for (const b of btns) b.addEventListener("click", () => {
     apply(b.dataset.dimTheme);
     try { localStorage.setItem(KEY, b.dataset.dimTheme); } catch { /* private mode */ }
+  });
+  // Arrow keys, Home and End move focus inside the theme toolbar; Enter or Space picks.
+  btns[0]?.parentElement?.addEventListener("keydown", (e) => {
+    const at = btns.indexOf(document.activeElement);
+    if (at < 0) return;
+    const to = { ArrowRight: at + 1, ArrowDown: at + 1, ArrowLeft: at - 1, ArrowUp: at - 1, Home: 0, End: btns.length - 1 }[e.key];
+    if (to === undefined) return;
+    e.preventDefault();
+    const next = btns[(to + btns.length) % btns.length];
+    for (const b of btns) b.tabIndex = b === next ? 0 : -1;
+    next.focus();
   });
 
   // Sound: one switch for the reel's videos (stored; the section reads "dim-sound" too).

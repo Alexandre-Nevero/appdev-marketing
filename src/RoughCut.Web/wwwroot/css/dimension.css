@@ -229,30 +229,11 @@
     will-change: auto;
 }
 
-.dim-jump {
-    position: absolute;
-    top: 88px;
-    left: 4.5vw;
-    z-index: 45;
-    padding: 8px 12px;
-    border-radius: 8px;
-    background: var(--ec);
-    color: var(--ed);
-    font-family: var(--font-geist-sans);
-    font-size: 13px;
-    text-decoration: none;
-    opacity: 0;
-    pointer-events: none;
-    transform: translateY(-8px);
-    transition: opacity 160ms ease, transform 160ms ease;
-}
+/* The sample note sits on its own line under the privacy line. */
+.dim-title-sample { display: block; }
 
-.dim-jump:focus-visible {
-    opacity: 1;
-    pointer-events: auto;
-    transform: none;
-}
-
+/* The sound switch only matters while the reel plays, so the first screen leaves it out. */
+.dim:not(.dim-chain-on) .dim-sound { display: none; }
 
 .dim-chain {
     position: absolute;
@@ -755,8 +736,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .dim-howto svg,
-    .dim-jump {
+    .dim-howto svg {
         transition: none;
     }
 }

@@ -1086,6 +1086,7 @@
     const isTyping = (el) => !!el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT" || el.isContentEditable);
     document.addEventListener("keydown", (ev) => {
         if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
+        if (ev.defaultPrevented) return;   // a control used the key already (the theme toolbar's arrows)
         if (isTyping(document.activeElement)) return;
         if (state !== "chain" || detailOpen) return;
         // While the reel fills the screen, the paging keys step through it like the wheel does, and

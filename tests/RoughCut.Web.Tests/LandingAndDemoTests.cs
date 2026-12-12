@@ -62,6 +62,24 @@ public sealed class LandingAndDemoTests
     }
 
     [Fact]
+    public async Task Landing_copy_says_cutlist_finds_and_names_the_sample_and_the_sign_in()
+    {
+        using var app = new TestApp(environment: "Production");
+        var page = await Page(await Anonymous(app).GetAsync("/"));
+
+        // BR-001: nothing on the page may say Cutlist removes anything by itself.
+        Assert.DoesNotContain("removes", page.QuerySelector("meta[name='description']")!.GetAttribute("content"), StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("removes", page.Body!.TextContent, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("The clips shown are NASA sample footage.", page.QuerySelector(".dim-title-local")?.TextContent);
+        Assert.All(page.QuerySelectorAll($"a[href='{SignIn}']").Where(a => a.TextContent.Contains("own video")),
+            a => Assert.Equal("Sign in to use your own video", a.TextContent.Trim()));
+        Assert.Equal("Replay or share", page.QuerySelector(".dim-cardfab")?.TextContent.Trim());
+        Assert.Equal("toolbar", page.QuerySelector(".v2-theme")?.GetAttribute("role"));
+        // "How it works" is the reel's one escape; the hidden skip link that repeated it is gone.
+        Assert.Null(page.QuerySelector(".dim-jump"));
+    }
+
+    [Fact]
     public async Task Landing_sample_links_open_the_loaded_video_before_review()
     {
         using var app = new TestApp(environment: "Production");

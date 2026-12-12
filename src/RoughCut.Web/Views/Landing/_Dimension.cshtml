@@ -33,15 +33,15 @@
             <div class="dim-ring" data-dim-ring aria-hidden="true"><img src="@(dimItems[i].file).jpg" alt="" draggable="false"></div>
         }
     </div>
-    <a class="dim-jump" href="#steps">Skip the sample reel, go to How it works</a>
     <div class="dim-title" data-dim-title>
         <h1 class="dim-title-h">Your video, without the retakes</h1>
         <p class="dim-title-p">Record yourself talking. Cutlist finds the parts you said twice and the long pauses. Nothing is removed until you approve.</p>
         <div class="dim-title-cta" data-dim-cta>
             <a class="v2-btn v2-btn--primary" href="/demo">Try the sample</a>
-            <a class="dim-title-own" href="/Account/SignIn">Use my own video</a>
+            <a class="dim-title-own" href="/Account/SignIn">Sign in to use your own video</a>
         </div>
-        <p class="dim-title-local">@(Network.Value.LoopbackOnly ? "Runs on your computer. No upload." : "Your video is uploaded to the Cutlist server for processing.")</p>
+        @* The ring plays sample media, so the first screen says so (DESIGN.md: keep the sample note visible). *@
+        <p class="dim-title-local">@(Network.Value.LoopbackOnly ? "Runs on your computer. No upload." : "Your video is uploaded to the Cutlist server for processing.")<span class="dim-title-sample">The clips shown are NASA sample footage.</span></p>
     </div>
     <div class="dim-chain" data-dim-chain hidden>
         <div class="dim-chain-inner" data-dim-inner></div>

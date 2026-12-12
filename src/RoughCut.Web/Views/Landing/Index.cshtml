@@ -7,7 +7,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Cutlist — Your video, without the retakes</title>
-    <meta name="description" content="Cutlist removes the retakes and long pauses from videos where you talk to the camera. Nothing is removed until you approve. Runs on your computer.">
+    <meta name="description" content="Cutlist finds the retakes and long pauses in videos where you talk to the camera. Nothing is removed until you approve. Runs on your computer.">
     <script>
         try {
             var t = localStorage.getItem('dim-theme');
@@ -33,7 +33,8 @@
             <a class="v2-pillnav-link" href="/demo">Sample</a>
             <a class="v2-pillnav-link" href="/Account/SignIn">Sign in</a>
         </div>
-        <div class="v2-theme" role="group" aria-label="Theme">
+        @* One Tab stop for the three themes; the arrow keys move between them (dimension-site.js). *@
+        <div class="v2-theme" role="toolbar" aria-label="Theme">
             <button type="button" data-dim-theme="light" aria-label="Light theme" title="Light theme" aria-pressed="true">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="4" stroke="currentColor" stroke-width="1.6"></circle><path d="M12 2.8v2.4M12 18.8v2.4M21.2 12h-2.4M5.2 12H2.8M18.5 5.5l-1.7 1.7M7.2 16.8l-1.7 1.7M18.5 18.5l-1.7-1.7M7.2 7.2 5.5 5.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"></path></svg>
             </button>
@@ -130,7 +131,7 @@
                     <div class="dim-cardhead">
                         <div>
                             <p class="dim-cardtitle">Cutlist</p>
-                            <p class="dim-cardsub">Removes retakes and long pauses. Nothing is removed until you approve.</p>
+                            <p class="dim-cardsub">Finds retakes and long pauses. Nothing is removed until you approve.</p>
                         </div>
                         <button class="dim-cardmin" type="button" data-dim-min aria-label="Hide card">
                             <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><line x1="3" y1="7" x2="11" y2="7"></line></svg>
@@ -149,12 +150,13 @@
                     <a class="dim-cardcta" href="/demo">
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="6 3 20 12 6 21 6 3"></polygon></svg>Try the sample
                     </a>
-                    <a class="dim-cardsave" href="/Account/SignIn">Use my own video</a>
+                    <a class="dim-cardsave" href="/Account/SignIn">Sign in to use your own video</a>
                 </div>
             </div>
         </div>
-        <button class="dim-cardfab invert-theme" type="button" data-dim-max aria-label="Show card">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+        @* Shown once the reel is playing (dimension-site.css); the label names what the card holds. *@
+        <button class="dim-cardfab invert-theme" type="button" data-dim-max>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>Replay or share
         </button>
     </div>
 
@@ -163,12 +165,12 @@
             <div class="dim-footgrid">
                 <div class="dim-footbrand">
                     <a class="dim-wordmark" href="/" aria-label="Cutlist — home"><img src="/favicon.svg" alt="" width="22" height="22">Cutlist</a>
-                    <p class="dim-footblurb">Cutlist removes the retakes and long pauses from videos where you talk to the camera. Nothing is removed until you approve.</p>
+                    <p class="dim-footblurb">Cutlist finds the retakes and long pauses in videos where you talk to the camera. Nothing is removed until you approve.</p>
                 </div>
                 <div class="dim-footgroup">
                     <p class="v2-eyebrow">Product</p>
                     <ul class="dim-footlist">
-                        <li><a href="/demo">Try the sample</a></li>
+                        <li><a href="/demo">Sample</a></li>
                         <li><a href="/Account/SignIn">Sign in</a></li>
                         <li><a href="/Setup">Setup</a></li>
                     </ul>

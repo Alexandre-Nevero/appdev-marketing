@@ -513,7 +513,7 @@
         teardownVids();
         inner.textContent = "";
         cards.length = 0; cardVids.length = 0; pathsU.length = 0; pathsG.length = 0;
-        const ep = dark ? "rgba(243,241,236,0.22)" : "rgba(20,20,20,0.18)";
+        const ep = dark ? "rgba(243,241,236,0.22)" : "rgba(20,20,20,0.32)";
         for (let n = 0; n < M; n++) {
             const e = ext[n];
             const slot = document.createElement("div");
@@ -941,7 +941,7 @@
             }
             if (!ea.titleStart && r >= PILE.bloomAt && (!blocked || r > PILE.titleBy)) startTitle();
             poly.setAttribute("points", pts.length ? pts.concat(pts[0]).join(" ") : "");
-            poly.style.opacity = (0.14 * y).toFixed(3);
+            poly.style.opacity = (0.5 * y).toFixed(3);
         }
         requestAnimationFrame(introFrame);
     }

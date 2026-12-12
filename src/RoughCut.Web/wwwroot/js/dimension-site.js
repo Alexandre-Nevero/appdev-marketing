@@ -44,11 +44,18 @@
   soundBtn?.addEventListener("focus", armSoundTip, { once: true });
   mq.addEventListener?.("change", () => { /* system mode follows via CSS */ });
 
-  // Card minimise / restore. The visitor's own choice always wins over the automatic folds below.
+  // Card minimise / restore. The card starts folded so the hero carries the one sample link;
+  // the visitor's own choice always wins over the automatic folds below, and a fold only
+  // undoes itself when it was automatic.
   const wrap = document.querySelector("[data-dim-card]");
   let cardChosen = false;
   let autoFolded = false;
   const fold = (min) => { wrap.dataset.min = String(min); };
+  const autoFold = () => {
+    if (wrap.dataset.min === "true") return;
+    fold(true);
+    autoFolded = true;
+  };
   wrap?.querySelector("[data-dim-min]")?.addEventListener("click", () => {
     cardChosen = true;
     fold(true);
@@ -64,13 +71,13 @@
   if (wrap && reel) {
     // Phones: the card would cover the take picker, so it folds once the reel starts.
     new MutationObserver(() => {
-      if (!cardChosen && narrow.matches && reel.classList.contains("dim-chain-on")) { fold(true); autoFolded = true; }
+      if (!cardChosen && narrow.matches && reel.classList.contains("dim-chain-on")) autoFold();
     }).observe(reel, { attributes: true, attributeFilter: ["class"] });
     // Past the reel the card would sit on the steps and the footer, which carry their own sample links.
     if ("IntersectionObserver" in window) {
       new IntersectionObserver(([entry]) => {
         if (cardChosen) return;
-        if (entry.intersectionRatio < 0.35) { fold(true); autoFolded = true; }
+        if (entry.intersectionRatio < 0.35) autoFold();
         else if (autoFolded && !narrow.matches) { fold(false); autoFolded = false; }
       }, { threshold: [0, 0.35, 0.6] }).observe(reel);
     }
@@ -101,11 +108,6 @@
   document.querySelector("[data-dim-replay]")?.addEventListener("click", () => {
     window.dispatchEvent(new CustomEvent("dim:replay"));
     window.scrollTo({ top: 0, behavior: "smooth" });
-  });
-
-  // More: smooth-scroll to the collection.
-  document.querySelector("[data-dim-more]")?.addEventListener("click", () => {
-    document.getElementById("steps")?.scrollIntoView({ behavior: "smooth" });
   });
 
   // Collection reveal on scroll.

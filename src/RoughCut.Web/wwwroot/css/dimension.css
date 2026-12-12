@@ -104,10 +104,25 @@
 }
 
 .dim-ring img {
+    /* Positioned, so the poster paints over the lead card's clip until the clip shows a frame. */
+    position: relative;
     height: 100%;
     width: 100%;
     object-fit: cover;
     user-select: none;
+    transition: opacity 160ms ease-out;
+}
+
+.dim-ring video {
+    position: absolute;
+    inset: 0;
+    height: 100%;
+    width: 100%;
+    object-fit: cover;
+}
+
+.dim-ring--live img {
+    opacity: 0;
 }
 
 .dim-title {
@@ -122,6 +137,9 @@
     gap: 12px;
     padding-inline: 20px;
     padding-block-end: calc(2 * var(--dim-intro-lift, 0px));
+    /* The intro fades and scales the words from script every frame; on their own layer that is a
+       composite, not a repaint of the blurred text shadows and the soft ground behind them. */
+    will-change: opacity, transform;
 }
 
 /* Soft ground behind the words so the ring can move without hurting contrast. */
@@ -160,6 +178,55 @@
     padding-inline: 4px;
     text-wrap: pretty;
     text-shadow: 0 1px 2px var(--ec), 0 0 18px var(--ec);
+}
+
+/* One way in from the hero: the sample, with the real-footage route as a quieter link beside it. */
+.dim-title-cta {
+    pointer-events: auto;
+    margin-top: 8px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 4px 24px;
+}
+
+.dim-title-cta .v2-btn {
+    min-block-size: 48px;
+    padding: 12px 26px;
+}
+
+.dim-title-own {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: 44px;
+    color: var(--ed);
+    font-family: var(--font-geist-sans);
+    font-size: 15px;
+    font-weight: 500;
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 4px;
+    text-shadow: 0 1px 2px var(--ec), 0 0 18px var(--ec);
+}
+
+.dim-title-local {
+    margin: 0;
+    font-family: var(--font-geist-sans);
+    font-size: 13px;
+    line-height: 1.4;
+    color: var(--eu);
+    text-shadow: 0 1px 2px var(--ec), 0 0 14px var(--ec);
+}
+
+/* Once the reel takes over, the faded hero must not catch clicks or focus. */
+.dim-shatter .dim-title-cta {
+    pointer-events: none;
+}
+
+.dim-chain-on .dim-title {
+    visibility: hidden;
+    will-change: auto;
 }
 
 .dim-jump {
@@ -366,16 +433,20 @@
     line-height: 1.6;
     color: var(--eu);
 }
+/* Before and after sit on one row in the lower band, on a near-solid ground, so the figures
+   stay off the speaker's face and the caption reads at body size. */
 .dim-outcome-card {
     position: absolute;
     inset: 0;
     display: grid;
+    grid-template-columns: auto auto auto;
     align-content: end;
-    justify-items: center;
-    gap: 6px;
-    padding: 24px 24px 28px;
+    align-items: center;
+    justify-content: center;
+    gap: 6px 14px;
+    padding: 24px 20px 22px;
     text-align: center;
-    background: linear-gradient(to top, color-mix(in srgb, var(--ec) 92%, transparent) 0%, color-mix(in srgb, var(--ec) 64%, transparent) 44%, transparent 80%);
+    background: linear-gradient(to top, color-mix(in srgb, var(--ec) 96%, transparent) 0%, color-mix(in srgb, var(--ec) 88%, transparent) 30%, color-mix(in srgb, var(--ec) 40%, transparent) 50%, transparent 66%);
     color: var(--ed);
     font-family: var(--font-geist-sans);
     text-shadow: 0 1px 2px var(--ec), 0 0 20px var(--ec);
@@ -384,7 +455,8 @@
 .dim-outcome-before,
 .dim-outcome-after {
     font-family: var(--font-heading);
-    font-size: clamp(2rem, 5vw, 3.4rem);
+    font-size: clamp(1.75rem, 4vw, 2.75rem);
+    font-variant-numeric: tabular-nums;
     font-weight: 600;
     line-height: 1;
     letter-spacing: -0.02em;
@@ -402,11 +474,15 @@
 }
 
 .dim-outcome-note {
-    margin-top: 8px;
-    max-width: 24ch;
-    font-size: 12px;
-    line-height: 1.4;
-    color: var(--eu);
+    grid-column: 1 / -1;
+    justify-self: center;
+    margin-top: 2px;
+    max-width: 30ch;
+    font-size: 16px;
+    font-weight: 500;
+    line-height: 1.35;
+    color: var(--ed);
+    text-wrap: balance;
 }
 
 .dim-decide {
@@ -518,8 +594,9 @@
     position: absolute;
     z-index: 20;
     display: flex;
+    flex-wrap: wrap;
     align-items: baseline;
-    gap: 12px;
+    gap: 4px 12px;
     will-change: transform, opacity;
 }
 
@@ -538,17 +615,52 @@
     color: var(--eu);
 }
 
-.dim-mobile .dim-side-r {
+.dim-stack .dim-side-r {
     display: none;
 }
 
-.dim:not(.dim-mobile) .dim-meta-m {
+.dim:not(.dim-stack) .dim-meta-m {
     display: none;
 }
 
-.dim:not(.dim-mobile) .dim-side-r {
+.dim:not(.dim-stack) .dim-side-r {
     justify-content: flex-end;
     text-align: right;
+}
+
+/* What the reel is, once the headline has gone: bottom left above "How it works" beside the
+   card; in the stacked reel, the bottom row between paging and "How it works". Phones have no
+   room for it there and their take panel already says what each clip is. */
+.dim-reel-note {
+    position: absolute;
+    left: 4.5vw;
+    bottom: calc(5vh + 56px);
+    z-index: 20;
+    max-width: min(26vw, 34ch);
+    margin: 0;
+    font-family: var(--font-geist-sans);
+    font-size: 13px;
+    line-height: 1.5;
+    color: var(--eu);
+    text-wrap: pretty;
+}
+
+.dim-stack .dim-reel-note {
+    left: calc(4.5vw + 172px);
+    right: 200px;
+    bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+    max-width: 44ch;
+    min-height: 52px;
+    display: flex;
+    align-items: center;
+    font-size: 12px;
+    line-height: 1.4;
+}
+
+@media (max-width: 700px) {
+    .dim .dim-chain .dim-reel-note {
+        display: none;
+    }
 }
 
 .dim-index {
@@ -567,7 +679,7 @@
     visibility: visible;
 }
 
-.dim-mobile .dim-index {
+.dim-stack .dim-index {
     display: none;
 }
 
@@ -584,8 +696,9 @@
     border: 0;
     background: none;
     font: inherit;
-    font-size: 12px;
-    line-height: 1.75;
+    font-size: 13px;
+    /* 24px rows: every clip name is a target of at least 24px. */
+    line-height: 24px;
     letter-spacing: 0.01em;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -621,7 +734,8 @@
     display: inline-flex;
     align-items: center;
     gap: 8px;
-    padding: 12px 0;
+    min-block-size: 44px;
+    padding: 0;
     color: var(--ed);
     font-family: var(--font-geist-sans);
     font-size: 12px;
@@ -674,7 +788,7 @@
     top: max(12px, var(--dim-sound-edge));
     bottom: auto;
 }
-.dim-mobile.dim-chain-on .dim-sound {
+.dim-stack.dim-chain-on .dim-sound {
     top: auto;
     bottom: var(--dim-sound-edge);
 }
@@ -732,7 +846,7 @@
     transition: opacity 120ms var(--ease), transform 120ms var(--ease);
 }
 .dim-chain-on .dim-sound::before { left: auto; right: 0; }
-.dim-chain-on:not(.dim-mobile) .dim-sound::before { top: calc(100% + 8px); bottom: auto; }
+.dim-chain-on:not(.dim-stack) .dim-sound::before { top: calc(100% + 8px); bottom: auto; }
 .dim-sound[aria-pressed="true"]::before { content: "Sound on"; }
 .dim-sound:hover::before,
 .dim-sound:focus-visible::before {
@@ -916,13 +1030,14 @@
     }
 }
 
-/* Phones, reel running: the take panel owns the lower half and one bottom row holds
-   paging and the way out, clear of the folded card at the bottom right. */
+/* Stacked reel (phones, and windows too narrow for text beside the card): the take panel owns
+   the lower half and one bottom row holds paging and the way out, clear of the folded card at
+   the bottom right. */
 .dim-pager {
     display: none;
 }
 
-.dim-mobile.dim-chain-on .dim-pager {
+.dim-stack.dim-chain-on .dim-pager {
     position: absolute;
     left: 4.5vw;
     bottom: calc(12px + env(safe-area-inset-bottom, 0px));
@@ -973,22 +1088,22 @@
     color: var(--ed);
 }
 
-.dim-mobile.dim-chain-on .dim-howto {
+.dim-stack.dim-chain-on .dim-howto {
     left: auto;
     right: 84px;
     bottom: calc(18px + env(safe-area-inset-bottom, 0px));
 }
 
-.dim-mobile .dim-teach-sub {
+.dim-stack .dim-teach-sub {
     display: none;
 }
 
-.dim-mobile .dim-decide {
+.dim-stack .dim-decide {
     margin-top: 12px;
     max-width: none;
 }
 
-.dim-mobile .dim-desc {
+.dim-stack .dim-desc {
     margin-top: 10px;
     display: -webkit-box;
     -webkit-box-orient: vertical;

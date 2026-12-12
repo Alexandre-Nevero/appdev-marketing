@@ -5,6 +5,7 @@
     if (!root) return;
     const items = JSON.parse(root.querySelector("[data-dim-data]").textContent);
     const N = items.length;
+    const CLIPS = items.filter((e) => e.kind !== "outcome").length; // the result slide is not a clip
     const TAU = Math.PI * 2, STEP = TAU / N;
     const ext = [items[N - 2], items[N - 1], ...items, items[0], items[1]];
     const M = ext.length;
@@ -25,26 +26,33 @@
     const p3out = (t) => 1 - Math.pow(1 - t, 4);
     const p3inOut = (t) => (t < 0.5 ? 8 * t * t * t * t : 1 - Math.pow(-2 * t + 2, 4) / 2);
     const sineOut = (t) => Math.sin((t * Math.PI) / 2);
+    const sineInOut = (t) => 0.5 - 0.5 * Math.cos(Math.PI * t);
 
     // Opening pile: the cards gather at the centre as a loose deck, ghosts behind one sharp
     // card, then the bloom pulls them out into the ring. Numbers mirror the reference capture.
+    // The lone card is take 1 playing, so it holds long enough to be watched (~2.6 s) before the
+    // bloom; the headline is in by ~3.1-3.45 s, and a wheel or swipe on the reel skips the hold at any point.
+    // Every beat is long enough to read as one continuous motion rather than a snap.
     const PILE = {
-        dur: 1.8,        // pile clock; hold ends at 1.35 s, in seconds
-        bloomAt: 1.35,   // bloom starts after the lone card holds, as in the reference
-        bloomDur: 2.7,   // power2.out, ring settles ~4.05 s
-        titleDur: 0.4,   // headline fade once the deck has cleared the words
+        dur: 3.47,       // pile clock; hold ends at ~2.6 s, in seconds
+        bloomAt: 2.6,    // bloom starts after the lone card holds
+        bloomDur: 1.9,   // power2.out, ring settles ~4.5 s
+        titleBy: 2.95,   // the headline fades in by now even if a card still crosses it
+        titleDur: 0.5,   // headline fade once the deck has cleared the words
         hold: 0.75,      // the lone card holds at the centre for this share of the pile
         ramp: 0.25,      // entry ramp width, in pile progress
         stagger: 0.02,   // per-card entry delay, in pile progress
-        leadDelay: 0.15, // front card entry start, seconds
-        leadDur: 0.7,    // front card entry: opacity 0->1, blur 7->0, scale .31->.5
+        leadDelay: 0.15, // front card entry start, seconds; clears the page's own first-paint work
+        leadDur: 0.6,    // front card entry: opacity 0->1, blur 7->0, scale .62x -> 1x the solo peak
         leadScale: 0.62,
         leadBlur: 7,
         lead: 0.9,       // angle lead, so the sharp front card sits lower right
         r1: 120,         // deck radius as a card enters
         frontR: 130,     // the sharp card leads further out
         scale: 0.9,      // card scale, times the seed scale
-        frontScale: 1,
+        soloPx: 340,     // the playing lone card peaks at min(340px, 72vw, 54vh); layout() turns
+        soloVw: 0.72,    // that into frontScale, the front card's size over the seed size
+        soloVh: 0.54,
         ghost: 0.38,     // trailing card opacity
         blur: 1.6,       // trailing card blur, px
     };
@@ -86,22 +94,28 @@
 
     function layout() {
         const s = window.innerWidth, a = window.innerHeight, mob = s <= 700;
+        // Beside the card, each side column must hold the three take choices (about 300px). Narrower
+        // than that, the text would run over the video, so the reel stacks it under the card instead.
+        const wideW = Math.min(460, 0.86 * s), WIDE = 0.6521739130434783;
+        const side = (s - wideW) / 2 - 0.045 * s - 24;
+        const stack = mob || side < 300;
         let e, t, n, r;
-        if (mob) {
-            // Phones: the take panel (name, status, the question, three choices, length, words) sits
+        if (stack) {
+            // Stacked: the take panel (name, status, the question, three choices, length, words) sits
             // under the card and one bottom row holds paging and "How it works"; the card gives way.
-            const TEXT = 270, BAR = 68, TOP = 70;
-            e = Math.min(0.78 * s, 360);
-            t = 1.25 * e;
+            // Phones keep a portrait card; wider windows keep the landscape one.
+            const TEXT = 270, BAR = 68, TOP = 70, k = mob ? 1.25 : WIDE;
+            e = mob ? Math.min(0.78 * s, 360) : wideW;
+            t = k * e;
             const room = a - TOP - TEXT - 22 - BAR - 8;
-            if (t > room) { t = Math.max(room, 160); e = t / 1.25; }
+            if (t > room) { t = Math.max(room, 160); e = t / k; }
             const cy = TOP + Math.max(0, room - t) / 2 + t / 2;
             r = cy / a;
             // The next card starts below the screen; the panel's ground hides the gap.
             n = Math.max(t + TEXT + 64, a + 40 - (cy - t / 2));
         } else {
-            e = Math.min(460, 0.86 * s);
-            t = 0.6521739130434783 * e;
+            e = wideW;
+            t = WIDE * e;
             n = t + (100 * t) / 300;
             r = 0.44;
         }
@@ -109,28 +123,71 @@
         // The ring is an ellipse wide enough that its cards clear the headline instead of crossing it.
         const d = 0.38 * Math.min(s, a), card = 0.245 * o * e;
         // Phones: centre the intro in the open space between the nav and the bottom card, not the raw viewport.
-        let introCy = a / 2;
+        let introCy = a / 2, top = 0;
+        const ringHalf = (ringCards[0] ? ringCards[0].offsetHeight * 0.245 * o : 0) / 2;
         if (mob) {
             const nav = document.querySelector(".v2-pillnav"), dock = document.querySelector("[data-dim-card]");
-            const top = nav ? nav.getBoundingClientRect().bottom : 0;
+            top = nav ? nav.getBoundingClientRect().bottom : 0;
             const bottom = dock ? a - dock.offsetHeight - parseFloat(getComputedStyle(dock).bottom || "0") : a;
-            const ringHalf = (ringCards[0] ? ringCards[0].offsetHeight * 0.245 * o : 0) / 2;
             introCy = clamp((top + bottom) / 2, top + d + ringHalf + 8, a / 2);
         }
         root.style.setProperty("--dim-intro-lift", `${(a / 2 - introCy).toFixed(1)}px`);
-        const h1 = root.querySelector(".dim-title-h"), sub = root.querySelector(".dim-title-p");
-        const hr = h1 ? h1.getBoundingClientRect() : null, pr = sub ? sub.getBoundingClientRect() : hr;
+        const h1 = root.querySelector(".dim-title-h");
+        const hr = h1 ? h1.getBoundingClientRect() : null;
         const clear = (hr ? hr.width / 2 : 0) + card * 0.6 + 24;
-        const ringKx = clamp(clear / d, 1, Math.max(1, (s / 2 - card * 0.6 - 16) / d));
+        // Desktop: wide enough to clear the corners of every line too, not only the headline's sides
+        // at the ring's middle. Each line, grown by a tilted card, must sit inside the ellipse even when
+        // the settled ring breathes 1.6% inward. Phones cannot clear the words and are handled below.
+        let cornerKx = 1;
+        if (!mob) {
+            const hh = ringHalf * 1.07 + 4, inward = 0.984;
+            for (const el of root.querySelectorAll(".dim-title > *")) {
+                let lines;
+                if (el.matches("[data-dim-cta]")) lines = [...el.children].map((c) => c.getBoundingClientRect());
+                else {
+                    const rg = document.createRange();
+                    rg.selectNodeContents(el);
+                    lines = [...rg.getClientRects()];
+                }
+                for (const q of lines) {
+                    if (q.width < 1) continue;
+                    const x = Math.max(Math.abs(q.left - hh - s / 2), Math.abs(q.right + hh - s / 2));
+                    const y = Math.max(Math.abs(q.top - hh - introCy), Math.abs(q.bottom + hh - introCy)) / (inward * d);
+                    if (y < 1) cornerKx = Math.max(cornerKx, x / (inward * d * Math.sqrt(1 - y * y)));
+                }
+            }
+        }
+        const ringKx = clamp(Math.max(clear / d, cornerKx), 1, Math.max(1, (s / 2 - card * 0.6 - 16) / d));
         // Where the ring cannot clear the words (narrow screens), cards dim as they pass behind them.
-        const words = hr && { left: Math.min(hr.left, pr.left), right: Math.max(hr.right, pr.right), top: hr.top, bottom: pr.bottom };
-        return { vw: s, vh: a, mobile: mob, cardW: e, cardH: t, pitch: n, centerY: r, ovScale: 0.245 * o, seedScale: 0.5 * o, ringKx, words, introCy, panel: mob ? 270 : 0 };
+        // The words run from the headline down through the sample link and the line under it.
+        const rows = [...root.querySelectorAll(".dim-title > *")].map((el) => el.getBoundingClientRect());
+        const words = hr && {
+            left: Math.min(...rows.map((x) => x.left)),
+            right: Math.max(...rows.map((x) => x.right)),
+            top: hr.top,
+            bottom: Math.max(...rows.map((x) => x.bottom)),
+        };
+        // Phones: the ring cannot clear the words sideways, so it is drawn just tall enough that the
+        // cards at its top and bottom sit clear of them; only the side cards pass behind the words.
+        let ringKy = 1;
+        if (mob && words) {
+            const need = Math.max(words.bottom - introCy, introCy - words.top) + ringHalf + 14;
+            const room = Math.min(introCy - top, a - introCy) - ringHalf - 8;
+            ringKy = clamp(need / d, 1, Math.max(1, room / d));
+        }
+        // The lone card is big enough to watch; the ring cards keep their own size (ovScale).
+        const cardPx = ringCards[0]?.offsetWidth || 340;
+        const soloPx = Math.min(PILE.soloPx, PILE.soloVw * s, PILE.soloVh * a);
+        const frontScale = soloPx / (cardPx * 0.5 * o);
+        // Side columns never reach the card: at most 26vw, and never past the gap beside it.
+        const sideW = Math.min(0.26 * s, side);
+        return { vw: s, vh: a, mobile: mob, stack, sideW, cardW: e, cardH: t, pitch: n, centerY: r, ovScale: 0.245 * o, seedScale: 0.5 * o, frontScale, ringKx, ringKy, words, introCy, panel: stack ? 270 : 0 };
     }
 
     // Sound control insets: 12px inside the active card's bottom-right corner.
     function publishSoundInset() {
         root.style.setProperty("--dim-sound-right", `${((geom.vw - geom.cardW) / 2 + 12).toFixed(1)}px`);
-        const edge = geom.mobile ? 1 - geom.centerY : geom.centerY;
+        const edge = geom.stack ? 1 - geom.centerY : geom.centerY;
         root.style.setProperty("--dim-sound-edge", `${(geom.vh * edge - geom.cardH / 2 + 12).toFixed(1)}px`);
     }
 
@@ -182,7 +239,7 @@
     const choices = new Map();
     // Phones: a clip with a short panel lends its spare height to the card (k) and centres the rest (dy).
     let fit = { k: 1, dy: 0 };
-    const ea = { spin: 0, spinT: 0, bloom: 0, pile: 0, title: 0, titleStart: false, solo: 0, introDone: false, t0: 0, settledAt: 0 };
+    const ea = { spin: 0, spinT: 0, bloom: 0, pile: 0, title: 0, titleStart: false, solo: 0, introDone: false, t0: 0, settledAt: 0, last: 0 };
     const es = [];
     const blurAt = new Float32Array(16);
     const ringW = ringCards[0] ? ringCards[0].offsetWidth : 340;
@@ -194,6 +251,32 @@
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     // The headline is part of the bloom, not the pile: keep it out of the first frames.
     titleWrap.style.opacity = reduced ? "1" : "0";
+    // The first ring card is take 1 itself: while it holds alone at the centre it plays, muted, under
+    // its poster. The poster stays on top until a real frame is shown, so a slow or failed load never
+    // leaves a black card. Reduced motion keeps the still poster and never downloads the clip.
+    const leadVid = !reduced && ringCards[0] ? (() => {
+        const v = document.createElement("video");
+        v.muted = true;
+        v.defaultMuted = true;
+        v.setAttribute("muted", "");
+        v.loop = true;
+        v.playsInline = true;
+        v.preload = "auto";
+        v.setAttribute("aria-hidden", "true");
+        v.src = srcFor(items[0]);
+        attachMediaDiagnostics(v, v.src);
+        const live = () => ringCards[0].classList.add("dim-ring--live");
+        if (v.requestVideoFrameCallback) v.requestVideoFrameCallback(live);
+        else v.addEventListener("playing", live, { once: true });
+        ringCards[0].prepend(v);
+        return v;
+    })() : null;
+    const playLead = () => {
+        if (!leadVid) return;
+        leadVid.currentTime = 0;
+        leadVid.play().catch(() => {}); // blocked or failed: the poster stays
+    };
+    const pauseLead = () => { if (leadVid) leadVid.pause(); };
 
     const cur = () => items[hidx(b)];
     const chainY = () => geom.vh * geom.centerY - b * geom.pitch - geom.cardH / 2 + fit.dy;
@@ -204,7 +287,7 @@
         const ec = dark ? "#0c0c10" : "#c3bfb9";
         const ed = dark ? "#f3f1ec" : "#141414";
         const eu = dark ? "rgba(243,241,236,0.5)" : "#4a4742";
-        const ef = dark ? "rgba(243,241,236,0.30)" : "#6b6760";
+        const ef = indexDim();
         const ep = dark ? "rgba(243,241,236,0.22)" : "rgba(20,20,20,0.32)";
         const em = dark ? "#cdd0d8" : state === "chain" ? eo.color : "#c79a6a";
         root.style.setProperty("--ec", ec);
@@ -217,7 +300,7 @@
         glow.style.display = dark ? "" : "none";
         poly.setAttribute("stroke", ep);
         root.querySelectorAll(".dim-thread-base").forEach((p) => p.setAttribute("stroke", ep));
-        fade.style.background = geom.mobile
+        fade.style.background = geom.stack
             ? `linear-gradient(to bottom, ${rgba(ec, 0)}, ${ec} 16px)`
             : `linear-gradient(to top, ${ec} 45%, transparent)`;
         updateIndexSoon();
@@ -252,8 +335,10 @@
     }
 
     function updateLabels() {
-        const eo = cur(), n = hidx(b), st = statusFor(eo);
-        elNum.textContent = String(n + 1).padStart(2, "0");
+        const eo = cur(), n = hidx(b), st = statusFor(eo), result = eo.kind === "outcome";
+        // The result slide is the cut, not a tenth clip: it carries no clip number.
+        elNum.textContent = result ? "" : String(n + 1).padStart(2, "0");
+        elNum.hidden = result;
         elName.textContent = eo.name;
         elMetam.textContent = `${eo.take} · ${eo.length}`;
         elStatus.textContent = st.text;
@@ -265,7 +350,7 @@
         elDecide.hidden = !eo.pair;
         const choice = eo.pair ? choices.get(eo.pair) || "" : "";
         chipBtns.forEach((btn) => btn.setAttribute("aria-pressed", String(btn.dataset.dimChoice === choice)));
-        if (elCount) elCount.textContent = `${String(n + 1).padStart(2, "0")} / ${String(N).padStart(2, "0")}`;
+        if (elCount) elCount.textContent = result ? "Result" : `${String(n + 1).padStart(2, "0")} / ${String(CLIPS).padStart(2, "0")}`;
         pagerBtns.forEach((btn) => {
             const end = Number(btn.dataset.dimStep) < 0 ? n <= 0 : n >= N - 1;
             btn.setAttribute("aria-disabled", String(end));
@@ -277,7 +362,7 @@
     // larger card (capped by the screen width) and the remainder is split above and below.
     function refit() {
         fit = { k: 1, dy: 0 };
-        if (geom.mobile && state === "chain") {
+        if (geom.stack && state === "chain") {
             const slack = cur().pair ? 0 : Math.max(0, geom.panel - 24 - sideL.offsetHeight);
             const kMax = Math.max(1, (geom.vw - 32) / geom.cardW);
             const k = clamp(1 + slack / geom.cardH, 1, kMax);
@@ -292,11 +377,17 @@
         if (cards.length) updateCardTransforms();
     }
 
+    // Clips not on screen in the index: quieter than the current one, still readable (4.5:1 or more on
+    // the reel's ground in both themes); weight marks the current clip.
+    function indexDim() {
+        return dark ? "rgba(243,241,236,0.55)" : "#4a4742";
+    }
+
     function updateIndexSoon() {
         clearTimeout(idxTimer);
         idxTimer = setTimeout(() => {
             const e = dark ? "#f3f1ec" : "#141414";
-            const t = dark ? "rgba(243,241,236,0.30)" : "#6b6760";
+            const t = indexDim();
             const n = hidx(b);
             indexBtns.forEach((btn, r) => {
                 btn.style.color = r === n ? e : t;
@@ -312,8 +403,8 @@
             const card = cards[n];
             if (!card) continue;
             const rot = (seed(13 * hidx(n)) - 0.5) * 22 * clamp(Math.abs(n - b), 0, 1);
-            const k = geom.mobile && n === b ? fit.k : 1;
-            card.style.transformOrigin = geom.mobile ? "50% 0" : "";
+            const k = geom.stack && n === b ? fit.k : 1;
+            card.style.transformOrigin = geom.stack ? "50% 0" : "";
             card.style.transform = `rotate(${rot.toFixed(2)}deg) scale(${k.toFixed(4)})`;
             card.tabIndex = n === b ? 0 : -1;
             card.style.transition = snap ? "none" : "transform 0.8s cubic-bezier(0.22,1,0.36,1)";
@@ -513,14 +604,19 @@
             inner.append(slot);
         }
         // Side label + fade placement.
-        if (geom.mobile) {
+        if (geom.stack) {
+            // Under the card: phones use the screen's margins; wider windows line up with the card.
             const el = geom.vh * geom.centerY + geom.cardH / 2 + 22;
-            sideL.style.left = "6vw";
+            const inset = geom.mobile ? "6vw" : `${((geom.vw - geom.cardW) / 2).toFixed(1)}px`;
+            sideL.style.left = inset;
             sideL.style.top = `${el}px`;
-            sideL.style.right = "6vw";
+            sideL.style.right = inset;
             sideL.style.maxWidth = "";
             sideR.style.left = "6vw";
+            sideR.style.right = "";
+            sideR.style.top = "";
             sideR.style.bottom = "6vh";
+            sideR.style.maxWidth = "";
             fade.style.top = `${el - 16}px`;
             fade.style.height = "auto";
             fade.style.display = "";
@@ -528,12 +624,15 @@
             sideL.style.left = "4.5vw";
             sideL.style.top = `${100 * geom.centerY}%`;
             sideL.style.right = "";
-            sideL.style.maxWidth = "26vw";
+            sideL.style.maxWidth = `${geom.sideW.toFixed(1)}px`;
+            sideR.style.left = "";
             sideR.style.right = "4.5vw";
             sideR.style.top = `${100 * geom.centerY}%`;
+            sideR.style.bottom = "";
+            sideR.style.maxWidth = `${geom.sideW.toFixed(1)}px`;
             fade.style.display = "none";
         }
-        root.classList.toggle("dim-mobile", geom.mobile);
+        root.classList.toggle("dim-stack", geom.stack);
         updateCardTransforms();
         applyFates();
     }
@@ -542,7 +641,9 @@
         if (state !== "intro") return;
         state = "shatter";
         root.classList.add("dim-shatter");
+        // Killing the intro tweens also drops the bloom's done, so the lead clip is paused here too.
         killTag("intro");
+        pauseLead();
         scrollBead.hidden = true;
         const order = [...Array(N).keys()].sort((a, c) => (es[a]?.py ?? 0) - (es[c]?.py ?? 0));
         order.forEach((idx, n2) => {
@@ -583,8 +684,8 @@
             update: (k) => { inner.style.transform = `translateY(${curY.toFixed(1)}px) scale(${(0.94 + 0.06 * k).toFixed(4)})`; },
             done: () => { inner.style.transform = `translateY(${curY.toFixed(1)}px)`; },
         });
-        pop(sideL, 0.12, "left", geom.mobile ? 0 : -50);
-        pop(sideR, 0.18, "right", geom.mobile ? 0 : -50);
+        pop(sideL, 0.12, "left", geom.stack ? 0 : -50);
+        pop(sideR, 0.18, "right", geom.stack ? 0 : -50);
         drawThreads(true);
         updateIndexSoon();
         syncVideo();
@@ -598,8 +699,8 @@
         updateCardTransforms();
         syncVideo();
         updateIndexSoon();
-        pop(sideL, 0.12, "left", geom.mobile ? 0 : -50);
-        pop(sideR, 0.18, "right", geom.mobile ? 0 : -50);
+        pop(sideL, 0.12, "left", geom.stack ? 0 : -50);
+        pop(sideR, 0.18, "right", geom.stack ? 0 : -50);
         drawThreads(true);
         const t = chainY();
         const y0 = curY;
@@ -646,7 +747,7 @@
         syncVideo();
         const e = items[proj];
         const num = String(proj + 1).padStart(2, "0");
-        const total = String(N).padStart(2, "0");
+        const total = String(CLIPS).padStart(2, "0");
         const vw = window.innerWidth, vh = window.innerHeight;
         const R = Math.hypot(Math.max(x, vw - x), Math.max(y, vh - y)) + 48;
 
@@ -732,7 +833,8 @@
     function startTitle() {
         if (ea.titleStart) return;
         ea.titleStart = true;
-        tw({ tag: "intro", dur: PILE.titleDur, ease: sineOut, update: (k) => { ea.title = k; titleWrap.style.opacity = k.toFixed(3); } });
+        // In-out, so the words ease up from nothing instead of popping in at full speed.
+        tw({ tag: "intro", dur: PILE.titleDur, ease: sineInOut, update: (k) => { ea.title = k; titleWrap.style.opacity = k.toFixed(3); } });
     }
 
     // ---- Intro rAF loop ----
@@ -745,8 +847,12 @@
             const l = s / 2, c = geom.introCy;
             const d = 0.38 * Math.min(s, a);
             const hov = geom.ovScale, g = geom.seedScale;
-            if (ea.introDone) ea.spinT += 58e-5;
-            ea.spin += (ea.spinT - ea.spin) * 0.09;
+            // The spin is measured in 60 Hz frames of elapsed time, not in frames drawn, so it turns at
+            // the same speed on a 120/144 Hz screen and does not stall through a dropped frame.
+            const f = ea.last ? clamp((now - ea.last) / (1000 / 60), 0, 4) : 0;
+            ea.last = now;
+            if (ea.introDone) ea.spinT += 58e-5 * f;
+            ea.spin += (ea.spinT - ea.spin) * (1 - Math.pow(1 - 0.09, f));
             if (ea.introDone && !ea.settledAt) ea.settledAt = r;
             const y = ea.introDone ? smooth(clamp((r - ea.settledAt) / 1.3, 0, 1)) : 0;
             const pts = [];
@@ -762,7 +868,7 @@
                 if (ea.introDone) {
                     const t = d * (1 + 0.016 * y * Math.sin(0.45 * r + 0.7 * i));
                     px = l + t * geom.ringKx * Math.cos(k);
-                    py = c + t * Math.sin(k);
+                    py = c + t * geom.ringKy * Math.sin(k);
                     rot = j; sc = hov; op = 1;
                     if (w.style.filter !== "none") w.style.filter = "none";
                 } else if (i === 0) {
@@ -770,7 +876,7 @@
                     const rr = k + 1.7 * Math.pow(1 - ee, 1.5);
                     const ii = d * ee;
                     px = l + ii * geom.ringKx * Math.cos(rr);
-                    py = c + ii * Math.sin(rr);
+                    py = c + ii * geom.ringKy * Math.sin(rr);
                     rot = j * ee;
                     const o2 = 0.62 + 0.38 * clamp(ea.solo, 0, 1);
                     sc = lerp(g, hov, ee) * o2;
@@ -783,7 +889,7 @@
                     const mm = k + 1.7 * Math.pow(1 - o2, 1.5);
                     const yy = d * o2;
                     px = l + yy * geom.ringKx * Math.cos(mm);
-                    py = c + yy * Math.sin(mm);
+                    py = c + yy * geom.ringKy * Math.sin(mm);
                     rot = j * o2;
                     sc = lerp(g, hov, o2);
                     op = clamp(ea.solo, 0, 1) * smooth(clamp((o2 - 0.06) / 0.7, 0, 1));
@@ -801,7 +907,7 @@
                     px = lerp(l + pileCos[i] * rad, px, bt);
                     py = lerp(c + pileSin[i] * rad, py, bt);
                     rot = lerp(j * vis * 0.6, rot, bt);
-                    sc = lerp(g * (front ? PILE.frontScale * lerp(PILE.leadScale, 1, lead) : PILE.scale * (1 - 0.06 * mv)), sc, bt);
+                    sc = lerp(g * (front ? geom.frontScale * lerp(PILE.leadScale, 1, lead) : PILE.scale * (1 - 0.06 * mv)), sc, bt);
                     op = lerp(vis * (front ? 1 : PILE.ghost + (1 - PILE.ghost) * ea.pile) * pileFade, op, bt);
                     bl = front ? PILE.leadBlur * (1 - lead) : PILE.blur * (1 - bt) * vis * pileFade;
                 }
@@ -812,22 +918,28 @@
                         // Distance from the card's box to the words, so a card overlapping the
                         // headline is dimmed even when its centre is outside it.
                         const gap = Math.max(b.left - px - half, px - half - b.right, b.top - py - half, py - half - b.bottom);
-                        op *= 0.12 + 0.88 * smooth(clamp(gap / (half * 1.5), 0, 1));
+                        // Phones cannot clear the words at all, so a card crossing them fades out fully
+                        // there, over a short reach so the cards above and below the words stay lit.
+                        const floor = geom.mobile ? 0 : 0.12, reach = half * (geom.mobile ? 0.5 : 1.5);
+                        // The dimming arrives with the headline, so a card already over the words (the
+                        // big playing take early in the bloom) fades as they appear instead of in one frame.
+                        op *= lerp(1, floor + (1 - floor) * smooth(clamp(gap / reach, 0, 1)), ea.title);
                     }
                 }
                 es[i] = { px, py, rot, sc };
                 w.style.transform = `translate(-50%,-50%) translate(${px.toFixed(1)}px,${py.toFixed(1)}px) rotate(${rot.toFixed(2)}deg) scale(${sc.toFixed(3)})`;
                 w.style.opacity = op.toFixed(3);
                 if (bl > 0.05) {
-                    const q = Math.round(bl * 2) / 2;
-                    if (blurAt[i] !== q) { blurAt[i] = q; w.style.filter = `blur(${q.toFixed(1)}px)`; }
+                    // Quarter-pixel steps: fine enough that the focus pull reads as continuous.
+                    const q = Math.round(bl * 4) / 4;
+                    if (blurAt[i] !== q) { blurAt[i] = q; w.style.filter = `blur(${q.toFixed(2)}px)`; }
                 } else if (blurAt[i]) {
                     blurAt[i] = 0;
                     w.style.filter = "none";
                 }
                 if (op > 0.05) pts.push(`${px.toFixed(1)},${py.toFixed(1)}`);
             }
-            if (!ea.titleStart && r >= PILE.bloomAt && (!blocked || r > 3.55)) startTitle();
+            if (!ea.titleStart && r >= PILE.bloomAt && (!blocked || r > PILE.titleBy)) startTitle();
             poly.setAttribute("points", pts.length ? pts.concat(pts[0]).join(" ") : "");
             poly.style.opacity = (0.14 * y).toFixed(3);
         }
@@ -868,21 +980,22 @@
 
     function startIntro() {
         ea.spin = 0; ea.spinT = 0; ea.bloom = 0; ea.pile = 0; ea.title = 0; ea.titleStart = false; ea.solo = 0;
-        ea.introDone = false; ea.t0 = 0; ea.settledAt = 0;
+        ea.introDone = false; ea.t0 = 0; ea.settledAt = 0; ea.last = 0;
         settled = false;
-        scrollBead.hidden = true;
+        // The scroll cue is there from the first frame: the reel never asks the visitor to wait.
+        scrollBead.hidden = false;
         titleWrap.style.opacity = "0";
         titleWrap.style.transform = "";
         if (reduced) {
             ea.bloom = 1; ea.pile = 1; ea.title = 1; ea.titleStart = true; ea.solo = 1; ea.introDone = true;
             titleWrap.style.opacity = "1";
             settled = true;
-            scrollBead.hidden = false;
             return;
         }
-        tw({ tag: "intro", delay: 0.15, dur: 0.7, ease: sineOut, update: (k) => { ea.solo = k; } });
+        playLead();
+        tw({ tag: "intro", delay: PILE.leadDelay, dur: PILE.leadDur, ease: sineOut, update: (k) => { ea.solo = k; } });
         tw({ tag: "intro", dur: PILE.dur, update: (k) => { ea.pile = k; } });
-        tw({ tag: "intro", delay: PILE.bloomAt, dur: PILE.bloomDur, ease: p2out, update: (k) => { ea.bloom = k; }, done: () => { ea.introDone = true; settled = true; scrollBead.hidden = false; } });
+        tw({ tag: "intro", delay: PILE.bloomAt, dur: PILE.bloomDur, ease: p2out, update: (k) => { ea.bloom = k; }, done: () => { ea.introDone = true; settled = true; pauseLead(); } });
     }
 
     // ---- Input ----
@@ -933,6 +1046,17 @@
         step(dy > 0 ? 1 : -1);
     }, { passive: true });
 
+    // "How it works": a pointer click glides down to the steps; a keyboard press keeps the native
+    // instant jump, after which Tab carries on inside the steps. Reduced motion jumps either way.
+    root.querySelector(".dim-howto")?.addEventListener("click", (e) => {
+        if (e.detail === 0) return; // keyboard: native instant jump
+        const dest = document.getElementById("steps");
+        if (!dest) return;
+        e.preventDefault();
+        dest.scrollIntoView({ behavior: reduced ? "auto" : "smooth" });
+        history.pushState(null, "", "#steps");
+    });
+
     indexBtns.forEach((btn) => {
         btn.addEventListener("click", () => {
             if (state === "chain") go(Number(btn.dataset.dimGoto) + 2);
@@ -964,6 +1088,18 @@
         if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
         if (isTyping(document.activeElement)) return;
         if (state !== "chain" || detailOpen) return;
+        // While the reel fills the screen, the paging keys step through it like the wheel does, and
+        // like the wheel they let go at either end so the page scrolls on.
+        const dir = ev.key === "ArrowDown" || ev.key === "PageDown" ? 1
+            : ev.key === "ArrowUp" || ev.key === "PageUp" ? -1
+                : ev.key === "End" ? 2 : ev.key === "Home" ? -2 : 0;
+        if (dir) {
+            if (!pinned() || (dir > 0 && atLast()) || (dir < 0 && atFirst())) return;
+            ev.preventDefault();
+            if (Math.abs(dir) === 2) go(dir > 0 ? N + 1 : 2);
+            else step(dir);
+            return;
+        }
         const item = cur();
         if (!item.pair) return;
         const choice = ev.key === "ArrowLeft" ? "1"
@@ -1022,9 +1158,15 @@
     });
 
     // ---- Start ----
-    root.classList.toggle("dim-mobile", geom.mobile);
+    // The word box and the phone ring height depend on the headline font; measure again once it loads.
+    document.fonts?.ready.then(() => {
+        if (state !== "intro") return;
+        geom = layout();
+        publishSoundInset();
+    });
+    root.classList.toggle("dim-stack", geom.stack);
     indexBtns.forEach((btn, i) => {
-        btn.style.color = i === 0 ? (dark ? "#f3f1ec" : "#141414") : (dark ? "rgba(243,241,236,0.30)" : "#6b6760");
+        btn.style.color = i === 0 ? (dark ? "#f3f1ec" : "#141414") : indexDim();
     });
     applyTheme();
     // Start the intro clock as soon as the script runs, like the reference's GSAP timeline: the

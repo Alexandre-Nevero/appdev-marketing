@@ -10,13 +10,13 @@
     var dimItems = new[] {
         new { name = "First crewed flight", take = "Take 1 of 2", length = Sec(4200), status = "Said again in the next clip · waits for you", state = "pending", desc = "Artemis II is the first crewed flight of the Orion spacecraft.", color = "#e5431e", file = "/media/sample/take-1", pair = "first-flight", takeNo = 1, kind = "take", teach = true, before = "", after = "" },
         new { name = "First crewed flight", take = "Take 2 of 2", length = Sec(3800), status = "First said in the clip before · waits for you", state = "pending", desc = "Of course, this is the first flight, the first crewed flight of the Orion spacecraft.", color = "#d63a4a", file = "/media/sample/take-2", pair = "first-flight", takeNo = 2, kind = "take", teach = true, before = "", after = "" },
-        new { name = "Too young for Apollo", take = "Said once", length = Sec(5700), status = "Nothing to decide · kept", state = "kept", desc = "I am too young to remember the Apollo missions, but I am really excited.", color = "#c25a1e", file = "/media/sample/reel/03-apollo", pair = "", takeNo = 0, kind = "single", teach = false, before = "", after = "" },
-        new { name = "One step at a time", take = "Said once", length = Sec(8000), status = "Nothing to decide · kept", state = "kept", desc = "It's really one step at a time, intentionally and out to a really far goal in one direction.", color = "#233bc8", file = "/media/sample/reel/04-advice-1", pair = "", takeNo = 0, kind = "single", teach = false, before = "", after = "" },
-        new { name = "The job you have now", take = "Said once", length = Sec(6600), status = "Nothing to decide · kept", state = "kept", desc = "And so no matter where you want to get, the most important thing that you're doing is the job that you have right now.", color = "#6c47d6", file = "/media/sample/reel/05-advice-2", pair = "", takeNo = 0, kind = "single", teach = false, before = "", after = "" },
-        new { name = "How astronauts train", take = "Said once", length = Sec(5900), status = "Nothing to decide · kept", state = "kept", desc = "Astronauts do a lot of training, both in the classroom and in the field, and in things like mission simulations.", color = "#b3541e", file = "/media/sample/reel/06-training", pair = "", takeNo = 0, kind = "single", teach = false, before = "", after = "" },
-        new { name = "Good morning, Oregon", take = "Said once", length = Sec(10800), status = "Nothing to decide · kept", state = "kept", desc = "Good morning, Emily. Good morning, Travis. How are you folks doing there in good old Oregon?", color = "#2f6bd6", file = "/media/sample/reel/07-oregon-1", pair = "", takeNo = 0, kind = "single", teach = false, before = "", after = "" },
-        new { name = "Back in Oregon", take = "Said once", length = Sec(12600), status = "Nothing to decide · kept", state = "kept", desc = "It's a pleasure to be back in Oregon in a special way via radio waves and transmission.", color = "#3e5fc2", file = "/media/sample/reel/08-oregon-2", pair = "", takeNo = 0, kind = "single", teach = false, before = "", after = "" },
-        new { name = "The orbiter's data", take = "Said once", length = Sec(7000), status = "Nothing to decide · kept", state = "kept", desc = "The Lunar Reconnaissance Orbiter has collected such a wonderful and rich scientific data set around the Moon.", color = "#a34a1e", file = "/media/sample/reel/09-orbiter", pair = "", takeNo = 0, kind = "single", teach = false, before = "", after = "" },
+        new { name = "Too young for Apollo", take = "Said once", length = Sec(5700), status = "Nothing to pick · it stays", state = "kept", desc = "I am too young to remember the Apollo missions, but I am really excited.", color = "#c25a1e", file = "/media/sample/reel/03-apollo", pair = "", takeNo = 0, kind = "single", teach = false, before = "", after = "" },
+        new { name = "One step at a time", take = "Said once", length = Sec(8000), status = "Nothing to pick · it stays", state = "kept", desc = "It's really one step at a time, intentionally and out to a really far goal in one direction.", color = "#233bc8", file = "/media/sample/reel/04-advice-1", pair = "", takeNo = 0, kind = "single", teach = false, before = "", after = "" },
+        new { name = "The job you have now", take = "Said once", length = Sec(6600), status = "Nothing to pick · it stays", state = "kept", desc = "And so no matter where you want to get, the most important thing that you're doing is the job that you have right now.", color = "#6c47d6", file = "/media/sample/reel/05-advice-2", pair = "", takeNo = 0, kind = "single", teach = false, before = "", after = "" },
+        new { name = "How astronauts train", take = "Said once", length = Sec(5900), status = "Nothing to pick · it stays", state = "kept", desc = "Astronauts do a lot of training, both in the classroom and in the field, and in things like mission simulations.", color = "#b3541e", file = "/media/sample/reel/06-training", pair = "", takeNo = 0, kind = "single", teach = false, before = "", after = "" },
+        new { name = "Good morning, Oregon", take = "Said once", length = Sec(10800), status = "Nothing to pick · it stays", state = "kept", desc = "Good morning, Emily. Good morning, Travis. How are you folks doing there in good old Oregon?", color = "#2f6bd6", file = "/media/sample/reel/07-oregon-1", pair = "", takeNo = 0, kind = "single", teach = false, before = "", after = "" },
+        new { name = "Back in Oregon", take = "Said once", length = Sec(12600), status = "Nothing to pick · it stays", state = "kept", desc = "It's a pleasure to be back in Oregon in a special way via radio waves and transmission.", color = "#3e5fc2", file = "/media/sample/reel/08-oregon-2", pair = "", takeNo = 0, kind = "single", teach = false, before = "", after = "" },
+        new { name = "The orbiter's data", take = "Said once", length = Sec(7000), status = "Nothing to pick · it stays", state = "kept", desc = "The Lunar Reconnaissance Orbiter has collected such a wonderful and rich scientific data set around the Moon.", color = "#a34a1e", file = "/media/sample/reel/09-orbiter", pair = "", takeNo = 0, kind = "single", teach = false, before = "", after = "" },
         new { name = "Your cut", take = "Recommended", length = Clock(63321), status = "Remove the long pause, keep both takes", state = "kept", desc = "Before 1:09.8 → after 1:03.3. You approve every cut before it is made.", color = "#233bc8", file = "/media/sample/cuts/cut-d1kept-d2removed", pair = "", takeNo = 0, kind = "outcome", teach = false, before = "1:09.8", after = "1:03.3" },
     };
     var dimJson = JsonSerializer.Serialize(dimItems.Select(e => new { e.name, e.take, e.length, e.status, e.state, e.desc, e.color, ink = "#ffffff", pos = "50% 40%", e.file, e.pair, e.takeNo, e.kind, e.teach, e.before, e.after }));
@@ -37,6 +37,11 @@
     <div class="dim-title" data-dim-title>
         <h1 class="dim-title-h">Your video, without the retakes</h1>
         <p class="dim-title-p">Record yourself talking. Cutlist finds the parts you said twice and the long pauses. Nothing is removed until you approve.</p>
+        <div class="dim-title-cta" data-dim-cta>
+            <a class="v2-btn v2-btn--primary" href="/demo">Try the sample</a>
+            <a class="dim-title-own" href="/Account/SignIn">Use my own video</a>
+        </div>
+        <p class="dim-title-local">@(Network.Value.LoopbackOnly ? "Runs on your computer. No upload." : "Your video is uploaded to the Cutlist server for processing.")</p>
     </div>
     <div class="dim-chain" data-dim-chain hidden>
         <div class="dim-chain-inner" data-dim-inner></div>
@@ -66,6 +71,8 @@
             <span class="dim-disc" data-dim-disc></span>
             <span class="dim-year" data-dim-year></span>
         </div>
+        @* Once the headline has gone, this keeps saying what the reel is. *@
+        <p class="dim-reel-note">Sample clips: one retake pair, then lines said once. Nothing is removed until you approve.</p>
     </div>
     <nav class="dim-index" data-dim-index aria-label="Sample clips">
         @for (var i = 0; i < dimItems.Length; i++)
@@ -78,7 +85,7 @@
     </nav>
     <div class="dim-pager" data-dim-pager role="group" aria-label="Clips">
         <button type="button" class="dim-pager-btn" data-dim-step="-1" aria-label="Previous clip"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"></path></svg></button>
-        <span class="dim-pager-count" data-dim-count>01 / @dimItems.Length.ToString("00")</span>
+        <span class="dim-pager-count" data-dim-count>01 / @dimItems.Count(e => e.kind != "outcome").ToString("00")</span>
         <button type="button" class="dim-pager-btn" data-dim-step="1" aria-label="Next clip"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M19 12l-7 7-7-7"></path></svg></button>
     </div>
     <div class="dim-scroll" data-dim-scroll aria-hidden="true" hidden>

@@ -40,3 +40,6 @@ models/
 *.db-wal
 *.sqlite
 *.sqlite3
+
+# Private reminder notes
+REMINDER-render-workflows-local.md

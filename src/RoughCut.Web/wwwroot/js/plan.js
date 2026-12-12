@@ -16,7 +16,7 @@
     for (let closed = event.target.closest('details:not([open])'); closed; closed = closed.parentElement?.closest('details:not([open])')) closed.open = true;
   }, true);
 
-  const video = root.querySelector('[data-video]');
+  const video = root.querySelector('[data-video], .d5r-wide video[controls]');
   const status = root.querySelector('[data-playing]');
   const idle = status?.textContent;
   const strip = root.querySelector('[data-strip]');
@@ -30,10 +30,10 @@
     if (status) status.textContent = message;
   }
 
-  function updatePlayhead() {
-    if (!playhead || !video) return;
+  function updatePlayhead(player = video) {
+    if (!playhead || !player || !sourceMs) return;
     playhead.hidden = strip.dataset.view === 'planned';
-    playhead.style.left = `${Math.min(100, video.currentTime * 100000 / sourceMs)}%`;
+    playhead.style.left = `${Math.min(100, player.currentTime * 100000 / sourceMs)}%`;
   }
 
   if (video) {
@@ -82,21 +82,50 @@
   // Each take or pause tile owns its video: seek to its start, play only its range, one at a time.
   const ownerOf = (element) => element.owner ?? element.closest('figure')?.querySelector('[data-play-media]');
   const tileVideos = [...root.querySelectorAll('[data-tile-video]')];
+  const cues = [...root.querySelectorAll('[data-cue]')];
+  let playRequest = 0;
+  function bindTake(element, button) {
+    if (element.owner === button) return;
+    const figure = button.closest('figure');
+    element.owner?.setAttribute('aria-pressed', 'false');
+    element.owner?.style.removeProperty('--progress');
+    element.pause();
+    element.owner = button;
+    element.dataset.start = figure.dataset.start;
+    element.dataset.end = figure.dataset.end;
+  }
+
+  function markCue(button) {
+    const take = button?.closest('[data-take]')?.dataset.take;
+    const suggestion = button?.closest('[data-detail]')?.dataset.detail;
+    root.querySelector('[data-cued]')?.removeAttribute('data-cued');
+    button?.setAttribute('data-cued', '');
+    for (const cue of cues) {
+      if (cue.dataset.s === suggestion && (cue.dataset.take || undefined) === take) cue.setAttribute('aria-current', 'true');
+      else cue.removeAttribute('aria-current');
+    }
+  }
   const seekTile = (element) => {
     if (element.readyState >= 1) element.currentTime = Number(element.dataset.start) / 1000;
   };
   for (const element of tileVideos) {
+    const syncPosition = () => {
+      if (!element.closest('[data-detail]').hidden) updatePlayhead(element);
+    };
+    element.addEventListener('seeked', syncPosition);
     element.addEventListener('loadedmetadata', () => seekTile(element));
     seekTile(element);
     element.addEventListener('click', () => {
       (ownerOf(element) ?? element.closest('[data-detail]')?.querySelector('[data-play-media]'))?.click();
     });
     element.addEventListener('play', () => {
+      markCue(ownerOf(element) ?? element.closest('[data-detail]').querySelector('[data-play-media]'));
       for (const other of tileVideos) if (other !== element) other.pause();
       video?.pause();
       ownerOf(element)?.setAttribute('aria-pressed', 'true');
     });
     element.addEventListener('timeupdate', () => {
+      syncPosition();
       const owner = ownerOf(element);
       if (owner) {
         const [start, end] = [Number(element.dataset.start), Number(element.dataset.end)];
@@ -105,26 +134,22 @@
       if (element.currentTime * 1000 >= Number(element.dataset.end)) element.pause();
     });
     element.addEventListener('pause', () => {
+      syncPosition();
       ownerOf(element)?.setAttribute('aria-pressed', 'false');
     });
   }
   for (const button of root.querySelectorAll('[data-play-media]')) {
     button.addEventListener('click', async () => {
+      const request = ++playRequest;
       const figure = button.closest('figure');
       let element = figure?.querySelector('[data-tile-video]');
       if (!element) {
         // Takes share the card's one stage video: switching takes points it at this take's range.
         element = button.closest('[data-detail]')?.querySelector('[data-stage-video]');
         if (!element || !figure) return;
-        if (element.owner !== button) {
-          element.owner?.setAttribute('aria-pressed', 'false');
-          element.owner?.style.removeProperty('--progress');
-          element.pause();
-          element.owner = button;
-          element.dataset.start = figure.dataset.start;
-          element.dataset.end = figure.dataset.end;
-        }
+        bindTake(element, button);
       }
+      delete element.dataset.awaitPlay;
       if (element.dataset.hoverPlaying === 'true' && !element.paused) {
         delete element.dataset.hoverPlaying;
         element.dataset.pinned = 'true';
@@ -148,6 +173,7 @@
       video?.pause();
       if (element.readyState < 1) {
         await new Promise((resolve) => element.addEventListener('loadedmetadata', resolve, { once: true }));
+        if (request !== playRequest) return;
       }
       element.currentTime = Number(element.dataset.start) / 1000;
       // The press is the gesture that lets the take be heard.
@@ -156,9 +182,10 @@
       element.muted = false;
       try {
         await element.play();
+        if (request !== playRequest) return;
         button.setAttribute('aria-pressed', 'true');
       } catch {
-        element.controls = true;
+        if (request === playRequest) element.controls = true;
       }
     });
   }
@@ -266,8 +293,10 @@
     const outcome = card.querySelector('[data-outcome]');
     outcome.textContent = JSON.parse(outcome.dataset.says)[value];
     const n = card.dataset.detail;
-    for (const piece of strip.querySelectorAll(`[data-piece][data-s="${n}"]`)) {
-      piece.dataset.decision = piece.dataset.take ? (value === 'kept' || value === `t${piece.dataset.take}` ? 'kept' : 'removed') : value;
+    for (const piece of root.querySelectorAll(`[data-piece][data-s="${n}"], [data-cue][data-s="${n}"]`)) {
+      const decision = piece.dataset.take ? (value === 'kept' || value === `t${piece.dataset.take}` ? 'kept' : 'removed') : value;
+      if (piece.hasAttribute('data-cue')) piece.querySelector('[data-cue-state]').textContent = decision === 'kept' ? 'Kept' : 'Removed';
+      else piece.dataset.decision = decision;
     }
     const row = root.querySelector(`[data-select="${n}"]`);
     if (row) {
@@ -284,7 +313,8 @@
     for (const element of card.querySelectorAll('[data-tile-video]')) seekTile(element);
   }
 
-  function select(index, focus = false) {
+  function select(index, focus = false, cue = null) {
+    playRequest++;
     cancelAdvance();
     if (index !== active) cards[index].classList.add('decision-enter');
     active = index;
@@ -302,17 +332,31 @@
       } else row.removeAttribute('aria-current');
     }
     video?.pause();
-    for (const element of tileVideos) element.pause();
+    for (const element of tileVideos) {
+      element.pause();
+      delete element.dataset.awaitPlay;
+    }
     endClip();
+    const player = current.querySelector('[data-tile-video]');
+    const play = cue?.dataset.take
+      ? current.querySelector(`[data-take="${cue.dataset.take}"] [data-play-media]`)
+      : current.querySelector('[data-play-media]');
+    if (cue && player && play) {
+      player.dispatchEvent(new Event('timelinecue'));
+      player.dataset.awaitPlay = 'true';
+      if (cue.dataset.take) bindTake(player, play);
+    }
+    markCue(cue ? play : null);
     seekActive();
+    if (player) updatePlayhead(player);
     refreshNavigation();
-    if (focus) current.querySelector('h2').focus();
+    if (focus) (cue && play ? play : current.querySelector('h2')).focus();
   }
 
   root.addEventListener('click', (event) => {
     const choice = event.target.closest('[data-decide]');
     const row = event.target.closest('[data-select]');
-    const piece = event.target.closest('[data-piece][data-s]');
+    const piece = event.target.closest('[data-piece][data-s], [data-cue]');
     if (choice) {
       const first = pending(cards[active]);
       setDecision(cards[active], choice.dataset.decide);
@@ -324,7 +368,7 @@
       select(cards.findIndex((card) => card.dataset.detail === row.dataset.select), true);
     } else if (piece) {
       const idx = cards.findIndex((card) => card.dataset.detail === piece.dataset.s);
-      if (idx >= 0) select(idx, true);
+      if (idx >= 0) select(idx, true, piece);
     }
   });
   previous.addEventListener('click', () => select(active - 1, true));

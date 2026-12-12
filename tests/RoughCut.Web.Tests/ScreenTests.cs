@@ -22,6 +22,29 @@ public sealed class ScreenTests(SignedInApp dev) : IClassFixture<SignedInApp>
     }
 
     [Fact]
+    public async Task Review_timeline_names_each_cue_and_shows_both_endpoints()
+    {
+        var page = await Load("/demo/source?d1=pending&d2=removed");
+        var cues = page.QuerySelectorAll(".strip-wrap button[data-cue]");
+        Assert.Equal(3, cues.Length);
+        Assert.All(cues, c => Assert.Equal("button", c.GetAttribute("type")));
+        Assert.Contains("Take 1", cues[0].TextContent, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("Take 2", cues[1].TextContent, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("Quiet section", cues[2].TextContent, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("To decide", cues[0].TextContent, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("To decide", cues[1].TextContent, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("Removed", cues[2].TextContent, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal("1", cues[0].GetAttribute("data-take"));
+        Assert.Equal("2", cues[1].GetAttribute("data-take"));
+        Assert.Equal("1", cues[0].GetAttribute("data-s"));
+        Assert.Equal("1", cues[1].GetAttribute("data-s"));
+        Assert.Equal("2", cues[2].GetAttribute("data-s"));
+        var ruler = page.QuerySelectorAll(".strip-wrap .ruler span");
+        Assert.Equal("00:00", ruler[0].TextContent.Trim());
+        Assert.Equal("01:09.8", ruler[ruler.Length - 1].TextContent.Trim());
+    }
+
+    [Fact]
     public async Task Suggestions_pair_each_icon_with_its_type_decision_and_recording_time()
     {
         var page = await Load("/demo/source?d1=pending&d2=removed");

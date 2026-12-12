@@ -119,9 +119,10 @@
     }
 
     controllers.set(video, { stopNow, cancelIntent });
+    if (isTile) video.addEventListener('timelinecue', () => stopNow(false));
 
     async function startHoverPlay(myIntent) {
-      if (myIntent !== intent || !video.paused) return;
+      if (myIntent !== intent || !video.paused || video.dataset.awaitPlay) return;
       for (const other of videos) {
         if (other !== video) controllers.get(other)?.stopNow(true);
       }

@@ -42,7 +42,7 @@ Keep the connection string and the owner password in App Service settings only. 
    > - **The database is woken and migrated on first use**, in the background: on a sign-in, an owner page, or as soon as someone starts typing in the sign-in form. `DatabaseWake` retries resume errors every 5 seconds.
    > - **Until it is ready, owner pages show a "waking up" page** (HTTP 503) that reloads itself. A database that pauses again later gets the same page, never an error.
    >
-   > To spend less of the allowance, set **auto-pause delay** to its minimum (15 minutes) under the database's **Compute + storage**.
+   > A free-offer database set to auto-pause when the allowance runs out keeps the default **auto-pause delay** of 60 minutes; Azure refuses other values. Each wake therefore costs about 1,800 vCore-seconds (half a vCore for an hour), so the 100,000 a month cover roughly 55 wakes.
 
 ## 2. Create the app (App Service, Linux F1)
 

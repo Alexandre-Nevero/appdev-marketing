@@ -93,6 +93,7 @@ public sealed class TranscriptService(RoughCutDb db, JobQueue queue, IOptions<Lo
                 Text = l.Index == lineIndex ? text.Trim() : l.Text,
                 Edited = l.Edited || l.Index == lineIndex,
                 LowConfidence = l.LowConfidence,   // describes what whisper heard (RawText), so it carries over
+                Words = l.Index == lineIndex ? null : l.Words,   // the corrected words have no recognised times
             })],
         };
         db.TranscriptRevisions.Add(next);

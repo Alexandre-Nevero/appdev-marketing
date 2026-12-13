@@ -1,0 +1,3407 @@
+{
+	"systeminfo": "WHISPER : VITISAI = 0 | COREML = 0 | OPENVINO = 0 | CPU : SSE3 = 1 | SSSE3 = 1 | AVX = 1 | AVX_VNNI = 1 | AVX2 = 1 | F16C = 1 | FMA = 1 | BMI2 = 1 | OPENMP = 1 | REPACK = 1 | ",
+	"model": {
+		"type": "base",
+		"multilingual": true,
+		"vocab": 51865,
+		"audio": {
+			"ctx": 1500,
+			"state": 512,
+			"head": 8,
+			"layer": 6
+		},
+		"text": {
+			"ctx": 448,
+			"state": 512,
+			"head": 8,
+			"layer": 6
+		},
+		"mels": 80,
+		"ftype": 1
+	},
+	"params": {
+		"model": "ggml-base.bin",
+		"language": "en",
+		"translate": false
+	},
+	"result": {
+		"language": "en"
+	},
+	"transcription": [
+		{
+			"timestamps": {
+				"from": "00:00:00,000",
+				"to": "00:00:06,480"
+			},
+			"offsets": {
+				"from": 0,
+				"to": 6480
+			},
+			"text": " Artemis II is the first crude flight of the Orion spacecraft, the Artemis II crew named",
+			"tokens": [
+				{
+					"text": "[_BEG_]",
+					"timestamps": {
+						"from": "00:00:00,000",
+						"to": "00:00:00,000"
+					},
+					"offsets": {
+						"from": 0,
+						"to": 0
+					},
+					"id": 50364,
+					"p": 0.924175,
+					"t_dtw": -1
+				},
+				{
+					"text": " Artem",
+					"timestamps": {
+						"from": "00:00:00,000",
+						"to": "00:00:00,660"
+					},
+					"offsets": {
+						"from": 0,
+						"to": 660
+					},
+					"id": 39210,
+					"p": 0.485379,
+					"t_dtw": -1
+				},
+				{
+					"text": "is",
+					"timestamps": {
+						"from": "00:00:00,660",
+						"to": "00:00:00,920"
+					},
+					"offsets": {
+						"from": 660,
+						"to": 920
+					},
+					"id": 271,
+					"p": 0.998372,
+					"t_dtw": -1
+				},
+				{
+					"text": " II",
+					"timestamps": {
+						"from": "00:00:00,920",
+						"to": "00:00:01,180"
+					},
+					"offsets": {
+						"from": 920,
+						"to": 1180
+					},
+					"id": 6351,
+					"p": 0.674389,
+					"t_dtw": -1
+				},
+				{
+					"text": " is",
+					"timestamps": {
+						"from": "00:00:01,420",
+						"to": "00:00:01,440"
+					},
+					"offsets": {
+						"from": 1420,
+						"to": 1440
+					},
+					"id": 307,
+					"p": 0.982572,
+					"t_dtw": -1
+				},
+				{
+					"text": " the",
+					"timestamps": {
+						"from": "00:00:01,440",
+						"to": "00:00:01,830"
+					},
+					"offsets": {
+						"from": 1440,
+						"to": 1830
+					},
+					"id": 264,
+					"p": 0.98766,
+					"t_dtw": -1
+				},
+				{
+					"text": " first",
+					"timestamps": {
+						"from": "00:00:01,840",
+						"to": "00:00:02,500"
+					},
+					"offsets": {
+						"from": 1840,
+						"to": 2500
+					},
+					"id": 700,
+					"p": 0.99257,
+					"t_dtw": -1
+				},
+				{
+					"text": " crude",
+					"timestamps": {
+						"from": "00:00:02,500",
+						"to": "00:00:03,170"
+					},
+					"offsets": {
+						"from": 2500,
+						"to": 3170
+					},
+					"id": 30796,
+					"p": 0.589653,
+					"t_dtw": -1
+				},
+				{
+					"text": " flight",
+					"timestamps": {
+						"from": "00:00:03,300",
+						"to": "00:00:03,540"
+					},
+					"offsets": {
+						"from": 3300,
+						"to": 3540
+					},
+					"id": 7018,
+					"p": 0.954627,
+					"t_dtw": -1
+				},
+				{
+					"text": " of",
+					"timestamps": {
+						"from": "00:00:03,590",
+						"to": "00:00:03,740"
+					},
+					"offsets": {
+						"from": 3590,
+						"to": 3740
+					},
+					"id": 295,
+					"p": 0.920906,
+					"t_dtw": -1
+				},
+				{
+					"text": " the",
+					"timestamps": {
+						"from": "00:00:03,820",
+						"to": "00:00:03,950"
+					},
+					"offsets": {
+						"from": 3820,
+						"to": 3950
+					},
+					"id": 264,
+					"p": 0.972952,
+					"t_dtw": -1
+				},
+				{
+					"text": " Orion",
+					"timestamps": {
+						"from": "00:00:03,950",
+						"to": "00:00:04,300"
+					},
+					"offsets": {
+						"from": 3950,
+						"to": 4300
+					},
+					"id": 41028,
+					"p": 0.987357,
+					"t_dtw": -1
+				},
+				{
+					"text": " spacecraft",
+					"timestamps": {
+						"from": "00:00:04,300",
+						"to": "00:00:05,000"
+					},
+					"offsets": {
+						"from": 4300,
+						"to": 5000
+					},
+					"id": 22910,
+					"p": 0.91556,
+					"t_dtw": -1
+				},
+				{
+					"text": ",",
+					"timestamps": {
+						"from": "00:00:05,000",
+						"to": "00:00:05,050"
+					},
+					"offsets": {
+						"from": 5000,
+						"to": 5050
+					},
+					"id": 11,
+					"p": 0.614493,
+					"t_dtw": -1
+				},
+				{
+					"text": " the",
+					"timestamps": {
+						"from": "00:00:05,130",
+						"to": "00:00:05,300"
+					},
+					"offsets": {
+						"from": 5130,
+						"to": 5300
+					},
+					"id": 264,
+					"p": 0.782855,
+					"t_dtw": -1
+				},
+				{
+					"text": " Artem",
+					"timestamps": {
+						"from": "00:00:05,300",
+						"to": "00:00:05,560"
+					},
+					"offsets": {
+						"from": 5300,
+						"to": 5560
+					},
+					"id": 39210,
+					"p": 0.962129,
+					"t_dtw": -1
+				},
+				{
+					"text": "is",
+					"timestamps": {
+						"from": "00:00:05,610",
+						"to": "00:00:05,690"
+					},
+					"offsets": {
+						"from": 5610,
+						"to": 5690
+					},
+					"id": 271,
+					"p": 0.999272,
+					"t_dtw": -1
+				},
+				{
+					"text": " II",
+					"timestamps": {
+						"from": "00:00:05,690",
+						"to": "00:00:05,790"
+					},
+					"offsets": {
+						"from": 5690,
+						"to": 5790
+					},
+					"id": 6351,
+					"p": 0.974223,
+					"t_dtw": -1
+				},
+				{
+					"text": " crew",
+					"timestamps": {
+						"from": "00:00:05,870",
+						"to": "00:00:06,040"
+					},
+					"offsets": {
+						"from": 5870,
+						"to": 6040
+					},
+					"id": 7260,
+					"p": 0.965817,
+					"t_dtw": -1
+				},
+				{
+					"text": " named",
+					"timestamps": {
+						"from": "00:00:06,040",
+						"to": "00:00:06,470"
+					},
+					"offsets": {
+						"from": 6040,
+						"to": 6470
+					},
+					"id": 4926,
+					"p": 0.865827,
+					"t_dtw": -1
+				},
+				{
+					"text": "[_TT_324]",
+					"timestamps": {
+						"from": "00:00:06,480",
+						"to": "00:00:06,480"
+					},
+					"offsets": {
+						"from": 6480,
+						"to": 6480
+					},
+					"id": 50688,
+					"p": 0.246572,
+					"t_dtw": -1
+				}
+			]
+		},
+		{
+			"timestamps": {
+				"from": "00:00:06,480",
+				"to": "00:00:11,040"
+			},
+			"offsets": {
+				"from": 6480,
+				"to": 11040
+			},
+			"text": " their spacecraft Integrity, so the mission will have the Integrity spacecraft with four",
+			"tokens": [
+				{
+					"text": " their",
+					"timestamps": {
+						"from": "00:00:06,480",
+						"to": "00:00:06,770"
+					},
+					"offsets": {
+						"from": 6480,
+						"to": 6770
+					},
+					"id": 641,
+					"p": 0.981467,
+					"t_dtw": -1
+				},
+				{
+					"text": " spacecraft",
+					"timestamps": {
+						"from": "00:00:06,770",
+						"to": "00:00:07,360"
+					},
+					"offsets": {
+						"from": 6770,
+						"to": 7360
+					},
+					"id": 22910,
+					"p": 0.991722,
+					"t_dtw": -1
+				},
+				{
+					"text": " Integr",
+					"timestamps": {
+						"from": "00:00:07,360",
+						"to": "00:00:07,710"
+					},
+					"offsets": {
+						"from": 7360,
+						"to": 7710
+					},
+					"id": 23894,
+					"p": 0.448572,
+					"t_dtw": -1
+				},
+				{
+					"text": "ity",
+					"timestamps": {
+						"from": "00:00:07,880",
+						"to": "00:00:07,880"
+					},
+					"offsets": {
+						"from": 7880,
+						"to": 7880
+					},
+					"id": 507,
+					"p": 0.998005,
+					"t_dtw": -1
+				},
+				{
+					"text": ",",
+					"timestamps": {
+						"from": "00:00:07,900",
+						"to": "00:00:07,990"
+					},
+					"offsets": {
+						"from": 7900,
+						"to": 7990
+					},
+					"id": 11,
+					"p": 0.321029,
+					"t_dtw": -1
+				},
+				{
+					"text": " so",
+					"timestamps": {
+						"from": "00:00:07,990",
+						"to": "00:00:08,100"
+					},
+					"offsets": {
+						"from": 7990,
+						"to": 8100
+					},
+					"id": 370,
+					"p": 0.98119,
+					"t_dtw": -1
+				},
+				{
+					"text": " the",
+					"timestamps": {
+						"from": "00:00:08,100",
+						"to": "00:00:08,240"
+					},
+					"offsets": {
+						"from": 8100,
+						"to": 8240
+					},
+					"id": 264,
+					"p": 0.99212,
+					"t_dtw": -1
+				},
+				{
+					"text": " mission",
+					"timestamps": {
+						"from": "00:00:08,270",
+						"to": "00:00:08,620"
+					},
+					"offsets": {
+						"from": 8270,
+						"to": 8620
+					},
+					"id": 4447,
+					"p": 0.995239,
+					"t_dtw": -1
+				},
+				{
+					"text": " will",
+					"timestamps": {
+						"from": "00:00:08,720",
+						"to": "00:00:08,780"
+					},
+					"offsets": {
+						"from": 8720,
+						"to": 8780
+					},
+					"id": 486,
+					"p": 0.990607,
+					"t_dtw": -1
+				},
+				{
+					"text": " have",
+					"timestamps": {
+						"from": "00:00:08,910",
+						"to": "00:00:09,130"
+					},
+					"offsets": {
+						"from": 8910,
+						"to": 9130
+					},
+					"id": 362,
+					"p": 0.996953,
+					"t_dtw": -1
+				},
+				{
+					"text": " the",
+					"timestamps": {
+						"from": "00:00:09,280",
+						"to": "00:00:09,290"
+					},
+					"offsets": {
+						"from": 9280,
+						"to": 9290
+					},
+					"id": 264,
+					"p": 0.988022,
+					"t_dtw": -1
+				},
+				{
+					"text": " Integr",
+					"timestamps": {
+						"from": "00:00:09,350",
+						"to": "00:00:09,650"
+					},
+					"offsets": {
+						"from": 9350,
+						"to": 9650
+					},
+					"id": 23894,
+					"p": 0.931113,
+					"t_dtw": -1
+				},
+				{
+					"text": "ity",
+					"timestamps": {
+						"from": "00:00:09,780",
+						"to": "00:00:09,830"
+					},
+					"offsets": {
+						"from": 9780,
+						"to": 9830
+					},
+					"id": 507,
+					"p": 0.998986,
+					"t_dtw": -1
+				},
+				{
+					"text": " spacecraft",
+					"timestamps": {
+						"from": "00:00:09,830",
+						"to": "00:00:10,420"
+					},
+					"offsets": {
+						"from": 9830,
+						"to": 10420
+					},
+					"id": 22910,
+					"p": 0.96114,
+					"t_dtw": -1
+				},
+				{
+					"text": " with",
+					"timestamps": {
+						"from": "00:00:10,420",
+						"to": "00:00:10,780"
+					},
+					"offsets": {
+						"from": 10420,
+						"to": 10780
+					},
+					"id": 365,
+					"p": 0.930529,
+					"t_dtw": -1
+				},
+				{
+					"text": " four",
+					"timestamps": {
+						"from": "00:00:10,780",
+						"to": "00:00:11,040"
+					},
+					"offsets": {
+						"from": 10780,
+						"to": 11040
+					},
+					"id": 1451,
+					"p": 0.73035,
+					"t_dtw": -1
+				},
+				{
+					"text": "[_TT_552]",
+					"timestamps": {
+						"from": "00:00:11,040",
+						"to": "00:00:11,040"
+					},
+					"offsets": {
+						"from": 11040,
+						"to": 11040
+					},
+					"id": 50916,
+					"p": 0.111965,
+					"t_dtw": -1
+				}
+			]
+		},
+		{
+			"timestamps": {
+				"from": "00:00:11,040",
+				"to": "00:00:15,960"
+			},
+			"offsets": {
+				"from": 11040,
+				"to": 15960
+			},
+			"text": " astronauts launching from the Kennedy Space Center in Florida, they'll do some proximity",
+			"tokens": [
+				{
+					"text": " astronauts",
+					"timestamps": {
+						"from": "00:00:11,040",
+						"to": "00:00:11,670"
+					},
+					"offsets": {
+						"from": 11040,
+						"to": 11670
+					},
+					"id": 28273,
+					"p": 0.989482,
+					"t_dtw": -1
+				},
+				{
+					"text": " launching",
+					"timestamps": {
+						"from": "00:00:11,670",
+						"to": "00:00:12,240"
+					},
+					"offsets": {
+						"from": 11670,
+						"to": 12240
+					},
+					"id": 18354,
+					"p": 0.96656,
+					"t_dtw": -1
+				},
+				{
+					"text": " from",
+					"timestamps": {
+						"from": "00:00:12,460",
+						"to": "00:00:12,490"
+					},
+					"offsets": {
+						"from": 12460,
+						"to": 12490
+					},
+					"id": 490,
+					"p": 0.994666,
+					"t_dtw": -1
+				},
+				{
+					"text": " the",
+					"timestamps": {
+						"from": "00:00:12,490",
+						"to": "00:00:12,680"
+					},
+					"offsets": {
+						"from": 12490,
+						"to": 12680
+					},
+					"id": 264,
+					"p": 0.996919,
+					"t_dtw": -1
+				},
+				{
+					"text": " Kennedy",
+					"timestamps": {
+						"from": "00:00:12,680",
+						"to": "00:00:13,120"
+					},
+					"offsets": {
+						"from": 12680,
+						"to": 13120
+					},
+					"id": 16517,
+					"p": 0.991966,
+					"t_dtw": -1
+				},
+				{
+					"text": " Space",
+					"timestamps": {
+						"from": "00:00:13,120",
+						"to": "00:00:13,340"
+					},
+					"offsets": {
+						"from": 13120,
+						"to": 13340
+					},
+					"id": 8705,
+					"p": 0.993282,
+					"t_dtw": -1
+				},
+				{
+					"text": " Center",
+					"timestamps": {
+						"from": "00:00:13,470",
+						"to": "00:00:13,690"
+					},
+					"offsets": {
+						"from": 13470,
+						"to": 13690
+					},
+					"id": 5169,
+					"p": 0.990596,
+					"t_dtw": -1
+				},
+				{
+					"text": " in",
+					"timestamps": {
+						"from": "00:00:13,840",
+						"to": "00:00:13,930"
+					},
+					"offsets": {
+						"from": 13840,
+						"to": 13930
+					},
+					"id": 294,
+					"p": 0.988847,
+					"t_dtw": -1
+				},
+				{
+					"text": " Florida",
+					"timestamps": {
+						"from": "00:00:13,930",
+						"to": "00:00:14,370"
+					},
+					"offsets": {
+						"from": 13930,
+						"to": 14370
+					},
+					"id": 9117,
+					"p": 0.997725,
+					"t_dtw": -1
+				},
+				{
+					"text": ",",
+					"timestamps": {
+						"from": "00:00:14,370",
+						"to": "00:00:14,490"
+					},
+					"offsets": {
+						"from": 14370,
+						"to": 14490
+					},
+					"id": 11,
+					"p": 0.148792,
+					"t_dtw": -1
+				},
+				{
+					"text": " they",
+					"timestamps": {
+						"from": "00:00:14,490",
+						"to": "00:00:14,740"
+					},
+					"offsets": {
+						"from": 14490,
+						"to": 14740
+					},
+					"id": 436,
+					"p": 0.976679,
+					"t_dtw": -1
+				},
+				{
+					"text": "'ll",
+					"timestamps": {
+						"from": "00:00:14,740",
+						"to": "00:00:14,930"
+					},
+					"offsets": {
+						"from": 14740,
+						"to": 14930
+					},
+					"id": 603,
+					"p": 0.865467,
+					"t_dtw": -1
+				},
+				{
+					"text": " do",
+					"timestamps": {
+						"from": "00:00:14,930",
+						"to": "00:00:15,050"
+					},
+					"offsets": {
+						"from": 14930,
+						"to": 15050
+					},
+					"id": 360,
+					"p": 0.994658,
+					"t_dtw": -1
+				},
+				{
+					"text": " some",
+					"timestamps": {
+						"from": "00:00:15,050",
+						"to": "00:00:15,300"
+					},
+					"offsets": {
+						"from": 15050,
+						"to": 15300
+					},
+					"id": 512,
+					"p": 0.99268,
+					"t_dtw": -1
+				},
+				{
+					"text": " proximity",
+					"timestamps": {
+						"from": "00:00:15,300",
+						"to": "00:00:15,960"
+					},
+					"offsets": {
+						"from": 15300,
+						"to": 15960
+					},
+					"id": 27632,
+					"p": 0.983881,
+					"t_dtw": -1
+				},
+				{
+					"text": "[_TT_798]",
+					"timestamps": {
+						"from": "00:00:15,960",
+						"to": "00:00:15,960"
+					},
+					"offsets": {
+						"from": 15960,
+						"to": 15960
+					},
+					"id": 51162,
+					"p": 0.281465,
+					"t_dtw": -1
+				}
+			]
+		},
+		{
+			"timestamps": {
+				"from": "00:00:15,960",
+				"to": "00:00:20,960"
+			},
+			"offsets": {
+				"from": 15960,
+				"to": 20960
+			},
+			"text": " operations around the Earth, and then they'll perform a Trans Lunar Injection Burn, which",
+			"tokens": [
+				{
+					"text": " operations",
+					"timestamps": {
+						"from": "00:00:15,960",
+						"to": "00:00:16,630"
+					},
+					"offsets": {
+						"from": 15960,
+						"to": 16630
+					},
+					"id": 7705,
+					"p": 0.997672,
+					"t_dtw": -1
+				},
+				{
+					"text": " around",
+					"timestamps": {
+						"from": "00:00:16,630",
+						"to": "00:00:17,030"
+					},
+					"offsets": {
+						"from": 16630,
+						"to": 17030
+					},
+					"id": 926,
+					"p": 0.996801,
+					"t_dtw": -1
+				},
+				{
+					"text": " the",
+					"timestamps": {
+						"from": "00:00:17,030",
+						"to": "00:00:17,230"
+					},
+					"offsets": {
+						"from": 17030,
+						"to": 17230
+					},
+					"id": 264,
+					"p": 0.96073,
+					"t_dtw": -1
+				},
+				{
+					"text": " Earth",
+					"timestamps": {
+						"from": "00:00:17,380",
+						"to": "00:00:17,560"
+					},
+					"offsets": {
+						"from": 17380,
+						"to": 17560
+					},
+					"id": 4755,
+					"p": 0.85088,
+					"t_dtw": -1
+				},
+				{
+					"text": ",",
+					"timestamps": {
+						"from": "00:00:17,560",
+						"to": "00:00:17,690"
+					},
+					"offsets": {
+						"from": 17560,
+						"to": 17690
+					},
+					"id": 11,
+					"p": 0.488105,
+					"t_dtw": -1
+				},
+				{
+					"text": " and",
+					"timestamps": {
+						"from": "00:00:17,690",
+						"to": "00:00:17,890"
+					},
+					"offsets": {
+						"from": 17690,
+						"to": 17890
+					},
+					"id": 293,
+					"p": 0.986271,
+					"t_dtw": -1
+				},
+				{
+					"text": " then",
+					"timestamps": {
+						"from": "00:00:17,890",
+						"to": "00:00:18,100"
+					},
+					"offsets": {
+						"from": 17890,
+						"to": 18100
+					},
+					"id": 550,
+					"p": 0.972359,
+					"t_dtw": -1
+				},
+				{
+					"text": " they",
+					"timestamps": {
+						"from": "00:00:18,200",
+						"to": "00:00:18,430"
+					},
+					"offsets": {
+						"from": 18200,
+						"to": 18430
+					},
+					"id": 436,
+					"p": 0.979275,
+					"t_dtw": -1
+				},
+				{
+					"text": "'ll",
+					"timestamps": {
+						"from": "00:00:18,430",
+						"to": "00:00:18,610"
+					},
+					"offsets": {
+						"from": 18430,
+						"to": 18610
+					},
+					"id": 603,
+					"p": 0.973472,
+					"t_dtw": -1
+				},
+				{
+					"text": " perform",
+					"timestamps": {
+						"from": "00:00:18,760",
+						"to": "00:00:19,100"
+					},
+					"offsets": {
+						"from": 18760,
+						"to": 19100
+					},
+					"id": 2042,
+					"p": 0.996234,
+					"t_dtw": -1
+				},
+				{
+					"text": " a",
+					"timestamps": {
+						"from": "00:00:19,100",
+						"to": "00:00:19,130"
+					},
+					"offsets": {
+						"from": 19100,
+						"to": 19130
+					},
+					"id": 257,
+					"p": 0.996942,
+					"t_dtw": -1
+				},
+				{
+					"text": " Trans",
+					"timestamps": {
+						"from": "00:00:19,260",
+						"to": "00:00:19,490"
+					},
+					"offsets": {
+						"from": 19260,
+						"to": 19490
+					},
+					"id": 6531,
+					"p": 0.685179,
+					"t_dtw": -1
+				},
+				{
+					"text": " Lun",
+					"timestamps": {
+						"from": "00:00:19,490",
+						"to": "00:00:19,690"
+					},
+					"offsets": {
+						"from": 19490,
+						"to": 19690
+					},
+					"id": 32077,
+					"p": 0.370971,
+					"t_dtw": -1
+				},
+				{
+					"text": "ar",
+					"timestamps": {
+						"from": "00:00:19,690",
+						"to": "00:00:19,820"
+					},
+					"offsets": {
+						"from": 19690,
+						"to": 19820
+					},
+					"id": 289,
+					"p": 0.996449,
+					"t_dtw": -1
+				},
+				{
+					"text": " In",
+					"timestamps": {
+						"from": "00:00:19,820",
+						"to": "00:00:19,950"
+					},
+					"offsets": {
+						"from": 19820,
+						"to": 19950
+					},
+					"id": 682,
+					"p": 0.699729,
+					"t_dtw": -1
+				},
+				{
+					"text": "ject",
+					"timestamps": {
+						"from": "00:00:19,950",
+						"to": "00:00:20,210"
+					},
+					"offsets": {
+						"from": 19950,
+						"to": 20210
+					},
+					"id": 1020,
+					"p": 0.996221,
+					"t_dtw": -1
+				},
+				{
+					"text": "ion",
+					"timestamps": {
+						"from": "00:00:20,210",
+						"to": "00:00:20,380"
+					},
+					"offsets": {
+						"from": 20210,
+						"to": 20380
+					},
+					"id": 313,
+					"p": 0.9981,
+					"t_dtw": -1
+				},
+				{
+					"text": " Burn",
+					"timestamps": {
+						"from": "00:00:20,440",
+						"to": "00:00:20,760"
+					},
+					"offsets": {
+						"from": 20440,
+						"to": 20760
+					},
+					"id": 18328,
+					"p": 0.545361,
+					"t_dtw": -1
+				},
+				{
+					"text": ",",
+					"timestamps": {
+						"from": "00:00:20,760",
+						"to": "00:00:20,880"
+					},
+					"offsets": {
+						"from": 20760,
+						"to": 20880
+					},
+					"id": 11,
+					"p": 0.742465,
+					"t_dtw": -1
+				},
+				{
+					"text": " which",
+					"timestamps": {
+						"from": "00:00:20,880",
+						"to": "00:00:20,960"
+					},
+					"offsets": {
+						"from": 20880,
+						"to": 20960
+					},
+					"id": 597,
+					"p": 0.793229,
+					"t_dtw": -1
+				},
+				{
+					"text": "[_TT_1048]",
+					"timestamps": {
+						"from": "00:00:20,960",
+						"to": "00:00:20,960"
+					},
+					"offsets": {
+						"from": 20960,
+						"to": 20960
+					},
+					"id": 51412,
+					"p": 0.185671,
+					"t_dtw": -1
+				}
+			]
+		},
+		{
+			"timestamps": {
+				"from": "00:00:20,960",
+				"to": "00:00:23,680"
+			},
+			"offsets": {
+				"from": 20960,
+				"to": 23680
+			},
+			"text": " will send them on a couple-day journey to the Moon.",
+			"tokens": [
+				{
+					"text": " will",
+					"timestamps": {
+						"from": "00:00:20,960",
+						"to": "00:00:21,200"
+					},
+					"offsets": {
+						"from": 20960,
+						"to": 21200
+					},
+					"id": 486,
+					"p": 0.990425,
+					"t_dtw": -1
+				},
+				{
+					"text": " send",
+					"timestamps": {
+						"from": "00:00:21,200",
+						"to": "00:00:21,440"
+					},
+					"offsets": {
+						"from": 21200,
+						"to": 21440
+					},
+					"id": 2845,
+					"p": 0.99346,
+					"t_dtw": -1
+				},
+				{
+					"text": " them",
+					"timestamps": {
+						"from": "00:00:21,440",
+						"to": "00:00:21,680"
+					},
+					"offsets": {
+						"from": 21440,
+						"to": 21680
+					},
+					"id": 552,
+					"p": 0.995364,
+					"t_dtw": -1
+				},
+				{
+					"text": " on",
+					"timestamps": {
+						"from": "00:00:21,680",
+						"to": "00:00:21,800"
+					},
+					"offsets": {
+						"from": 21680,
+						"to": 21800
+					},
+					"id": 322,
+					"p": 0.984714,
+					"t_dtw": -1
+				},
+				{
+					"text": " a",
+					"timestamps": {
+						"from": "00:00:21,800",
+						"to": "00:00:21,860"
+					},
+					"offsets": {
+						"from": 21800,
+						"to": 21860
+					},
+					"id": 257,
+					"p": 0.996755,
+					"t_dtw": -1
+				},
+				{
+					"text": " couple",
+					"timestamps": {
+						"from": "00:00:21,860",
+						"to": "00:00:22,230"
+					},
+					"offsets": {
+						"from": 21860,
+						"to": 22230
+					},
+					"id": 1916,
+					"p": 0.990444,
+					"t_dtw": -1
+				},
+				{
+					"text": "-",
+					"timestamps": {
+						"from": "00:00:22,290",
+						"to": "00:00:22,290"
+					},
+					"offsets": {
+						"from": 22290,
+						"to": 22290
+					},
+					"id": 12,
+					"p": 0.515672,
+					"t_dtw": -1
+				},
+				{
+					"text": "day",
+					"timestamps": {
+						"from": "00:00:22,380",
+						"to": "00:00:22,470"
+					},
+					"offsets": {
+						"from": 22380,
+						"to": 22470
+					},
+					"id": 810,
+					"p": 0.989219,
+					"t_dtw": -1
+				},
+				{
+					"text": " journey",
+					"timestamps": {
+						"from": "00:00:22,470",
+						"to": "00:00:22,900"
+					},
+					"offsets": {
+						"from": 22470,
+						"to": 22900
+					},
+					"id": 4671,
+					"p": 0.994816,
+					"t_dtw": -1
+				},
+				{
+					"text": " to",
+					"timestamps": {
+						"from": "00:00:22,900",
+						"to": "00:00:23,020"
+					},
+					"offsets": {
+						"from": 22900,
+						"to": 23020
+					},
+					"id": 281,
+					"p": 0.997988,
+					"t_dtw": -1
+				},
+				{
+					"text": " the",
+					"timestamps": {
+						"from": "00:00:23,020",
+						"to": "00:00:23,100"
+					},
+					"offsets": {
+						"from": 23020,
+						"to": 23100
+					},
+					"id": 264,
+					"p": 0.995706,
+					"t_dtw": -1
+				},
+				{
+					"text": " Moon",
+					"timestamps": {
+						"from": "00:00:23,200",
+						"to": "00:00:23,440"
+					},
+					"offsets": {
+						"from": 23200,
+						"to": 23440
+					},
+					"id": 10714,
+					"p": 0.815344,
+					"t_dtw": -1
+				},
+				{
+					"text": ".",
+					"timestamps": {
+						"from": "00:00:23,440",
+						"to": "00:00:23,610"
+					},
+					"offsets": {
+						"from": 23440,
+						"to": 23610
+					},
+					"id": 13,
+					"p": 0.992248,
+					"t_dtw": -1
+				},
+				{
+					"text": "[_TT_1184]",
+					"timestamps": {
+						"from": "00:00:23,680",
+						"to": "00:00:23,680"
+					},
+					"offsets": {
+						"from": 23680,
+						"to": 23680
+					},
+					"id": 51548,
+					"p": 0.208819,
+					"t_dtw": -1
+				}
+			]
+		},
+		{
+			"timestamps": {
+				"from": "00:00:23,680",
+				"to": "00:00:27,960"
+			},
+			"offsets": {
+				"from": 23680,
+				"to": 27960
+			},
+			"text": " When they get to the Moon, they'll be performing a fly-by around the lunar far side, before returning",
+			"tokens": [
+				{
+					"text": " When",
+					"timestamps": {
+						"from": "00:00:23,680",
+						"to": "00:00:23,880"
+					},
+					"offsets": {
+						"from": 23680,
+						"to": 23880
+					},
+					"id": 1133,
+					"p": 0.996379,
+					"t_dtw": -1
+				},
+				{
+					"text": " they",
+					"timestamps": {
+						"from": "00:00:23,880",
+						"to": "00:00:24,080"
+					},
+					"offsets": {
+						"from": 23880,
+						"to": 24080
+					},
+					"id": 436,
+					"p": 0.998734,
+					"t_dtw": -1
+				},
+				{
+					"text": " get",
+					"timestamps": {
+						"from": "00:00:24,080",
+						"to": "00:00:24,230"
+					},
+					"offsets": {
+						"from": 24080,
+						"to": 24230
+					},
+					"id": 483,
+					"p": 0.99894,
+					"t_dtw": -1
+				},
+				{
+					"text": " to",
+					"timestamps": {
+						"from": "00:00:24,230",
+						"to": "00:00:24,330"
+					},
+					"offsets": {
+						"from": 24230,
+						"to": 24330
+					},
+					"id": 281,
+					"p": 0.996443,
+					"t_dtw": -1
+				},
+				{
+					"text": " the",
+					"timestamps": {
+						"from": "00:00:24,330",
+						"to": "00:00:24,480"
+					},
+					"offsets": {
+						"from": 24330,
+						"to": 24480
+					},
+					"id": 264,
+					"p": 0.99838,
+					"t_dtw": -1
+				},
+				{
+					"text": " Moon",
+					"timestamps": {
+						"from": "00:00:24,480",
+						"to": "00:00:24,680"
+					},
+					"offsets": {
+						"from": 24480,
+						"to": 24680
+					},
+					"id": 10714,
+					"p": 0.782738,
+					"t_dtw": -1
+				},
+				{
+					"text": ",",
+					"timestamps": {
+						"from": "00:00:24,680",
+						"to": "00:00:24,780"
+					},
+					"offsets": {
+						"from": 24680,
+						"to": 24780
+					},
+					"id": 11,
+					"p": 0.859722,
+					"t_dtw": -1
+				},
+				{
+					"text": " they",
+					"timestamps": {
+						"from": "00:00:24,780",
+						"to": "00:00:24,980"
+					},
+					"offsets": {
+						"from": 24780,
+						"to": 24980
+					},
+					"id": 436,
+					"p": 0.99782,
+					"t_dtw": -1
+				},
+				{
+					"text": "'ll",
+					"timestamps": {
+						"from": "00:00:25,100",
+						"to": "00:00:25,130"
+					},
+					"offsets": {
+						"from": 25100,
+						"to": 25130
+					},
+					"id": 603,
+					"p": 0.975762,
+					"t_dtw": -1
+				},
+				{
+					"text": " be",
+					"timestamps": {
+						"from": "00:00:25,130",
+						"to": "00:00:25,230"
+					},
+					"offsets": {
+						"from": 25130,
+						"to": 25230
+					},
+					"id": 312,
+					"p": 0.995957,
+					"t_dtw": -1
+				},
+				{
+					"text": " performing",
+					"timestamps": {
+						"from": "00:00:25,230",
+						"to": "00:00:25,740"
+					},
+					"offsets": {
+						"from": 25230,
+						"to": 25740
+					},
+					"id": 10205,
+					"p": 0.998597,
+					"t_dtw": -1
+				},
+				{
+					"text": " a",
+					"timestamps": {
+						"from": "00:00:25,740",
+						"to": "00:00:25,790"
+					},
+					"offsets": {
+						"from": 25740,
+						"to": 25790
+					},
+					"id": 257,
+					"p": 0.997718,
+					"t_dtw": -1
+				},
+				{
+					"text": " fly",
+					"timestamps": {
+						"from": "00:00:25,790",
+						"to": "00:00:25,940"
+					},
+					"offsets": {
+						"from": 25790,
+						"to": 25940
+					},
+					"id": 3603,
+					"p": 0.969889,
+					"t_dtw": -1
+				},
+				{
+					"text": "-",
+					"timestamps": {
+						"from": "00:00:25,940",
+						"to": "00:00:25,990"
+					},
+					"offsets": {
+						"from": 25940,
+						"to": 25990
+					},
+					"id": 12,
+					"p": 0.575237,
+					"t_dtw": -1
+				},
+				{
+					"text": "by",
+					"timestamps": {
+						"from": "00:00:26,090",
+						"to": "00:00:26,090"
+					},
+					"offsets": {
+						"from": 26090,
+						"to": 26090
+					},
+					"id": 2322,
+					"p": 0.939637,
+					"t_dtw": -1
+				},
+				{
+					"text": " around",
+					"timestamps": {
+						"from": "00:00:26,110",
+						"to": "00:00:26,330"
+					},
+					"offsets": {
+						"from": 26110,
+						"to": 26330
+					},
+					"id": 926,
+					"p": 0.991136,
+					"t_dtw": -1
+				},
+				{
+					"text": " the",
+					"timestamps": {
+						"from": "00:00:26,440",
+						"to": "00:00:26,490"
+					},
+					"offsets": {
+						"from": 26440,
+						"to": 26490
+					},
+					"id": 264,
+					"p": 0.989882,
+					"t_dtw": -1
+				},
+				{
+					"text": " lunar",
+					"timestamps": {
+						"from": "00:00:26,550",
+						"to": "00:00:26,790"
+					},
+					"offsets": {
+						"from": 26550,
+						"to": 26790
+					},
+					"id": 32581,
+					"p": 0.58979,
+					"t_dtw": -1
+				},
+				{
+					"text": " far",
+					"timestamps": {
+						"from": "00:00:26,790",
+						"to": "00:00:26,850"
+					},
+					"offsets": {
+						"from": 26790,
+						"to": 26850
+					},
+					"id": 1400,
+					"p": 0.865842,
+					"t_dtw": -1
+				},
+				{
+					"text": " side",
+					"timestamps": {
+						"from": "00:00:26,980",
+						"to": "00:00:27,140"
+					},
+					"offsets": {
+						"from": 26980,
+						"to": 27140
+					},
+					"id": 1252,
+					"p": 0.881916,
+					"t_dtw": -1
+				},
+				{
+					"text": ",",
+					"timestamps": {
+						"from": "00:00:27,140",
+						"to": "00:00:27,320"
+					},
+					"offsets": {
+						"from": 27140,
+						"to": 27320
+					},
+					"id": 11,
+					"p": 0.507158,
+					"t_dtw": -1
+				},
+				{
+					"text": " before",
+					"timestamps": {
+						"from": "00:00:27,320",
+						"to": "00:00:27,640"
+					},
+					"offsets": {
+						"from": 27320,
+						"to": 27640
+					},
+					"id": 949,
+					"p": 0.965992,
+					"t_dtw": -1
+				},
+				{
+					"text": " returning",
+					"timestamps": {
+						"from": "00:00:27,640",
+						"to": "00:00:27,960"
+					},
+					"offsets": {
+						"from": 27640,
+						"to": 27960
+					},
+					"id": 12678,
+					"p": 0.825695,
+					"t_dtw": -1
+				},
+				{
+					"text": "[_TT_1398]",
+					"timestamps": {
+						"from": "00:00:27,960",
+						"to": "00:00:27,960"
+					},
+					"offsets": {
+						"from": 27960,
+						"to": 27960
+					},
+					"id": 51762,
+					"p": 0.429043,
+					"t_dtw": -1
+				}
+			]
+		},
+		{
+			"timestamps": {
+				"from": "00:00:27,960",
+				"to": "00:00:39,440"
+			},
+			"offsets": {
+				"from": 27960,
+				"to": 39440
+			},
+			"text": " back to Earth and splashing down off in the Pacific Ocean.",
+			"tokens": [
+				{
+					"text": "[_BEG_]",
+					"timestamps": {
+						"from": "00:00:27,960",
+						"to": "00:00:27,960"
+					},
+					"offsets": {
+						"from": 27960,
+						"to": 27960
+					},
+					"id": 50364,
+					"p": 1,
+					"t_dtw": -1
+				},
+				{
+					"text": " back",
+					"timestamps": {
+						"from": "00:00:27,960",
+						"to": "00:00:28,870"
+					},
+					"offsets": {
+						"from": 27960,
+						"to": 28870
+					},
+					"id": 646,
+					"p": 0.992169,
+					"t_dtw": -1
+				},
+				{
+					"text": " to",
+					"timestamps": {
+						"from": "00:00:29,330",
+						"to": "00:00:29,330"
+					},
+					"offsets": {
+						"from": 29330,
+						"to": 29330
+					},
+					"id": 281,
+					"p": 0.995847,
+					"t_dtw": -1
+				},
+				{
+					"text": " Earth",
+					"timestamps": {
+						"from": "00:00:29,380",
+						"to": "00:00:30,470"
+					},
+					"offsets": {
+						"from": 29380,
+						"to": 30470
+					},
+					"id": 4755,
+					"p": 0.978372,
+					"t_dtw": -1
+				},
+				{
+					"text": " and",
+					"timestamps": {
+						"from": "00:00:30,470",
+						"to": "00:00:31,130"
+					},
+					"offsets": {
+						"from": 30470,
+						"to": 31130
+					},
+					"id": 293,
+					"p": 0.864999,
+					"t_dtw": -1
+				},
+				{
+					"text": " splashing",
+					"timestamps": {
+						"from": "00:00:31,260",
+						"to": "00:00:33,210"
+					},
+					"offsets": {
+						"from": 31260,
+						"to": 33210
+					},
+					"id": 45981,
+					"p": 0.961823,
+					"t_dtw": -1
+				},
+				{
+					"text": " down",
+					"timestamps": {
+						"from": "00:00:33,210",
+						"to": "00:00:34,120"
+					},
+					"offsets": {
+						"from": 33210,
+						"to": 34120
+					},
+					"id": 760,
+					"p": 0.983768,
+					"t_dtw": -1
+				},
+				{
+					"text": " off",
+					"timestamps": {
+						"from": "00:00:34,120",
+						"to": "00:00:34,800"
+					},
+					"offsets": {
+						"from": 34120,
+						"to": 34800
+					},
+					"id": 766,
+					"p": 0.967014,
+					"t_dtw": -1
+				},
+				{
+					"text": " in",
+					"timestamps": {
+						"from": "00:00:34,800",
+						"to": "00:00:35,260"
+					},
+					"offsets": {
+						"from": 34800,
+						"to": 35260
+					},
+					"id": 294,
+					"p": 0.955379,
+					"t_dtw": -1
+				},
+				{
+					"text": " the",
+					"timestamps": {
+						"from": "00:00:35,260",
+						"to": "00:00:35,940"
+					},
+					"offsets": {
+						"from": 35260,
+						"to": 35940
+					},
+					"id": 264,
+					"p": 0.992945,
+					"t_dtw": -1
+				},
+				{
+					"text": " Pacific",
+					"timestamps": {
+						"from": "00:00:35,940",
+						"to": "00:00:37,540"
+					},
+					"offsets": {
+						"from": 35940,
+						"to": 37540
+					},
+					"id": 13335,
+					"p": 0.994918,
+					"t_dtw": -1
+				},
+				{
+					"text": " Ocean",
+					"timestamps": {
+						"from": "00:00:37,540",
+						"to": "00:00:38,680"
+					},
+					"offsets": {
+						"from": 37540,
+						"to": 38680
+					},
+					"id": 18101,
+					"p": 0.981156,
+					"t_dtw": -1
+				},
+				{
+					"text": ".",
+					"timestamps": {
+						"from": "00:00:38,680",
+						"to": "00:00:39,440"
+					},
+					"offsets": {
+						"from": 38680,
+						"to": 39440
+					},
+					"id": 13,
+					"p": 0.991367,
+					"t_dtw": -1
+				},
+				{
+					"text": "[_TT_574]",
+					"timestamps": {
+						"from": "00:00:39,440",
+						"to": "00:00:39,440"
+					},
+					"offsets": {
+						"from": 39440,
+						"to": 39440
+					},
+					"id": 50938,
+					"p": 0.237564,
+					"t_dtw": -1
+				}
+			]
+		},
+		{
+			"timestamps": {
+				"from": "00:00:39,440",
+				"to": "00:00:43,120"
+			},
+			"offsets": {
+				"from": 39440,
+				"to": 43120
+			},
+			"text": " Of course this is the first flight, the first crude flight of the Orion spacecraft, so of",
+			"tokens": [
+				{
+					"text": " Of",
+					"timestamps": {
+						"from": "00:00:39,440",
+						"to": "00:00:39,530"
+					},
+					"offsets": {
+						"from": 39440,
+						"to": 39530
+					},
+					"id": 2720,
+					"p": 0.998407,
+					"t_dtw": -1
+				},
+				{
+					"text": " course",
+					"timestamps": {
+						"from": "00:00:39,530",
+						"to": "00:00:39,820"
+					},
+					"offsets": {
+						"from": 39530,
+						"to": 39820
+					},
+					"id": 1164,
+					"p": 0.997238,
+					"t_dtw": -1
+				},
+				{
+					"text": " this",
+					"timestamps": {
+						"from": "00:00:39,820",
+						"to": "00:00:40,010"
+					},
+					"offsets": {
+						"from": 39820,
+						"to": 40010
+					},
+					"id": 341,
+					"p": 0.675499,
+					"t_dtw": -1
+				},
+				{
+					"text": " is",
+					"timestamps": {
+						"from": "00:00:40,010",
+						"to": "00:00:40,100"
+					},
+					"offsets": {
+						"from": 40010,
+						"to": 40100
+					},
+					"id": 307,
+					"p": 0.993347,
+					"t_dtw": -1
+				},
+				{
+					"text": " the",
+					"timestamps": {
+						"from": "00:00:40,100",
+						"to": "00:00:40,240"
+					},
+					"offsets": {
+						"from": 40100,
+						"to": 40240
+					},
+					"id": 264,
+					"p": 0.994621,
+					"t_dtw": -1
+				},
+				{
+					"text": " first",
+					"timestamps": {
+						"from": "00:00:40,240",
+						"to": "00:00:40,480"
+					},
+					"offsets": {
+						"from": 40240,
+						"to": 40480
+					},
+					"id": 700,
+					"p": 0.994438,
+					"t_dtw": -1
+				},
+				{
+					"text": " flight",
+					"timestamps": {
+						"from": "00:00:40,770",
+						"to": "00:00:40,770"
+					},
+					"offsets": {
+						"from": 40770,
+						"to": 40770
+					},
+					"id": 7018,
+					"p": 0.918161,
+					"t_dtw": -1
+				},
+				{
+					"text": ",",
+					"timestamps": {
+						"from": "00:00:40,860",
+						"to": "00:00:40,860"
+					},
+					"offsets": {
+						"from": 40860,
+						"to": 40860
+					},
+					"id": 11,
+					"p": 0.660975,
+					"t_dtw": -1
+				},
+				{
+					"text": " the",
+					"timestamps": {
+						"from": "00:00:40,860",
+						"to": "00:00:41,000"
+					},
+					"offsets": {
+						"from": 40860,
+						"to": 41000
+					},
+					"id": 264,
+					"p": 0.993915,
+					"t_dtw": -1
+				},
+				{
+					"text": " first",
+					"timestamps": {
+						"from": "00:00:41,000",
+						"to": "00:00:41,240"
+					},
+					"offsets": {
+						"from": 41000,
+						"to": 41240
+					},
+					"id": 700,
+					"p": 0.9976,
+					"t_dtw": -1
+				},
+				{
+					"text": " crude",
+					"timestamps": {
+						"from": "00:00:41,240",
+						"to": "00:00:41,480"
+					},
+					"offsets": {
+						"from": 41240,
+						"to": 41480
+					},
+					"id": 30796,
+					"p": 0.997168,
+					"t_dtw": -1
+				},
+				{
+					"text": " flight",
+					"timestamps": {
+						"from": "00:00:41,480",
+						"to": "00:00:41,740"
+					},
+					"offsets": {
+						"from": 41480,
+						"to": 41740
+					},
+					"id": 7018,
+					"p": 0.99763,
+					"t_dtw": -1
+				},
+				{
+					"text": " of",
+					"timestamps": {
+						"from": "00:00:41,860",
+						"to": "00:00:41,860"
+					},
+					"offsets": {
+						"from": 41860,
+						"to": 41860
+					},
+					"id": 295,
+					"p": 0.904963,
+					"t_dtw": -1
+				},
+				{
+					"text": " the",
+					"timestamps": {
+						"from": "00:00:41,870",
+						"to": "00:00:42,000"
+					},
+					"offsets": {
+						"from": 41870,
+						"to": 42000
+					},
+					"id": 264,
+					"p": 0.989844,
+					"t_dtw": -1
+				},
+				{
+					"text": " Orion",
+					"timestamps": {
+						"from": "00:00:42,000",
+						"to": "00:00:42,090"
+					},
+					"offsets": {
+						"from": 42000,
+						"to": 42090
+					},
+					"id": 41028,
+					"p": 0.999537,
+					"t_dtw": -1
+				},
+				{
+					"text": " spacecraft",
+					"timestamps": {
+						"from": "00:00:42,240",
+						"to": "00:00:42,610"
+					},
+					"offsets": {
+						"from": 42240,
+						"to": 42610
+					},
+					"id": 22910,
+					"p": 0.993889,
+					"t_dtw": -1
+				},
+				{
+					"text": ",",
+					"timestamps": {
+						"from": "00:00:42,740",
+						"to": "00:00:42,880"
+					},
+					"offsets": {
+						"from": 42740,
+						"to": 42880
+					},
+					"id": 11,
+					"p": 0.78077,
+					"t_dtw": -1
+				},
+				{
+					"text": " so",
+					"timestamps": {
+						"from": "00:00:42,880",
+						"to": "00:00:42,920"
+					},
+					"offsets": {
+						"from": 42880,
+						"to": 42920
+					},
+					"id": 370,
+					"p": 0.960752,
+					"t_dtw": -1
+				},
+				{
+					"text": " of",
+					"timestamps": {
+						"from": "00:00:42,920",
+						"to": "00:00:43,120"
+					},
+					"offsets": {
+						"from": 42920,
+						"to": 43120
+					},
+					"id": 295,
+					"p": 0.535923,
+					"t_dtw": -1
+				},
+				{
+					"text": "[_TT_758]",
+					"timestamps": {
+						"from": "00:00:43,120",
+						"to": "00:00:43,120"
+					},
+					"offsets": {
+						"from": 43120,
+						"to": 43120
+					},
+					"id": 51122,
+					"p": 0.245769,
+					"t_dtw": -1
+				}
+			]
+		},
+		{
+			"timestamps": {
+				"from": "00:00:43,120",
+				"to": "00:00:47,500"
+			},
+			"offsets": {
+				"from": 43120,
+				"to": 47500
+			},
+			"text": " course there are a lot of vehicle checkouts that the crew will be performing, and that will",
+			"tokens": [
+				{
+					"text": " course",
+					"timestamps": {
+						"from": "00:00:43,120",
+						"to": "00:00:43,470"
+					},
+					"offsets": {
+						"from": 43120,
+						"to": 43470
+					},
+					"id": 1164,
+					"p": 0.999699,
+					"t_dtw": -1
+				},
+				{
+					"text": " there",
+					"timestamps": {
+						"from": "00:00:43,470",
+						"to": "00:00:43,760"
+					},
+					"offsets": {
+						"from": 43470,
+						"to": 43760
+					},
+					"id": 456,
+					"p": 0.919888,
+					"t_dtw": -1
+				},
+				{
+					"text": " are",
+					"timestamps": {
+						"from": "00:00:43,760",
+						"to": "00:00:43,930"
+					},
+					"offsets": {
+						"from": 43760,
+						"to": 43930
+					},
+					"id": 366,
+					"p": 0.928561,
+					"t_dtw": -1
+				},
+				{
+					"text": " a",
+					"timestamps": {
+						"from": "00:00:43,930",
+						"to": "00:00:43,980"
+					},
+					"offsets": {
+						"from": 43930,
+						"to": 43980
+					},
+					"id": 257,
+					"p": 0.987769,
+					"t_dtw": -1
+				},
+				{
+					"text": " lot",
+					"timestamps": {
+						"from": "00:00:43,980",
+						"to": "00:00:44,150"
+					},
+					"offsets": {
+						"from": 43980,
+						"to": 44150
+					},
+					"id": 688,
+					"p": 0.998395,
+					"t_dtw": -1
+				},
+				{
+					"text": " of",
+					"timestamps": {
+						"from": "00:00:44,150",
+						"to": "00:00:44,260"
+					},
+					"offsets": {
+						"from": 44150,
+						"to": 44260
+					},
+					"id": 295,
+					"p": 0.999199,
+					"t_dtw": -1
+				},
+				{
+					"text": " vehicle",
+					"timestamps": {
+						"from": "00:00:44,540",
+						"to": "00:00:44,670"
+					},
+					"offsets": {
+						"from": 44540,
+						"to": 44670
+					},
+					"id": 5864,
+					"p": 0.967818,
+					"t_dtw": -1
+				},
+				{
+					"text": " check",
+					"timestamps": {
+						"from": "00:00:44,670",
+						"to": "00:00:44,950"
+					},
+					"offsets": {
+						"from": 44670,
+						"to": 44950
+					},
+					"id": 1520,
+					"p": 0.973402,
+					"t_dtw": -1
+				},
+				{
+					"text": "outs",
+					"timestamps": {
+						"from": "00:00:44,970",
+						"to": "00:00:45,190"
+					},
+					"offsets": {
+						"from": 44970,
+						"to": 45190
+					},
+					"id": 7711,
+					"p": 0.612459,
+					"t_dtw": -1
+				},
+				{
+					"text": " that",
+					"timestamps": {
+						"from": "00:00:45,190",
+						"to": "00:00:45,420"
+					},
+					"offsets": {
+						"from": 45190,
+						"to": 45420
+					},
+					"id": 300,
+					"p": 0.89701,
+					"t_dtw": -1
+				},
+				{
+					"text": " the",
+					"timestamps": {
+						"from": "00:00:45,420",
+						"to": "00:00:45,590"
+					},
+					"offsets": {
+						"from": 45420,
+						"to": 45590
+					},
+					"id": 264,
+					"p": 0.99522,
+					"t_dtw": -1
+				},
+				{
+					"text": " crew",
+					"timestamps": {
+						"from": "00:00:45,590",
+						"to": "00:00:45,770"
+					},
+					"offsets": {
+						"from": 45590,
+						"to": 45770
+					},
+					"id": 7260,
+					"p": 0.997466,
+					"t_dtw": -1
+				},
+				{
+					"text": " will",
+					"timestamps": {
+						"from": "00:00:45,920",
+						"to": "00:00:46,050"
+					},
+					"offsets": {
+						"from": 45920,
+						"to": 46050
+					},
+					"id": 486,
+					"p": 0.998346,
+					"t_dtw": -1
+				},
+				{
+					"text": " be",
+					"timestamps": {
+						"from": "00:00:46,050",
+						"to": "00:00:46,160"
+					},
+					"offsets": {
+						"from": 46050,
+						"to": 46160
+					},
+					"id": 312,
+					"p": 0.993665,
+					"t_dtw": -1
+				},
+				{
+					"text": " performing",
+					"timestamps": {
+						"from": "00:00:46,160",
+						"to": "00:00:46,750"
+					},
+					"offsets": {
+						"from": 46160,
+						"to": 46750
+					},
+					"id": 10205,
+					"p": 0.99798,
+					"t_dtw": -1
+				},
+				{
+					"text": ",",
+					"timestamps": {
+						"from": "00:00:46,750",
+						"to": "00:00:46,860"
+					},
+					"offsets": {
+						"from": 46750,
+						"to": 46860
+					},
+					"id": 11,
+					"p": 0.543516,
+					"t_dtw": -1
+				},
+				{
+					"text": " and",
+					"timestamps": {
+						"from": "00:00:46,940",
+						"to": "00:00:47,030"
+					},
+					"offsets": {
+						"from": 46940,
+						"to": 47030
+					},
+					"id": 293,
+					"p": 0.914158,
+					"t_dtw": -1
+				},
+				{
+					"text": " that",
+					"timestamps": {
+						"from": "00:00:47,030",
+						"to": "00:00:47,400"
+					},
+					"offsets": {
+						"from": 47030,
+						"to": 47400
+					},
+					"id": 300,
+					"p": 0.974308,
+					"t_dtw": -1
+				},
+				{
+					"text": " will",
+					"timestamps": {
+						"from": "00:00:47,400",
+						"to": "00:00:47,500"
+					},
+					"offsets": {
+						"from": 47400,
+						"to": 47500
+					},
+					"id": 486,
+					"p": 0.534097,
+					"t_dtw": -1
+				},
+				{
+					"text": "[_TT_977]",
+					"timestamps": {
+						"from": "00:00:47,500",
+						"to": "00:00:47,500"
+					},
+					"offsets": {
+						"from": 47500,
+						"to": 47500
+					},
+					"id": 51341,
+					"p": 0.216505,
+					"t_dtw": -1
+				}
+			]
+		},
+		{
+			"timestamps": {
+				"from": "00:00:47,500",
+				"to": "00:00:49,920"
+			},
+			"offsets": {
+				"from": 47500,
+				"to": 49920
+			},
+			"text": " set future missions up for success.",
+			"tokens": [
+				{
+					"text": " set",
+					"timestamps": {
+						"from": "00:00:47,500",
+						"to": "00:00:47,720"
+					},
+					"offsets": {
+						"from": 47500,
+						"to": 47720
+					},
+					"id": 992,
+					"p": 0.997105,
+					"t_dtw": -1
+				},
+				{
+					"text": " future",
+					"timestamps": {
+						"from": "00:00:47,720",
+						"to": "00:00:48,170"
+					},
+					"offsets": {
+						"from": 47720,
+						"to": 48170
+					},
+					"id": 2027,
+					"p": 0.995889,
+					"t_dtw": -1
+				},
+				{
+					"text": " missions",
+					"timestamps": {
+						"from": "00:00:48,170",
+						"to": "00:00:48,770"
+					},
+					"offsets": {
+						"from": 48170,
+						"to": 48770
+					},
+					"id": 13744,
+					"p": 0.994638,
+					"t_dtw": -1
+				},
+				{
+					"text": " up",
+					"timestamps": {
+						"from": "00:00:48,920",
+						"to": "00:00:48,920"
+					},
+					"offsets": {
+						"from": 48920,
+						"to": 48920
+					},
+					"id": 493,
+					"p": 0.995448,
+					"t_dtw": -1
+				},
+				{
+					"text": " for",
+					"timestamps": {
+						"from": "00:00:48,920",
+						"to": "00:00:49,140"
+					},
+					"offsets": {
+						"from": 48920,
+						"to": 49140
+					},
+					"id": 337,
+					"p": 0.999447,
+					"t_dtw": -1
+				},
+				{
+					"text": " success",
+					"timestamps": {
+						"from": "00:00:49,140",
+						"to": "00:00:49,640"
+					},
+					"offsets": {
+						"from": 49140,
+						"to": 49640
+					},
+					"id": 2245,
+					"p": 0.998129,
+					"t_dtw": -1
+				},
+				{
+					"text": ".",
+					"timestamps": {
+						"from": "00:00:49,740",
+						"to": "00:00:49,800"
+					},
+					"offsets": {
+						"from": 49740,
+						"to": 49800
+					},
+					"id": 13,
+					"p": 0.69666,
+					"t_dtw": -1
+				},
+				{
+					"text": "[_TT_1098]",
+					"timestamps": {
+						"from": "00:00:49,920",
+						"to": "00:00:49,920"
+					},
+					"offsets": {
+						"from": 49920,
+						"to": 49920
+					},
+					"id": 51462,
+					"p": 0.17104,
+					"t_dtw": -1
+				}
+			]
+		},
+		{
+			"timestamps": {
+				"from": "00:00:49,920",
+				"to": "00:00:54,280"
+			},
+			"offsets": {
+				"from": 49920,
+				"to": 54280
+			},
+			"text": " But we're also going to be doing lunar science onboard the Orion vehicle.",
+			"tokens": [
+				{
+					"text": " But",
+					"timestamps": {
+						"from": "00:00:49,920",
+						"to": "00:00:50,120"
+					},
+					"offsets": {
+						"from": 49920,
+						"to": 50120
+					},
+					"id": 583,
+					"p": 0.997124,
+					"t_dtw": -1
+				},
+				{
+					"text": " we",
+					"timestamps": {
+						"from": "00:00:50,120",
+						"to": "00:00:50,250"
+					},
+					"offsets": {
+						"from": 50120,
+						"to": 50250
+					},
+					"id": 321,
+					"p": 0.994279,
+					"t_dtw": -1
+				},
+				{
+					"text": "'re",
+					"timestamps": {
+						"from": "00:00:50,250",
+						"to": "00:00:50,450"
+					},
+					"offsets": {
+						"from": 50250,
+						"to": 50450
+					},
+					"id": 434,
+					"p": 0.974238,
+					"t_dtw": -1
+				},
+				{
+					"text": " also",
+					"timestamps": {
+						"from": "00:00:50,450",
+						"to": "00:00:50,720"
+					},
+					"offsets": {
+						"from": 50450,
+						"to": 50720
+					},
+					"id": 611,
+					"p": 0.997615,
+					"t_dtw": -1
+				},
+				{
+					"text": " going",
+					"timestamps": {
+						"from": "00:00:50,720",
+						"to": "00:00:51,060"
+					},
+					"offsets": {
+						"from": 50720,
+						"to": 51060
+					},
+					"id": 516,
+					"p": 0.995889,
+					"t_dtw": -1
+				},
+				{
+					"text": " to",
+					"timestamps": {
+						"from": "00:00:51,060",
+						"to": "00:00:51,190"
+					},
+					"offsets": {
+						"from": 51060,
+						"to": 51190
+					},
+					"id": 281,
+					"p": 0.999001,
+					"t_dtw": -1
+				},
+				{
+					"text": " be",
+					"timestamps": {
+						"from": "00:00:51,320",
+						"to": "00:00:51,320"
+					},
+					"offsets": {
+						"from": 51320,
+						"to": 51320
+					},
+					"id": 312,
+					"p": 0.994279,
+					"t_dtw": -1
+				},
+				{
+					"text": " doing",
+					"timestamps": {
+						"from": "00:00:51,340",
+						"to": "00:00:51,650"
+					},
+					"offsets": {
+						"from": 51340,
+						"to": 51650
+					},
+					"id": 884,
+					"p": 0.998475,
+					"t_dtw": -1
+				},
+				{
+					"text": " lunar",
+					"timestamps": {
+						"from": "00:00:51,660",
+						"to": "00:00:52,000"
+					},
+					"offsets": {
+						"from": 51660,
+						"to": 52000
+					},
+					"id": 32581,
+					"p": 0.75105,
+					"t_dtw": -1
+				},
+				{
+					"text": " science",
+					"timestamps": {
+						"from": "00:00:52,000",
+						"to": "00:00:52,480"
+					},
+					"offsets": {
+						"from": 52000,
+						"to": 52480
+					},
+					"id": 3497,
+					"p": 0.998372,
+					"t_dtw": -1
+				},
+				{
+					"text": " onboard",
+					"timestamps": {
+						"from": "00:00:52,480",
+						"to": "00:00:52,960"
+					},
+					"offsets": {
+						"from": 52480,
+						"to": 52960
+					},
+					"id": 24033,
+					"p": 0.583393,
+					"t_dtw": -1
+				},
+				{
+					"text": " the",
+					"timestamps": {
+						"from": "00:00:52,960",
+						"to": "00:00:53,090"
+					},
+					"offsets": {
+						"from": 52960,
+						"to": 53090
+					},
+					"id": 264,
+					"p": 0.9867,
+					"t_dtw": -1
+				},
+				{
+					"text": " Orion",
+					"timestamps": {
+						"from": "00:00:53,220",
+						"to": "00:00:53,460"
+					},
+					"offsets": {
+						"from": 53220,
+						"to": 53460
+					},
+					"id": 41028,
+					"p": 0.999127,
+					"t_dtw": -1
+				},
+				{
+					"text": " vehicle",
+					"timestamps": {
+						"from": "00:00:53,520",
+						"to": "00:00:53,980"
+					},
+					"offsets": {
+						"from": 53520,
+						"to": 53980
+					},
+					"id": 5864,
+					"p": 0.816609,
+					"t_dtw": -1
+				},
+				{
+					"text": ".",
+					"timestamps": {
+						"from": "00:00:53,980",
+						"to": "00:00:54,270"
+					},
+					"offsets": {
+						"from": 53980,
+						"to": 54270
+					},
+					"id": 13,
+					"p": 0.794458,
+					"t_dtw": -1
+				},
+				{
+					"text": "[_TT_1316]",
+					"timestamps": {
+						"from": "00:00:54,280",
+						"to": "00:00:54,280"
+					},
+					"offsets": {
+						"from": 54280,
+						"to": 54280
+					},
+					"id": 51680,
+					"p": 0.357857,
+					"t_dtw": -1
+				}
+			]
+		},
+		{
+			"timestamps": {
+				"from": "00:00:54,280",
+				"to": "00:00:58,360"
+			},
+			"offsets": {
+				"from": 54280,
+				"to": 58360
+			},
+			"text": " The crew will be studying up on their lunar geography, and then they'll ultimately be taking",
+			"tokens": [
+				{
+					"text": "[_BEG_]",
+					"timestamps": {
+						"from": "00:00:54,280",
+						"to": "00:00:54,280"
+					},
+					"offsets": {
+						"from": 54280,
+						"to": 54280
+					},
+					"id": 50364,
+					"p": 1,
+					"t_dtw": -1
+				},
+				{
+					"text": " The",
+					"timestamps": {
+						"from": "00:00:54,280",
+						"to": "00:00:54,430"
+					},
+					"offsets": {
+						"from": 54280,
+						"to": 54430
+					},
+					"id": 440,
+					"p": 0.997702,
+					"t_dtw": -1
+				},
+				{
+					"text": " crew",
+					"timestamps": {
+						"from": "00:00:54,430",
+						"to": "00:00:54,640"
+					},
+					"offsets": {
+						"from": 54430,
+						"to": 54640
+					},
+					"id": 7260,
+					"p": 0.997695,
+					"t_dtw": -1
+				},
+				{
+					"text": " will",
+					"timestamps": {
+						"from": "00:00:54,640",
+						"to": "00:00:54,850"
+					},
+					"offsets": {
+						"from": 54640,
+						"to": 54850
+					},
+					"id": 486,
+					"p": 0.998475,
+					"t_dtw": -1
+				},
+				{
+					"text": " be",
+					"timestamps": {
+						"from": "00:00:54,850",
+						"to": "00:00:54,950"
+					},
+					"offsets": {
+						"from": 54850,
+						"to": 54950
+					},
+					"id": 312,
+					"p": 0.993085,
+					"t_dtw": -1
+				},
+				{
+					"text": " studying",
+					"timestamps": {
+						"from": "00:00:54,950",
+						"to": "00:00:55,370"
+					},
+					"offsets": {
+						"from": 54950,
+						"to": 55370
+					},
+					"id": 7601,
+					"p": 0.987279,
+					"t_dtw": -1
+				},
+				{
+					"text": " up",
+					"timestamps": {
+						"from": "00:00:55,370",
+						"to": "00:00:55,470"
+					},
+					"offsets": {
+						"from": 55370,
+						"to": 55470
+					},
+					"id": 493,
+					"p": 0.963185,
+					"t_dtw": -1
+				},
+				{
+					"text": " on",
+					"timestamps": {
+						"from": "00:00:55,470",
+						"to": "00:00:55,570"
+					},
+					"offsets": {
+						"from": 55470,
+						"to": 55570
+					},
+					"id": 322,
+					"p": 0.993608,
+					"t_dtw": -1
+				},
+				{
+					"text": " their",
+					"timestamps": {
+						"from": "00:00:55,700",
+						"to": "00:00:55,830"
+					},
+					"offsets": {
+						"from": 55700,
+						"to": 55830
+					},
+					"id": 641,
+					"p": 0.942252,
+					"t_dtw": -1
+				},
+				{
+					"text": " lunar",
+					"timestamps": {
+						"from": "00:00:55,830",
+						"to": "00:00:56,090"
+					},
+					"offsets": {
+						"from": 55830,
+						"to": 56090
+					},
+					"id": 32581,
+					"p": 0.946602,
+					"t_dtw": -1
+				},
+				{
+					"text": " geography",
+					"timestamps": {
+						"from": "00:00:56,090",
+						"to": "00:00:56,560"
+					},
+					"offsets": {
+						"from": 56090,
+						"to": 56560
+					},
+					"id": 26695,
+					"p": 0.995281,
+					"t_dtw": -1
+				},
+				{
+					"text": ",",
+					"timestamps": {
+						"from": "00:00:56,560",
+						"to": "00:00:56,590"
+					},
+					"offsets": {
+						"from": 56560,
+						"to": 56590
+					},
+					"id": 11,
+					"p": 0.761858,
+					"t_dtw": -1
+				},
+				{
+					"text": " and",
+					"timestamps": {
+						"from": "00:00:56,710",
+						"to": "00:00:56,810"
+					},
+					"offsets": {
+						"from": 56710,
+						"to": 56810
+					},
+					"id": 293,
+					"p": 0.981253,
+					"t_dtw": -1
+				},
+				{
+					"text": " then",
+					"timestamps": {
+						"from": "00:00:56,810",
+						"to": "00:00:56,930"
+					},
+					"offsets": {
+						"from": 56810,
+						"to": 56930
+					},
+					"id": 550,
+					"p": 0.939116,
+					"t_dtw": -1
+				},
+				{
+					"text": " they",
+					"timestamps": {
+						"from": "00:00:57,080",
+						"to": "00:00:57,230"
+					},
+					"offsets": {
+						"from": 57080,
+						"to": 57230
+					},
+					"id": 436,
+					"p": 0.929252,
+					"t_dtw": -1
+				},
+				{
+					"text": "'ll",
+					"timestamps": {
+						"from": "00:00:57,230",
+						"to": "00:00:57,380"
+					},
+					"offsets": {
+						"from": 57230,
+						"to": 57380
+					},
+					"id": 603,
+					"p": 0.97038,
+					"t_dtw": -1
+				},
+				{
+					"text": " ultimately",
+					"timestamps": {
+						"from": "00:00:57,380",
+						"to": "00:00:57,980"
+					},
+					"offsets": {
+						"from": 57380,
+						"to": 57980
+					},
+					"id": 6284,
+					"p": 0.988961,
+					"t_dtw": -1
+				},
+				{
+					"text": " be",
+					"timestamps": {
+						"from": "00:00:57,980",
+						"to": "00:00:58,030"
+					},
+					"offsets": {
+						"from": 57980,
+						"to": 58030
+					},
+					"id": 312,
+					"p": 0.960609,
+					"t_dtw": -1
+				},
+				{
+					"text": " taking",
+					"timestamps": {
+						"from": "00:00:58,100",
+						"to": "00:00:58,360"
+					},
+					"offsets": {
+						"from": 58100,
+						"to": 58360
+					},
+					"id": 1940,
+					"p": 0.935551,
+					"t_dtw": -1
+				},
+				{
+					"text": "[_TT_204]",
+					"timestamps": {
+						"from": "00:00:58,360",
+						"to": "00:00:58,360"
+					},
+					"offsets": {
+						"from": 58360,
+						"to": 58360
+					},
+					"id": 50568,
+					"p": 0.240241,
+					"t_dtw": -1
+				}
+			]
+		},
+		{
+			"timestamps": {
+				"from": "00:00:58,360",
+				"to": "00:01:02,760"
+			},
+			"offsets": {
+				"from": 58360,
+				"to": 62760
+			},
+			"text": " pictures and giving descriptions and annotating what they see in their time around the Moon.",
+			"tokens": [
+				{
+					"text": " pictures",
+					"timestamps": {
+						"from": "00:00:58,360",
+						"to": "00:00:58,810"
+					},
+					"offsets": {
+						"from": 58360,
+						"to": 58810
+					},
+					"id": 5242,
+					"p": 0.994715,
+					"t_dtw": -1
+				},
+				{
+					"text": " and",
+					"timestamps": {
+						"from": "00:00:58,810",
+						"to": "00:00:58,980"
+					},
+					"offsets": {
+						"from": 58810,
+						"to": 58980
+					},
+					"id": 293,
+					"p": 0.91913,
+					"t_dtw": -1
+				},
+				{
+					"text": " giving",
+					"timestamps": {
+						"from": "00:00:58,980",
+						"to": "00:00:59,320"
+					},
+					"offsets": {
+						"from": 58980,
+						"to": 59320
+					},
+					"id": 2902,
+					"p": 0.987943,
+					"t_dtw": -1
+				},
+				{
+					"text": " descriptions",
+					"timestamps": {
+						"from": "00:00:59,780",
+						"to": "00:01:00,000"
+					},
+					"offsets": {
+						"from": 59780,
+						"to": 60000
+					},
+					"id": 24406,
+					"p": 0.992017,
+					"t_dtw": -1
+				},
+				{
+					"text": " and",
+					"timestamps": {
+						"from": "00:01:00,000",
+						"to": "00:01:00,170"
+					},
+					"offsets": {
+						"from": 60000,
+						"to": 60170
+					},
+					"id": 293,
+					"p": 0.767851,
+					"t_dtw": -1
+				},
+				{
+					"text": " annot",
+					"timestamps": {
+						"from": "00:01:00,170",
+						"to": "00:01:00,450"
+					},
+					"offsets": {
+						"from": 60170,
+						"to": 60450
+					},
+					"id": 25339,
+					"p": 0.992767,
+					"t_dtw": -1
+				},
+				{
+					"text": "ating",
+					"timestamps": {
+						"from": "00:01:00,450",
+						"to": "00:01:00,660"
+					},
+					"offsets": {
+						"from": 60450,
+						"to": 60660
+					},
+					"id": 990,
+					"p": 0.998605,
+					"t_dtw": -1
+				},
+				{
+					"text": " what",
+					"timestamps": {
+						"from": "00:01:00,790",
+						"to": "00:01:00,960"
+					},
+					"offsets": {
+						"from": 60790,
+						"to": 60960
+					},
+					"id": 437,
+					"p": 0.998102,
+					"t_dtw": -1
+				},
+				{
+					"text": " they",
+					"timestamps": {
+						"from": "00:01:00,960",
+						"to": "00:01:01,170"
+					},
+					"offsets": {
+						"from": 60960,
+						"to": 61170
+					},
+					"id": 436,
+					"p": 0.998574,
+					"t_dtw": -1
+				},
+				{
+					"text": " see",
+					"timestamps": {
+						"from": "00:01:01,230",
+						"to": "00:01:01,360"
+					},
+					"offsets": {
+						"from": 61230,
+						"to": 61360
+					},
+					"id": 536,
+					"p": 0.995771,
+					"t_dtw": -1
+				},
+				{
+					"text": " in",
+					"timestamps": {
+						"from": "00:01:01,360",
+						"to": "00:01:01,470"
+					},
+					"offsets": {
+						"from": 61360,
+						"to": 61470
+					},
+					"id": 294,
+					"p": 0.983611,
+					"t_dtw": -1
+				},
+				{
+					"text": " their",
+					"timestamps": {
+						"from": "00:01:01,470",
+						"to": "00:01:01,750"
+					},
+					"offsets": {
+						"from": 61470,
+						"to": 61750
+					},
+					"id": 641,
+					"p": 0.99636,
+					"t_dtw": -1
+				},
+				{
+					"text": " time",
+					"timestamps": {
+						"from": "00:01:01,750",
+						"to": "00:01:01,980"
+					},
+					"offsets": {
+						"from": 61750,
+						"to": 61980
+					},
+					"id": 565,
+					"p": 0.996774,
+					"t_dtw": -1
+				},
+				{
+					"text": " around",
+					"timestamps": {
+						"from": "00:01:01,980",
+						"to": "00:01:02,320"
+					},
+					"offsets": {
+						"from": 61980,
+						"to": 62320
+					},
+					"id": 926,
+					"p": 0.990664,
+					"t_dtw": -1
+				},
+				{
+					"text": " the",
+					"timestamps": {
+						"from": "00:01:02,320",
+						"to": "00:01:02,560"
+					},
+					"offsets": {
+						"from": 62320,
+						"to": 62560
+					},
+					"id": 264,
+					"p": 0.989931,
+					"t_dtw": -1
+				},
+				{
+					"text": " Moon",
+					"timestamps": {
+						"from": "00:01:02,560",
+						"to": "00:01:02,670"
+					},
+					"offsets": {
+						"from": 62560,
+						"to": 62670
+					},
+					"id": 10714,
+					"p": 0.825706,
+					"t_dtw": -1
+				},
+				{
+					"text": ".",
+					"timestamps": {
+						"from": "00:01:02,670",
+						"to": "00:01:02,760"
+					},
+					"offsets": {
+						"from": 62670,
+						"to": 62760
+					},
+					"id": 13,
+					"p": 0.982684,
+					"t_dtw": -1
+				},
+				{
+					"text": "[_TT_424]",
+					"timestamps": {
+						"from": "00:01:02,760",
+						"to": "00:01:02,760"
+					},
+					"offsets": {
+						"from": 62760,
+						"to": 62760
+					},
+					"id": 50788,
+					"p": 0.15575,
+					"t_dtw": -1
+				}
+			]
+		}
+	]
+}

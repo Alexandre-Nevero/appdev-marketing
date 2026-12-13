@@ -199,6 +199,27 @@ public sealed class DatabaseGateTests
         Assert.ThrowsAsync<InvalidOperationException>(() => run(Request(scope, HttpMethods.Get, "/Projects", "")));
     }
 
+    // Updating Cutlist needs no extra step: a local database made by an older version (here: only the first migration)
+    // is brought up to date the first time the app needs it.
+    [Test]
+    public async Task An_existing_local_database_from_an_older_version_is_brought_up_to_date()
+    {
+        using var app = new TestApp();
+        var options = TestDb.OptionsFor(RoughCut.Web.Data.SqlServerStorage.ConnectionStringFor(app.Root));
+        await using (var old = new RoughCut.Web.Data.RoughCutDb(options))
+        {
+            await Microsoft.EntityFrameworkCore.Infrastructure.AccessorExtensions.GetService<Microsoft.EntityFrameworkCore.Migrations.IMigrator>(old)
+                .MigrateAsync("20261212124151_InitialCreate");
+            Assert.That(await Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions.GetPendingMigrationsAsync(old.Database), Is.Not.Empty);
+        }
+
+        using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(2));
+        await app.Services.GetRequiredService<DatabaseReadiness>().EnsureReadyAsync(timeout.Token);
+
+        await using var db = new RoughCut.Web.Data.RoughCutDb(options);
+        Assert.That(await Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions.GetPendingMigrationsAsync(db.Database), Is.Empty);
+    }
+
     // Local mode with a stand-in readiness and the job worker off, so only a request can wake the database.
     static WebApplicationFactory<Program> App(string root, DatabaseReadiness readiness) =>
         new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>

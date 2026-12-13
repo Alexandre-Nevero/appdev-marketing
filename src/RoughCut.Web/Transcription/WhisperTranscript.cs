@@ -1,10 +1,16 @@
+using System.Text;
 using System.Text.Json;
 
 namespace RoughCut.Web.Transcription;
 
 // One recognised segment in source milliseconds. Available is false when its times cannot be trusted;
-// then both times are null (never zero) and the words are kept for reading only.
-public sealed record WhisperLine(long? StartMs, long? EndMs, string Text, bool Available, bool? LowConfidence = null);
+// then both times are null (never zero) and the words are kept for reading only. Words: each word with whisper's
+// approximate token times, or null when they are missing or out of order (then the line is only usable whole).
+public sealed record WhisperLine(long? StartMs, long? EndMs, string Text, bool Available, bool? LowConfidence = null,
+    IReadOnlyList<WhisperWord>? Words = null);
+
+// One recognised word and its approximate times (FRD F-002: approximate, never a word-level accuracy claim).
+public sealed record WhisperWord(string Text, long StartMs, long EndMs);
 
 public sealed record WhisperResult(string? Language, IReadOnlyList<WhisperLine> Lines);
 
@@ -34,7 +40,9 @@ public static class WhisperTranscript
                 var (start, end) = (Offset(segment, "from"), Offset(segment, "to"));
                 var usable = start is >= 0 && end is { } e && e > start && e <= sourceDurationMs;
                 var unsure = LowConfidence(segment);
-                lines.Add(usable ? new WhisperLine(start, end, text, true, unsure) : new WhisperLine(null, null, text, false, unsure));
+                lines.Add(usable
+                    ? new WhisperLine(start, end, text, true, unsure, Words(segment, sourceDurationMs))
+                    : new WhisperLine(null, null, text, false, unsure));
             }
             return new WhisperResult(language, lines);
         }
@@ -68,6 +76,36 @@ public static class WhisperTranscript
             else allScored = false;
         }
         return words > 0 && allScored ? false : null;
+    }
+
+    // The words of a segment from its token offsets. Whisper splits words into pieces: a token without a leading space
+    // continues the word before it ("Artem" + "is"), so punctuation stays with its word; its [_..._] markers are not
+    // words. Null when any time is missing, outside the recording or out of order, so bad times are never used.
+    static IReadOnlyList<WhisperWord>? Words(JsonElement segment, long sourceDurationMs)
+    {
+        if (!segment.TryGetProperty("tokens", out var tokens) || tokens.ValueKind != JsonValueKind.Array) return null;
+        var pieces = new List<(StringBuilder Text, long Start, long End)>();
+        foreach (var token in tokens.EnumerateArray())
+        {
+            var text = token.TryGetProperty("text", out var t) && t.ValueKind == JsonValueKind.String ? t.GetString()! : "";
+            if (text.Length == 0 || text.StartsWith("[_")) continue;
+            if (Offset(token, "from") is not { } from || Offset(token, "to") is not { } to
+                || from < 0 || to < from || to > sourceDurationMs) return null;
+            if (pieces.Count == 0 || text.StartsWith(' '))
+                pieces.Add((new StringBuilder(text.Trim()), from, to));
+            else
+            {
+                // Punctuation joins the word but not its time: whisper times it in the pause that follows.
+                var last = pieces[^1];
+                last.Text.Append(text);
+                pieces[^1] = (last.Text, last.Start, text.Any(char.IsLetterOrDigit) ? Math.Max(last.End, to) : last.End);
+            }
+        }
+        var words = pieces.Select(p => new WhisperWord(p.Text.ToString(), p.Start, p.End))
+            .Where(w => w.Text.Any(char.IsLetterOrDigit)).ToList();
+        for (var i = 1; i < words.Count; i++)
+            if (words[i].StartMs < words[i - 1].StartMs) return null;
+        return words.Count > 0 ? words : null;
     }
 
     // An offset counts only when it is a whole number; anything else is treated as missing.

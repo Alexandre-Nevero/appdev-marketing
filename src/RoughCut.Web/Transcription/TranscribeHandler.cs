@@ -75,8 +75,12 @@ public sealed partial class TranscribeHandler(
             if (parsed is null) return JobOutcome.Failure(DidNotFinish, retryable: false);
             if (!parsed.Lines.Any(l => l.Available)) return JobOutcome.Failure(NothingUsable, retryable: false);
 
+            // Where a take may start or end: in the quietest moment near each word's edge, found in the extracted audio.
+            var levels = WordTimes.Levels(await File.ReadAllBytesAsync(audio, cancellation));
+            var words = WordTimes.Place(parsed.Lines, levels, source.Value.DurationMs);
+
             var version = await VersionAsync(options.WhisperCliPath!, run.Tools, cancellation);
-            return JobOutcome.Success(db => PublishAsync(db, run, parsed, version, options, modelSha256));
+            return JobOutcome.Success(db => PublishAsync(db, run, parsed, words, version, options, modelSha256));
         }
         finally
         {
@@ -96,8 +100,8 @@ public sealed partial class TranscribeHandler(
     }
 
     // Runs inside the runner's success save, so the revision exists only if the job really succeeded.
-    static async Task PublishAsync(RoughCutDb db, JobRun run, WhisperResult parsed, string? version, LocalToolsOptions options,
-        string modelSha256)
+    static async Task PublishAsync(RoughCutDb db, JobRun run, WhisperResult parsed,
+        IReadOnlyList<IReadOnlyList<TranscriptWord>?> words, string? version, LocalToolsOptions options, string modelSha256)
     {
         var last = await db.TranscriptRevisions.Where(r => r.ProjectId == run.ProjectId).MaxAsync(r => (int?)r.Number) ?? 0;
         // A new transcript replaces the words repeated-take suggestions compared.
@@ -115,7 +119,7 @@ public sealed partial class TranscribeHandler(
             Model = Path.GetFileName(options.WhisperModelPath!),
             ModelSha256 = modelSha256,   // of the file that ran, never the configured value
             Language = parsed.Language ?? Language,
-            Timing = "whisper.cpp segment offsets, milliseconds, approximate",
+            Timing = "whisper.cpp segment and token offsets, milliseconds, approximate",
             Lines = [.. parsed.Lines.Select((line, index) => new TranscriptLine
             {
                 Index = index,
@@ -125,6 +129,7 @@ public sealed partial class TranscribeHandler(
                 RawText = line.Text,
                 Text = line.Text,
                 LowConfidence = line.LowConfidence,
+                Words = WordTimes.Serialize(words[index]),
             })],
         });
     }

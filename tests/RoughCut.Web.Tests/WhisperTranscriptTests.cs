@@ -120,6 +120,43 @@ public sealed class WhisperTranscriptTests
         Assert.That(LowConfidence(One("\"offsets\": { \"from\": 0, \"to\": 500 }, \"tokens\": [ { \"text\": \" Hi\" }, { \"text\": \" you\", \"p\": 0.9 } ],")), Is.Null);
     }
 
+    // Whisper splits words into pieces: a piece without a leading space continues the word before it.
+    const string Tokens = """
+        "offsets": { "from": 0, "to": 2000 }, "tokens": [
+          { "text": "[_BEG_]", "offsets": { "from": 0, "to": 0 } },
+          { "text": " Artem", "offsets": { "from": 0, "to": 660 } },
+          { "text": "is", "offsets": { "from": 660, "to": 920 } },
+          { "text": " II", "offsets": { "from": 920, "to": 1180 } },
+          { "text": ",", "offsets": { "from": 1180, "to": 1200 } },
+          { "text": " flies", "offsets": { "from": 1300, "to": 1900 } },
+          { "text": "[_TT_100]", "offsets": { "from": 2000, "to": 2000 } }
+        ],
+        """;
+
+    [Test]
+    public void Word_pieces_become_whole_words_with_their_approximate_times()
+    {
+        var line = Expect.Single(WhisperTranscript.Parse(One(Tokens, " Artemis II, flies"), 13_100)!.Lines);
+
+        // The comma stays with "II" but does not stretch its time into the pause after it.
+        Assert.That(line.Words!.Select(w => (w.Text, w.StartMs, w.EndMs)), Is.EqualTo([
+                ("Artemis", 0L, 920L),
+                ("II,", 920L, 1_180L),
+                ("flies", 1_300L, 1_900L),
+            ]));
+    }
+
+    [TestCase("\"to\": 1900 } },", "\"to\": 99999 } },")]                                       // after the recording ends
+    [TestCase("{ \"text\": \" flies\", \"offsets\": { \"from\": 1300,", "{ \"text\": \" flies\", \"offsets\": { \"from\": 100,")]   // out of order
+    [TestCase("{ \"text\": \" flies\", \"offsets\": { \"from\": 1300, \"to\": 1900 } },", "{ \"text\": \" flies\" },")]          // missing
+    public void Words_with_bad_times_are_dropped_but_the_line_stays(string good, string bad)
+    {
+        var line = Expect.Single(WhisperTranscript.Parse(One(Tokens.Replace(good, bad), " Artemis II, flies"), 13_100)!.Lines);
+
+        Assert.That(line.Available, Is.True);
+        Assert.That(line.Words, Is.Null);
+    }
+
     [TestCase("not json")]
     [TestCase("{ \"result\": { \"language\": \"en\" } }")]
     public void Output_that_is_not_a_whisper_transcript_gives_nothing(string json)

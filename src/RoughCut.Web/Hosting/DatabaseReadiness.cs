@@ -4,10 +4,10 @@ namespace RoughCut.Web.Hosting;
 
 public enum DatabaseState { Asleep, Waking, Ready, Unavailable }
 
-// Whether the database can be used yet. Without a start-up step (Storage:AutoMigrate off, the local default) it
-// is ready from the start. In cloud mode a free serverless database pauses when idle and spends a monthly
-// allowance while awake, so it is woken, migrated and the owner seeded only when something first needs it, in
-// the background: public pages never wait for it, and a visitor who only looks at them never wakes it.
+// Whether the database can be used yet. It is prepared in the background the first time something needs it
+// (CutlistHostingExtensions: woken, migrated and the owner seeded in cloud mode; brought up to date locally). A free
+// serverless cloud database pauses when idle and spends a monthly allowance while awake, so public pages never wait
+// for it, and a visitor who only looks at them never wakes it. Without a preparation step it is ready from the start.
 public sealed class DatabaseReadiness
 {
     // After a failed attempt, the next one starts no sooner than this, so a broken or used-up database is not

@@ -15,7 +15,7 @@ public sealed class TranscriptRevision
     public required string Model { get; set; }
     public string? ModelSha256 { get; set; }
     public required string Language { get; set; }
-    public required string Timing { get; set; }   // where the times came from; approximate, never word-level
+    public required string Timing { get; set; }   // where the times came from; approximate, never a word-level accuracy claim
 
     public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
     public List<TranscriptLine> Lines { get; set; } = [];
@@ -34,4 +34,8 @@ public sealed class TranscriptLine
     public required string Text { get; set; }    // what the creator sees, after any corrections
     public bool Edited { get; set; }
     public bool? LowConfidence { get; set; }
+
+    // The recognised words with approximate times and cut points, as JSON (Transcription/WordTimes). Null when whisper
+    // gave no usable word times, and after the creator corrects the line's text: the words no longer match it.
+    public string? Words { get; set; }
 }

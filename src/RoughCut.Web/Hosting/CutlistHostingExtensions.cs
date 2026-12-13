@@ -53,13 +53,14 @@ public static class CutlistHostingExtensions
             builder.Environment.ContentRootPath,
             builder.Environment.WebRootPath));
 
-        // With Storage:AutoMigrate the database is woken, migrated and the owner seeded the first time something
-        // needs it (DatabaseGate, the job worker), never at start-up: the app answers at once, and a visitor who
-        // only sees public pages never wakes a paused cloud database.
+        // The database is made ready the first time something needs it (DatabaseGate, the job worker), never at
+        // start-up: the app answers at once, and a visitor who only sees public pages never wakes a paused cloud
+        // database. With Storage:AutoMigrate (cloud) it is woken, created or migrated and the owner seeded; locally,
+        // where create-owner creates it, an existing database is brought up to date for this version of Cutlist.
         services.AddSingleton(sp => new DatabaseReadiness(
             sp.GetRequiredService<IOptions<StorageOptions>>().Value.AutoMigrate
                 ? cancellation => PrepareDatabaseAsync(sp, cancellation)
-                : null,
+                : cancellation => UpgradeExistingDatabaseAsync(sp, cancellation),
             sp.GetRequiredService<ILogger<DatabaseReadiness>>(),
             sp.GetRequiredService<Microsoft.Extensions.Hosting.IHostApplicationLifetime>().ApplicationStopping));
 
@@ -183,6 +184,17 @@ public static class CutlistHostingExtensions
     static bool IsAjax(HttpRequest request) =>
         string.Equals(request.Query["X-Requested-With"], "XMLHttpRequest", StringComparison.Ordinal)
         || string.Equals(request.Headers.XRequestedWith, "XMLHttpRequest", StringComparison.Ordinal);
+
+    // Local default: create-owner creates the database. A newer Cutlist applies its database changes to it the first
+    // time it is used, so updating needs no extra step; a database that does not exist yet is left to create-owner.
+    static async Task UpgradeExistingDatabaseAsync(IServiceProvider services, CancellationToken cancellation)
+    {
+        using var scope = services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<RoughCutDb>();
+        if (!await db.Database.CanConnectAsync(cancellation)) return;
+        if ((await db.Database.GetPendingMigrationsAsync(cancellation)).Any())
+            await db.Database.MigrateAsync(cancellation);
+    }
 
     // Cloud containers start with an empty disk: migrate once, then seed the owner if the host asks. Run by
     // DatabaseReadiness when something first needs the database; opt-in only (Storage:AutoMigrate), in loopback

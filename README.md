@@ -79,7 +79,7 @@ The public landing page and four guided workflow screens using labelled NASA Art
 
 ## Run locally
 
-The app and the tests use Microsoft SQL Server Express on this computer (instance `.\SQLEXPRESS`, Windows sign-in). `create-owner` creates and migrates the app's database (`roughcut_<hash>`, named after the storage folder); each test makes and drops its own. Open either in SQL Server Management Studio. To use another server, set `ConnectionStrings:RoughCut` for the app and `ROUGHCUT_SQLSERVER` (a connection string without a database name) for the tests.
+The app and the tests use Microsoft SQL Server Express on this computer (instance `.\SQLEXPRESS`, Windows sign-in). `create-owner` creates and migrates the app's database (`roughcut_<hash>`, named after the storage folder); after you update Cutlist, it applies any new database changes itself the first time it uses the database. Each test makes and drops its own. Open either in SQL Server Management Studio. To use another server, set `ConnectionStrings:RoughCut` for the app and `ROUGHCUT_SQLSERVER` (a connection string without a database name) for the tests.
 
 The full test suite runs FFmpeg, ffprobe, and whisper.cpp on the bundled recordings. Put FFmpeg and ffprobe together on `PATH`. Set `WHISPER_CLI` to the absolute path of `whisper-cli` and `WHISPER_MODEL` to the absolute path of `ggml-base.bin`. Use the versions in the [dependency inventory](#dependency-inventory). To save the two Whisper paths for this project, set `LocalTools:WhisperCliPath` and `LocalTools:WhisperModelPath` with `dotnet user-secrets set --project src/RoughCut.Web`.
 

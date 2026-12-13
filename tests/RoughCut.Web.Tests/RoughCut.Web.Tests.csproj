@@ -27,6 +27,7 @@
 	
 	<ItemGroup>
 		<None Include="Fixtures\Media\*.mp4" CopyToOutputDirectory="PreserveNewest" />
+		<None Include="Fixtures\Transcripts\*.json" CopyToOutputDirectory="PreserveNewest" />
 	</ItemGroup>
 
 

@@ -83,7 +83,10 @@ The app and the tests use Microsoft SQL Server Express on this computer (instanc
 
 The full test suite runs FFmpeg, ffprobe, and whisper.cpp on the bundled recordings. Put FFmpeg and ffprobe together on `PATH`. Set `WHISPER_CLI` to the absolute path of `whisper-cli` and `WHISPER_MODEL` to the absolute path of `ggml-base.bin`. Use the versions in the [dependency inventory](#dependency-inventory). To save the two Whisper paths for this project, set `LocalTools:WhisperCliPath` and `LocalTools:WhisperModelPath` with `dotnet user-secrets set --project src/RoughCut.Web`.
 
+On Windows, `.\setup.ps1` checks and installs missing prerequisites (.NET 10 SDK, SQL Server Express, FFmpeg), downloads `whisper.cpp` and `ggml-base.bin`, sets the two Whisper user secrets, and optionally runs `create-owner` (pass `-CheckOnly` to inspect without changing anything).
+
 ```sh
+.\setup.ps1
 dotnet test RoughCut.slnx
 dotnet run --project src/RoughCut.Web
 dotnet run --project src/RoughCut.Web -- create-owner <username>

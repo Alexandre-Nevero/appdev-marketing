@@ -36,12 +36,17 @@ Nothing was spliced, reordered or generated. The window is one cut from the orig
 
 ## Landing reel
 
-The landing page previews the product with nine short clips: `take-1.mp4`, `take-2.mp4`, and
-`reel/03-apollo.mp4` through `reel/09-orbiter.mp4`, each with a matching `.jpg` poster. They are
-used only by the landing reel. The demo flow uses `sample.mp4`, `clips/` and `cuts/`.
+The nine cards use clips from the same Artemis II recording. Clips `01-take-1` and
+`06-take-2` form one choice. Clip `10-pause` is the second choice. `05-pause` is left out
+because it sits inside the repeated-take range. Clips 02–04 and 07–09 are optional context.
+Each video in `clips/` has a matching `.jpg` poster.
 
-The reel clips are cut to 960x540 and encoded as H.264 (CRF 27) with AAC audio at 96k and
-`+faststart`. Each poster is a frame from 1.0 s.
+The preview uses `sample.mp4` or one of the five files in `cuts/`. Undecided material stays
+in the preview. The sample keeps each unanswered choice open for review.
+
+The older `take-1.mp4`, `take-2.mp4` and `reel/` clips below remain on disk for reference.
+They use 960x540 H.264 (CRF 27), AAC audio at 96k and `+faststart`. Each poster is a frame
+from 1.0 s.
 
 ### Kelsey Young studio
 
@@ -128,5 +133,6 @@ non-commercial thesis artefact that credits NASA and does not imply endorsement.
 
 ## Credit
 
-Sample video: NASA Scientific Visualization Studio, SVS 14934, and NASA Image and Video Library
-(ISS downlink interviews). Used for education; NASA does not endorse Cutlist.
+Sample video: NASA Scientific Visualization Studio, SVS 14934 (Dr. Kelsey Young on Artemis II).
+The `reel/` ISS downlink interview clips remain on disk for reference only. Used for education;
+NASA does not endorse Cutlist.

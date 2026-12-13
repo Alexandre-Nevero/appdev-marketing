@@ -28,6 +28,10 @@
     display: none;
 }
 
+.dim [hidden] {
+    display: none;
+}
+
 .dim :focus-visible {
     outline: 2px solid var(--ed);
     outline-offset: 3px;
@@ -314,40 +318,54 @@
     position: absolute;
     z-index: 20;
     display: flex;
+    flex-direction: column;
     align-items: flex-start;
-    gap: 12px;
     will-change: transform, opacity;
 }
 
-.dim-side-l-col {
+.dim-kicker {
     display: flex;
-    flex-direction: column;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 12px;
 }
 
 .dim-num {
-    margin-top: 8px;
     font-family: var(--font-geist-sans);
-    font-size: 13px;
+    font-size: 12px;
+    font-weight: 600;
     font-variant-numeric: tabular-nums;
-    letter-spacing: 0.1em;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
     color: var(--eu);
 }
 
 .dim-name {
+    margin: 6px 0 0;
     font-family: var(--font-heading);
     font-weight: 600;
-    line-height: 1;
-    letter-spacing: -0.01em;
-    font-size: clamp(1.8rem, 7vw, 2.2rem);
+    line-height: 1.04;
+    letter-spacing: -0.015em;
+    font-size: clamp(1.65rem, 6.2vw, 2.2rem);
+}
+
+.dim-name:focus {
+    outline: none;
+}
+
+.dim-name:focus-visible {
+    outline: 2px solid var(--ed);
+    outline-offset: 4px;
+    border-radius: 6px;
 }
 
 .dim-status {
     display: inline-flex;
     align-items: center;
-    gap: 8px;
-    margin-top: 10px;
+    gap: 7px;
     font-family: var(--font-geist-sans);
     font-size: 13px;
+    font-weight: 500;
     color: var(--eu);
 }
 
@@ -364,7 +382,9 @@
     border: 1.5px solid currentColor;
 }
 
-.dim-status[data-state="kept"]::before {
+.dim-status[data-state="kept"]::before,
+.dim-status[data-state="stays"]::before,
+.dim-status[data-state="preview"]::before {
     background: currentColor;
 }
 
@@ -372,42 +392,96 @@
     border: 1.5px solid currentColor;
     background: repeating-linear-gradient(-45deg, currentColor 0 1px, transparent 1px 3px);
 }
-.dim-teach {
-    margin-top: 8px;
-    max-width: 32ch;
+
+.dim-prompt {
+    margin: 8px 0 0;
+    max-width: 34ch;
     font-family: var(--font-geist-sans);
-}
-
-.dim-teach[hidden] {
-    display: none;
-}
-
-.dim-teach-line {
-    margin: 0;
-    font-size: 16px;
-    font-weight: 600;
-    line-height: 1.4;
+    font-size: 14px;
+    line-height: 1.45;
     color: var(--ed);
+    text-wrap: pretty;
 }
 
-.dim-teach-sub {
-    margin: 2px 0 0;
-    font-size: 12px;
-    line-height: 1.5;
-    color: var(--eu);
-}
-
-.dim-meta-m {
+.dim-listen {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 14px;
     margin-top: 8px;
+}
+
+.dim-metam {
     font-family: var(--font-geist-sans);
     font-size: 12px;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
     text-transform: uppercase;
-    letter-spacing: 0.16em;
+    letter-spacing: 0.12em;
     color: var(--eu);
+}
+
+.dim-text {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 36px;
+    padding: 4px 0;
+    border: 0;
+    background: transparent;
+    color: var(--ed);
+    font-family: var(--font-geist-sans);
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.2;
+    text-decoration: underline;
+    text-decoration-color: var(--ep);
+    text-decoration-thickness: 1px;
+    text-underline-offset: 4px;
+    cursor: pointer;
+    transition: opacity 160ms ease, text-decoration-color 160ms ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+    .dim-text:hover {
+        text-decoration-color: currentColor;
+    }
+}
+
+.dim-primary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 8px 18px;
+    border: 1px solid var(--ed);
+    border-radius: 999px;
+    background: var(--ed);
+    color: var(--ec);
+    font-family: var(--font-geist-sans);
+    font-size: 13px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.2;
+    text-decoration: none;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: opacity 160ms ease, transform 140ms ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+    .dim-primary:hover {
+        opacity: 0.88;
+    }
+}
+
+.dim-primary:active {
+    transform: scale(0.98);
 }
 
 .dim-desc {
-    margin-top: 12px;
+    margin: 10px 0 0;
     max-width: 34ch;
     font-family: var(--font-geist-sans);
     font-size: 14px;
@@ -466,20 +540,100 @@
     text-wrap: balance;
 }
 
-.dim-decide {
-    display: grid;
-    gap: 8px;
-    margin-top: 14px;
-    max-width: 340px;
+.dim-original .dim-outcome-card {
+    grid-template-columns: auto;
 }
 
-.dim-decide[hidden] {
+.dim-original .dim-outcome-before,
+.dim-original .dim-outcome-arrow {
     display: none;
+}
+
+.dim-decide {
+    display: grid;
+    gap: 10px;
+    margin-top: 12px;
+    width: 100%;
+    max-width: 340px;
 }
 
 .dim-decide-keys {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+}
+
+.dim-decide-keys[data-dim-pause] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.dim-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 12px;
+}
+
+.dim-result {
+    display: grid;
+    gap: 8px;
+    margin-top: 12px;
+    width: 100%;
+    max-width: 340px;
+}
+
+.dim-choice-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 44px;
+    padding: 8px 12px;
+    border: 1px solid var(--ep);
+    border-radius: 12px;
+    background: transparent;
+    color: var(--ed);
+    font-family: var(--font-geist-sans);
+    font-size: 13px;
+    cursor: pointer;
+    transition: background 160ms ease, border-color 160ms ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+    .dim-choice-row:hover {
+        background: color-mix(in srgb, var(--ed) 10%, transparent);
+    }
+}
+
+.dim-choice-k {
+    color: var(--eu);
+    font-weight: 500;
+}
+
+.dim-choice-v {
+    color: var(--ed);
+    font-weight: 600;
+}
+
+.dim-result-cta {
+    width: 100%;
+}
+
+.dim-browsing {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 12px;
+    margin-top: 12px;
+    width: 100%;
+    max-width: 340px;
+}
+
+.dim-browse-steps {
+    display: inline-flex;
+    align-items: center;
     gap: 6px;
 }
 
@@ -575,9 +729,9 @@
     position: absolute;
     z-index: 20;
     display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: 4px 12px;
+    flex-direction: column;
+    align-items: flex-end;
+    text-align: right;
     will-change: transform, opacity;
 }
 
@@ -588,30 +742,13 @@
     font-size: clamp(1.35rem, 5.5vw, 2.2rem);
 }
 
-.dim-year {
-    font-family: var(--font-geist-sans);
-    font-size: 13.5px;
-    font-variant-numeric: tabular-nums;
-    letter-spacing: 0.1em;
-    color: var(--eu);
-}
-
 .dim-stack .dim-side-r {
     display: none;
 }
 
-.dim:not(.dim-stack) .dim-meta-m {
-    display: none;
-}
-
-.dim:not(.dim-stack) .dim-side-r {
-    justify-content: flex-end;
-    text-align: right;
-}
-
 /* What the reel is, once the headline has gone: bottom left above "How it works" beside the
-   card; in the stacked reel, the bottom row between paging and "How it works". Phones have no
-   room for it there and their take panel already says what each clip is. */
+   card; in the stacked reel, the bottom row between "Browse all 9 clips" and "How it works".
+   Phones have no room for it there and their decision panel already says what each clip is. */
 .dim-reel-note {
     position: absolute;
     left: 4.5vw;
@@ -627,68 +764,167 @@
 }
 
 .dim-stack .dim-reel-note {
-    left: calc(4.5vw + 172px);
-    right: 200px;
+    left: calc(4.5vw + 184px);
+    right: 316px;
     bottom: calc(14px + env(safe-area-inset-bottom, 0px));
     max-width: 44ch;
-    min-height: 52px;
+    min-height: 44px;
     display: flex;
     align-items: center;
     font-size: 12px;
     line-height: 1.4;
 }
 
-@media (max-width: 700px) {
+@media (max-width: 800px) {
     .dim .dim-chain .dim-reel-note {
         display: none;
     }
 }
 
-.dim-index {
-    pointer-events: none;
+.dim-browse {
     position: absolute;
-    right: 2.2vw;
+    right: 4.5vw;
     top: 7vh;
     z-index: 30;
-    text-align: right;
-    opacity: 0;
-    visibility: hidden;
-    font-family: var(--font-geist-sans);
-}
-
-.dim-chain-on .dim-index {
-    visibility: visible;
-}
-
-.dim-stack .dim-index {
-    display: none;
-}
-
-.dim-index {
-    max-width: 26vw;
-}
-
-.dim-index button {
-    display: block;
-    margin-left: auto;
-    max-width: 100%;
-    overflow: hidden;
-    padding: 0;
-    border: 0;
-    background: none;
-    font: inherit;
-    font-size: 13px;
-    /* 24px rows: every clip name is a target of at least 24px. */
-    line-height: 24px;
-    letter-spacing: 0.01em;
-    text-overflow: ellipsis;
+    min-height: 44px;
+    padding: 0 14px;
+    border: 1px solid var(--ep);
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--ec) 84%, transparent);
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
+    text-decoration: none;
     white-space: nowrap;
-    transition: color 0.3s ease;
 }
 
-.dim-chain-on .dim-index button {
-    pointer-events: auto;
+@media (hover: hover) and (pointer: fine) {
+    .dim-browse:hover {
+        background: color-mix(in srgb, var(--ed) 10%, var(--ec));
+    }
+}
+
+.dim-stack .dim-browse {
+    left: 4.5vw;
+    right: auto;
+    top: auto;
+    bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+    z-index: 40;
+}
+
+.dim-library {
+    width: min(760px, calc(100vw - 24px));
+    max-height: min(82svh, 680px);
+    margin: auto;
+    padding: 20px;
+    border: 1px solid var(--ep);
+    border-radius: 20px;
+    background: var(--ec);
+    color: var(--ed);
+    font-family: var(--font-geist-sans);
+    box-shadow: 0 32px 90px -20px rgba(0, 0, 0, 0.55);
+    overflow: auto;
+}
+
+.dim-library::backdrop {
+    background: rgba(10, 10, 12, 0.58);
+    backdrop-filter: blur(6px);
+}
+
+.dim-library-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 16px;
+}
+
+.dim-library-head h2 {
+    margin: 0;
+    font-family: var(--font-heading);
+    font-size: clamp(1.25rem, 3vw, 1.65rem);
+    font-weight: 600;
+    letter-spacing: -0.02em;
+}
+
+.dim-library-sub {
+    margin: 6px 0 0;
+    font-size: 13px;
+    line-height: 1.5;
+    color: var(--eu);
+}
+
+.dim-library-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+    gap: 10px;
+    margin-top: 16px;
+}
+
+.dim-library-grid button {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 60px;
+    padding: 8px;
+    border: 1px solid var(--ep);
+    border-radius: 14px;
+    background: transparent;
+    color: var(--ed);
+    font: inherit;
+    text-align: left;
     cursor: pointer;
+    transition: background 160ms ease, border-color 160ms ease, color 160ms ease;
+}
+
+.dim-library-grid button img {
+    flex: none;
+    width: 80px;
+    height: 45px;
+    border-radius: 8px;
+    object-fit: cover;
+}
+
+.dim-library-grid button span {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.3;
+}
+
+.dim-library-grid button small {
+    font-size: 12px;
+    font-weight: 400;
+    font-variant-numeric: tabular-nums;
+    color: var(--eu);
+}
+
+@media (hover: hover) and (pointer: fine) {
+    .dim-library-grid button:hover {
+        background: color-mix(in srgb, var(--ed) 10%, transparent);
+    }
+}
+
+.dim-library-grid button[aria-current="true"] {
+    background: var(--ed);
+    border-color: var(--ed);
+    color: var(--ec);
+}
+
+.dim-library-grid button[aria-current="true"] small {
+    color: color-mix(in srgb, var(--ec) 76%, var(--ed));
+}
+
+@media (max-width: 520px) {
+    .dim-library {
+        padding: 16px;
+    }
+
+    .dim-library-grid {
+        grid-template-columns: 1fr;
+    }
 }
 
 .dim-scroll {
@@ -1010,24 +1246,9 @@
     }
 }
 
-/* Stacked reel (phones, and windows too narrow for text beside the card): the take panel owns
-   the lower half and one bottom row holds paging and the way out, clear of the folded card at
-   the bottom right. */
-.dim-pager {
-    display: none;
-}
-
-.dim-stack.dim-chain-on .dim-pager {
-    position: absolute;
-    left: 4.5vw;
-    bottom: calc(12px + env(safe-area-inset-bottom, 0px));
-    z-index: 40;
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    height: 56px;
-}
-
+/* Stacked reel (phones, and windows too narrow for text beside the card): the decision panel
+   owns the lower half and one bottom row holds "Browse all 9 clips" and "How it works", clear of
+   the folded card at the bottom right. */
 .dim-pager-btn {
     display: inline-flex;
     align-items: center;
@@ -1058,29 +1279,40 @@
     }
 }
 
-.dim-pager-count {
-    min-width: 7ch;
-    text-align: center;
-    font-family: var(--font-geist-sans);
-    font-size: 13px;
-    font-variant-numeric: tabular-nums;
-    letter-spacing: 0.08em;
-    color: var(--ed);
-}
-
 .dim-stack.dim-chain-on .dim-howto {
     left: auto;
-    right: 84px;
-    bottom: calc(18px + env(safe-area-inset-bottom, 0px));
+    right: 204px;
+    bottom: calc(14px + env(safe-area-inset-bottom, 0px));
 }
 
-.dim-stack .dim-teach-sub {
-    display: none;
+@media (max-width: 640px) {
+    .dim-stack.dim-chain-on .dim-howto {
+        right: 70px;
+    }
 }
 
-.dim-stack .dim-decide {
-    margin-top: 12px;
+.dim-stack .dim-decide,
+.dim-stack .dim-result,
+.dim-stack .dim-browsing {
+    margin-top: 10px;
     max-width: none;
+}
+
+.dim-stack .dim-result {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.dim-stack .dim-result-cta {
+    grid-column: 1 / -1;
+}
+
+.dim-stack .dim-prompt {
+    max-width: none;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
 }
 
 .dim-stack .dim-desc {
@@ -1093,11 +1325,16 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .dim-pager-btn {
+    .dim-pager-btn,
+    .dim-primary,
+    .dim-text,
+    .dim-choice-row,
+    .dim-library-grid button {
         transition: none;
     }
 
-    .dim-pager-btn:active {
+    .dim-pager-btn:active,
+    .dim-primary:active {
         transform: none;
     }
 }

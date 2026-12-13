@@ -21,17 +21,7 @@
         JobState.CancelRequested => "Cancelling the render",
         _ => Model.Stage ?? "Making your video",
     };
-    // The sample plays pre-rendered cuts named after its decisions, so the file always matches the choices.
-    var sampleKey = string.Join("-", plan.Suggestions.OrderBy(s => s.Number).Select(s => $"d{s.Number}" + (s.Decision switch
-    {
-        Decision.Kept => "kept",
-        Decision.Removed when s.Kind == SuggestionKind.QuietSection => "removed",
-        Decision.Removed when s.UsedTake is { } take => $"t{take}",
-        _ => "pending",
-    })));
-    var sampleCut = sample && plan.Suggestions.All(s => s.Decision != Decision.Pending) && plan.Removed.Count > 0
-        ? $"/media/sample/cuts/cut-{sampleKey}.mp4"
-        : null;
+    var sampleCut = sample ? RoughCut.Web.Controllers.PreviewSamples.CutUrl(plan) : null;
     var preview = sample ? sampleCut : Model.VideoDownloadUrl;
     var downloadName = sample ? "sample-cut.mp4" : plan.ExportName;
     var file = Model.Files.FirstOrDefault(f => f.Kind == "video");

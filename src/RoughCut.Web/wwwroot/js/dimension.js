@@ -3,20 +3,21 @@
     "use strict";
     const root = document.querySelector("[data-dim]");
     if (!root) return;
-    const items = JSON.parse(root.querySelector("[data-dim-data]").textContent);
-    const N = items.length;
-    const CLIPS = items.filter((e) => e.kind !== "outcome").length; // the result slide is not a clip
-    const TAU = Math.PI * 2, STEP = TAU / N;
-    const ext = [items[N - 2], items[N - 1], ...items, items[0], items[1]];
-    const M = ext.length;
+    const { clips, previews } = JSON.parse(root.querySelector("[data-dim-data]").textContent);
+    const TAU = Math.PI * 2, STEP = TAU / clips.length;
+    const takes = clips.filter((clip) => clip.kind === "take");
+    const pause = clips.find((clip) => clip.kind === "pause");
+    const outcome = { kind: "outcome", name: "Your preview", take: "Sample", color: "#233bc8" };
+    const guide = [...takes, pause, outcome];
+    let items = guide;
+    let reviewIndex = 0, lastTake = 0;
 
-    const posterFor = (e) => (e.kind === "outcome" ? "/media/sample/sample.jpg" : `${e.file}.jpg`);
-    const srcFor = (e) => `${e.file}.mp4`;
+    const posterFor = (e) => (e === outcome ? "/media/sample/sample.jpg" : `${e.file}.jpg`);
+    const srcFor = (e) => e === outcome ? e.src : `${e.file}.mp4`;
     const clamp = (e, t, n) => (e < t ? t : e > n ? n : e);
     const lerp = (e, t, n) => e + (t - e) * n;
     const smooth = (e) => e * e * (3 - 2 * e);
     const seed = (e) => ((0x9e3779b1 * e) >>> 0) / 0xffffffff;
-    const hidx = (e) => (((e - 2) % N) + N) % N;
     const rgba = (hex, a) => {
         const n = parseInt(hex.slice(1), 16);
         return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
@@ -57,7 +58,7 @@
         blur: 1.6,       // trailing card blur, px
     };
     const pileCos = [], pileSin = [];
-    for (let i = 0; i < N; i++) {
+    for (let i = 0; i < clips.length; i++) {
         const a = i * STEP + PILE.lead;
         pileCos[i] = Math.cos(a);
         pileSin[i] = Math.sin(a);
@@ -81,6 +82,11 @@
         if (tweens.size) tdrv = requestAnimationFrame(tickT);
     }
     function tw(o) {
+        if (reduced) {
+            o.update(1);
+            o.done?.();
+            return;
+        }
         o.t0 = performance.now() + (o.delay || 0) * 1000;
         o.dur = Math.max((o.dur || 0) * 1000, 1);
         o.ease = o.ease || ((t) => t);
@@ -207,24 +213,29 @@
     const elName = root.querySelector("[data-dim-name]");
     const elMetam = root.querySelector("[data-dim-metam]");
     const elStatus = root.querySelector("[data-dim-status]");
-    const elTeach = root.querySelector("[data-dim-teach]");
+    const prompt = root.querySelector("[data-dim-prompt]");
+    const compareBtn = root.querySelector("[data-dim-compare]");
+    const otherBtn = root.querySelector("[data-dim-other]");
+    const previewBtn = root.querySelector("[data-dim-preview]");
+    const takeKeys = root.querySelector("[data-dim-takes]");
+    const pauseKeys = root.querySelector("[data-dim-pause]");
+    const answers = root.querySelector("[data-dim-result]");
+    const browseBtn = root.querySelector("[data-dim-browse]");
+    const library = root.querySelector("[data-dim-library]");
+    const browseControls = root.querySelector("[data-dim-browsing]");
+    const sampleLinks = [...document.querySelectorAll("[data-sample-link]")];
     const elDecide = root.querySelector("[data-dim-decide]");
     const chipBtns = [...root.querySelectorAll("[data-dim-choice]")];
     const elDesc = root.querySelector("[data-dim-desc]");
-    const elCount = root.querySelector("[data-dim-count]");
     const pagerBtns = [...root.querySelectorAll("[data-dim-step]")];
     const elDisc = root.querySelector("[data-dim-disc]");
-    const elYear = root.querySelector("[data-dim-year]");
-    const indexBox = root.querySelector("[data-dim-index]");
-    const indexBtns = [...indexBox.querySelectorAll("[data-dim-goto]")];
     const scrollBead = root.querySelector("[data-dim-scroll]");
 
     // State.
     let state = "intro";
-    let b = 2;
+    let b = 0;
     let dark = true;
     let settled = false;   // E: intro finished -> show SCROLL
-    let snap = false;      // F: instant wrap transition
     let detail = null;     // M: { proj, x, y }
     let detailOpen = false;// A
     let geom = layout();
@@ -262,8 +273,7 @@
         return m > 1.5 * swipe.low + 3;
     }
     let touchY = 0;
-    let idxTimer = 0;
-    const choices = new Map();
+    const choices = { take: "pending", pause: "pending" };
     // Phones: a clip with a short panel lends its spare height to the card (k) and centres the rest (dy).
     let fit = { k: 1, dy: 0 };
     const ea = { spin: 0, spinT: 0, bloom: 0, pile: 0, title: 0, titleStart: false, solo: 0, introDone: false, t0: 0, settledAt: 0, last: 0 };
@@ -305,7 +315,7 @@
     };
     const pauseLead = () => { if (leadVid) leadVid.pause(); };
 
-    const cur = () => items[hidx(b)];
+    const cur = () => items[b];
     const chainY = () => geom.vh * geom.centerY - b * geom.pitch - geom.cardH / 2 + fit.dy;
 
     function applyTheme() {
@@ -313,14 +323,12 @@
         const eo = cur();
         const ec = dark ? "#0c0c10" : "#c3bfb9";
         const ed = dark ? "#f3f1ec" : "#141414";
-        const eu = dark ? "rgba(243,241,236,0.5)" : "#4a4742";
-        const ef = indexDim();
+        const eu = dark ? "rgba(243,241,236,0.68)" : "#4a4742";
         const ep = dark ? "rgba(243,241,236,0.22)" : "rgba(20,20,20,0.32)";
         const em = dark ? "#cdd0d8" : state === "chain" ? eo.color : "#c79a6a";
         root.style.setProperty("--ec", ec);
         root.style.setProperty("--ed", ed);
         root.style.setProperty("--eu", eu);
-        root.style.setProperty("--ef", ef);
         root.style.setProperty("--ep", ep);
         root.style.setProperty("--em", em);
         ambient.style.background = `radial-gradient(58% 50% at 50% 44%, ${rgba(em, dark ? 0.16 : 0.13)}, transparent 70%)`;
@@ -330,67 +338,144 @@
         fade.style.background = geom.stack
             ? `linear-gradient(to bottom, ${rgba(ec, 0)}, ${ec} 16px)`
             : `linear-gradient(to top, ${ec} 45%, transparent)`;
-        updateIndexSoon();
     }
 
-    function statusFor(item) {
-        if (!item.pair) return { text: item.status, state: item.state };
-        const choice = choices.get(item.pair);
-        if (!choice) return { text: item.status, state: "pending" };
-        if (choice === "both") return { text: "Keeping both takes", state: "kept" };
-        const chosen = Number(choice), out = chosen === 1 ? 2 : 1;
-        return {
-            text: `Using take ${chosen} · take ${out} comes out when you approve`,
-            state: item.takeNo === out ? "out" : "kept",
-        };
+    const takeWords = { pending: "To decide", kept: "Keep both", t1: "Use take 1", t2: "Use take 2" };
+    const pauseWords = { pending: "To decide", kept: "Keep pause", removed: "Trim pause" };
+
+    function updatePreview() {
+        const { take, pause } = choices;
+        const pending = Number(take === "pending") + Number(pause === "pending");
+        // Pending material stays in playback only. The sample link always carries the actual answers.
+        const footage = (choice) => choice === "pending" ? "kept" : choice;
+        const cut = previews[`${footage(take)}-${footage(pause)}`];
+        const original = previews["kept-kept"];
+        outcome.src = cut.src;
+        outcome.length = cut.length;
+        outcome.status = pending ? `${pending} ${pending === 1 ? "choice" : "choices"} left` : "Ready to review";
+        outcome.desc = pending
+            ? cut === original
+                ? "Anything still to decide stays in this preview."
+                : `${cut.saved} comes out so far. Anything still to decide stays in this preview.`
+            : cut === original
+                ? "Nothing comes out. Your preview is the original recording."
+                : `${cut.saved} comes out in this draft. Check and approve before rendering.`;
+        outcome.caption = `${take === "pending" ? "Takes to decide" : takeWords[take]} · ${pause === "pending" ? "Pause to decide" : pauseWords[pause]}`;
+        const href = pending === 2 ? "/demo?fresh=true"
+            : `/demo/${pending ? "source" : "plan"}?d1=${take}&d2=${pause}`;
+        const action = pending === 2 ? "Try the sample" : pending ? "Continue review" : "Check your cut";
+        for (const link of sampleLinks) {
+            link.href = href;
+            const label = link.querySelector("[data-sample-label]");
+            if (label) label.textContent = action;
+        }
+        previewBtn.querySelector("[data-dim-length]").textContent = cut.length;
+        answers.querySelector("[data-dim-take-answer]").textContent = takeWords[take];
+        answers.querySelector("[data-dim-pause-answer]").textContent = pauseWords[pause];
+
+        const index = items.indexOf(outcome);
+        const card = cards[index];
+        if (!card) return;
+        const video = cardVids[index];
+        if (video.dataset.src !== cut.src) {
+            video.dataset.src = cut.src;
+            delete video.dataset.mediaError;
+            delete card.dataset.mediaError;
+            if (video === cardVids[b] && state === "chain" && !detailOpen && !library.open) {
+                video.pause();
+                video.src = cut.src;
+                video.load();
+                syncVideo();
+            } else if (video.hasAttribute("src")) {
+                video.pause();
+                video.removeAttribute("src");
+                video.load();
+            }
+        }
+        card.setAttribute("aria-label", `Open preview, ${cut.length}. ${outcome.caption}`);
+        card.querySelector(".dim-outcome-before").textContent = original.length;
+        card.querySelector(".dim-outcome-after").textContent = cut.length;
+        card.querySelector(".dim-outcome-note").textContent = cut === original && !pending ? "Nothing comes out" : outcome.caption;
+        card.classList.toggle("dim-original", cut === original);
+    }
+
+    function fate(item) {
+        if (item === pause) return choices.pause === "pending" ? "" : choices.pause === "removed" ? "out" : "stays";
+        if (item.kind !== "take" || choices.take === "pending") return "";
+        return choices.take === "kept" || choices.take === `t${takes.indexOf(item) + 1}` ? "stays" : "out";
     }
 
     function applyFates() {
-        for (let n = 0; n < M; n++) {
-            const card = cards[n];
-            if (!card) continue;
-            const item = items[hidx(n)];
-            const choice = item.pair ? choices.get(item.pair) : undefined;
-            const fate = !choice ? "" : choice === "both" || String(item.takeNo) === choice ? "stays" : "out";
-            card.dataset.fate = fate;
+        cards.forEach((card, i) => {
+            const value = fate(items[i]);
+            card.dataset.fate = value;
             const label = card.querySelector(".dim-fate-label");
-            if (label) {
-                label.textContent = fate === "out" ? "Comes out when you approve" : fate === "stays" ? "Stays" : "";
-                label.hidden = !fate;
-            }
-        }
+            label.textContent = value === "out" ? items[i] === pause ? "Trimmed" : "Left out" : "Stays";
+            label.hidden = !value;
+        });
+    }
+
+    function progress(item) {
+        if (items === clips) return `Clip ${b + 1} of ${clips.length}`;
+        if (item === outcome) return "Sample preview";
+        return item === pause ? "Decision 2 of 2" : "Decision 1 of 2";
+    }
+
+    function statusFor(item) {
+        if (item === outcome) return outcome.status;
+        if (item === pause) return pauseWords[choices.pause];
+        if (item.kind === "take") return takeWords[choices.take];
+        return "Said once · stays";
     }
 
     function updateLabels() {
-        const eo = cur(), n = hidx(b), st = statusFor(eo), result = eo.kind === "outcome";
-        // The result slide is the cut, not a tenth clip: it carries no clip number.
-        elNum.textContent = result ? "" : String(n + 1).padStart(2, "0");
-        elNum.hidden = result;
-        elName.textContent = eo.name;
-        elMetam.textContent = `${eo.take} · ${eo.length}`;
-        elStatus.textContent = st.text;
-        elStatus.dataset.state = st.state;
-        elDesc.textContent = eo.desc;
-        elDisc.textContent = eo.take;
-        elYear.textContent = eo.length;
-        elTeach.hidden = !(eo.teach && eo.pair && !choices.get(eo.pair));
-        elDecide.hidden = !eo.pair;
-        const choice = eo.pair ? choices.get(eo.pair) || "" : "";
-        chipBtns.forEach((btn) => btn.setAttribute("aria-pressed", String(btn.dataset.dimChoice === choice)));
-        if (elCount) elCount.textContent = result ? "Result" : `${String(n + 1).padStart(2, "0")} / ${String(CLIPS).padStart(2, "0")}`;
+        const item = cur(), browsing = items === clips;
+        const result = item === outcome, compare = item.kind === "take";
+        const decision = !browsing && !result;
+        elNum.textContent = progress(item);
+        elStatus.textContent = statusFor(item);
+        elStatus.dataset.state = result ? "preview" : fate(item) || (item.kind === "single" ? "kept" : "pending");
+        elName.textContent = browsing ? item.name : compare ? "Compare takes" : item.name;
+        prompt.textContent = browsing
+            ? (item.kind === "pause" ? item.desc : `“${item.desc}”`)
+            : compare ? "Only take 1 names Artemis II." : item.desc;
+        elMetam.textContent = `${item.take} · ${item.length}`;
+        elMetam.parentElement.hidden = result;
+        compareBtn.hidden = !decision || !compare;
+        compareBtn.textContent = item === takes[0] ? "Play take 2" : "Play take 1";
+        otherBtn.textContent = compare ? "Review pause ↓" : "↑ Compare takes";
+        elDisc.textContent = result ? "Before approval"
+            : browsing ? item.take
+            : compare ? item.take
+            : item === pause ? previews["kept-removed"].saved : "Said once";
+        elDesc.textContent = result
+            ? "You can change either decision. The full sample asks you to check and approve your cut."
+            : browsing
+                ? (item.kind === "single"
+                    ? "Stays in your cut. Watching here does not change your choices."
+                    : "Part of the two review choices. Return to review to change it.")
+                : item === pause ? "Time saved if you trim the pause." : `“${item.desc}”`;
+        elDecide.hidden = !decision;
+        takeKeys.hidden = !compare;
+        pauseKeys.hidden = compare;
+        answers.hidden = !result;
+        browseControls.hidden = !browsing;
+        chipBtns.forEach((btn) => {
+            const key = takeKeys.contains(btn) ? "take" : "pause";
+            btn.setAttribute("aria-pressed", String(btn.dataset.dimChoice === choices[key]));
+        });
         pagerBtns.forEach((btn) => {
-            const end = Number(btn.dataset.dimStep) < 0 ? n <= 0 : n >= N - 1;
+            const end = Number(btn.dataset.dimStep) < 0 ? b === 0 : b === items.length - 1;
             btn.setAttribute("aria-disabled", String(end));
         });
         refit();
     }
 
-    // Pairs fill the panel budget; a single take or the outcome leaves room, which goes to a
-    // larger card (capped by the screen width) and the remainder is split above and below.
+    // A shorter panel leaves more space for the picture on phones.
     function refit() {
         fit = { k: 1, dy: 0 };
         if (geom.stack && state === "chain") {
-            const slack = cur().pair ? 0 : Math.max(0, geom.panel - 24 - sideL.offsetHeight);
+            const slack = Math.max(0, geom.panel - sideL.offsetHeight);
             const kMax = Math.max(1, (geom.vw - 32) / geom.cardW);
             const k = clamp(1 + slack / geom.cardH, 1, kMax);
             const grow = geom.cardH * (k - 1);
@@ -404,37 +489,16 @@
         if (cards.length) updateCardTransforms();
     }
 
-    // Clips not on screen in the index: quieter than the current one, still readable (4.5:1 or more on
-    // the reel's ground in both themes); weight marks the current clip.
-    function indexDim() {
-        return dark ? "rgba(243,241,236,0.55)" : "#4a4742";
-    }
-
-    function updateIndexSoon() {
-        clearTimeout(idxTimer);
-        idxTimer = setTimeout(() => {
-            const e = dark ? "#f3f1ec" : "#141414";
-            const t = indexDim();
-            const n = hidx(b);
-            indexBtns.forEach((btn, r) => {
-                btn.style.color = r === n ? e : t;
-                btn.style.fontWeight = r === n ? "600" : "400";
-                if (r === n) btn.setAttribute("aria-current", "true");
-                else btn.removeAttribute("aria-current");
-            });
-        }, 140);
-    }
-
     function updateCardTransforms() {
-        for (let n = 0; n < M; n++) {
+        for (let n = 0; n < items.length; n++) {
             const card = cards[n];
             if (!card) continue;
-            const rot = (seed(13 * hidx(n)) - 0.5) * 22 * clamp(Math.abs(n - b), 0, 1);
+            const rot = (seed(13 * n) - 0.5) * 22 * clamp(Math.abs(n - b), 0, 1);
             const k = geom.stack && n === b ? fit.k : 1;
             card.style.transformOrigin = geom.stack ? "50% 0" : "";
             card.style.transform = `rotate(${rot.toFixed(2)}deg) scale(${k.toFixed(4)})`;
             card.tabIndex = n === b ? 0 : -1;
-            card.style.transition = snap ? "none" : "transform 0.8s cubic-bezier(0.22,1,0.36,1)";
+            card.style.transition = reduced ? "none" : "transform 0.8s cubic-bezier(0.22,1,0.36,1)";
         }
     }
 
@@ -443,7 +507,7 @@
             if (!p) return;
             const len = p.getTotalLength();
             p.style.strokeDasharray = String(len);
-            if (animated) {
+            if (animated && !reduced) {
                 p.style.transition = "none";
                 p.style.strokeDashoffset = String(len);
                 if (n === b - 1) {
@@ -488,6 +552,7 @@
     try { soundOn = localStorage.getItem("dim-sound") === "on"; } catch { /* private mode */ }
 
     function teardownVids() {
+        playback++;
         for (const v of cardVids) {
             if (!v) continue;
             v.pause();
@@ -499,40 +564,42 @@
 
     function attachMediaDiagnostics(el, url, hostEl) {
         el.addEventListener("error", () => {
-            console.warn("[dimension] media failed:", url, el.error?.message || el.error?.code || "load error");
+            const currentAttr = el.getAttribute("src");
+            if (!currentAttr) return;
+            if (el.dataset.src && currentAttr !== el.dataset.src) return;
+            console.warn("[dimension] media failed:", el.currentSrc || currentAttr || url, el.error?.message || el.error?.code || "load error");
             el.dataset.mediaError = "true";
             if (hostEl) hostEl.dataset.mediaError = "true";
         });
     }
 
+    // A late rejection from the previous card must never restart it over the new one.
+    let playback = 0;
     function syncVideo() {
-        for (let n = 0; n < M; n++) {
-            const v = cardVids[n];
-            if (!v) continue;
-            if (state === "chain" && !detailOpen && n === b) {
-                if (!v.getAttribute("src") && v.dataset.src) v.src = v.dataset.src;
-                v.muted = !soundOn;
-                v.play().catch((err) => {
-                    if (err?.name !== "NotAllowedError" && err?.name !== "AbortError") {
-                        console.warn("[dimension] play failed:", v.currentSrc || v.dataset.src, err);
-                    }
-                    // Autoplay with sound needs a gesture; keep the picture moving until one.
-                    v.muted = true;
-                    v.play().catch((retryErr) => {
-                        if (retryErr?.name !== "NotAllowedError" && retryErr?.name !== "AbortError") {
-                            console.warn("[dimension] play failed:", v.currentSrc || v.dataset.src, retryErr);
-                        }
-                    });
-                });
-            } else {
-                v.muted = true;
-                v.pause();
-            }
+        const request = ++playback;
+        const active = state === "chain" && !detailOpen && !library.open ? cardVids[b] : null;
+        for (const video of cardVids) {
+            if (video === active) continue;
+            video.muted = true;
+            video.pause();
         }
+        if (!active) return;
+        if (active.getAttribute("src") !== active.dataset.src) {
+            active.pause();
+            active.src = active.dataset.src;
+            active.load();
+        }
+        active.muted = !soundOn;
+        active.play().catch((err) => {
+            if (request !== playback || err.name !== "NotAllowedError" || active.muted) return;
+            active.muted = true;
+            active.play().catch(() => {}); // the poster stays visible when autoplay is blocked
+        });
     }
 
     window.addEventListener("dim:sound", (ev) => {
         soundOn = ev.detail.on;
+        if (detailVideo) detailVideo.muted = !soundOn;
         syncVideo();
     });
 
@@ -541,14 +608,14 @@
         inner.textContent = "";
         cards.length = 0; cardVids.length = 0; pathsU.length = 0; pathsG.length = 0;
         const ep = dark ? "rgba(243,241,236,0.22)" : "rgba(20,20,20,0.32)";
-        for (let n = 0; n < M; n++) {
-            const e = ext[n];
+        for (let n = 0; n < items.length; n++) {
+            const e = items[n];
             const slot = document.createElement("div");
             slot.className = "dim-slot";
             slot.style.top = `${n * geom.pitch}px`;
-            if (n < M - 1) {
+            if (n < items.length - 1) {
                 const r = geom.pitch - geom.cardH + 40;
-                const s = (seed(5 * hidx(n)) - 0.5) * 22;
+                const s = (seed(5 * n) - 0.5) * 22;
                 const dd = `M 60 0 C ${60 - s} ${0.4 * r}, ${60 + s} ${0.6 * r}, 60 ${r}`;
                 const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
                 svg.setAttribute("width", "120");
@@ -566,7 +633,7 @@
                 const grad = mk("linearGradient", { id: `thr-${n}`, x1: "0", y1: "0", x2: "0", y2: "1" });
                 grad.append(mk("stop", { offset: "0%", "stop-color": e.color, "stop-opacity": "1" }));
                 grad.append(mk("stop", { offset: "50%", "stop-color": e.color, "stop-opacity": "0.95" }));
-                grad.append(mk("stop", { offset: "100%", "stop-color": ext[n + 1].color, "stop-opacity": "1" }));
+                grad.append(mk("stop", { offset: "100%", "stop-color": items[n + 1].color, "stop-opacity": "1" }));
                 const filt = mk("filter", { id: `glow-${n}`, x: "-60%", y: "-10%", width: "220%", height: "120%" });
                 filt.append(mk("feGaussianBlur", { stdDeviation: "2.4" }));
                 defs.append(grad, filt);
@@ -581,21 +648,19 @@
                 pathsU[n] = pu;
                 slot.append(svg);
             }
-            const num = String(hidx(n) + 1).padStart(2, "0");
             const card = document.createElement("button");
             card.type = "button";
             card.className = "dim-card";
             card.style.width = `${geom.cardW}px`;
             card.style.height = `${geom.cardH}px`;
             card.style.background = e.color;
-            card.setAttribute("aria-label", e.kind === "outcome" ? `Your cut, ${e.before} to ${e.after}` : `Open ${num}, ${e.name}, ${e.take}`);
+            card.setAttribute("aria-label", `Open ${e.name}, ${e.take}`);
             const img = document.createElement("img");
             img.className = "dim-card-poster";
             img.src = posterFor(e);
             img.alt = "";
             img.setAttribute("aria-hidden", "true");
             img.draggable = false;
-            img.style.objectPosition = e.pos;
             attachMediaDiagnostics(img, posterFor(e));
             card.append(img);
             const vid = document.createElement("video");
@@ -606,13 +671,12 @@
             vid.preload = "metadata";
             vid.dataset.src = srcFor(e);
             vid.setAttribute("aria-hidden", "true");
-            vid.style.objectPosition = e.pos;
             attachMediaDiagnostics(vid, srcFor(e), card);
             card.append(vid);
             if (e.kind === "outcome") {
                 const summary = document.createElement("span");
                 summary.className = "dim-outcome-card";
-                summary.innerHTML = `<span class="dim-outcome-before">${e.before}</span><span class="dim-outcome-arrow" aria-hidden="true">&rarr;</span><span class="dim-outcome-after">${e.after}</span><span class="dim-outcome-note">${e.status}</span>`;
+                summary.innerHTML = '<span class="dim-outcome-before"></span><span class="dim-outcome-arrow" aria-hidden="true">→</span><span class="dim-outcome-after"></span><span class="dim-outcome-note"></span>';
                 card.append(summary);
             }
             const fateLabel = document.createElement("span");
@@ -620,9 +684,7 @@
             fateLabel.hidden = true;
             card.append(fateLabel);
             card.addEventListener("click", (ev) => {
-                if (e.kind === "outcome") {
-                    document.getElementById("steps")?.scrollIntoView({ behavior: "smooth" });
-                } else if (n === b) openDetail(hidx(n), ev.clientX, ev.clientY);
+                if (n === b) openDetail(n, ev.clientX, ev.clientY);
                 else go(n);
             });
             cards[n] = card;
@@ -660,6 +722,7 @@
             fade.style.display = "none";
         }
         root.classList.toggle("dim-stack", geom.stack);
+        updatePreview();
         updateCardTransforms();
         applyFates();
     }
@@ -672,7 +735,7 @@
         killTag("intro");
         pauseLead();
         scrollBead.hidden = true;
-        const order = [...Array(N).keys()].sort((a, c) => (es[a]?.py ?? 0) - (es[c]?.py ?? 0));
+        const order = [...clips.keys()].sort((a, c) => (es[a]?.py ?? 0) - (es[c]?.py ?? 0));
         order.forEach((idx, n2) => {
             const el = ringCards[idx], s = es[idx];
             if (!el || !s) return;
@@ -689,7 +752,6 @@
         tw({ tag: "shatter", dur: 0.25, update: (k) => { poly.style.opacity = (p0 * (1 - k)).toFixed(3); } });
         const t0 = parseFloat(titleWrap.style.opacity), tb = Number.isNaN(t0) ? 1 : t0;
         tw({ tag: "shatter", dur: 0.32, ease: p2in, update: (k) => { titleWrap.style.opacity = (tb * (1 - k)).toFixed(3); titleWrap.style.transform = `scale(${(1 + 0.05 * k).toFixed(3)})`; } });
-        tw({ tag: "shatter", delay: 0.05, dur: 0.45, ease: sineOut, update: (k) => { indexBox.style.opacity = k.toFixed(3); } });
         tw({ tag: "shatter", delay: 0.55, dur: 0.01, update: () => {}, done: () => { if (state === "shatter") toChain(); } });
     }
 
@@ -714,45 +776,46 @@
         pop(sideL, 0.12, "left", geom.stack ? 0 : -50);
         pop(sideR, 0.18, "right", geom.stack ? 0 : -50);
         drawThreads(true);
-        updateIndexSoon();
         syncVideo();
     }
 
     function go(n) {
-        if (detailOpen || state !== "chain") return;
+        if (detailOpen || library.open || state !== "chain" || !items[n]) return;
+        const from = b;
+        const hadFocus = sideL.contains(document.activeElement) || cards[b] === document.activeElement;
         b = n;
+        if (items === guide && cur().kind === "take") lastTake = b;
         updateLabels();
         applyTheme();
-        updateCardTransforms();
         syncVideo();
-        updateIndexSoon();
-        pop(sideL, 0.12, "left", geom.stack ? 0 : -50);
-        pop(sideR, 0.18, "right", geom.stack ? 0 : -50);
-        drawThreads(true);
-        const t = chainY();
-        const y0 = curY;
+        if (hadFocus && (cards[from] === document.activeElement || !document.activeElement.getClientRects().length || document.activeElement === document.body)) {
+            elName.focus({ preventScroll: true });
+        }
+        const t = chainY(), y0 = curY;
         killTag("chainy");
+        const jump = Math.abs(from - n) > 1;
+        drawThreads(!jump);
         tw({
-            tag: "chainy", dur: 0.8, ease: p3out,
+            tag: "chainy", dur: jump ? 0 : 0.65, ease: p3out,
             update: (k) => { curY = y0 + (t - y0) * k; inner.style.transform = `translateY(${curY.toFixed(1)}px)`; },
-            done: () => {
-                if (b > N + 1) { snap = true; b -= N; instantSnap(); }
-                else if (b < 2) { snap = true; b += N; instantSnap(); }
-            },
         });
     }
 
-    function instantSnap() {
+    // The same player serves both lists. Switching list or rotating the phone rebuilds its slots.
+    function rebuild() {
+        killTag("chainy");
+        for (const side of [sideL, sideR]) {
+            killTag(side);
+            side.style.opacity = "1";
+            side.style.transform = geom.stack ? "" : "translateY(-50%)";
+        }
+        buildChain();
         updateLabels();
         applyTheme();
-        updateCardTransforms();
-        syncVideo();
-        updateIndexSoon();
-        const t = chainY();
-        curY = t;
-        inner.style.transform = `translateY(${t.toFixed(1)}px)`;
+        curY = chainY();
+        inner.style.transform = `translateY(${curY.toFixed(1)}px)`;
         drawThreads(false);
-        requestAnimationFrame(() => requestAnimationFrame(() => { snap = false; updateCardTransforms(); }));
+        syncVideo();
     }
 
     function step(d) {
@@ -765,17 +828,14 @@
     }
 
     // ---- Detail overlay ----
-    let detailEl = null, detailVideo = null, detailClose = null, openerCard = null;
+    let detailEl = null, detailVideo = null, detailClose = null;
 
     function openDetail(proj, x, y) {
         if (detailOpen) return;
         detailOpen = true;
         detail = { proj, x, y };
-        openerCard = cards[b];
         syncVideo();
         const e = items[proj];
-        const num = String(proj + 1).padStart(2, "0");
-        const total = String(CLIPS).padStart(2, "0");
         const vw = window.innerWidth, vh = window.innerHeight;
         const R = Math.hypot(Math.max(x, vw - x), Math.max(y, vh - y)) + 48;
 
@@ -783,16 +843,16 @@
         detailEl.className = "dim-detail";
         detailEl.setAttribute("role", "dialog");
         detailEl.setAttribute("aria-modal", "true");
-        detailEl.setAttribute("aria-label", `${e.name}, ${e.take}`);
+        detailEl.setAttribute("aria-label", e === outcome ? cards[b].getAttribute("aria-label") : `${e.name}, ${e.take}`);
         detailEl.innerHTML = `
             <div class="dim-detail-clip">
-                <video class="dim-detail-media" src="${srcFor(e)}" poster="${posterFor(e)}" loop playsinline style="object-position:${e.pos}"></video>
+                <video class="dim-detail-media" src="${srcFor(e)}" poster="${posterFor(e)}" loop playsinline></video>
                 <div class="dim-detail-shade"></div>
                 <div class="dim-detail-copy">
-                    <div class="dim-detail-top" data-line>${e.take} · ${e.length} · ${statusFor(e).text}</div>
+                    <div class="dim-detail-top" data-line>${e.take} · ${e.length} · ${statusFor(e)}</div>
                     <h2 class="dim-detail-name" data-line>${e.name}</h2>
-                    <p class="dim-detail-desc" data-line>${e.desc}</p>
-                    <p class="dim-detail-count" data-line>${num} <span>/ ${total}</span></p>
+                    <p class="dim-detail-desc" data-line>${e === outcome ? e.caption : e.desc}</p>
+                    <p class="dim-detail-count" data-line>${progress(e)}</p>
                 </div>
                 <button type="button" class="dim-detail-close" aria-label="Close">
                     <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 3l10 10M13 3L3 13" stroke-linecap="round"/></svg>
@@ -815,17 +875,18 @@
         });
         detailClose.addEventListener("click", closeDetail);
         detailEl.addEventListener("keydown", (ev) => {
-            if (ev.key === "Escape") closeDetail();
+            if (ev.key === "Escape") { ev.stopPropagation(); closeDetail(); }
             else if (ev.key === "Tab") { ev.preventDefault(); detailClose.focus(); }
         });
         detailVideo.muted = !soundOn;
         attachMediaDiagnostics(detailVideo, srcFor(e));
-        detailVideo.play().catch((err) => {
+        const player = detailVideo;
+        player.play().catch((err) => {
             if (err?.name !== "NotAllowedError" && err?.name !== "AbortError") {
-                console.warn("[dimension] play failed:", detailVideo.currentSrc || srcFor(e), err);
+                console.warn("[dimension] play failed:", player.currentSrc || srcFor(e), err);
             }
         });
-        detailClose.focus();
+        detailClose.focus({ preventScroll: true });
     }
 
     function closeDetail() {
@@ -852,7 +913,7 @@
                 detailVideo = null;
                 detail = null;
                 detailOpen = false;
-                if (openerCard) openerCard.focus();
+                cards[b].focus({ preventScroll: true });
                 syncVideo();
             },
         });
@@ -879,15 +940,15 @@
             // the same speed on a 120/144 Hz screen and does not stall through a dropped frame.
             const f = ea.last ? clamp((now - ea.last) / (1000 / 60), 0, 4) : 0;
             ea.last = now;
-            if (ea.introDone) ea.spinT += 58e-5 * f;
+            if (!reduced && ea.introDone) ea.spinT += 58e-5 * f;
             ea.spin += (ea.spinT - ea.spin) * (1 - Math.pow(1 - 0.09, f));
             if (ea.introDone && !ea.settledAt) ea.settledAt = r;
-            const y = ea.introDone ? smooth(clamp((r - ea.settledAt) / 1.3, 0, 1)) : 0;
+            const y = reduced ? 0 : ea.introDone ? smooth(clamp((r - ea.settledAt) / 1.3, 0, 1)) : 0;
             const pts = [];
             let blocked = false;
             const u = hov / 0.245; // matches the layout() scale clamp
             const pileFade = 1 - ea.title;
-            for (let i = 0; i < N; i++) {
+            for (let i = 0; i < clips.length; i++) {
                 let px, py, rot, sc, op, bt = 1, bl = 0;
                 const w = ringCards[i];
                 if (!w) continue;
@@ -912,7 +973,7 @@
                     bt = ee;
                     w.style.zIndex = "60";
                 } else {
-                    const rr2 = (i / N) * 0.32;
+                    const rr2 = (i / clips.length) * 0.32;
                     const o2 = smooth(clamp((ea.bloom - rr2) / (1 - rr2), 0, 1));
                     const mm = k + 1.7 * Math.pow(1 - o2, 1.5);
                     const yy = d * o2;
@@ -975,7 +1036,7 @@
     }
 
     // ---- Hover float loop (pointer:fine) ----
-    if (finePointer) {
+    if (finePointer && !reduced) {
         window.addEventListener("pointermove", (e) => { mouse.x = e.clientX; mouse.y = e.clientY; mouse.has = true; });
         document.addEventListener("mouseleave", () => { mouse.has = false; });
         (function hover() {
@@ -1031,11 +1092,11 @@
     // while it fills the viewport, and releases it at either end so the page
     // can scroll on to the steps (or back up to the reel).
     const pinned = () => Math.abs(root.getBoundingClientRect().top) <= 2;
-    const atFirst = () => hidx(b) <= 0;
-    const atLast = () => hidx(b) >= N - 1;
+    const atFirst = () => b === 0;
+    const atLast = () => b === items.length - 1;
 
     root.addEventListener("wheel", (e) => {
-        if (detailOpen || !pinned()) {
+        if (detailOpen || library.open || !pinned()) {
             wheelAcc = 0;
             return;
         }
@@ -1070,20 +1131,23 @@
             wheelAcc = 0;
         }
     }, { passive: false });
-    root.addEventListener("touchstart", (e) => { if (e.touches.length) touchY = e.touches[0].clientY; }, { passive: true });
+    let swipeReel = false;
+    root.addEventListener("touchstart", (e) => {
+        swipeReel = e.touches.length === 1 && !detailOpen && !library.open && pinned();
+        if (swipeReel) touchY = e.touches[0].clientY;
+    }, { passive: true });
+    const canSwipe = (dy) => state === "intro" ? dy > 0
+        : state === "chain" && (dy > 0 ? !atLast() : !atFirst());
+    root.addEventListener("touchmove", (e) => {
+        if (!swipeReel || e.touches.length !== 1 || !e.cancelable) return;
+        if (canSwipe(touchY - e.touches[0].clientY)) e.preventDefault();
+    }, { passive: false });
     root.addEventListener("touchend", (e) => {
-        if (detailOpen) return;
-        const t = e.changedTouches.length ? e.changedTouches[0].clientY : touchY;
-        const dy = touchY - t;
-        if (Math.abs(dy) < 26) return;
-        if (state === "intro") {
-            if (dy > 0) shatter();
-            return;
-        }
-        if (state !== "chain") return;
-        // Same end release as the wheel: let the page take the swipe.
-        if ((dy > 0 && atLast()) || (dy < 0 && atFirst())) return;
-        step(dy > 0 ? 1 : -1);
+        if (!swipeReel || !e.changedTouches.length) return;
+        const dy = touchY - e.changedTouches[0].clientY;
+        if (Math.abs(dy) < 26 || !canSwipe(dy)) return;
+        if (state === "intro") shatter();
+        else step(dy > 0 ? 1 : -1);
     }, { passive: true });
 
     // "How it works": a pointer click glides down to the steps; a keyboard press keeps the native
@@ -1097,27 +1161,66 @@
         history.pushState(null, "", "#steps");
     });
 
-    indexBtns.forEach((btn) => {
-        btn.addEventListener("click", () => {
-            if (state === "chain") go(Number(btn.dataset.dimGoto) + 2);
-        });
+    let libraryOpener = null;
+    browseBtn.addEventListener("click", () => {
+        if (items === guide) reviewIndex = b;
+        libraryOpener = document.activeElement instanceof HTMLElement ? document.activeElement : browseBtn;
+        const current = clips.indexOf(cur());
+        for (const btn of library.querySelectorAll("[data-dim-goto]")) {
+            if (Number(btn.dataset.dimGoto) === current) btn.setAttribute("aria-current", "true");
+            else btn.removeAttribute("aria-current");
+        }
+        library.showModal();
+        syncVideo();
     });
 
-    pagerBtns.forEach((btn) => {
+    function returnToReview() {
+        if (library.open) library.close();
+        if (items === clips) {
+            items = guide;
+            b = reviewIndex;
+            rebuild();
+        } else syncVideo();
+        const target = libraryOpener && libraryOpener.isConnected ? libraryOpener : browseBtn;
+        libraryOpener = null;
+        target.focus({ preventScroll: true });
+    }
+
+    library.addEventListener("cancel", (event) => {
+        event.preventDefault();
+        returnToReview();
+    });
+    library.addEventListener("click", (event) => {
+        if (event.target === library) returnToReview();
+    });
+    root.querySelectorAll("[data-dim-return]").forEach((btn) => btn.addEventListener("click", returnToReview));
+    library.querySelectorAll("[data-dim-goto]").forEach((btn) => {
         btn.addEventListener("click", () => {
-            if (state !== "chain" || detailOpen || btn.getAttribute("aria-disabled") === "true") return;
-            go(b + Number(btn.dataset.dimStep));
+            library.close();
+            items = clips;
+            b = Number(btn.dataset.dimGoto);
+            rebuild();
+            elName.focus({ preventScroll: true });
         });
+    });
+    pagerBtns.forEach((btn) => btn.addEventListener("click", () => go(b + Number(btn.dataset.dimStep))));
+    compareBtn.addEventListener("click", () => go(cur() === takes[0] ? 1 : 0));
+    otherBtn.addEventListener("click", () => {
+        go(cur() === pause ? lastTake : guide.indexOf(pause));
+        elName.focus({ preventScroll: true });
+    });
+    previewBtn.addEventListener("click", () => go(guide.indexOf(outcome)));
+    answers.querySelectorAll("[data-dim-edit]").forEach((btn) => {
+        btn.addEventListener("click", () => go(btn.dataset.dimEdit === "take" ? lastTake : guide.indexOf(pause)));
     });
 
     chipBtns.forEach((btn) => {
-        btn.addEventListener("click", (ev) => {
-            ev.stopPropagation();
-            const item = cur();
-            if (!item.pair) return;
-            const choice = btn.dataset.dimChoice;
-            if (choices.get(item.pair) === choice) choices.delete(item.pair);
-            else choices.set(item.pair, choice);
+        btn.addEventListener("click", () => {
+            const key = cur().kind;
+            if (items !== guide || !(key in choices)) return;
+            const value = btn.dataset.dimChoice;
+            choices[key] = choices[key] === value ? "pending" : value;
+            updatePreview();
             updateLabels();
             applyFates();
         });
@@ -1128,28 +1231,47 @@
         if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
         if (ev.defaultPrevented) return;   // a control used the key already (the theme toolbar's arrows)
         if (isTyping(document.activeElement)) return;
-        if (state !== "chain" || detailOpen) return;
+        if (detailOpen || library.open || !pinned()) return;
+        if (state === "intro" && ["ArrowDown", "PageDown"].includes(ev.key)) {
+            ev.preventDefault();
+            shatter();
+            return;
+        }
+        if (state !== "chain") return;
+        if (ev.key === "Escape" && items === clips) {
+            ev.preventDefault();
+            returnToReview();
+            return;
+        }
         // While the reel fills the screen, the paging keys step through it like the wheel does, and
         // like the wheel they let go at either end so the page scrolls on.
         const dir = ev.key === "ArrowDown" || ev.key === "PageDown" ? 1
             : ev.key === "ArrowUp" || ev.key === "PageUp" ? -1
                 : ev.key === "End" ? 2 : ev.key === "Home" ? -2 : 0;
         if (dir) {
-            if (!pinned() || (dir > 0 && atLast()) || (dir < 0 && atFirst())) return;
+            if ((dir > 0 && atLast()) || (dir < 0 && atFirst())) return;
             ev.preventDefault();
-            if (Math.abs(dir) === 2) go(dir > 0 ? N + 1 : 2);
-            else step(dir);
+            if (Math.abs(dir) === 2) go(dir > 0 ? items.length - 1 : 0);
+            else if (!ev.repeat) go(b + dir);
             return;
         }
-        const item = cur();
-        if (!item.pair) return;
-        const choice = ev.key === "ArrowLeft" ? "1"
-            : ev.key === "ArrowRight" ? "2"
-                : ev.key === "b" || ev.key === "B" ? "both" : "";
-        if (!choice) return;
-        ev.preventDefault();
-        const btn = chipBtns.find((x) => x.dataset.dimChoice === choice);
-        if (btn) btn.click();
+        if (items !== guide) return;
+        if (cur().kind === "take") {
+            const choice = ev.key === "ArrowLeft" ? "t1"
+                : ev.key === "ArrowRight" ? "t2"
+                    : ev.key === "b" || ev.key === "B" ? "kept" : "";
+            if (!choice) return;
+            ev.preventDefault();
+            const btn = takeKeys.querySelector(`[data-dim-choice="${choice}"]`);
+            if (btn && !ev.repeat) btn.click();
+        } else if (cur().kind === "pause") {
+            const choice = ev.key === "k" || ev.key === "K" ? "kept"
+                : ev.key === "r" || ev.key === "R" ? "removed" : "";
+            if (!choice) return;
+            ev.preventDefault();
+            const btn = pauseKeys.querySelector(`[data-dim-choice="${choice}"]`);
+            if (btn && !ev.repeat) btn.click();
+        }
     });
 
     window.addEventListener("dim:replay", () => {
@@ -1161,17 +1283,21 @@
             detailEl.remove();
             detailEl = null; detailVideo = null; detail = null; detailOpen = false;
         }
+        if (library.open) library.close();
+        libraryOpener = null;
         teardownVids();
-        b = 2;
-        choices.clear();
-        snap = false;
+        items = guide;
+        b = lastTake = reviewIndex = 0;
+        choices.take = choices.pause = "pending";
+        updatePreview();
+        lockUntil = wheelAcc = 0;
+        swipe.spent = false;
         state = "intro";
         root.classList.remove("dim-chain-on");
         root.classList.remove("dim-shatter");
         chainLayer.hidden = true;
         introLayer.style.display = "";
         titleWrap.style.display = "";
-        indexBox.style.opacity = "0";
         poly.style.opacity = "0";
         ringCards.forEach((el) => { el.style.opacity = "0"; });
         applyTheme();
@@ -1187,13 +1313,9 @@
             geom = layout();
             publishSoundInset();
             if (state === "chain") {
-                buildChain();
-                syncVideo();
-                updateLabels();
-                const t = chainY();
-                curY = t;
-                inner.style.transform = `translateY(${t.toFixed(1)}px)`;
-                drawThreads(false);
+                const focused = document.activeElement === cards[b];
+                rebuild();
+                if (focused) cards[b].focus({ preventScroll: true });
             }
         }, 150);
     });
@@ -1206,9 +1328,7 @@
         publishSoundInset();
     });
     root.classList.toggle("dim-stack", geom.stack);
-    indexBtns.forEach((btn, i) => {
-        btn.style.color = i === 0 ? (dark ? "#f3f1ec" : "#141414") : indexDim();
-    });
+    updatePreview();
     applyTheme();
     // Start the intro clock as soon as the script runs, like the reference's GSAP timeline: the
     // two-frame wait that used to sit here charged the whole first paint to every beat (~0.3 s under

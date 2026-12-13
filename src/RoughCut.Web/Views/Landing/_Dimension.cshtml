@@ -1,25 +1,42 @@
 @using System.Text.Json
-@* dimension section v1 *@
+@using RoughCut.Web.Controllers
 @{
-    string Sec(int ms) => (ms / 1000.0).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " s";
-    string Clock(int ms)
+    var sample = PreviewSamples.Plan(new Microsoft.AspNetCore.Http.QueryCollection(), null);
+    var previews = PreviewSamples.ReelEdits(sample).ToDictionary(
+        edit => $"{edit.Take}-{edit.Pause}",
+        edit => new
+        {
+            src = PreviewSamples.CutUrl(edit.Plan) ?? sample.VideoUrl,
+            length = Timeline.Format(edit.Plan.RuntimeMs)[1..],
+            saved = Timeline.Seconds(sample.SourceMs - edit.Plan.RuntimeMs),
+        });
+
+    // Clip numbers follow the transcript. The earlier silence (05) has no separate decision.
+    var clips = new (int segment, string slug, string name, string take, string color)[] {
+        (1, "01-take-1", "First crewed flight", "Take 1", "#e5431e"),
+        (2, "02-integrity", "Spacecraft Integrity", "Said once", "#c25a1e"),
+        (3, "03-proximity-operations", "Leaving Earth orbit", "Said once", "#233bc8"),
+        (4, "04-flyby", "The lunar flyby", "Said once", "#6c47d6"),
+        (6, "06-take-2", "First crewed flight", "Take 2", "#d63a4a"),
+        (7, "07-checkouts", "Vehicle checkouts", "Said once", "#b3541e"),
+        (8, "08-lunar-science", "Lunar science", "Said once", "#2f6bd6"),
+        (9, "09-crew-science", "Mapping the Moon", "Said once", "#3e5fc2"),
+        (10, "10-pause", "The final pause", "Quiet section", "#a34a1e"),
+    }.Select(c =>
     {
-        var t = TimeSpan.FromMilliseconds(ms);
-        return $"{(int)t.TotalMinutes}:{t.Seconds:00}.{t.Milliseconds / 100}";
-    }
-    var dimItems = new[] {
-        new { name = "First crewed flight", take = "Take 1 of 2", length = Sec(4200), status = "Said again in the next clip · waits for you", state = "pending", desc = "Artemis II is the first crewed flight of the Orion spacecraft.", color = "#e5431e", file = "/media/sample/take-1", pair = "first-flight", takeNo = 1, kind = "take", teach = true, before = "", after = "" },
-        new { name = "First crewed flight", take = "Take 2 of 2", length = Sec(3800), status = "First said in the clip before · waits for you", state = "pending", desc = "Of course, this is the first flight, the first crewed flight of the Orion spacecraft.", color = "#d63a4a", file = "/media/sample/take-2", pair = "first-flight", takeNo = 2, kind = "take", teach = true, before = "", after = "" },
-        new { name = "Too young for Apollo", take = "Said once", length = Sec(5700), status = "Nothing to pick · it stays", state = "kept", desc = "I am too young to remember the Apollo missions, but I am really excited.", color = "#c25a1e", file = "/media/sample/reel/03-apollo", pair = "", takeNo = 0, kind = "single", teach = false, before = "", after = "" },
-        new { name = "One step at a time", take = "Said once", length = Sec(8000), status = "Nothing to pick · it stays", state = "kept", desc = "It's really one step at a time, intentionally and out to a really far goal in one direction.", color = "#233bc8", file = "/media/sample/reel/04-advice-1", pair = "", takeNo = 0, kind = "single", teach = false, before = "", after = "" },
-        new { name = "The job you have now", take = "Said once", length = Sec(6600), status = "Nothing to pick · it stays", state = "kept", desc = "And so no matter where you want to get, the most important thing that you're doing is the job that you have right now.", color = "#6c47d6", file = "/media/sample/reel/05-advice-2", pair = "", takeNo = 0, kind = "single", teach = false, before = "", after = "" },
-        new { name = "How astronauts train", take = "Said once", length = Sec(5900), status = "Nothing to pick · it stays", state = "kept", desc = "Astronauts do a lot of training, both in the classroom and in the field, and in things like mission simulations.", color = "#b3541e", file = "/media/sample/reel/06-training", pair = "", takeNo = 0, kind = "single", teach = false, before = "", after = "" },
-        new { name = "Good morning, Oregon", take = "Said once", length = Sec(10800), status = "Nothing to pick · it stays", state = "kept", desc = "Good morning, Emily. Good morning, Travis. How are you folks doing there in good old Oregon?", color = "#2f6bd6", file = "/media/sample/reel/07-oregon-1", pair = "", takeNo = 0, kind = "single", teach = false, before = "", after = "" },
-        new { name = "Back in Oregon", take = "Said once", length = Sec(12600), status = "Nothing to pick · it stays", state = "kept", desc = "It's a pleasure to be back in Oregon in a special way via radio waves and transmission.", color = "#3e5fc2", file = "/media/sample/reel/08-oregon-2", pair = "", takeNo = 0, kind = "single", teach = false, before = "", after = "" },
-        new { name = "The orbiter's data", take = "Said once", length = Sec(7000), status = "Nothing to pick · it stays", state = "kept", desc = "The Lunar Reconnaissance Orbiter has collected such a wonderful and rich scientific data set around the Moon.", color = "#a34a1e", file = "/media/sample/reel/09-orbiter", pair = "", takeNo = 0, kind = "single", teach = false, before = "", after = "" },
-        new { name = "Your cut", take = "Recommended", length = Clock(63321), status = "Remove the long pause, keep both takes", state = "kept", desc = "Before 1:09.8 → after 1:03.3. You approve every cut before it is made.", color = "#233bc8", file = "/media/sample/cuts/cut-d1kept-d2removed", pair = "", takeNo = 0, kind = "outcome", teach = false, before = "1:09.8", after = "1:03.3" },
-    };
-    var dimJson = JsonSerializer.Serialize(dimItems.Select(e => new { e.name, e.take, e.length, e.status, e.state, e.desc, e.color, ink = "#ffffff", pos = "50% 40%", e.file, e.pair, e.takeNo, e.kind, e.teach, e.before, e.after }));
+        var line = sample.Segments[c.segment - 1];
+        return new
+        {
+            c.name, c.take, c.color,
+            file = $"/media/sample/clips/{c.slug}",
+            kind = c.segment switch { 1 or 6 => "take", 10 => "pause", _ => "single" },
+            length = Timeline.Seconds(line.Range!.Value.Length),
+            desc = c.segment == 10
+                ? $"Trimming saves {Timeline.Seconds(sample.Suggestions[1].Range.Length)} of the 7.1 s pause. A short margin stays at each end."
+                : line.Words,
+        };
+    }).ToArray();
+    var dimJson = JsonSerializer.Serialize(new { clips, previews });
 }
 <section class="dim" data-dim aria-label="Sample reel">
     <script type="application/json" data-dim-data>@Html.Raw(dimJson)</script>
@@ -27,17 +44,16 @@
     <div class="dim-glow" data-dim-glow aria-hidden="true"></div>
     <div class="dim-intro" data-dim-intro>
         <svg class="dim-poly-svg" aria-hidden="true"><polyline data-dim-poly points="" fill="none" stroke-width="1" style="opacity:0"></polyline></svg>
-        @for (var i = 0; i < dimItems.Length; i++)
+        @foreach (var clip in clips)
         {
-            if (dimItems[i].kind == "outcome") { continue; }
-            <div class="dim-ring" data-dim-ring aria-hidden="true"><img src="@(dimItems[i].file).jpg" alt="" draggable="false"></div>
+            <div class="dim-ring" data-dim-ring aria-hidden="true"><img src="@(clip.file).jpg" alt="" draggable="false"></div>
         }
     </div>
     <div class="dim-title" data-dim-title>
         <h1 class="dim-title-h">Your video, without the retakes</h1>
         <p class="dim-title-p">Record yourself talking. Cutlist finds the parts you said twice and the long pauses. Nothing is removed until you approve.</p>
         <div class="dim-title-cta" data-dim-cta>
-            <a class="v2-btn v2-btn--primary" href="/demo">Try the sample</a>
+            <a class="v2-btn v2-btn--primary" data-sample-link href="/demo?fresh=true"><span data-sample-label>Try the sample</span></a>
             <a class="dim-title-own" href="/Account/SignIn">Sign in to use your own video</a>
         </div>
         @* The ring plays sample media, so the first screen says so (DESIGN.md: keep the sample note visible). *@
@@ -47,46 +63,76 @@
         <div class="dim-chain-inner" data-dim-inner></div>
         <div class="dim-fade" data-dim-fade aria-hidden="true"></div>
         <div class="dim-side-l" data-dim-l>
-            <span class="dim-num" data-dim-num>01</span>
-            <div class="dim-side-l-col">
-                <span class="dim-name" data-dim-name></span>
+            <div class="dim-kicker">
+                <span class="dim-num" data-dim-num></span>
                 <span class="dim-status" data-dim-status aria-live="polite"></span>
-                <div class="dim-teach" data-dim-teach hidden>
-                    <p class="dim-teach-line">You said this twice. Pick one.</p>
-                    <p class="dim-teach-sub">A take is one try at saying something.</p>
+            </div>
+            <h2 class="dim-name" data-dim-name tabindex="-1"></h2>
+            <p class="dim-prompt" data-dim-prompt></p>
+            <div class="dim-listen" data-dim-listen>
+                <span class="dim-metam" data-dim-metam></span>
+                <button class="dim-text" type="button" data-dim-compare></button>
+            </div>
+            <div class="dim-decide" data-dim-decide hidden>
+                <div class="dim-decide-keys" data-dim-takes role="group" aria-label="Take choice">
+                    <button type="button" class="dim-chip" data-dim-choice="t1" aria-pressed="false">Use take 1 <kbd aria-hidden="true"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5m6-6-6 6 6 6"/></svg></kbd></button>
+                    <button type="button" class="dim-chip" data-dim-choice="kept" aria-pressed="false">Keep both <kbd aria-hidden="true">B</kbd></button>
+                    <button type="button" class="dim-chip" data-dim-choice="t2" aria-pressed="false">Use take 2 <kbd aria-hidden="true"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></kbd></button>
                 </div>
-                <div class="dim-decide" data-dim-decide hidden>
-                    <div class="dim-decide-keys" role="group" aria-label="Take choice">
-                        <button type="button" class="dim-chip" data-dim-choice="1" aria-pressed="false">Use take 1 <kbd aria-hidden="true"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5m6-6-6 6 6 6"/></svg></kbd></button>
-                        <button type="button" class="dim-chip" data-dim-choice="both" aria-pressed="false">Keep both <kbd aria-hidden="true">B</kbd></button>
-                        <button type="button" class="dim-chip" data-dim-choice="2" aria-pressed="false">Use take 2 <kbd aria-hidden="true"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></kbd></button>
-                    </div>
-                    <p class="dim-decide-note">Demo only. Nothing is saved.</p>
+                <div class="dim-decide-keys" role="group" aria-label="Pause choice" data-dim-pause hidden>
+                    <button type="button" class="dim-chip" data-dim-choice="kept" aria-pressed="false">Keep pause <kbd aria-hidden="true">K</kbd></button>
+                    <button type="button" class="dim-chip" data-dim-choice="removed" aria-pressed="false">Trim pause <kbd aria-hidden="true">R</kbd></button>
                 </div>
-                <span class="dim-meta-m" data-dim-metam></span>
-                <span class="dim-desc" data-dim-desc></span>
+                <div class="dim-actions">
+                    <button type="button" class="dim-text" data-dim-other></button>
+                    <button type="button" class="dim-primary" data-dim-preview>
+                        <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M3 2a1 1 0 0 1 1.5-.85l9 6a1 1 0 0 1 0 1.7l-9 6A1 1 0 0 1 3 14z"/></svg>
+                        Preview <span data-dim-length></span>
+                    </button>
+                </div>
+            </div>
+            <div class="dim-result" data-dim-result hidden>
+                <button type="button" class="dim-choice-row" data-dim-edit="take"><span class="dim-choice-k">Takes</span><span class="dim-choice-v" data-dim-take-answer></span></button>
+                <button type="button" class="dim-choice-row" data-dim-edit="pause"><span class="dim-choice-k">Pause</span><span class="dim-choice-v" data-dim-pause-answer></span></button>
+                <a class="dim-primary dim-result-cta" data-sample-link href="/demo?fresh=true"><span data-sample-label>Try the sample</span> <span aria-hidden="true">↗</span></a>
+            </div>
+            <div class="dim-browsing" data-dim-browsing hidden>
+                <button type="button" class="dim-primary" data-dim-return>Back to review</button>
+                <div class="dim-browse-steps">
+                    <button type="button" class="dim-pager-btn" data-dim-step="-1" aria-label="Previous clip">↑</button>
+                    <button type="button" class="dim-pager-btn" data-dim-step="1" aria-label="Next clip">↓</button>
+                </div>
             </div>
         </div>
-        <div class="dim-side-r" data-dim-r>
+        <aside class="dim-side-r" data-dim-r>
             <span class="dim-disc" data-dim-disc></span>
-            <span class="dim-year" data-dim-year></span>
-        </div>
-        @* Once the headline has gone, this keeps saying what the reel is. *@
-        <p class="dim-reel-note">Sample clips: one retake pair, then lines said once. Nothing is removed until you approve.</p>
-    </div>
-    <nav class="dim-index" data-dim-index aria-label="Sample clips">
-        @for (var i = 0; i < dimItems.Length; i++)
-        {
-            if (dimItems[i].kind == "outcome") { continue; }
-            var num = (i + 1).ToString("00");
-            var label = dimItems[i].takeNo > 0 ? $"{dimItems[i].name} · take {dimItems[i].takeNo}" : dimItems[i].name;
-            <button type="button" data-dim-goto="@i" aria-label="Go to @num, @label">@label</button>
-        }
-    </nav>
-    <div class="dim-pager" data-dim-pager role="group" aria-label="Clips">
-        <button type="button" class="dim-pager-btn" data-dim-step="-1" aria-label="Previous clip"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"></path></svg></button>
-        <span class="dim-pager-count" data-dim-count>01 / @dimItems.Count(e => e.kind != "outcome").ToString("00")</span>
-        <button type="button" class="dim-pager-btn" data-dim-step="1" aria-label="Next clip"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M19 12l-7 7-7-7"></path></svg></button>
+            <p class="dim-desc" data-dim-desc></p>
+        </aside>
+        <p class="dim-reel-note">Artemis II sample · Nothing is saved or approved here.</p>
+        <button type="button" class="dim-browse dim-text" data-dim-browse aria-haspopup="dialog">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true">
+                <rect x="1" y="1" width="5" height="5" rx="1"/><rect x="10" y="1" width="5" height="5" rx="1"/>
+                <rect x="1" y="10" width="5" height="5" rx="1"/><rect x="10" y="10" width="5" height="5" rx="1"/>
+            </svg>
+            Browse all @clips.Length clips
+        </button>
+        <dialog class="dim-library" data-dim-library aria-labelledby="clip-heading">
+            <div class="dim-library-head">
+                <h2 id="clip-heading">Artemis II</h2>
+                <button type="button" class="dim-text" data-dim-return>Back to review</button>
+            </div>
+            <p class="dim-library-sub">Watch any clip without changing your choices.</p>
+            <div class="dim-library-grid">
+                @for (var i = 0; i < clips.Length; i++)
+                {
+                    var clip = clips[i];
+                    <button type="button" data-dim-goto="@i">
+                        <img src="@(clip.file).jpg" width="96" height="54" alt="">
+                        <span>@clip.name <small>@clip.take · @clip.length</small></span>
+                    </button>
+                }
+            </div>
+        </dialog>
     </div>
     <div class="dim-scroll" data-dim-scroll aria-hidden="true" hidden>
         <span class="dim-scroll-word">Scroll</span>

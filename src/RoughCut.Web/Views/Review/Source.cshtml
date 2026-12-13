@@ -18,7 +18,7 @@
     };
     // A retake just confirmed from a proposal opens first (FocusAt); otherwise the first suggestion still to decide.
     var focused = Model.FocusAt is { } focusAt ? Model.Suggestions.FirstOrDefault(s => s.Range.Start == focusAt && s.Decision == Decision.Pending) : null;
-    var selected = ViewData["Sample"] is true ? Model.Suggestions.FirstOrDefault() : focused ?? Model.Suggestions.FirstOrDefault(s => s.Decision == Decision.Pending) ?? Model.Suggestions.FirstOrDefault();
+    var selected = focused ?? Model.Suggestions.FirstOrDefault(s => s.Decision == Decision.Pending) ?? Model.Suggestions.FirstOrDefault();
     var segmentsNote = Model.State switch
     {
         "uncertain" => "Some transcript times are uncertain. Check the recording before you decide.",

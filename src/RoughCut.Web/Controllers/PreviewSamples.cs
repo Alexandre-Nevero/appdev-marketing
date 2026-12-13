@@ -61,12 +61,7 @@ public static class PreviewSamples
         var revision = state == "stale" || query["revision"] == "8" ? 8 : 7;
         if (revision == 8) choices.Add(new("revision", "8"));
         foreach (var s in suggestions)
-            choices.Add(new($"d{s.Number}", s.Decision switch
-            {
-                Decision.Pending => "pending",
-                Decision.Kept => "kept",
-                _ => s.UsedTake is { } take ? $"t{take}" : "removed",
-            }));
+            choices.Add(new($"d{s.Number}", Choice(s)));
         var suffix = QueryString.Create(choices);
         if (state is "conflict" or "no-kept") choices.Add(new("state", state));
         var approval = state switch
@@ -99,6 +94,32 @@ public static class PreviewSamples
             // The full sample recording, so every clip and pause plays from its real place.
             VideoUrl = "/media/sample/sample.mp4",
         };
+    }
+
+    static string Choice(Suggestion s) => s.Decision switch
+    {
+        Decision.Pending => "pending",
+        Decision.Kept => "kept",
+        _ => s.UsedTake is { } take ? $"t{take}" : "removed",
+    };
+
+    // Only completed edits with a removal have a separate file in the sample library.
+    public static string? CutUrl(ReviewScreen plan)
+    {
+        if (plan.Pending != 0 || plan.Removed.Count == 0) return null;
+        var key = string.Join("-", plan.Suggestions.OrderBy(s => s.Number).Select(s => $"d{s.Number}{Choice(s)}"));
+        return $"/media/sample/cuts/cut-{key}.mp4";
+    }
+
+    // Compute the six playback choices from the same boundaries as the review screen.
+    public static IEnumerable<(string Take, string Pause, ReviewScreen Plan)> ReelEdits(ReviewScreen sample)
+    {
+        foreach (var take in new[] { "kept", "t1", "t2" })
+        foreach (var pause in new[] { "kept", "removed" })
+            yield return (take, pause, sample with
+            {
+                Suggestions = [Decide(sample.Suggestions[0], take), Decide(sample.Suggestions[1], pause)],
+            });
     }
 
     static Suggestion Decide(Suggestion s, string d) => d switch

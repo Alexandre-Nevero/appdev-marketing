@@ -234,6 +234,11 @@
     let curY = 0;
     let lockUntil = 0;
     let wheelAcc = 0;
+    // One wheel gesture moves one clip. A gesture ends after a short pause in wheel events, so a
+    // touchpad flick's momentum tail, which outlasts the step lock, cannot move a second clip.
+    const WHEEL_GESTURE_GAP = 200;
+    let wheelAt = -Infinity;
+    let wheelSpent = false;
     let touchY = 0;
     let idxTimer = 0;
     const choices = new Map();
@@ -729,11 +734,12 @@
     }
 
     function step(d) {
-        if (detailOpen) return;
+        if (detailOpen) return false;
         const t = performance.now();
-        if (t < lockUntil) return;
+        if (t < lockUntil) return false;
         lockUntil = t + 820;
         go(b + d);
+        return true;
     }
 
     // ---- Detail overlay ----
@@ -1017,6 +1023,15 @@
             return;
         }
         if (state !== "chain" || !e.deltaY) return;
+        const now = performance.now();
+        if (now - wheelAt > WHEEL_GESTURE_GAP) wheelSpent = false;
+        wheelAt = now;
+        // The rest of a gesture that already moved a clip is swallowed, even at either end,
+        // so its tail neither moves another clip nor scrolls the page.
+        if (wheelSpent) {
+            e.preventDefault();
+            return;
+        }
         const dir = e.deltaY > 0 ? 1 : -1;
         // At either end the wheel belongs to the page again: no wrap, no capture.
         if ((dir > 0 && atLast()) || (dir < 0 && atFirst())) {
@@ -1026,7 +1041,7 @@
         e.preventDefault();
         wheelAcc += e.deltaY;
         if (Math.abs(wheelAcc) >= 40) {
-            step(wheelAcc > 0 ? 1 : -1);
+            wheelSpent = step(wheelAcc > 0 ? 1 : -1);
             wheelAcc = 0;
         }
     }, { passive: false });

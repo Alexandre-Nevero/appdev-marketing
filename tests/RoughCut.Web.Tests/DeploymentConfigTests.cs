@@ -9,11 +9,12 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using RoughCut.Web.Data;
+using RoughCut.Web.Hosting;
 
 namespace RoughCut.Web.Tests;
 
 // Cloud hosting branches used by the Azure deployment (Dockerfile, deploy-azure.yml):
-// loopback gate opt-out, /healthz probe, startup migration and idempotent owner seeding.
+// loopback gate opt-out, /healthz probe, migration on first use and idempotent owner seeding.
 public sealed class DeploymentConfigTests
 {
     const string SeedUser = "cloudowner";
@@ -206,6 +207,7 @@ public sealed class DeploymentConfigTests
             AllowAutoRedirect = false,
             HandleCookies = false,
         });
+        await PreparedAsync(app);
 
         using (var scope = app.Services.CreateScope())
             Assert.That(await scope.ServiceProvider.GetRequiredService<RoughCutDb>().Users.CountAsync(), Is.EqualTo(1));
@@ -258,6 +260,7 @@ public sealed class DeploymentConfigTests
         // loopbackOnly: null omits Network:LoopbackOnly entirely, so the default (true) applies.
         using var app = CloudApp(root.Path, settings: Seed, loopbackOnly: null);
         using var client = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        await PreparedAsync(app);
 
         using (var scope = app.Services.CreateScope())
             Assert.That(await scope.ServiceProvider.GetRequiredService<RoughCutDb>().Users.CountAsync(), Is.EqualTo(1));
@@ -284,6 +287,7 @@ public sealed class DeploymentConfigTests
         using var app = CloudApp(root.Path, settings: Seed);
         // Cookies by hand: in cloud mode every cookie is Secure, which a cookie container never sends to the http test server.
         using var client = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false, HandleCookies = false });
+        await PreparedAsync(app);
 
         var landing = await client.GetStringAsync("/");
         using var signInPage = await client.GetAsync("/Account/SignIn");
@@ -340,6 +344,7 @@ public sealed class DeploymentConfigTests
         using var client = app.CreateClient();
 
         Assert.That((await client.GetAsync("/healthz")).StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        await PreparedAsync(app);
         using var scope = app.Services.CreateScope();
         Assert.That(await scope.ServiceProvider.GetRequiredService<RoughCutDb>().Users.CountAsync(), Is.EqualTo(0));
         Expect.Some(logs.Messages, message => message.Contains("incomplete"));
@@ -353,15 +358,50 @@ public sealed class DeploymentConfigTests
 
         using (var first = CloudApp(root.Path, settings: Seed))
         using (var client = first.CreateClient())
+        {
             Assert.That((await client.GetAsync("/healthz")).StatusCode, Is.EqualTo(HttpStatusCode.OK));
+            await PreparedAsync(first);
+        }
 
         using (var second = CloudApp(root.Path, settings: Seed))
         using (var client = second.CreateClient())
         {
             Assert.That((await client.GetAsync("/healthz")).StatusCode, Is.EqualTo(HttpStatusCode.OK));
+            await PreparedAsync(second);
             using var scope = second.Services.CreateScope();
             Assert.That(await scope.ServiceProvider.GetRequiredService<RoughCutDb>().Users.CountAsync(), Is.EqualTo(1));
         }
+    }
+
+    // The database is prepared on first use, in the background: wait for it like a page that needs it would.
+    static async Task PreparedAsync(WebApplicationFactory<Program> app)
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(2));
+        await app.Services.GetRequiredService<DatabaseReadiness>().EnsureReadyAsync(timeout.Token);
+    }
+
+    // The hosted demo turns the job worker off (Jobs:Enabled=false), so nothing wakes the database until a page
+    // needs it: a visitor who only sees the public pages never wakes a paused cloud database.
+    [Test]
+    public async Task A_cloud_app_without_the_worker_serves_public_pages_without_waking_the_database()
+    {
+        using var root = new TempRoot();
+        var settings = new Dictionary<string, string?>(Seed) { ["Jobs:Enabled"] = "false" };
+        using var app = CloudApp(root.Path, settings: settings);
+        using var client = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+
+        foreach (var path in new[] { "/", "/demo", "/healthz", "/Account/SignIn", "/Projects" })
+            Assert.That((int)(await client.GetAsync(path)).StatusCode, Is.LessThan(400), path);
+
+        var readiness = app.Services.GetRequiredService<DatabaseReadiness>();
+        Assert.That(readiness.State, Is.EqualTo(DatabaseState.Asleep));
+        Assert.That(app.Services.GetServices<Microsoft.Extensions.Hosting.IHostedService>().OfType<RoughCut.Web.Jobs.JobWorker>(), Is.Empty);
+
+        // Someone starting to sign in wakes it, and the owner is seeded then.
+        Assert.That((await client.PostAsync("/Account/Wake", null)).StatusCode, Is.EqualTo(HttpStatusCode.NoContent));
+        await PreparedAsync(app);
+        using var scope = app.Services.CreateScope();
+        Assert.That(await scope.ServiceProvider.GetRequiredService<RoughCutDb>().Users.CountAsync(), Is.EqualTo(1));
     }
 
     static Dictionary<string, string?> Seed => new()

@@ -53,8 +53,28 @@ public static class CutlistHostingExtensions
             builder.Environment.ContentRootPath,
             builder.Environment.WebRootPath));
 
+        // With Storage:AutoMigrate the database is woken, migrated and the owner seeded the first time something
+        // needs it (DatabaseGate, the job worker), never at start-up: the app answers at once, and a visitor who
+        // only sees public pages never wakes a paused cloud database.
+        services.AddSingleton(sp => new DatabaseReadiness(
+            sp.GetRequiredService<IOptions<StorageOptions>>().Value.AutoMigrate
+                ? cancellation => PrepareDatabaseAsync(sp, cancellation)
+                : null,
+            sp.GetRequiredService<ILogger<DatabaseReadiness>>(),
+            sp.GetRequiredService<Microsoft.Extensions.Hosting.IHostApplicationLifetime>().ApplicationStopping));
+
         services.ConfigureApplicationCookie(cookie =>
         {
+            // Identity re-checks a sign-in cookie against the database now and then. Skip that on pages that use no
+            // database, and while it is not ready yet: those requests never read owner data (DatabaseGate stops the
+            // ones that would), and the check runs again on the next request that does.
+            var validate = cookie.Events.OnValidatePrincipal;
+            cookie.Events.OnValidatePrincipal = context =>
+                context.HttpContext.GetEndpoint()?.Metadata.GetMetadata<WithoutDatabaseAttribute>() is not null
+                || !context.HttpContext.RequestServices.GetRequiredService<DatabaseReadiness>().IsReady
+                    ? Task.CompletedTask
+                    : validate(context);
+
             var network = NetworkOptions.Bind(builder.Configuration);
             cookie.LoginPath = "/Account/SignIn";
             cookie.Cookie.HttpOnly = true;                     // page scripts cannot read the sign-in cookie
@@ -164,24 +184,21 @@ public static class CutlistHostingExtensions
         string.Equals(request.Query["X-Requested-With"], "XMLHttpRequest", StringComparison.Ordinal)
         || string.Equals(request.Headers.XRequestedWith, "XMLHttpRequest", StringComparison.Ordinal);
 
-    // Cloud containers start with an empty disk: migrate once, then seed the owner if the host asks.
-    // Opt-in only (Storage:AutoMigrate), in loopback mode too, and the password is never logged.
-    public static async Task RunStartupBootstrapAsync(this WebApplication app)
+    // Cloud containers start with an empty disk: migrate once, then seed the owner if the host asks. Run by
+    // DatabaseReadiness when something first needs the database; opt-in only (Storage:AutoMigrate), in loopback
+    // mode too, and the password is never logged.
+    static async Task PrepareDatabaseAsync(IServiceProvider services, CancellationToken cancellation)
     {
-        var storage = app.Services.GetRequiredService<IOptions<StorageOptions>>().Value;
-        if (!storage.AutoMigrate)
-            return;
+        var owner = services.GetRequiredService<IOptions<OwnerSeedOptions>>().Value;
 
-        var owner = app.Services.GetRequiredService<IOptions<OwnerSeedOptions>>().Value;
-
-        using var scope = app.Services.CreateScope();
+        using var scope = services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<RoughCutDb>();
         var loggers = scope.ServiceProvider.GetRequiredService<ILoggerFactory>();
 
         // Migrate (which also creates a missing database), retrying while a paused database resumes.
-        // Up to about 2.5 minutes, inside App Service's 230-second container start limit.
         await DatabaseWake.WaitAsync(ct => db.Database.MigrateAsync(ct),
-            DatabaseWake.IsResuming, maxAttempts: 30, delay: TimeSpan.FromSeconds(5), loggers.CreateLogger("DatabaseWake"));
+            DatabaseWake.IsResuming, maxAttempts: 30, delay: TimeSpan.FromSeconds(5), loggers.CreateLogger("DatabaseWake"),
+            cancellation);
 
         var logger = loggers.CreateLogger("OwnerSeed");
         var seedUser = owner.SeedUsername;
@@ -195,7 +212,7 @@ public static class CutlistHostingExtensions
                 "Owner seed configuration is incomplete: both Owner:SeedUsername and Owner:SeedPassword must be set to seed the initial owner account.");
             return;
         }
-        if (!hasUser || await db.Users.AnyAsync())
+        if (!hasUser || await db.Users.AnyAsync(cancellation))
             return;
 
         var seeded = await scope.ServiceProvider.GetRequiredService<OwnerBootstrap>()

@@ -56,7 +56,11 @@ builder.Services.AddScoped<RoughCut.Web.Jobs.JobRunner>();
 builder.Services.AddSingleton<RoughCut.Web.Jobs.ActiveRuns>();   // which jobs are running right now, in this process
 // Recorded beside each tool's process ID: only this computer can see its own tools exit, in every network mode.
 builder.Services.AddSingleton(new RoughCut.Web.Jobs.ToolHost(Environment.MachineName));
-builder.Services.AddHostedService<RoughCut.Web.Jobs.JobWorker>();
+// The worker asks the database for work every second. The hosted demo cannot run jobs (it has no FFmpeg), so
+// it sets Jobs:Enabled=false: otherwise the worker would keep a paused cloud database awake and spend its
+// free monthly allowance. Locally it is always on.
+if (builder.Configuration.GetValue("Jobs:Enabled", true))
+    builder.Services.AddHostedService<RoughCut.Web.Jobs.JobWorker>();
 
 // F-008 project deletion and cleanup.
 builder.Services.AddScoped<RoughCut.Web.Data.ProjectDeletion>();
@@ -110,8 +114,6 @@ if (args is ["create-owner", var ownerName, ..])
     return;
 }
 
-await app.RunStartupBootstrapAsync();
-
 app.UseCutlistHosting();
 
 // Serve sample media (wwwroot/media) directly from disk with full HTTP Range support via
@@ -139,15 +141,21 @@ if (!app.Environment.IsDevelopment())
 
 app.UseRouting();
 
+// A paused cloud database gives the waking page, never an error (Hosting/DatabaseGate): the catcher wraps
+// authentication, and the gate runs only for requests that are allowed through and need the database.
+app.UseDatabaseSleepCatcher();
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseDatabaseGate();
 
-// Lightweight probe for Render and Azure App Service health checks.
-app.MapGet("/healthz", () => Results.Ok(new { status = "ok" })).AllowAnonymous();
+// Lightweight probe for Azure App Service health checks and uptime monitors. It never touches the database,
+// so pinging it keeps the app loaded without waking a paused database.
+app.MapGet("/healthz", () => Results.Ok(new { status = "ok" })).AllowAnonymous()
+    .WithMetadata(new WithoutDatabaseAttribute());
 
 
 // Static files are not owner data: the sign-in page needs its stylesheet and fonts before sign-in.
-app.MapStaticAssets().AllowAnonymous();
+app.MapStaticAssets().AllowAnonymous().WithMetadata(new WithoutDatabaseAttribute());
 
 app.MapControllerRoute(
     name: "default",

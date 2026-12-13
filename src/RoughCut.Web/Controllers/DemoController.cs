@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.WebUtilities;
+using RoughCut.Web.Hosting;
 using RoughCut.Web.Models;
 
 namespace RoughCut.Web.Controllers;
@@ -8,6 +9,7 @@ namespace RoughCut.Web.Controllers;
 // Public sample workflow over the same sample data as /preview/*, reachable without sign-in
 // in every environment. No project, source, plan or export record is read or written.
 [AllowAnonymous]
+[WithoutDatabase]
 public sealed class DemoController : Controller
 {
     const string SourceView = "~/Views/Review/Source.cshtml";

@@ -8,7 +8,8 @@ namespace RoughCut.Web.Jobs;
 // when that copy stops, so jobs never wait for a restart of this copy. On standby it runs no job, recovery or
 // cleanup, but it keeps releasing the records of its own computer's exited tools: no other computer can see them
 // exit, and the copy running jobs waits on them.
-public sealed class JobWorker(IServiceScopeFactory scopes, PrivateStorage storage, ILogger<JobWorker> logger)
+public sealed class JobWorker(IServiceScopeFactory scopes, PrivateStorage storage,
+    RoughCut.Web.Hosting.DatabaseReadiness database, ILogger<JobWorker> logger)
     : BackgroundService
 {
     static readonly TimeSpan Idle = TimeSpan.FromSeconds(1);
@@ -16,6 +17,10 @@ public sealed class JobWorker(IServiceScopeFactory scopes, PrivateStorage storag
 
     protected override async Task ExecuteAsync(CancellationToken stopping)
     {
+        // Jobs need the database, so the worker wakes and prepares it (Storage:AutoMigrate) and waits for that.
+        try { await database.EnsureReadyAsync(stopping); }
+        catch (OperationCanceledException) { return; }
+
         var waiting = false;
         while (!stopping.IsCancellationRequested)
         {

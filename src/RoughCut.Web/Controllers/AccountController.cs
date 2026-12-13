@@ -1,6 +1,7 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using RoughCut.Web.Hosting;
 using RoughCut.Web.Models;
 
 namespace RoughCut.Web.Controllers;
@@ -10,8 +11,20 @@ namespace RoughCut.Web.Controllers;
 [AllowAnonymous]
 public sealed class AccountController(SignInManager<IdentityUser> signIn) : Controller
 {
+    // The form itself needs no database, so it shows at once even while a cloud database sleeps.
     [HttpGet("/Account/SignIn")]
+    [WithoutDatabase]
     public IActionResult SignIn(string? returnUrl) => View(new SignInViewModel { ReturnUrl = returnUrl });
+
+    // The sign-in page calls this when someone starts filling in the form: a paused cloud database takes about a
+    // minute to wake, so starting now usually has it ready by the time they submit. It answers at once.
+    [HttpPost("/Account/Wake")]
+    [WithoutDatabase]
+    public IActionResult Wake([FromServices] DatabaseReadiness readiness)
+    {
+        _ = readiness.WakeAsync();
+        return NoContent();
+    }
 
     [HttpPost("/Account/SignIn")]
     [ValidateAntiForgeryToken]
@@ -30,8 +43,10 @@ public sealed class AccountController(SignInManager<IdentityUser> signIn) : Cont
         return Refuse(model, "Username or password is incorrect.");
     }
 
+    // Signing out only clears the cookie, so it works even while the database sleeps.
     [HttpPost("/Account/SignOut")]
     [ValidateAntiForgeryToken]
+    [WithoutDatabase]
     public async Task<IActionResult> Leave()
     {
         await signIn.SignOutAsync();

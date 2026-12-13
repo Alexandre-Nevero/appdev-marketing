@@ -889,6 +889,9 @@ html::-webkit-scrollbar { display: none; }
   transition: background .25s var(--ease);
 }
 @media (hover: hover) and (pointer: fine) { .auth-submit:hover { background: var(--ink-hover); } }
+/* The waking page: the same ink button as a link, with the quieter action centred under it. */
+.auth-actions { display: grid; gap: 12px; justify-items: center; }
+.auth-actions .auth-submit { display: block; text-align: center; text-decoration: none; }
 .auth-error {
   margin: 0;
   padding: 10px 12px;

@@ -1,4 +1,16 @@
 /* Dimension section: dark/light via vars set from JS. Matches reference palette. */
+/* The track is the reel's scroll length: one screen plus the opening's and the cards' stretches
+   (--dim-run, set by dimension.js; none without script). The section stays on screen inside it while
+   the page scrolls. */
+.dim-track {
+    height: calc(100svh + var(--dim-run, 0svh));
+}
+
+/* Full-screen clip view and clip list: the page behind them holds still. */
+html.dim-lock {
+    overflow: hidden;
+}
+
 .dim {
     --ec: #0c0c10;
     --ed: #f3f1ec;
@@ -6,7 +18,8 @@
     --ef: rgba(243, 241, 236, 0.3);
     --ep: rgba(243, 241, 236, 0.22);
     --em: #cdd0d8;
-    position: relative;
+    position: sticky;
+    top: 0;
     height: 100vh;
     height: 100svh;
     width: 100%;

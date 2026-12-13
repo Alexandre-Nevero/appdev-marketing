@@ -32,7 +32,7 @@
     // Opening pile: the cards gather at the centre as a loose deck, ghosts behind one sharp
     // card, then the bloom pulls them out into the ring. Numbers mirror the reference capture.
     // The lone card is take 1 playing, so it holds long enough to be watched (~2.6 s) before the
-    // bloom; the headline is in by ~3.1-3.45 s, and a wheel or swipe on the reel skips the hold at any point.
+    // bloom; the headline is in by ~3.1-3.45 s, and any scroll down the page skips the hold at any point.
     // Every beat is long enough to read as one continuous motion rather than a snap.
     const PILE = {
         dur: 3.47,       // pile clock; hold ends at ~2.6 s, in seconds
@@ -243,36 +243,21 @@
     document.fonts?.ready.then(() => { if (state === "intro") geom = layout(); });
     publishSoundInset();
     let curY = 0;
-    let lockUntil = 0;
-    let wheelAcc = 0;
-    // One swipe moves one clip. After a move, the rest of that swipe (a touchpad's momentum tail,
-    // which outlasts the step lock) is swallowed. A tail only shrinks, so a new swipe shows up as the
-    // input turning around, a 200 ms pause, or the smoothed delta climbing well above where the tail
-    // had decayed to. A pause alone is not enough: on a recorded Windows touchpad, quick swipes were
-    // only 82-185 ms apart, while a single swipe never paused for more than 34 ms.
-    const swipe = { spent: false, at: -Infinity, sign: 0, recent: [], peak: 0, low: Infinity, decaying: false };
-    const spendSwipe = () => Object.assign(swipe, { spent: true, recent: [], peak: 0, low: Infinity, decaying: false });
-    function isNewSwipe(e) {
-        const sign = Math.sign(e.deltaY);
-        const fresh = e.timeStamp - swipe.at > 200 || (swipe.sign !== 0 && sign !== swipe.sign);
-        swipe.at = e.timeStamp;
-        swipe.sign = sign;
-        const d = Math.abs(e.deltaY);
-        if (fresh || !swipe.spent || d < 3) return fresh; // near-zero blips occur inside tails
-        swipe.recent.push(d);
-        if (swipe.recent.length > 3) swipe.recent.shift();
-        if (swipe.recent.length < 3) return false;
-        const m = [...swipe.recent].sort((x, y) => x - y)[1]; // the median ignores one-off spikes
-        if (!swipe.decaying) {
-            // Still the moving swipe's own build-up: wait until it has clearly started to fade.
-            swipe.peak = Math.max(swipe.peak, m);
-            if (m < 0.6 * swipe.peak) Object.assign(swipe, { decaying: true, low: m });
-            return false;
-        }
-        swipe.low = Math.min(swipe.low, m);
-        return m > 1.5 * swipe.low + 3;
-    }
-    let touchY = 0;
+
+    // The reel is a sticky stage inside a taller track (_Dimension.cshtml), and the page's own scroll
+    // position picks the card: wheel, touchpad, touch and keys all scroll the page natively, and none
+    // of it is cancelled. The opening owns the first INTRO of the stage's height and each card then owns
+    // SEG (60svh, then 35svh each; set on .dim-track as --dim-run). The first scroll down breaks the
+    // opening apart, and the opening's longer stretch keeps a steady scroll (~1000 px/s, measured on a
+    // 844px phone) from carrying past the first decision while the shatter plays (~0.55 s). Past the
+    // last card the page scrolls on.
+    const track = root.closest("[data-dim-track]");
+    const INTRO = 0.6, SEG = 0.35;
+    const introPx = () => root.offsetHeight * INTRO;
+    const segPx = () => root.offsetHeight * SEG;
+    const trackY = () => (track ? -track.getBoundingClientRect().top : 0);
+    let lastY = trackY();
+    let leaving = false;   // "How it works" is gliding out: the cards it passes do not play
     const choices = { take: "pending", pause: "pending" };
     // Phones: a clip with a short panel lends its spare height to the card (k) and centres the rest (dy).
     let fit = { k: 1, dy: 0 };
@@ -317,6 +302,21 @@
 
     const cur = () => items[b];
     const chainY = () => geom.vh * geom.centerY - b * geom.pitch - geom.cardH / 2 + fit.dy;
+
+    // Above card 0's stretch (the opening's, once it has broken apart) the reel stays on card 0.
+    const indexAt = (y) => clamp(Math.floor((y - introPx()) / segPx()), 0, items.length - 1);
+    // Browsing all clips lengthens the track; review shortens it again.
+    const sizeTrack = () => track?.style.setProperty("--dim-run", `${Math.round(100 * (INTRO + SEG * items.length))}svh`);
+    // Buttons, keys, cards and browsing put the page on the middle of that card's stretch. The stage is
+    // sticky, so the instant jump is invisible and go()'s own tween animates the card; a smooth scroll
+    // would pass through, and play, every card in between.
+    function scrollToCard(n) {
+        if (!track) return;
+        const top = window.scrollY + track.getBoundingClientRect().top + introPx() + (n + 0.5) * segPx();
+        window.scrollTo({ top: Math.round(top), behavior: "instant" });
+        lastY = trackY();
+    }
+    const lockPage = (on) => document.documentElement.classList.toggle("dim-lock", on);
 
     function applyTheme() {
         dark = document.documentElement.getAttribute("data-theme") !== "light";
@@ -604,6 +604,7 @@
     });
 
     function buildChain() {
+        sizeTrack();
         teardownVids();
         inner.textContent = "";
         cards.length = 0; cardVids.length = 0; pathsU.length = 0; pathsG.length = 0;
@@ -761,6 +762,10 @@
         root.classList.add("dim-chain-on");
         introLayer.style.display = "none";
         chainLayer.hidden = false;
+        // Start on the card the page is scrolled to: scrolling may have carried on through the
+        // shatter, and a reload can restore a position deep in the reel.
+        b = indexAt(trackY());
+        if (cur().kind === "take") lastTake = b;
         buildChain();
         updateLabels();
         applyTheme();
@@ -779,11 +784,13 @@
         syncVideo();
     }
 
-    function go(n) {
+    // fromScroll: the page's scroll position chose n, so the page is already there.
+    function go(n, fromScroll) {
         if (detailOpen || library.open || state !== "chain" || !items[n]) return;
         const from = b;
         const hadFocus = sideL.contains(document.activeElement) || cards[b] === document.activeElement;
         b = n;
+        if (!fromScroll) scrollToCard(n);
         if (items === guide && cur().kind === "take") lastTake = b;
         updateLabels();
         applyTheme();
@@ -818,15 +825,6 @@
         syncVideo();
     }
 
-    function step(d) {
-        if (detailOpen) return false;
-        const t = performance.now();
-        if (t < lockUntil) return false;
-        lockUntil = t + 820;
-        go(b + d);
-        return true;
-    }
-
     // ---- Detail overlay ----
     let detailEl = null, detailVideo = null, detailClose = null;
 
@@ -834,6 +832,7 @@
         if (detailOpen) return;
         detailOpen = true;
         detail = { proj, x, y };
+        lockPage(true);
         syncVideo();
         const e = items[proj];
         const vw = window.innerWidth, vh = window.innerHeight;
@@ -913,6 +912,9 @@
                 detailVideo = null;
                 detail = null;
                 detailOpen = false;
+                lockPage(false);
+                // A browser that ignores the lock (older iOS) may have scrolled the page behind the view.
+                if (indexAt(trackY()) !== b) scrollToCard(b);
                 cards[b].focus({ preventScroll: true });
                 syncVideo();
             },
@@ -1088,66 +1090,24 @@
     }
 
     // ---- Input ----
-    // The reel acts like a pinned scroll section: it captures the wheel only
-    // while it fills the viewport, and releases it at either end so the page
-    // can scroll on to the steps (or back up to the reel).
+    // The page scrolls natively everywhere; the stage only reads where it is. The stage sits at the top
+    // of the screen for as long as the track covers it.
     const pinned = () => Math.abs(root.getBoundingClientRect().top) <= 2;
     const atFirst = () => b === 0;
     const atLast = () => b === items.length - 1;
 
-    root.addEventListener("wheel", (e) => {
-        if (detailOpen || library.open || !pinned()) {
-            wheelAcc = 0;
+    window.addEventListener("scroll", () => {
+        const y = trackY(), down = y > lastY;
+        lastY = y;
+        if (detailOpen || library.open || leaving) return;
+        // Any scroll down skips the opening; scrolling up (Replay's glide back to the top) never does.
+        if (state === "intro") {
+            if (down && y > 2) shatter();
             return;
         }
-        if (state === "intro" || state === "shatter") {
-            e.preventDefault();
-            if (isNewSwipe(e)) swipe.spent = false;
-            // Breaking the opening apart is this swipe's move, so its tail must not move the reel once it appears.
-            if (state === "intro" && e.deltaY > 2 && !swipe.spent) {
-                shatter();
-                spendSwipe();
-            }
-            return;
-        }
-        if (state !== "chain" || !e.deltaY) return;
-        if (isNewSwipe(e)) swipe.spent = false;
-        // The rest of a swipe that already moved a clip is swallowed, even at either end,
-        // so its tail neither moves another clip nor scrolls the page.
-        if (swipe.spent) {
-            e.preventDefault();
-            return;
-        }
-        const dir = e.deltaY > 0 ? 1 : -1;
-        // At either end the wheel belongs to the page again: no wrap, no capture.
-        if ((dir > 0 && atLast()) || (dir < 0 && atFirst())) {
-            wheelAcc = 0;
-            return;
-        }
-        e.preventDefault();
-        wheelAcc += e.deltaY;
-        if (Math.abs(wheelAcc) >= 40) {
-            if (step(wheelAcc > 0 ? 1 : -1)) spendSwipe();
-            wheelAcc = 0;
-        }
-    }, { passive: false });
-    let swipeReel = false;
-    root.addEventListener("touchstart", (e) => {
-        swipeReel = e.touches.length === 1 && !detailOpen && !library.open && pinned();
-        if (swipeReel) touchY = e.touches[0].clientY;
-    }, { passive: true });
-    const canSwipe = (dy) => state === "intro" ? dy > 0
-        : state === "chain" && (dy > 0 ? !atLast() : !atFirst());
-    root.addEventListener("touchmove", (e) => {
-        if (!swipeReel || e.touches.length !== 1 || !e.cancelable) return;
-        if (canSwipe(touchY - e.touches[0].clientY)) e.preventDefault();
-    }, { passive: false });
-    root.addEventListener("touchend", (e) => {
-        if (!swipeReel || !e.changedTouches.length) return;
-        const dy = touchY - e.changedTouches[0].clientY;
-        if (Math.abs(dy) < 26 || !canSwipe(dy)) return;
-        if (state === "intro") shatter();
-        else step(dy > 0 ? 1 : -1);
+        if (state !== "chain") return; // toChain() reads the position once the shatter ends
+        const n = indexAt(y);
+        if (n !== b) go(n, true);
     }, { passive: true });
 
     // "How it works": a pointer click glides down to the steps; a keyboard press keeps the native
@@ -1157,6 +1117,13 @@
         const dest = document.getElementById("steps");
         if (!dest) return;
         e.preventDefault();
+        // The glide passes every card below this one; they stay still until it has finished.
+        if (!reduced) {
+            leaving = true;
+            const done = () => { leaving = false; };
+            if ("onscrollend" in window) window.addEventListener("scrollend", done, { once: true });
+            setTimeout(done, 1500);
+        }
         dest.scrollIntoView({ behavior: reduced ? "auto" : "smooth" });
         history.pushState(null, "", "#steps");
     });
@@ -1171,8 +1138,10 @@
             else btn.removeAttribute("aria-current");
         }
         library.showModal();
+        lockPage(true);
         syncVideo();
     });
+    library.addEventListener("close", () => lockPage(false));
 
     function returnToReview() {
         if (library.open) library.close();
@@ -1180,6 +1149,7 @@
             items = guide;
             b = reviewIndex;
             rebuild();
+            scrollToCard(b);
         } else syncVideo();
         const target = libraryOpener && libraryOpener.isConnected ? libraryOpener : browseBtn;
         libraryOpener = null;
@@ -1200,6 +1170,7 @@
             items = clips;
             b = Number(btn.dataset.dimGoto);
             rebuild();
+            scrollToCard(b);
             elName.focus({ preventScroll: true });
         });
     });
@@ -1243,8 +1214,8 @@
             returnToReview();
             return;
         }
-        // While the reel fills the screen, the paging keys step through it like the wheel does, and
-        // like the wheel they let go at either end so the page scrolls on.
+        // While the reel fills the screen, the paging keys step one card at a time (and move the page to
+        // that card's stretch); at either end they let go, so the page scrolls on natively.
         const dir = ev.key === "ArrowDown" || ev.key === "PageDown" ? 1
             : ev.key === "ArrowUp" || ev.key === "PageUp" ? -1
                 : ev.key === "End" ? 2 : ev.key === "Home" ? -2 : 0;
@@ -1284,14 +1255,15 @@
             detailEl = null; detailVideo = null; detail = null; detailOpen = false;
         }
         if (library.open) library.close();
+        lockPage(false);
         libraryOpener = null;
         teardownVids();
         items = guide;
+        sizeTrack();
         b = lastTake = reviewIndex = 0;
         choices.take = choices.pause = "pending";
         updatePreview();
-        lockUntil = wheelAcc = 0;
-        swipe.spent = false;
+        leaving = false;
         state = "intro";
         root.classList.remove("dim-chain-on");
         root.classList.remove("dim-shatter");
@@ -1315,6 +1287,10 @@
             if (state === "chain") {
                 const focused = document.activeElement === cards[b];
                 rebuild();
+                // A rotated phone keeps its card: a card's stretch is a share of the screen height,
+                // so the page moves to where that card now starts. A browser bar sliding away
+                // changes nothing here, since the stretch is measured in svh.
+                if (pinned() && indexAt(trackY()) !== b) scrollToCard(b);
                 if (focused) cards[b].focus({ preventScroll: true });
             }
         }, 150);
@@ -1328,6 +1304,7 @@
         publishSoundInset();
     });
     root.classList.toggle("dim-stack", geom.stack);
+    sizeTrack();
     updatePreview();
     applyTheme();
     // Start the intro clock as soon as the script runs, like the reference's GSAP timeline: the

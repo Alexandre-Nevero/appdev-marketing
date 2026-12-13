@@ -13,7 +13,8 @@ The hosted copy runs the opt-in cloud mode from [ADR-0002](adr/ADR-0002-opt-in-c
 | `Network__ForwardLimit` | `1` (default) | Trusts only one reverse-proxy hop for forwarded headers |
 | `Network__KnownProxies` | platform proxy IPs | Forwarded headers are trusted only from these proxies (and loopback) |
 | `Network__KnownNetworks` | platform proxy CIDRs | Forwarded headers are trusted only from these networks (and loopback) |
-| `Storage__AutoMigrate` | `true` | Applies the SQL Server migrations at startup, and idempotently seeds the owner when `Owner__SeedUsername`/`Owner__SeedPassword` are set and no user exists — independent of `LoopbackOnly` |
+| `Storage__AutoMigrate` | `true` | Applies the SQL Server migrations, and idempotently seeds the owner when `Owner__SeedUsername`/`Owner__SeedPassword` are set and no user exists — independent of `LoopbackOnly`. This runs in the background the first time something needs the database, not at startup (see the note in step 1) |
+| `Jobs__Enabled` | `false` | Turns off the job worker. The hosted copy cannot run jobs (no FFmpeg), and the worker asks the database for work every second, which would keep the paused free database awake and spend its monthly allowance |
 | `Storage__Root` | `/tmp/cutlist-data` | Container-local disk for uploads and exports |
 | `Storage__ReserveBytes` | `104857600` | 100 MiB free-space reserve instead of the 1 GiB default (Azure F1 has 1 GiB total) |
 | `LocalTools__FfmpegPath` | `/usr/bin/ffmpeg` | Setup only checks configured paths, never `PATH` (container deployment only; see the note at the end) |
@@ -33,7 +34,15 @@ Keep the connection string and the owner password in App Service settings only. 
 2. Azure Portal → **Create a resource** → **SQL Database**. Create a new logical server in the same region you will use for the app, and choose the **free offer** if the portal shows "Apply offer" (check its current monthly limits there).
 3. **Networking:** allow Azure services and resources to access this server, so App Service can connect.
 4. **Connection strings → ADO.NET:** copy the string, fill in the password, change `Connection Timeout=30` to `Connection Timeout=120`, and append `ConnectRetryCount=10;ConnectRetryInterval=10;`. This is the value for `ConnectionStrings:RoughCut`.
-   > The free-offer database is serverless and pauses when idle. While it resumes, logins fail with error 40613 ("database is not currently available"). SqlClient's own retry parameters do not cover this error on a first connection, so the startup migration (`DatabaseWake` in `src/RoughCut.Web/Hosting`) retries resume errors every 5 seconds for up to about 2.5 minutes. That stays inside App Service's 230-second container start limit. The longer timeout and retry parameters still help with requests that hit a briefly unavailable database later.
+   > The free-offer database is serverless and pauses when idle, and it has a monthly compute allowance. With the **auto-pause** choice, Azure switches the database off until the 1st of the next month once the allowance is used up. While it resumes, logins fail with error 40613 ("database is not currently available"), and resuming takes about a minute.
+   >
+   > The app is built around this (`DatabaseReadiness` and `DatabaseGate` in `src/RoughCut.Web/Hosting`):
+   > - **It starts at once.** It does not wait for the database at startup.
+   > - **Public pages never use the database.** The landing page, `/demo`, the sign-in form, static files and `/healthz` neither wait for it nor wake it.
+   > - **The database is woken and migrated on first use**, in the background: on a sign-in, an owner page, or as soon as someone starts typing in the sign-in form. `DatabaseWake` retries resume errors every 5 seconds.
+   > - **Until it is ready, owner pages show a "waking up" page** (HTTP 503) that reloads itself. A database that pauses again later gets the same page, never an error.
+   >
+   > To spend less of the allowance, set **auto-pause delay** to its minimum (15 minutes) under the database's **Compute + storage**.
 
 ## 2. Create the app (App Service, Linux F1)
 
@@ -50,6 +59,12 @@ Keep the connection string and the owner password in App Service settings only. 
    > New App Services disable **SCM Basic Auth** by default, and a publish-profile deploy fails without it. Enable **Configuration → General settings → SCM Basic Auth Publishing Credentials** first (or switch the workflow to OIDC).
 2. GitHub **Actions → Deploy to Azure App Service (Free F1) → Run workflow** (`workflow_dispatch`). `deploy-azure.yml` starts a throwaway SQL Server container, runs the NUnit `DeploymentConfigTests` against it, then publishes.
 3. Verify `https://<your-app>.azurewebsites.net/healthz` returns `{"status":"ok"}`, then walk `/` → `/demo` → `/demo/source` → `/demo/plan` → `/demo/export`, and sign in at `/Account/SignIn`.
-4. **Presenting?** Open the URL a couple of minutes before: a Free F1 app sleeps when idle and takes a moment to wake.
+4. **Presenting?** The landing page and `/demo` load within seconds even after the app has slept. Signing in after a quiet spell can take about a minute while the database wakes, so sign in once a few minutes before.
+
+## 4. Keep the app loaded (optional)
+
+A Free F1 app is unloaded after a quiet spell, and the next visitor waits a few seconds while it starts. Azure's **Always On** needs a paid plan. A free uptime monitor does the same job: point it at `https://<your-app>.azurewebsites.net/healthz` with a 5-minute interval (UptimeRobot's free plan, for example).
+
+`/healthz` never touches the database, so the pings never wake it. Set this up only with `Jobs__Enabled=false`: with the worker on, a loaded app keeps the database awake around the clock.
 
 > Azure F1 **Code** hosting does not preinstall FFmpeg, so `/Setup` reports it missing there. To have FFmpeg on Azure, publish this repo's `Dockerfile` as a container instead (App Service for Containers); its image installs FFmpeg and sets the `LocalTools__*` paths.

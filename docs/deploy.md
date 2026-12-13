@@ -32,8 +32,8 @@ Keep the connection string and the owner password in App Service settings only. 
 1. Activate **Azure for Students** with your school email at `azure.microsoft.com/free/students`.
 2. Azure Portal → **Create a resource** → **SQL Database**. Create a new logical server in the same region you will use for the app, and choose the **free offer** if the portal shows "Apply offer" (check its current monthly limits there).
 3. **Networking:** allow Azure services and resources to access this server, so App Service can connect.
-4. **Connection strings → ADO.NET:** copy the string, fill in the password, and append `ConnectRetryCount=10;ConnectRetryInterval=10;`. This is the value for `ConnectionStrings:RoughCut`.
-   > The free-offer database is serverless and pauses when idle. While it resumes, logins fail with error 40613 ("database is not currently available"). The retry parameters make SqlClient wait for it for up to about 100 seconds, so a cold start does not crash the startup migration or fail the first request.
+4. **Connection strings → ADO.NET:** copy the string, fill in the password, change `Connection Timeout=30` to `Connection Timeout=120`, and append `ConnectRetryCount=10;ConnectRetryInterval=10;`. This is the value for `ConnectionStrings:RoughCut`.
+   > The free-offer database is serverless and pauses when idle. While it resumes, logins fail with error 40613 ("database is not currently available"). SqlClient's own retry parameters do not cover this error on a first connection, so the startup migration (`DatabaseWake` in `src/RoughCut.Web/Hosting`) retries resume errors every 5 seconds for up to about 2.5 minutes. That stays inside App Service's 230-second container start limit. The longer timeout and retry parameters still help with requests that hit a briefly unavailable database later.
 
 ## 2. Create the app (App Service, Linux F1)
 

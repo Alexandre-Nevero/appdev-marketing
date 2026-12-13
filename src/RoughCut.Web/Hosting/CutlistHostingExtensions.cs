@@ -176,9 +176,14 @@ public static class CutlistHostingExtensions
 
         using var scope = app.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<RoughCutDb>();
-        await db.Database.MigrateAsync();
+        var loggers = scope.ServiceProvider.GetRequiredService<ILoggerFactory>();
 
-        var logger = scope.ServiceProvider.GetRequiredService<ILoggerFactory>().CreateLogger("OwnerSeed");
+        // Migrate (which also creates a missing database), retrying while a paused database resumes.
+        // Up to about 2.5 minutes, inside App Service's 230-second container start limit.
+        await DatabaseWake.WaitAsync(ct => db.Database.MigrateAsync(ct),
+            DatabaseWake.IsResuming, maxAttempts: 30, delay: TimeSpan.FromSeconds(5), loggers.CreateLogger("DatabaseWake"));
+
+        var logger = loggers.CreateLogger("OwnerSeed");
         var seedUser = owner.SeedUsername;
         var seedPass = owner.SeedPassword;
         var hasUser = !string.IsNullOrWhiteSpace(seedUser);

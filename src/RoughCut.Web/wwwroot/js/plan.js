@@ -15,6 +15,53 @@
   root.addEventListener('invalid', (event) => {
     for (let closed = event.target.closest('details:not([open])'); closed; closed = closed.parentElement?.closest('details:not([open])')) closed.open = true;
   }, true);
+  // A link to a drawer opens it; the drawer then scrolls itself into view.
+  for (const link of root.querySelectorAll('[data-open-drawer]')) {
+    link.addEventListener('click', (event) => {
+      const drawer = document.querySelector(link.getAttribute('href'));
+      if (!(drawer instanceof HTMLDetailsElement)) return;
+      event.preventDefault();
+      drawer.open = true;
+      drawer.querySelector('summary')?.focus();
+    });
+  }
+
+  // Possible retakes: each take plays only its own range on the drawer's player, one take at a time, and any other
+  // player on the page stops when it starts (and stops it in turn).
+  const proposalVideo = root.querySelector('[data-proposal-video]');
+  if (proposalVideo) {
+    let take = null;
+    const release = () => {
+      take?.setAttribute('aria-pressed', 'false');
+      take = null;
+    };
+    proposalVideo.addEventListener('pause', release);
+    proposalVideo.addEventListener('ended', release);
+    proposalVideo.addEventListener('timeupdate', () => {
+      if (take && proposalVideo.currentTime * 1000 >= Number(take.dataset.end)) proposalVideo.pause();
+    });
+    root.addEventListener('play', (event) => {
+      if (event.target !== proposalVideo) proposalVideo.pause();
+      else for (const other of root.querySelectorAll('video')) if (other !== proposalVideo) other.pause();
+    }, true);
+    for (const button of root.querySelectorAll('[data-proposal-play]')) {
+      button.addEventListener('click', async () => {
+        if (take === button && !proposalVideo.paused) {
+          proposalVideo.pause();
+          return;
+        }
+        release();
+        take = button;
+        proposalVideo.currentTime = Number(button.dataset.start) / 1000;
+        try {
+          await proposalVideo.play();
+          if (take === button) button.setAttribute('aria-pressed', 'true');
+        } catch {
+          if (take === button) release();
+        }
+      });
+    }
+  }
 
   const video = root.querySelector('[data-video], .d5r-wide video[controls]');
   const status = root.querySelector('[data-playing]');
@@ -386,7 +433,8 @@
     cancelAdvance();
     if (event.metaKey || event.ctrlKey || event.altKey) return;
     const target = event.target;
-    if (target instanceof Element && (target.closest('input, textarea, select, video') || target.isContentEditable)) return;
+    // Keys typed in the possible retakes belong to them, never to the suggestion on the stage.
+    if (target instanceof Element && (target.closest('input, textarea, select, video, [data-proposals]') || target.isContentEditable)) return;
     const card = cards[active];
     if (!card || card.hidden) return;
     // N always means the way on: the next suggestion while some are left, then "Check your cut".

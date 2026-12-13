@@ -11,9 +11,18 @@ namespace RoughCut.Web.Controllers;
 // Maps the backend services' views onto the two review screens. Pure: no database and no request state.
 public static class ReviewScreenBuilder
 {
+    // proposals: Review Source only. edit: the key of the proposal whose takes go into the manual section form.
+    // focusAt: the start of the suggestion to show first, for example the one just confirmed.
     public static ReviewScreen Build(Project project, Source source, PlanView plan, TranscriptView transcript,
-        IReadOnlyList<SectionView> sections, DateTime? approvedAtUtc)
+        IReadOnlyList<SectionView> sections, DateTime? approvedAtUtc, ProposalList? proposals = null, string? edit = null,
+        int? focusAt = null)
     {
+        proposals ??= ProposalList.None;
+        var proposed = proposals.Proposals.Select(p => new ProposedRetake(p.Key,
+            [.. p.Takes.Select((t, index) => new Take(index + 1, new((int)t.StartMs, (int)t.EndMs), t.Text))])).ToList();
+        // Only a proposal still on the page is put in the form; anything else leaves the form empty.
+        var editTakes = proposed.SingleOrDefault(p => p.Key == edit)?.Takes.Select(t => t.Range).ToList() ?? [];
+
         var suggestions = new List<Suggestion>();
         foreach (var candidate in plan.Candidates)
         {
@@ -51,6 +60,11 @@ public static class ReviewScreenBuilder
             RevokedBecause = plan.Approval == ApprovalState.Revoked
                 ? "The plan, transcript, or sections changed after the previous approval."
                 : null,
+            Proposals = proposed,
+            ProposalRevision = proposals.TranscriptRevision,
+            ProposalsConfirmable = proposals.Confirmable,
+            EditTakes = editTakes,
+            FocusAt = focusAt,
         };
     }
 

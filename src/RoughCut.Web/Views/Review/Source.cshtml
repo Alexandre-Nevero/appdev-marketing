@@ -16,7 +16,9 @@
         Decision.Kept => s.Kind == SuggestionKind.RepeatedTake ? "Keeping both" : "Kept",
         _ => s.Kind == SuggestionKind.QuietSection ? "Removed" : $"Using take {s.UsedTake}",
     };
-    var selected = ViewData["Sample"] is true ? Model.Suggestions.FirstOrDefault() : Model.Suggestions.FirstOrDefault(s => s.Decision == Decision.Pending) ?? Model.Suggestions.FirstOrDefault();
+    // A retake just confirmed from a proposal opens first (FocusAt); otherwise the first suggestion still to decide.
+    var focused = Model.FocusAt is { } focusAt ? Model.Suggestions.FirstOrDefault(s => s.Range.Start == focusAt && s.Decision == Decision.Pending) : null;
+    var selected = ViewData["Sample"] is true ? Model.Suggestions.FirstOrDefault() : focused ?? Model.Suggestions.FirstOrDefault(s => s.Decision == Decision.Pending) ?? Model.Suggestions.FirstOrDefault();
     var segmentsNote = Model.State switch
     {
         "uncertain" => "Some transcript times are uncertain. Check the recording before you decide.",
@@ -291,6 +293,10 @@
                     <div class="card decision-card d5r-card">
                         <h2>No suggestions in this recording</h2>
                         <p class="d5r-reason">Your cut keeps the whole recording. You can still check it and approve.</p>
+                        @if (live && Model.Proposals.Count > 0)
+                        {
+                            <p class="d5r-reason">The transcript has @(Model.Proposals.Count == 1 ? "one phrase" : $"{Model.Proposals.Count} phrases") said more than once. <a href="#possible-retakes" data-open-drawer>See the possible retakes</a>.</p>
+                        }
                         @{ ReviewNavigation(); }
                         @if (Model.VideoUrl is { } wholeVideo)
                         {
@@ -385,9 +391,60 @@
                         </ol>
                     </details>
                 }
+                @if (live && Model.Proposals.Count > 0)
+                {
+                    @* F-003 transcript proposals: nothing is grouped or cut until the owner confirms, then chooses and approves. *@
+                    <details class="disclosure d5r-drawer" name="review-drawers" id="possible-retakes" data-proposals>
+                        <summary><svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#pict-repeat"></use></svg>Possible retakes <span class="d5r-count">@Model.Proposals.Count</span></summary>
+                        <div class="d5r-drawer-body d5r-proposals">
+                            <p class="hint">The transcript has these words more than once. Confirm a group to compare its takes with the other suggestions. Matching words do not mean the takes say the same thing, and nothing comes out unless you choose it and approve.</p>
+                            @if (!Model.ProposalsConfirmable)
+                            {
+                                <form class="actions d5r-proposals-first" method="post" action="/Projects/@projectId/Source/Analyze" asp-antiforgery="true">
+                                    <p>Find suggestions first. Then you can confirm these takes.</p>
+                                    <button class="btn" type="submit">Find suggestions</button>
+                                </form>
+                            }
+                            @if (Model.VideoUrl is { } proposalVideo)
+                            {
+                                <video class="d5r-proposal-video" src="@proposalVideo" preload="none" playsinline controls data-proposal-video aria-label="Player for the possible retakes"></video>
+                            }
+                            <ol class="d5r-proposal-list">
+                                @foreach (var proposal in Model.Proposals)
+                                {
+                                    <li class="d5r-proposal">
+                                        <ol class="d5r-proposal-takes" aria-label="@proposal.Takes.Count takes">
+                                            @foreach (var take in proposal.Takes)
+                                            {
+                                                <li>
+                                                    <button class="btn" type="button" data-proposal-play data-start="@take.Range.Start" data-end="@take.Range.End" aria-pressed="false">
+                                                        <svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#play"></use></svg>Play take @take.Number
+                                                    </button>
+                                                    <span class="tc">@Time(take.Range.Start) to @Time(take.Range.End)</span>
+                                                    <q class="speech">@take.Words</q>
+                                                </li>
+                                            }
+                                        </ol>
+                                        <div class="actions">
+                                            @if (Model.ProposalsConfirmable)
+                                            {
+                                                <form method="post" action="/Projects/@projectId/Source/Proposals" asp-antiforgery="true">
+                                                    <input type="hidden" name="transcriptRevision" value="@Model.ProposalRevision" />
+                                                    <input type="hidden" name="key" value="@proposal.Key" />
+                                                    <button class="btn" type="submit">Confirm these takes</button>
+                                                </form>
+                                            }
+                                            <a class="btn d5r-ghost" href="@($"{Model.SourceHref}?edit={Uri.EscapeDataString(proposal.Key)}#source-tools")">Edit before confirming</a>
+                                        </div>
+                                    </li>
+                                }
+                            </ol>
+                        </div>
+                    </details>
+                }
                 @if (live)
                 {
-                    <details class="disclosure d5r-drawer" name="review-drawers">
+                    <details class="disclosure d5r-drawer" name="review-drawers" id="source-tools" open="@(Model.EditTakes.Count > 0)">
                         <summary><svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#gear-six"></use></svg>Source tools</summary>
                         <div class="actions">
                             <form method="post" action="/Projects/@projectId/Source/Transcribe" asp-antiforgery="true">
@@ -428,11 +485,20 @@
                                 }
                             </ul>
                         }
+                        @{
+                            // Two empty takes, or the takes of the proposal being edited, ready to adjust.
+                            IReadOnlyList<TimeRange?> formTakes = Model.EditTakes.Count > 0 ? [.. Model.EditTakes.Select(t => (TimeRange?)t)] : [null, null];
+                        }
                         <form class="actions" method="post" action="/Projects/@projectId/Source/Sections" asp-antiforgery="true">
-                            <label class="hint">Take 1 start (ms) <input type="number" name="startMs" min="0" required /></label>
-                            <label class="hint">Take 1 end (ms) <input type="number" name="endMs" min="0" required /></label>
-                            <label class="hint">Take 2 start (ms) <input type="number" name="startMs" min="0" required /></label>
-                            <label class="hint">Take 2 end (ms) <input type="number" name="endMs" min="0" required /></label>
+                            @if (Model.EditTakes.Count > 0)
+                            {
+                                <p class="hint d5r-edit-note" role="status">These are the proposed takes. Move their start and end if you need to, then confirm.</p>
+                            }
+                            @for (var t = 0; t < formTakes.Count; t++)
+                            {
+                                <label class="hint">Take @(t + 1) start (ms) <input type="number" name="startMs" min="0" required value="@formTakes[t]?.Start" /></label>
+                                <label class="hint">Take @(t + 1) end (ms) <input type="number" name="endMs" min="0" required value="@formTakes[t]?.End" /></label>
+                            }
                             <button class="btn" type="submit">Confirm takes</button>
                         </form>
                     </details>

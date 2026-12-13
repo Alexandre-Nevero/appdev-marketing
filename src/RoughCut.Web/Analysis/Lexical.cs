@@ -60,13 +60,14 @@ public static class Lexical
         return flags;
     }
 
-    // Pairwise only: a match between 0-1 and 1-2 says nothing about 0-2 (no transitive grouping).
-    public static IReadOnlyList<TakePair> Pairs(IReadOnlyList<string> takes)
+    // Pairwise only: a match between 0-1 and 1-2 says nothing about 0-2 (no transitive grouping). threshold 0 pairs every
+    // take that has words (a section confirmed from a transcript proposal: the owner's confirmation is the evidence).
+    public static IReadOnlyList<TakePair> Pairs(IReadOnlyList<string> takes, double threshold = Threshold)
     {
         var pairs = new List<TakePair>();
         for (var later = 1; later < takes.Count; later++)
             for (var earlier = Math.Max(0, later - LookBack); earlier < later; earlier++)
-                if (Similarity(takes[earlier], takes[later]) is { } score && score >= Threshold)
+                if (Similarity(takes[earlier], takes[later]) is { } score && score >= threshold)
                     pairs.Add(new TakePair(earlier, later, score));
         return pairs;
     }

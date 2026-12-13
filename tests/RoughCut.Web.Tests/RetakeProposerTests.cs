@@ -88,7 +88,23 @@ public sealed class RetakeProposerTests
     {
         var line = Line(0, 0, "we launched in we launched in March");
 
-        Assert.That(Expect.Single(Propose(line)).Key, Is.EqualTo(Expect.Single(Propose(line)).Key));
+        var first = Expect.Single(Propose(line)).Key;
+        var second = Expect.Single(Propose(line)).Key;
+        Assert.That(second, Is.EqualTo(first));
+    }
+
+    [Test]
+    public void Proposal_keys_parse_into_ranges_and_reject_malformed_input()
+    {
+        Assert.That(RetakeProposer.Ranges("1440-5000|40100-40860|40860-42610"),
+            Is.EqualTo(new[] { (1440L, 5000L), (40100L, 40860L), (40860L, 42610L) }));
+        Assert.That(RetakeProposer.Ranges(null), Is.Null);
+        Assert.That(RetakeProposer.Ranges(""), Is.Null);
+        Assert.That(RetakeProposer.Ranges("1440-5000"), Is.Null, "one take is not a proposal");
+        Assert.That(RetakeProposer.Ranges("5000-1440|6000-7000"), Is.Null, "reversed range");
+        Assert.That(RetakeProposer.Ranges("1000-1000|2000-3000"), Is.Null, "empty range");
+        Assert.That(RetakeProposer.Ranges("abc-5000|6000-7000"), Is.Null);
+        Assert.That(RetakeProposer.Ranges("-100-5000|6000-7000"), Is.Null);
     }
 
     // The bundled sample (wwwroot/media/sample/README.md): "the first crude flight of the Orion spacecraft" is said at

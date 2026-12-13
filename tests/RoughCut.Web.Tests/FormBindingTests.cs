@@ -124,6 +124,18 @@ public sealed class FormBindingTests
         Assert.That(Count(db => db.Jobs.Count()), Is.EqualTo(0));
     }
 
+    [TestCase("one", "1000-2000|3000-4000")]
+    [TestCase("1", "")]
+    [TestCase("1", "1000-2000")]
+    [TestCase("1", "not-a-key")]
+    public async Task An_unreadable_proposal_confirmation_confirms_no_section(string revision, string key)
+    {
+        await PostAsync("Source/Proposals", ("transcriptRevision", revision), ("key", key));
+
+        Assert.That(Count(db => db.Sections.Count()), Is.EqualTo(0));
+        Assert.That(Count(db => db.Candidates.Count()), Is.EqualTo(0));
+    }
+
     [Test]
     public async Task Readable_values_still_work()
     {

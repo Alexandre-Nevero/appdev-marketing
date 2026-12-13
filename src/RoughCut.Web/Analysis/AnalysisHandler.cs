@@ -19,8 +19,6 @@ public sealed class AnalysisHandler(IOptions<LocalToolsOptions> tools, PrivateSt
 
     public JobType Type => JobType.Analyze;
 
-    sealed record SectionTakes(IReadOnlyList<ConfirmedTake> Takes);
-
     public async Task<JobOutcome> RunAsync(JobRun run, CancellationToken cancellation)
     {
         using var scope = scopes.CreateScope();
@@ -121,7 +119,7 @@ public sealed class AnalysisHandler(IOptions<LocalToolsOptions> tools, PrivateSt
         }
     }
 
-    // Compares each confirmed take with up to 3 earlier takes of the same section (Q:matching).
+    // Compares each confirmed take with up to 3 earlier takes of the same section (Q:matching, Repeats).
     static async Task<List<Candidate>> RepeatsAsync(RoughCutDb db, Guid projectId, int? transcriptRevision, List<string> notes,
         CancellationToken cancellation)
     {
@@ -141,33 +139,6 @@ public sealed class AnalysisHandler(IOptions<LocalToolsOptions> tools, PrivateSt
             .Where(r => r.ProjectId == projectId && r.Number == transcriptRevision)
             .SelectMany(r => r.Lines).Where(l => l.Available).ToListAsync(cancellation);
 
-        var candidates = new List<Candidate>();
-        foreach (var section in sections)
-        {
-            var takes = section.Takes.OrderBy(t => t.StartMs).ToList();
-            // A take's words: the usable transcript lines that lie wholly inside it, in order.
-            var texts = takes.Select(t => string.Join(' ', lines
-                .Where(l => l.StartMs >= t.StartMs && l.EndMs <= t.EndMs).OrderBy(l => l.Index).Select(l => l.Text))).ToList();
-            foreach (var pair in Lexical.Pairs(texts))
-            {
-                var (earlier, later) = (takes[pair.Earlier], takes[pair.Later]);
-                candidates.Add(new Candidate
-                {
-                    ProjectId = projectId,
-                    Kind = CandidateKind.Repeat,
-                    EarlierTakeId = earlier.Id,
-                    LaterTakeId = later.Id,
-                    EarlierStartMs = earlier.StartMs,
-                    EarlierEndMs = earlier.EndMs,
-                    LaterStartMs = later.StartMs,
-                    LaterEndMs = later.EndMs,
-                    Similarity = pair.Similarity,
-                    EarlierText = texts[pair.Earlier],
-                    LaterText = texts[pair.Later],
-                    Flags = [.. Lexical.Flags(texts[pair.Earlier], texts[pair.Later])],
-                });
-            }
-        }
-        return candidates;
+        return [.. sections.SelectMany(section => Repeats.ForSection(projectId, section, lines))];
     }
 }

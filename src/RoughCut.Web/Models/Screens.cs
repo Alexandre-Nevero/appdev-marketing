@@ -38,6 +38,14 @@ public sealed record ReviewScreen
     public IReadOnlyList<TimeRange> ManualRemoved { get; init; } = [];
     public bool HasHiddenRemovals { get; init; }
 
+    // Live Review Source only: phrases the transcript has more than once (F-003), for the owner to confirm as takes.
+    // Confirmable once the latest analysis used ProposalRevision; until then Find suggestions comes first.
+    public IReadOnlyList<ProposedRetake> Proposals { get; init; } = [];
+    public int? ProposalRevision { get; init; }
+    public bool ProposalsConfirmable { get; init; }
+    public IReadOnlyList<TimeRange> EditTakes { get; init; } = [];   // a proposal's takes, put in the manual section form
+    public int? FocusAt { get; init; }                               // show the suggestion that starts here first
+
     // A non-happy state the screen must show (PRD 6.1), e.g. "asr-failed" or "stale".
     public string? State { get; init; }
     public string? RevokedBecause { get; init; }
@@ -97,6 +105,9 @@ public sealed record ReviewScreen
 }
 
 public sealed record StripPiece(TimeRange Range, Suggestion? Suggestion, int? Take, string Decision, bool SectionStart = false);
+
+// One transcript proposal: its takes in source order, each with the words it covers. Key names it in a confirmation.
+public sealed record ProposedRetake(string Key, IReadOnlyList<Take> Takes);
 
 // FRD F-007 job states.
 public enum JobState { Queued, Running, CancelRequested, Cancelled, Succeeded, Failed }

@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using RoughCut.Web.Transcription;
 
@@ -91,6 +92,22 @@ public static class RetakeProposer
             proposals.Add(new Proposal(string.Join('|', takes.Select(t => $"{t.StartMs}-{t.EndMs}")), takes, matched));
         }
         return [.. proposals.OrderBy(p => p.Takes[0].StartMs)];
+    }
+
+    // The take ranges a proposal key names, or null when it is not a valid multi-take key ("1440-5000|40100-40860").
+    public static IReadOnlyList<(long StartMs, long EndMs)>? Ranges(string? key)
+    {
+        if (string.IsNullOrEmpty(key)) return null;
+        var ranges = new List<(long, long)>();
+        foreach (var part in key.Split('|'))
+        {
+            var ends = part.Split('-');
+            if (ends.Length != 2 || !long.TryParse(ends[0], NumberStyles.None, CultureInfo.InvariantCulture, out var start)
+                || !long.TryParse(ends[1], NumberStyles.None, CultureInfo.InvariantCulture, out var end)
+                || end <= start) return null;
+            ranges.Add((start, end));
+        }
+        return ranges.Count >= 2 ? ranges : null;
     }
 
     readonly record struct Range(int First, int Last)

@@ -33,10 +33,12 @@ public sealed class ReviewController(PlanService plans, TranscriptService transc
         return Redirect(path);
     }
 
+    // edit: a proposal key, whose takes "Edit before confirming" puts in the manual section form. at: show the
+    // suggestion that starts at this source millisecond first (the one a proposal confirmation just made).
     [HttpGet("/Projects/{id:guid}/Review")]
-    public async Task<IActionResult> Source(Guid id, CancellationToken cancellation)
+    public async Task<IActionResult> Source(Guid id, string? edit, int? at, CancellationToken cancellation)
     {
-        var screen = await ScreenAsync(Owner, id, cancellation);
+        var screen = await ScreenAsync(Owner, id, cancellation, proposals: true, edit, at);
         return screen is null ? NotFound() : View("~/Views/Review/Source.cshtml", screen);
     }
 
@@ -73,6 +75,24 @@ public sealed class ReviewController(PlanService plans, TranscriptService transc
         if (result.Error == NotYours) return NotFound();
         if (result.Error is not null) TempData["ReviewError"] = result.Error;
         return Redirect(SourcePath(id));
+    }
+
+    // One click on a transcript proposal (F-003). The page sends the transcript revision it showed and the proposal's
+    // key; the server works the proposal out again and refuses a stale page (ERR-005).
+    [HttpPost("/Projects/{id:guid}/Source/Proposals")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ConfirmProposal(Guid id, [BindRequired] int transcriptRevision, string? key,
+        CancellationToken cancellation)
+    {
+        if (!ModelState.IsValid || RetakeProposer.Ranges(key) is not [var first, ..]) return Unreadable("ReviewError", SourcePath(id));
+        var result = await sections.ConfirmProposalAsync(Owner, id, transcriptRevision, key!, cancellation);
+        if (result.Error == NotYours) return NotFound();
+        if (result.Error is not null)
+        {
+            TempData["ReviewError"] = result.Error;
+            return Redirect(SourcePath(id));
+        }
+        return Redirect($"{SourcePath(id)}?at={first.StartMs}");
     }
 
     [HttpPost("/Projects/{id:guid}/Source/Sections/{sectionId:guid}/Remove")]
@@ -178,8 +198,10 @@ public sealed class ReviewController(PlanService plans, TranscriptService transc
         return Redirect(PlanPath(id));
     }
 
-    // The one place the screens are loaded; null means "do not reveal this project exists".
-    async Task<ReviewScreen?> ScreenAsync(string owner, Guid id, CancellationToken cancellation)
+    // The one place the screens are loaded; null means "do not reveal this project exists". proposals: Review Source
+    // lists the transcript's possible retakes (the plan screen does not).
+    async Task<ReviewScreen?> ScreenAsync(string owner, Guid id, CancellationToken cancellation, bool proposals = false,
+        string? edit = null, int? focusAt = null)
     {
         var plan = await plans.CurrentAsync(owner, id, cancellation);
         if (plan is null) return null;
@@ -199,6 +221,7 @@ public sealed class ReviewController(PlanService plans, TranscriptService transc
                 .Select(a => (DateTime?)a.ApprovedAtUtc).SingleOrDefaultAsync(cancellation)
             : null;
 
-        return ReviewScreenBuilder.Build(project, source, plan, transcript, sectionList, approvedAt);
+        var proposed = proposals ? await sections.ProposalsAsync(owner, id, cancellation) : null;
+        return ReviewScreenBuilder.Build(project, source, plan, transcript, sectionList, approvedAt, proposed, edit, focusAt);
     }
 }

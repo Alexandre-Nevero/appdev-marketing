@@ -108,4 +108,16 @@ public sealed class LexicalTests
     {
         Assert.That(Lexical.Pairs(["", "", "hello there"]), Is.Empty);
     }
+
+    [Test]
+    public void Threshold_zero_pairs_every_non_empty_take_within_the_look_back_and_keeps_the_score()
+    {
+        string[] takes = ["we launched in sorry", "we launched in March with the new crew"];
+
+        Assert.That(Lexical.Pairs(takes), Is.Empty, "below the manual 0.85 gate");
+        var pair = Expect.Single(Lexical.Pairs(takes, threshold: 0));
+        Assert.That((pair.Earlier, pair.Later), Is.EqualTo((0, 1)));
+        Assert.That(pair.Similarity, Is.EqualTo(Lexical.Similarity(takes[0], takes[1])!.Value).Within(1e-6));
+        Assert.That(Lexical.Pairs(["", "non empty"], threshold: 0), Is.Empty, "an empty side is still ineligible");
+    }
 }

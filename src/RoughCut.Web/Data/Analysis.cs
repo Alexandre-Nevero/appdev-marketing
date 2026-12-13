@@ -7,6 +7,9 @@ public sealed class TakeSection
     public Guid Id { get; set; } = Guid.NewGuid();
     public Guid ProjectId { get; set; }
     public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
+    // Confirmed in one click from a transcript proposal (RetakeProposer), takes unchanged. The owner's confirmation is
+    // the grouping evidence, so its takes are compared without the word-overlap threshold (FRD §6.1).
+    public bool FromProposal { get; set; }
     public List<ConfirmedTake> Takes { get; set; } = [];
 }
 

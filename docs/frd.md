@@ -1,7 +1,7 @@
 ---
 schema_version: 2.1.0
 status: draft
-last_updated: 2026-12-12
+last_updated: 2026-12-13
 doc: frd
 owns: per-feature inputs, validation, outputs, UI states, errors, concurrency, technical limits, calculations, acceptance checks
 ---
@@ -72,7 +72,7 @@ Implements US-004. Screens: source review and take comparison. Rules: BR-001, BR
 
 Low-volume analysis measures audio level, not intent. Propose only the padded interior of each qualifying run; skip empty interiors. Show original measured interval, proposed interval, settings and reason. A quiet word may be inside it; nothing is removed.
 
-Transcript/pause boundaries may propose take markers; the user must confirm or adjust them. Lexical analysis compares nearby confirmed complete takes within the same section using §6. It preserves order, negation, numbers and units, does not form transitive equivalence classes, and never marks one take as the winner. A similarity label means text overlap, not equal meaning.
+Transcript word timings may propose groups of repeated takes; the user must confirm or adjust them, and unconfirmed proposals group or cut nothing. Confirming a proposal as-is requires a current analysis run for that transcript revision (otherwise analysis runs first), saves the section marked as confirmed from a proposal, writes its pending repeat candidates into that analysis run in the same transaction without re-running analysis or superseding other suggestions, and revokes approval. Lexical analysis compares nearby confirmed complete takes within the same section using §6: manually grouped takes must meet the Q:matching similarity threshold, whereas takes confirmed directly from a proposal are compared without the similarity gate because the owner's confirmation is the grouping evidence. Either way it preserves order, negation, numbers and units, does not form transitive equivalence classes, and never marks one take as the winner. A similarity label means text overlap, not equal meaning.
 
 Flags draw attention to negation differences, numeric/unit differences and possible corrections. They are incomplete hints. A creator can manually group dissimilar takes; that action carries no equivalence claim. Missing lexical data leaves low-volume/manual review available.
 
@@ -199,7 +199,7 @@ Every value below is a proposed **[assumption]**, not demonstrated performance o
 | Q:input | One MP4; one H.264 video stream and one AAC audio stream; at most 600000 ms and 1073741824 bytes (1 GiB); constant 30 fps; long edge at most 1920 pixels and short edge at most 1080; zero rotation and zero starting timestamps | Stream upload byte limit; probe actual media, inspect frame timestamps rather than average frame rate alone; reject VFR and unsupported tracks/timestamps. Extra subtitle streams may be reported but are not preserved |
 | Q:jobs | One heavy processing job at a time; at most 5 queued per owner; each child process at most 900 seconds; process-tree cancellation within 5 seconds; retained logs at most 1 MiB per job | Transactional enqueue/claim, wall-clock timeout, capped asynchronous stdout/stderr capture, observed child exit |
 | Q:detector | Default threshold −40 dBFS, minimum run 1500 ms, preserved handles 300 ms per side; permitted threshold [−60,−20], minimum [500,5000] ms, handles [100,1000] ms | Validate finite numeric settings and units; propose only a positive padded interior |
-| Q:matching | Similarity at least 0.85; compare a confirmed complete take with up to 3 preceding confirmed takes in the same section | Pairwise comparison only; no transitive equivalence grouping, automatic winner or deletion |
+| Q:matching | Similarity at least 0.85 for manually grouped takes (no similarity gate for takes confirmed directly from a transcript proposal); compare a confirmed complete take with up to 3 preceding confirmed takes in the same section | Pairwise comparison only; no transitive equivalence grouping, automatic winner or deletion |
 | Q:render | Duration within one output frame at 30 fps of the manifest expectation; measured A/V offset at most 50 ms on timed fixtures | Probe/full decode, expected duration comparison, independently measured sync markers in integration tests |
 | Q:recovery | At most one automatic retry for a recoverable interruption | Never automatically retry invalid media, source drift, revoked approval, cancellation or deletion |
 
@@ -223,7 +223,7 @@ Hand-derived fixture: keeping `[0,1500)` and `[3500,6000)` yields `1500 + 2500 =
 
 For a measured low-volume run `[a,b)`, require the configured minimum duration; propose `[a+handle,b-handle)` only if positive. Bounds must belong to the source timeline. Quiet speech is not exempt from false detection; explicit review remains required.
 
-For lexical comparison, apply Unicode NFC, invariant lowercase and whitespace tokenization. Preserve punctuation, negation, numbers, units and token order; no stop-word removal, stemming, sorting or number rewriting. Calculate token Levenshtein distance with unit insertion/deletion/substitution cost; similarity is `1 − distance / max(token counts)`. An empty side is ineligible. This is lexical match strength, never semantic confidence. For example, a long sentence with one added “not” can still exceed the threshold; it must remain a pending, reviewable suggestion.
+For lexical comparison, collect each confirmed take's text from usable lines of the analysed transcript revision: where a line has word timings, include words whose cut-point midpoint lies inside `[start,end)` so takes may start or end mid-line; where a line has no word timings (for example after a text correction), include it only when it lies wholly inside `[start,end)`. Apply Unicode NFC, invariant lowercase and whitespace tokenization. Preserve punctuation, negation, numbers, units and token order; no stop-word removal, stemming, sorting or number rewriting. Calculate token Levenshtein distance with unit insertion/deletion/substitution cost; similarity is `1 − distance / max(token counts)`. An empty side is ineligible. Manually grouped takes require similarity at least Q:matching; takes confirmed directly from a transcript proposal always produce pending pairwise candidates (with similarity shown, never used as a gate). This is lexical match strength, never semantic confidence. For example, a long sentence with one added “not” can still exceed the threshold; it must remain a pending, reviewable suggestion.
 
 ### 6.2 Identity and immutable approval
 

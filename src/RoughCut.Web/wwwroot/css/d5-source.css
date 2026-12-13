@@ -929,6 +929,63 @@
   }
 }
 
+/* ---------- possible retakes drawer ---------- */
+
+/* How many groups wait: a small chip in the toggle's own ink, closed or open. */
+.d5r-count {
+  display: inline-grid;
+  place-items: center;
+  min-inline-size: 1.7em;
+  block-size: 1.7em;
+  padding-inline: 4px;
+  border-radius: 7px;
+  background: color-mix(in srgb, currentColor 12%, transparent);
+  font-family: var(--d5r-time);
+  font-size: 12.5px;
+  font-weight: 800;
+  font-variation-settings: "ROND" 100;
+}
+
+.d5r-proposals { display: grid; gap: 14px; align-items: start; }
+.d5r-proposals > .hint { margin: 0; max-inline-size: 72ch; }
+.d5r-proposals-first { align-items: center; }
+.d5r-proposals-first p { margin: 0; font-weight: 600; }
+
+/* One small player serves every proposed take; each take's key plays just its range on it. */
+.d5r-proposal-video {
+  inline-size: min(100%, 360px);
+  aspect-ratio: 16 / 9;
+  border-radius: 16px;
+  background: var(--d5-oled, #121311);
+}
+
+.d5r-proposal-list { margin: 0; padding: 0; list-style: none; }
+.d5r-proposal { display: grid; gap: 10px; padding-block: 12px; }
+.d5r-proposal:first-child { padding-block-start: 0; }
+.d5r-proposal + .d5r-proposal { border-block-start: 1px solid var(--d5r-seam); }
+.d5r-proposal .actions { margin: 0; }
+.d5r-proposal-takes { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.d5r-proposal-takes > li {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr);
+  align-items: baseline;
+  gap: 4px 12px;
+}
+.d5r-proposal-takes .tc { font-size: .875rem; color: var(--d5r-ink-2); white-space: nowrap; }
+.d5r-proposal-takes .speech { font-size: 1rem; }
+.d5r-edit-note { flex-basis: 100%; margin: 0; }
+
+/* Wide drawers keep the player beside the list, in view while any take plays. */
+@media (min-width: 900px) {
+  .d5r-proposals { grid-template-columns: minmax(240px, 360px) minmax(0, 1fr); }
+  .d5r-proposals > .hint, .d5r-proposals-first { grid-column: 1 / -1; }
+  .d5r-proposal-video { position: sticky; inset-block-start: 12px; }
+}
+@media (max-width: 640px) {
+  .d5r-proposal-takes > li { grid-template-columns: auto minmax(0, 1fr); }
+  .d5r-proposal-takes .speech { grid-column: 1 / -1; }
+}
+
 /* ---------- responsive ---------- */
 
 @media (max-width: 800px) {

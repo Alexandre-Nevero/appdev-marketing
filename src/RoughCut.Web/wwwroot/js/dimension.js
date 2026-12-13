@@ -1041,7 +1041,12 @@
         }
         if (state === "intro" || state === "shatter") {
             e.preventDefault();
-            if (state === "intro" && e.deltaY > 2) shatter();
+            if (isNewSwipe(e)) swipe.spent = false;
+            // Breaking the opening apart is this swipe's move, so its tail must not move the reel once it appears.
+            if (state === "intro" && e.deltaY > 2 && !swipe.spent) {
+                shatter();
+                spendSwipe();
+            }
             return;
         }
         if (state !== "chain" || !e.deltaY) return;

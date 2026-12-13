@@ -18,6 +18,11 @@ builder.Services.AddControllersWithViews();
 builder.Services.Configure<RoughCut.Web.Media.LocalToolsOptions>(
 
 builder.Configuration.GetSection(RoughCut.Web.Media.LocalToolsOptions.Section));
+// FFmpeg and FFprobe that are not configured are looked up on PATH once, when the app starts, so every part of the
+// app (Setup, import, transcription, analysis, render) uses the same programs. Installing FFmpeg needs a restart.
+builder.Services.AddSingleton(RoughCut.Web.Media.ToolSearch.FromEnvironment());
+builder.Services.AddOptions<RoughCut.Web.Media.LocalToolsOptions>()
+    .PostConfigure<RoughCut.Web.Media.ToolSearch>((tools, search) => tools.FillFromPath(search));
 
 // FRD §5.1, ADR-0003: Microsoft SQL Server. Local SQL Server Express by default (a database named after the
 // private-storage root); ConnectionStrings:RoughCut points elsewhere, such as Azure SQL in cloud mode.

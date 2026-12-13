@@ -9,7 +9,8 @@ using RoughCut.Web.Models;
 namespace RoughCut.Web.Media;
 
 // PRD §6.1/§6.3 Setup screen: are FFmpeg, whisper.cpp and the speech model ready? (FRD §5.1)
-// Fills the frontend's SetupScreen. Only the configured paths are checked; nothing is looked up on PATH.
+// Fills the frontend's SetupScreen. Checks the configured paths; FFmpeg and FFprobe that are not configured were
+// looked up on PATH when the app started (ToolSearch), and the row says where they were found.
 public sealed partial class SetupCheck(IOptions<LocalToolsOptions> tools, RoughCutDb db)
 {
     // The FRD names no minimum. 6 matches what the Setup page and README already tell creators.
@@ -21,6 +22,8 @@ public sealed partial class SetupCheck(IOptions<LocalToolsOptions> tools, RoughC
         var ffmpeg = FfmpegRow(
             await FirstLineAsync(options.FfmpegPath, "-version", cancellation),
             await FirstLineAsync(options.FfprobePath, "-version", cancellation));
+        if (ffmpeg.State != ToolState.Missing && (options.FfmpegFromPath || options.FfprobeFromPath))
+            ffmpeg = ffmpeg with { Detail = $"{ffmpeg.Detail} Found on PATH: {(options.FfmpegFromPath ? options.FfmpegPath : options.FfprobePath)}" };
         var whisper = WhisperRow(await FirstLineAsync(options.WhisperCliPath, "--version", cancellation));
         var model = await ModelRowAsync(options.WhisperModelPath, options.WhisperModelSha256, cancellation);
 

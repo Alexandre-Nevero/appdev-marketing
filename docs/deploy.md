@@ -17,7 +17,7 @@ The hosted copy runs the opt-in cloud mode from [ADR-0002](adr/ADR-0002-opt-in-c
 | `Jobs__Enabled` | `false` | Turns off the job worker. The hosted copy cannot run jobs (no FFmpeg), and the worker asks the database for work every second, which would keep the paused free database awake and spend its monthly allowance |
 | `Storage__Root` | `/tmp/cutlist-data` | Container-local disk for uploads and exports |
 | `Storage__ReserveBytes` | `104857600` | 100 MiB free-space reserve instead of the 1 GiB default (Azure F1 has 1 GiB total) |
-| `LocalTools__FfmpegPath` | `/usr/bin/ffmpeg` | Setup only checks configured paths, never `PATH` (container deployment only; see the note at the end) |
+| `LocalTools__FfmpegPath` | `/usr/bin/ffmpeg` | Optional: without it, Cutlist looks for `ffmpeg` in the absolute folders on `PATH` when it starts (container deployment only; see the note at the end) |
 | `LocalTools__FfprobePath` | `/usr/bin/ffprobe` | Same |
 | `Owner__SeedUsername` | optional | Creates the owner once at startup, only if none exists. Without it there is no account to sign in with. |
 | `Owner__SeedPassword` | optional | Identity rules: 6+ chars with uppercase, lowercase, digit and symbol. Generate a unique one per deployment; it is never logged. |

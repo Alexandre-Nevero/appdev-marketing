@@ -23,6 +23,8 @@ public sealed class TestApp(Action<IServiceCollection>? services = null, string 
         builder.UseEnvironment(environment);
         builder.ConfigureAppConfiguration((_, config) =>
             config.AddInMemoryCollection(new Dictionary<string, string?> { ["Storage:Root"] = root }));
+        // Tools come only from what a test configures: this computer's PATH must not change any outcome.
+        builder.ConfigureServices(s => s.AddSingleton(RoughCut.Web.Media.ToolSearch.None));
         if (services is not null) builder.ConfigureServices(services);
     }
 

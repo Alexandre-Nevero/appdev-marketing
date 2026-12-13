@@ -4,7 +4,8 @@ namespace RoughCut.Web.Tests;
 
 // Shared by real-media tests. Tool paths come from an environment variable, otherwise from this
 // computer's user secrets for RoughCut.Web (LocalTools:*, task 0.2), otherwise from PATH where that makes sense.
-// Tests only: the app itself never looks tools up on PATH.
+// The app looks FFmpeg up on PATH by itself too (Media/ToolSearch); TestApp turns that off, so in tests only these
+// choices apply.
 static class TestTools
 {
     static readonly IConfiguration Secrets = new ConfigurationBuilder()

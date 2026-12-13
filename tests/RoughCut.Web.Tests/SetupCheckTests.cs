@@ -38,6 +38,19 @@ public sealed class SetupCheckTests : IDisposable
 
     static Tool Row(SetupScreen screen, string name) => Expect.Single(screen.Tools, t => t.Name == name);
 
+    [Test]
+    public async Task FFmpeg_found_on_PATH_says_where_it_was_found()
+    {
+        var screen = await Check(new LocalToolsOptions
+        {
+            FfmpegPath = TestTools.Ffmpeg(), FfprobePath = TestTools.Ffprobe(), FfmpegFromPath = true, FfprobeFromPath = true,
+        });
+
+        var row = Row(screen, "FFmpeg");
+        Assert.That(row.State, Is.EqualTo(ToolState.Ready));
+        Assert.That(row.Detail, Does.EndWith(" Found on PATH: " + TestTools.Ffmpeg()));
+    }
+
     // --- FFmpeg version rules (pure, no tools needed) ---
 
     [TestCase("ffmpeg version 9.1-full_build-www.gyan.dev Copyright (c) 2000-2026", "ffprobe version 9.1-full_build-www.gyan.dev", "Version 9.1, with FFprobe 9.1.")]

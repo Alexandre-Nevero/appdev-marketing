@@ -9,7 +9,12 @@ public sealed record ProbedStream(string Type, string Codec)
     public int Height { get; init; }
     public int Rotation { get; init; }
     public long StartPts { get; init; }
-
+    public string? PixFmt { get; init; }
+    public int? BitsPerRawSample { get; init; }
+    public string? ColorTransfer { get; init; }
+    public string? ColorPrimaries { get; init; }
+    public string? ColorSpace { get; init; }
+    public string? ColorRange { get; init; }
 }
 
 // What ffprobe reported about the whole file.
@@ -35,6 +40,32 @@ public sealed record FormatCheck(MediaFacts? Facts, string? Rejection)
     public bool Supported => Rejection is null;
     // Things the creator should know about a supported file, e.g. a subtitle stream that is not kept.
     public IReadOnlyList<string> Notes { get; init; } = [];
+}
+
+public enum ImportDecision { FastPath, NeedsNormalize, Rejected }
+
+// Short probe summary of an uploaded original that needs normalization into a 30 fps working copy.
+public sealed record OriginalFacts(
+    long DurationMs,
+    string VideoCodec,
+    string AudioCodec,
+    double AverageFps,
+    int Width,
+    int Height,
+    int Rotation,
+    bool IsQuickTime,
+    bool NeedsBt601To709,
+    bool IsFullRange,
+    string Summary);
+
+public sealed record ImportCheck(
+    ImportDecision Decision,
+    MediaFacts? Facts,
+    OriginalFacts? Original,
+    string? Rejection,
+    IReadOnlyList<string> Notes)
+{
+    public bool Accepted => Decision != ImportDecision.Rejected;
 }
 
 public static class MediaFormat
@@ -124,7 +155,123 @@ public static class MediaFormat
     }
 
 
+    // Tested-list import check (FRD F-001, Q:input): decides whether the upload passes straight through
+    // (FastPath: already passes Check and is 8-bit SDR BT.709/untagged limited-range), needs a queued
+    // Normalize job (NeedsNormalize), or is refused with a plain reason (Rejected).
+    public static ImportCheck CheckImport(ProbeReport probe)
+    {
+        const long MaxBytes = 1_073_741_824;   // FRD Q:input: 1 GiB
+        const long MaxDurationMs = 600_000;    // FRD Q:input: 10 minutes
+
+        if (ImportContainerProblem(probe, out var isQuickTime) is { } container) return RejectImport(container);
+        if (probe.Bytes > MaxBytes) return RejectImport("It is larger than 1 GiB.");
+        if (probe.DurationMs <= 0) return RejectImport("It has no usable duration.");
+        if (probe.DurationMs > MaxDurationMs) return RejectImport("It is longer than 10 minutes.");
+
+        var video = probe.Streams.Where(s => s.Type == "video").ToList();
+        var audio = probe.Streams.Where(s => s.Type == "audio").ToList();
+
+        if (video.Count == 0) return RejectImport("It has no video stream.");
+        var v = video[0];
+        if (v.Codec is not ("h264" or "hevc"))
+            return RejectImport($"The video must be H.264 or HEVC; this file uses {v.Codec}.");
+        if (audio.Count == 0) return RejectImport("It has no audio stream.");
+        if (audio[0].Codec != "aac")
+            return RejectImport($"The audio must be AAC; this file uses {audio[0].Codec}.");
+
+        if (ColorAndDepthProblem(v) is { } colorProblem) return RejectImport(colorProblem);
+
+        if (v.Width <= 0 || v.Height <= 0)
+            return RejectImport("Its picture size could not be read.");
+        if (Math.Max(v.Width, v.Height) > 3840 || Math.Min(v.Width, v.Height) > 2160)
+            return RejectImport($"Its picture is {v.Width}x{v.Height}; the largest supported size is 3840x2160.");
+
+        var averageFps = AverageFrameRate(probe);
+        if (averageFps is null) return RejectImport("Its frame timing could not be read.");
+        if (averageFps.Value < 23.0 || averageFps.Value > 61.0)
+            return RejectImport($"It runs at {averageFps.Value:0.##} fps; supported recordings are between 23 and 61 fps.");
+
+        var isBt601 = IsBt601(v.ColorSpace);
+        var isFullRange = IsFullRange(v);
+        var strict = Check(probe);
+        if (strict.Supported && !isBt601 && !isFullRange)
+            return new(ImportDecision.FastPath, strict.Facts, null, null, strict.Notes);
+
+        var notes = new List<string>();
+        if (probe.Streams.Any(s => s.Type == "subtitle"))
+            notes.Add("The subtitle stream is not kept in the rough cut.");
+        var codecName = v.Codec == "hevc" ? "HEVC" : "H.264";
+        var summary = $"{codecName}, {v.Width}x{v.Height}, {averageFps.Value:0.##} fps"
+            + (v.Rotation != 0 ? $", rotated {v.Rotation}°" : "")
+            + (isBt601 ? ", BT.601" : "");
+        var original = new OriginalFacts(
+            probe.DurationMs, codecName, "AAC", averageFps.Value, v.Width, v.Height, v.Rotation,
+            isQuickTime, isBt601, isFullRange, summary);
+        return new(ImportDecision.NeedsNormalize, null, original, null, notes);
+    }
+
+    public static bool IsBt601(string? colorSpace) =>
+        colorSpace is "bt470bg" or "smpte170m";
+
+    public static bool IsFullRange(ProbedStream video) =>
+        string.Equals(video.ColorRange, "pc", StringComparison.OrdinalIgnoreCase)
+        || string.Equals(video.PixFmt, "yuvj420p", StringComparison.OrdinalIgnoreCase)
+        || string.Equals(video.PixFmt, "yuvj422p", StringComparison.OrdinalIgnoreCase)
+        || string.Equals(video.PixFmt, "yuvj444p", StringComparison.OrdinalIgnoreCase);
+
+    static string? ImportContainerProblem(ProbeReport probe, out bool isQuickTime)
+    {
+        isQuickTime = false;
+        var demuxers = (probe.FormatName ?? "").Split(',', StringSplitOptions.TrimEntries);
+        var brand = probe.MajorBrand?.TrimEnd();
+        if ((!demuxers.Contains("mp4") && !demuxers.Contains("mov")) || string.IsNullOrEmpty(brand))
+            return "It is not an MP4 or MOV file.";
+        if (brand == "qt")
+        {
+            isQuickTime = true;
+            return null;
+        }
+        return Mp4Brands.Contains(brand) || Brands(probe.CompatibleBrands).Any(Mp4Brands.Contains)
+            ? null : $"Its container brand '{brand}' is not supported.";
+    }
+
+    static string? ColorAndDepthProblem(ProbedStream video)
+    {
+        var transfer = video.ColorTransfer?.Trim().ToLowerInvariant();
+        if (transfer is "smpte2084" or "arib-std-b67")
+            return "HDR video is not supported. Turn off HDR video in your camera settings, then record again.";
+
+        if (video.BitsPerRawSample > 8 || IsHighBitDepthPixFmt(video.PixFmt))
+            return "HDR video (more than 8-bit colour) is not supported. Turn off HDR video in your camera settings, then record again.";
+
+        var space = video.ColorSpace?.Trim().ToLowerInvariant();
+        if (!string.IsNullOrEmpty(space) && space is not ("unknown" or "bt709" or "bt470bg" or "smpte170m"))
+            return $"HDR or unsupported colour space ({video.ColorSpace}) is not supported. Turn off HDR video in your camera settings, then record again.";
+
+        return null;
+    }
+
+    static bool IsHighBitDepthPixFmt(string? pixFmt)
+    {
+        if (string.IsNullOrWhiteSpace(pixFmt)) return false;
+        var fmt = pixFmt.ToLowerInvariant();
+        return fmt.Contains("10le") || fmt.Contains("10be") || fmt.Contains("12le") || fmt.Contains("12be")
+            || fmt.Contains("14le") || fmt.Contains("14be") || fmt.Contains("16le") || fmt.Contains("16be")
+            || fmt.StartsWith("p010", StringComparison.Ordinal) || fmt.StartsWith("p016", StringComparison.Ordinal);
+    }
+
+    static double? AverageFrameRate(ProbeReport probe)
+    {
+        var pts = probe.VideoFramePts.Order().ToList();
+        if (pts.Count < 2 || probe.TimeBaseNum <= 0 || probe.TimeBaseDen <= 0 || pts[^1] <= pts[0])
+            return null;
+        var spanSeconds = (pts[^1] - pts[0]) * (double)probe.TimeBaseNum / probe.TimeBaseDen;
+        return spanSeconds > 0 ? (pts.Count - 1) / spanSeconds : null;
+    }
+
     static FormatCheck Reject(string why) => new(null, $"This recording is outside the supported format. {why}");
+
+    static ImportCheck RejectImport(string why) => new(ImportDecision.Rejected, null, null, $"This recording is outside the supported format. {why}", []);
 
 }
 

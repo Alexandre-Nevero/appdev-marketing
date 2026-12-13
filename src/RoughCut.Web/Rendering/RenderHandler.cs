@@ -119,7 +119,8 @@ public sealed partial class RenderHandler(
         });
     }
 
-    sealed record RenderInput(Approval Approval, string? SourcePath, string Title, TranscriptRevision? Transcript);
+    sealed record RenderInput(Approval Approval, string? SourcePath, string? OriginalSha256, string? OriginalSummary,
+        bool NormalizedWorkingCopy, string Title, TranscriptRevision? Transcript);
 
     // The job names the approved digest; it must still be the project's current valid approval.
     async Task<RenderInput?> InputAsync(JobRun run, CancellationToken cancellation)
@@ -130,13 +131,17 @@ public sealed partial class RenderHandler(
         var approval = await scope.ServiceProvider.GetRequiredService<PlanService>().ApprovedSnapshotAsync(run.ProjectId, cancellation);
         if (approval is null || ExportService.RequestKey(approval.Digest) != key) return null;
 
-        var source = await db.Sources.AsNoTracking().Where(s => s.ProjectId == run.ProjectId).Select(s => s.StoredPath).SingleAsync(cancellation);
+        var source = await db.Sources.AsNoTracking().Where(s => s.ProjectId == run.ProjectId)
+            .Select(s => new { s.StoredPath, s.OriginalPath, s.OriginalSha256, s.OriginalSummary })
+            .SingleAsync(cancellation);
         var title = await db.Projects.AsNoTracking().Where(p => p.Id == run.ProjectId).Select(p => p.Title).SingleAsync(cancellation);
         var transcript = approval.TranscriptRevision is { } number
             ? await db.TranscriptRevisions.AsNoTracking().Include(r => r.Lines)
                 .SingleAsync(r => r.ProjectId == run.ProjectId && r.Number == number, cancellation)
             : null;
-        return new(approval, source, title, transcript);
+        var normalized = source.OriginalPath is not null && source.StoredPath is not null
+            && !string.Equals(source.OriginalPath, source.StoredPath, StringComparison.OrdinalIgnoreCase);
+        return new(approval, source.StoredPath, source.OriginalSha256, source.OriginalSummary, normalized, title, transcript);
     }
 
     async Task<bool> ValidAsync(string video, long expectedMs, string ffmpeg, CappedLog log, ToolWatch? watch,
@@ -177,7 +182,14 @@ public sealed partial class RenderHandler(
             jobId = run.JobId,
             planRevision = facts.PlanRevision,
             approval = new { id = input.Approval.Id, digest = input.Approval.Digest, approvedAtUtc = input.Approval.ApprovedAtUtc },
-            source = new { sha256 = facts.SourceSha256, durationMs = facts.SourceMs },
+            source = new
+            {
+                sha256 = facts.SourceSha256,
+                durationMs = facts.SourceMs,
+                workingCopy = input.NormalizedWorkingCopy,
+                originalSha256 = input.OriginalSha256 ?? facts.SourceSha256,
+                originalSummary = input.OriginalSummary,
+            },
             transcript = transcript is null
                 ? (object)new { state = "unavailable" }
                 : new { state = "ready", revision = transcript.Number, tool = transcript.Tool, toolVersion = transcript.ToolVersion,
@@ -240,6 +252,10 @@ public sealed partial class RenderHandler(
         text.AppendLine($"Snapshot digest (SHA-256): {input.Approval.Digest}");
         text.AppendLine();
         text.AppendLine($"Source: {Timeline.Format((int)facts.SourceMs)} ({facts.SourceMs} ms)");
+        if (input.NormalizedWorkingCopy)
+        {
+            text.AppendLine($"Rendered from a 30 fps working copy (original: {input.OriginalSummary ?? "normalized"}; SHA-256: {input.OriginalSha256}).");
+        }
         text.AppendLine($"Rough cut: {Timeline.Format((int)outputMs)} ({outputMs} ms)");
         text.AppendLine($"Removed: {Timeline.Format((int)(facts.SourceMs - outputMs))} ({facts.SourceMs - outputMs} ms)");
         text.AppendLine();

@@ -45,12 +45,20 @@ public sealed class StartupCleanup(RoughCutDb db, PrivateStorage storage, Projec
             .Select(Normalize).ToHashSet(StringComparer.OrdinalIgnoreCase);
         removed += RemoveFolders(Path.Combine(storage.Root, "exports"), folder => !published.Contains(Normalize(folder)));
 
-        // 4. Original folders no source points to (a crash between moving the upload and saving the project).
+        // 4. Source folders no source points to (a crash between moving the upload and saving the project).
+        //    Both StoredPath (working copy) and OriginalPath count as owned, so a Preparing project whose
+        //    StoredPath is still null is never treated as an orphan.
         //    Under the database write lock (one writer at a time, WriteLock): an import moving its original waits for it.
         await using var transaction = await db.Database.BeginTransactionAsync(cancellation);
-        var originals = (await db.Sources.AsNoTracking().Where(s => s.StoredPath != null).Select(s => s.StoredPath!)
-                .ToListAsync(cancellation))
-            .Select(path => Normalize(Path.GetDirectoryName(path)!)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var paths = await db.Sources.AsNoTracking()
+            .Where(s => s.StoredPath != null || s.OriginalPath != null)
+            .Select(s => new { s.StoredPath, s.OriginalPath })
+            .ToListAsync(cancellation);
+        var originals = paths
+            .SelectMany(s => new[] { s.StoredPath, s.OriginalPath })
+            .Where(path => path is not null)
+            .Select(path => Normalize(Path.GetDirectoryName(path!)!))
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
         removed += RemoveFolders(Path.Combine(storage.Root, "sources"), folder => !originals.Contains(Normalize(folder)));
         await transaction.CommitAsync(cancellation);
 

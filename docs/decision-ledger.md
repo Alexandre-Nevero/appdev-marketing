@@ -1,6 +1,6 @@
 # Decision Ledger — Raw-Takes Rough-Cut Assistant
 
-Updated 2026-12-09. Append-only decision history; requirements remain draft. [Index](index.md) owns document routing.
+Updated 2026-12-13. Append-only decision history; requirements remain draft. [Index](index.md) owns document routing.
 
 ## 1. Names and Immutable Identifiers
 
@@ -41,7 +41,16 @@ User-selected: rough-cut workflow, free-tool preference, C#/MVC, and PRD/FRD-onl
 - **Why:** [ADR-0003](adr/ADR-0003-course-required-stack.md).
 - **Invalidated:** the SQLite provider, its migration history and the xUnit suite; DEC-002's Render Free target.
 
-Next decision ID: DEC-004. Next ADR ID: ADR-0004. No task, phase or GitHub projection counters exist at this stage.
+### 2026-12-13 — Tested-List Import Normalization into a Private Working Copy
+
+- **ID:** DEC-004
+- **Type:** scope
+- **State:** Accepted; updates FRD F-001, §5.2 (`Q:input`, `Q:jobs`), §6.2 and §6.3.
+- **Change:** accept a tested list of camera and phone SDR recordings (MP4 or MOV, H.264 or HEVC 8-bit SDR BT.709/BT.601/untagged, AAC, 23–61 fps constant or variable, up to 3840x2160, rotated or non-zero start, up to 10 min and 1 GiB) while keeping the uploaded original untouched and normalizing non-canonical inputs into a private 30 fps H.264/AAC BT.709 working copy through a queued `Normalize` job (`SourceState.Preparing`). Inputs already matching the canonical 30 fps 8-bit SDR BT.709/untagged MP4 contract take the fast path with no re-encode. HDR (PQ/HLG or >8-bit) and everything outside the tested list remain rejected with a plain reason.
+- **Why:** real camera and phone footage (including the bundled 23.98 fps sample) rarely arrives as constant 30 fps unrotated H.264 MP4; keeping the original byte-for-byte while normalizing a disclosed private working copy preserves `BR-003` and `BR-006` without promising arbitrary-file support.
+- **Invalidated:** the earlier FRD §5.2 note excluding phone-footage normalization from this version.
+
+Next decision ID: DEC-005. Next ADR ID: ADR-0004. No task, phase or GitHub projection counters exist at this stage.
 
 ## 4. Open Items
 

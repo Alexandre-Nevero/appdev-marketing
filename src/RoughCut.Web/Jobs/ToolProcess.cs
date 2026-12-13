@@ -10,7 +10,8 @@ public static class ToolProcess
     public static readonly TimeSpan ExitGrace = TimeSpan.FromSeconds(5);   // Q:jobs: process-tree cancel within 5 s
 
     public static async Task<int> RunAsync(string path, IReadOnlyList<string> arguments, CappedLog log,
-        CancellationToken cancellation, Action<int>? started = null, Action<Process>? kill = null, ToolWatch? watch = null)
+        CancellationToken cancellation, Action<int>? started = null, Action<Process>? kill = null, ToolWatch? watch = null,
+        Action<string>? onOutput = null)
     {
         if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
             throw new ToolUnavailableException("A configured tool is missing.");
@@ -26,7 +27,11 @@ public static class ToolProcess
         foreach (var argument in arguments) start.ArgumentList.Add(argument);
 
         using var process = new Process { StartInfo = start };
-        process.OutputDataReceived += (_, line) => Keep(log, line.Data);
+        process.OutputDataReceived += (_, line) =>
+        {
+            Keep(log, line.Data);
+            if (line.Data is not null) onOutput?.Invoke(line.Data);
+        };
         process.ErrorDataReceived += (_, line) => Keep(log, line.Data);
         if (!process.Start()) throw new ToolUnavailableException("A configured tool could not be started.");
 

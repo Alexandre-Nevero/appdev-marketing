@@ -57,6 +57,15 @@ public class ProjectsController(ProjectList projects, ImportService import, User
         return View(nameof(Index), model);
     }
 
+    [HttpPost("/Projects/{id:guid}/RetryNormalize")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> RetryNormalize(Guid id, CancellationToken cancellation)
+    {
+        var error = await import.RetryNormalizeAsync(Owner, id, cancellation);
+        if (error == "Sign in or open a project you own.") return NotFound();
+        return Redirect("/Projects");
+    }
+
     // F-008: deliberate, confirmed, antiforgery-checked. Deleting again retries an unfinished cleanup.
     [HttpPost("/Projects/{id:guid}/Delete")]
     [ValidateAntiForgeryToken]

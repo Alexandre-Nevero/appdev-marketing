@@ -89,11 +89,11 @@ public sealed class ProjectsImportTests
     {
         var client = await app.SignedInClientAsync(Email, Password);
 
-        await Import(client, "vfr.mp4", title: "Q&A batch 2");
+        await Import(client, "hdr-hlg.mp4", title: "Q&A batch 2");
 
         var row = Expect.Single(Rows(await Page(await client.GetAsync("/Projects"))));
         Assert.That(row, Does.Contain("Rejected"));
-        Assert.That(row, Does.Contain("Variable frame rate detected."));
+        Assert.That(row, Does.Contain("Turn off HDR video"));
     }
 
     [Test]

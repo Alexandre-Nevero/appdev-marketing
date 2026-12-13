@@ -2,8 +2,8 @@
 
 namespace RoughCut.Web.Jobs;
 
-// The kinds of long-running work (F-002 transcription, F-003 analysis, F-006 render).
-public enum JobType { Transcribe, Analyze, Render }
+// The kinds of long-running work (F-001 normalize, F-002 transcription, F-003 analysis, F-006 render).
+public enum JobType { Normalize, Transcribe, Analyze, Render }
 
 // Result of a submit: the job (new or the existing duplicate), or a safe error message.
 public sealed record SubmitResult(JobRecord? Job, string? Error);

@@ -68,7 +68,30 @@
                             @if (project.RejectionReason is { } reason)
                             {
                                 <p class="error-text">@reason</p>
-                                <p><a href="#video-format">See how to make a compatible copy</a>.</p>
+                                <p><a href="#video-format">See which recordings work</a>.</p>
+                            }
+                            @if (project.State == SourceState.Preparing && project.Preparing is { } prep)
+                            {
+                                @if (prep.Error is not null)
+                                {
+                                    <p class="error-text">@prep.Error</p>
+                                    @if (prep.CanRetry && project.Id != Guid.Empty)
+                                    {
+                                        <form method="post" action="/Projects/@project.Id/RetryNormalize" asp-antiforgery="true">
+                                            <button type="submit" class="btn">Retry preparation</button>
+                                        </form>
+                                    }
+                                }
+                                else
+                                {
+                                    <p class="hint">
+                                        @prep.Stage
+                                        @if (prep.ProcessedMs is { } done && prep.DurationMs > 0)
+                                        {
+                                            <span> · @Timeline.Format((int)done) / @Timeline.Format((int)prep.DurationMs)</span>
+                                        }
+                                    </p>
+                                }
                             }
                             @if (project.Media is { } details)
                             {
@@ -132,7 +155,7 @@
                 <label class="btn file-picker @(imported is null ? "btn-primary" : null)">
                     <svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#upload-simple"></use></svg>
                     <span data-file-label>Choose a video</span>
-                    <input id="Recording" name="Recording" type="file" accept=".mp4,video/mp4" required
+                    <input id="Recording" name="Recording" type="file" accept=".mp4,.mov,video/mp4,video/quicktime" required
                            aria-describedby="video-limits recording-error" aria-invalid="@Invalid("Recording")">
                 </label>
                 @if (empty && !refused)
@@ -149,12 +172,12 @@
             {
                 <p class="hint">Keep your original. Make a separate copy using the settings below, then choose that copy.</p>
             }
-            <p id="video-limits" class="hint d5p-hint">One MP4, up to 10 minutes. @(Network.Value.LoopbackOnly ? "Stays on this computer." : "It is uploaded to the Cutlist server for processing.")</p>
+            <p id="video-limits" class="hint d5p-hint">One MP4 or MOV, up to 10 minutes. @(Network.Value.LoopbackOnly ? "Stays on this computer." : "It is uploaded to the Cutlist server for processing.")</p>
             <details id="video-format" class="disclosure format-help d5p-details" open="@formatRefused">
                 <summary>Will my video work?</summary>
                 <div>
-                    <p>Cutlist takes an MP4 up to 1 GiB (1,073,741,824 bytes) with H.264 video, AAC audio, and exactly 30 frames per second throughout. The long edge can be up to 1920 pixels and the short edge up to 1080. The recording must start at zero and have no rotation setting.</p>
-                    <p>If your recording changes frame rate, make a copy in <a href="https://handbrake.fr/docs/en/latest/technical/frame-rates.html">HandBrake</a>: choose MP4, H.264, AAC, and <strong>30 FPS → Constant Framerate</strong>. Then import the copy.</p>
+                    <p>Cutlist accepts MP4 and MOV recordings up to 1 GiB and 10 minutes with H.264 or HEVC 8-bit SDR video, AAC audio, 23 to 61 frames per second (constant or variable), and up to 4K (3840×2160) in landscape or portrait. Your original file is kept untouched; when needed, Cutlist prepares a private 30 fps H.264 working copy in the background.</p>
+                    <p>HDR video (10-bit, PQ or HLG) is not supported yet. Turn off HDR video in your camera settings, then record again.</p>
                 </div>
             </details>
             <div class="import-fields d5p-fields" data-import-fields>

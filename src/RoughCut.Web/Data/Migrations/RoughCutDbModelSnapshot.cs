@@ -712,6 +712,15 @@ namespace RoughCut.Web.Data.Migrations
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<string>("OriginalPath")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("OriginalSha256")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("OriginalSummary")
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<Guid>("ProjectId")
                         .HasColumnType("uniqueidentifier");
 

@@ -192,8 +192,9 @@ public sealed class ImportServiceTests : IDisposable
     }
 
     [TestCase("video-mpeg4.mp4", "mpeg4")]
-    [TestCase("vfr.mp4", "Variable frame rate")]
-    [TestCase("rotated-90.mp4", "rotated")]
+    [TestCase("audio-mp3.mp4", "mp3")]
+    [TestCase("no-audio.mp4", "no audio stream")]
+    [TestCase("hdr-hlg.mp4", "Turn off HDR video")]
     [TestCase("over-10-minutes.mp4", "10 minutes")]
     public async Task An_unsupported_recording_is_rejected_with_its_reason_and_no_media_is_kept(string fixture, string reason)
     {

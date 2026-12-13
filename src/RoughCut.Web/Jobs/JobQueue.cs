@@ -21,8 +21,9 @@ public sealed class JobQueue(RoughCutDb db)
         // count four waiting jobs and both add a fifth and sixth (FRD Q:jobs).
         await using var transaction = db.Database.CurrentTransaction is null
             ? await db.Database.BeginTransactionAsync(cancellation) : null;
+        var requiredState = type == JobType.Normalize ? SourceState.Preparing : SourceState.Ready;
         var owned = await db.Projects.AnyAsync(
-            p => p.Id == projectId && p.OwnerId == ownerId && p.State == SourceState.Ready
+            p => p.Id == projectId && p.OwnerId == ownerId && p.State == requiredState
                  && p.Lifecycle == ProjectLifecycle.Active, cancellation);
         if (!owned) return new(null, NotYours);
 
@@ -103,6 +104,7 @@ public sealed class JobQueue(RoughCutDb db)
 
     static string Name(JobType type) => type switch
     {
+        JobType.Normalize => "Preparing video",
         JobType.Transcribe => "Transcription",
         JobType.Analyze => "Suggestions",
         JobType.Render => "Render",

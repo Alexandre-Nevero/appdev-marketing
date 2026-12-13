@@ -94,8 +94,9 @@ builder.Services.AddSingleton<RoughCut.Web.Jobs.IJobHandler, RoughCut.Web.Analys
 
 
 
-// F-001 import: ffprobe runner and the import service.
+// F-001 import: ffprobe runner, the normalize job handler and the import service.
 builder.Services.AddSingleton<RoughCut.Web.Media.MediaProbe>();
+builder.Services.AddSingleton<RoughCut.Web.Jobs.IJobHandler, RoughCut.Web.Media.NormalizeHandler>();
 builder.Services.AddScoped<RoughCut.Web.Media.ImportService>();
 
 

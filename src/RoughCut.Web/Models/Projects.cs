@@ -1,8 +1,10 @@
 namespace RoughCut.Web.Models;
 
-public enum SourceState { Uploading, Validating, Ready, Rejected }
+public enum SourceState { Uploading, Validating, Preparing, Ready, Rejected }
 
 public sealed record MediaFacts(TimeSpan Duration, string VideoCodec, string AudioCodec, int FramesPerSecond, int Width, int Height);
+
+public sealed record PreparingStatus(JobState State, string Stage, long? ProcessedMs, long DurationMs, string? Error, bool CanRetry);
 
 public sealed record ProjectSummary(
     string Title,
@@ -12,7 +14,8 @@ public sealed record ProjectSummary(
     string? RejectionReason = null,
     string? ReviewUrl = null,
     int? Pending = null,
-    Guid Id = default);
+    Guid Id = default,
+    PreparingStatus? Preparing = null);
 
 public sealed class ProjectsViewModel
 {

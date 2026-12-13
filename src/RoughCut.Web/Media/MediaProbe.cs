@@ -40,7 +40,7 @@ public sealed class MediaProbe(IOptions<LocalToolsOptions> tools)
         start.ArgumentList.Add("json");
         start.ArgumentList.Add("-show_entries");
         start.ArgumentList.Add("format=size,duration,format_name:format_tags=major_brand,compatible_brands"
-            + ":stream=index,codec_type,codec_name,width,height,time_base,start_pts"
+            + ":stream=index,codec_type,codec_name,width,height,time_base,start_pts,pix_fmt,bits_per_raw_sample,color_transfer,color_primaries,color_space,color_range"
             + ":stream_side_data=rotation"
             + ":packet=stream_index,pts");
         start.ArgumentList.Add("file:" + Path.GetFullPath(path));   // "file:" so a name is never read as an option or a URL
@@ -83,7 +83,7 @@ public sealed class MediaProbe(IOptions<LocalToolsOptions> tools)
         return over ? null : text.ToString();
     }
 
-    static ProbeReport? Parse(string json)
+    public static ProbeReport? Parse(string json)
     {
         try
         {
@@ -109,6 +109,12 @@ public sealed class MediaProbe(IOptions<LocalToolsOptions> tools)
                         ? side.EnumerateArray().Select(d => Number(d, "rotation")).FirstOrDefault(r => r != 0)
                         : 0,
                     StartPts = s.TryGetProperty("start_pts", out var startPts) ? startPts.GetInt64() : 0,
+                    PixFmt = Text(s, "pix_fmt"),
+                    BitsPerRawSample = NullableNumber(s, "bits_per_raw_sample"),
+                    ColorTransfer = Text(s, "color_transfer"),
+                    ColorPrimaries = Text(s, "color_primaries"),
+                    ColorSpace = Text(s, "color_space"),
+                    ColorRange = Text(s, "color_range"),
                 });
 
                 if (type == "video" && videoIndex is null)
@@ -147,4 +153,13 @@ public sealed class MediaProbe(IOptions<LocalToolsOptions> tools)
     static string? Text(JsonElement e, string name) => e.TryGetProperty(name, out var v) ? v.GetString() : null;
 
     static int Number(JsonElement e, string name) => e.TryGetProperty(name, out var v) ? v.GetInt32() : 0;
+
+    static int? NullableNumber(JsonElement e, string name)
+    {
+        if (!e.TryGetProperty(name, out var v)) return null;
+        if (v.ValueKind == JsonValueKind.Number && v.TryGetInt32(out var n)) return n;
+        if (v.ValueKind == JsonValueKind.String && int.TryParse(v.GetString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed))
+            return parsed;
+        return null;
+    }
 }

@@ -119,8 +119,8 @@ public sealed class ProjectDeletion(RoughCutDb db, PrivateStorage storage, Activ
     // are found too. Any failure is reported; nothing claims success early.
     async Task<bool> RemoveFilesAsync(Guid projectId, CancellationToken cancellation)
     {
-        var original = await db.Sources.AsNoTracking().Where(s => s.ProjectId == projectId)
-            .Select(s => s.StoredPath).SingleOrDefaultAsync(cancellation);
+        var sourcePaths = await db.Sources.AsNoTracking().Where(s => s.ProjectId == projectId)
+            .Select(s => new { s.StoredPath, s.OriginalPath }).SingleOrDefaultAsync(cancellation);
         var jobs = await db.Jobs.AsNoTracking().Where(j => j.ProjectId == projectId).Select(j => j.Id).ToListAsync(cancellation);
         var exports = await db.Exports.AsNoTracking().Where(e => e.ProjectId == projectId).Select(e => e.Folder).ToListAsync(cancellation);
 
@@ -132,13 +132,17 @@ public sealed class ProjectDeletion(RoughCutDb db, PrivateStorage storage, Activ
         }).Concat(exports).Distinct();
 
         var removed = true;
-        try
+        foreach (var file in new[] { sourcePaths?.StoredPath, sourcePaths?.OriginalPath }
+                     .Where(p => p is not null).Distinct(StringComparer.OrdinalIgnoreCase))
         {
-            if (original is not null && File.Exists(original)) File.Delete(original);
-        }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
-        {
-            removed = false;
+            try
+            {
+                if (File.Exists(file)) File.Delete(file!);
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
+                removed = false;
+            }
         }
         try
         {

@@ -37,11 +37,11 @@ Implements US-001. Screens: projects/import and source review. Rules: BR-003, BR
 | One file | yes, multipart upload | Byte cap and actual probed media contract: Q:input; extension/MIME alone insufficient | ERR-002 or ERR-003; clean staging file |
 | Request identity/token | yes, authenticated form | Access rules in §5.3; valid antiforgery token and owner | ERR-004; do not reveal project existence |
 
-Stream upload into a random server-owned staging path outside the web root. Compute source hash, probe and validate; only then commit original/media metadata. Check storage before processing and handle full-disk errors during writes. Strip path components from display name; ignore embedded instructions or URLs. Never execute uploaded content as a command.
+Stream upload into a random server-owned staging path outside the web root. Compute source hash, probe and validate the original against the tested list (Q:input), then commit the original and media metadata. Check storage before processing (including room for a working copy when normalization is needed) and handle full-disk errors during writes. Strip path components from display name; ignore embedded instructions or URLs. Never execute uploaded content as a command.
 
-Output: private project, immutable original ID/hash, duration/streams/cadence, and supported/unsupported explanation. Subtitle streams are disclosed but excluded from the output contract. Reject unsupported extra audio/video tracks, rotation, timestamps or frame cadence rather than silently dropping/transcoding them into support. Source captions are not copied into shortened media.
+Output: private project, immutable original ID/hash, duration/streams/cadence, and supported/unsupported explanation. Convert inputs on the tested list that are not already canonical 30 fps 8-bit SDR BT.709/untagged H.264/AAC MP4 into a disclosed private 30 fps working copy via a queued Normalize job; reject everything else (including HDR and >8-bit video) with a plain reason. Subtitle streams are disclosed but excluded from the output contract; extra timecode/data/metadata tracks are ignored when normalizing. Source captions are not copied into shortened media.
 
-States: uploading, validating, ready, rejected. An interrupted upload is discarded; a committed source remains recoverable after navigation. Empty project list offers import; exact-cap files proceed to probe, over-cap files fail without full buffering. Partial probe failure exposes no playable original. Source playback/download requires an ownership check, not a public file URL.
+States: uploading, validating, preparing, ready, rejected. An interrupted upload is discarded; a committed source remains recoverable after navigation. A Preparing project becomes Ready only after the working copy passes canonical validation unchanged (BR-006); on Normalize failure, timeout or cancellation, the working copy is deleted, the original stays untouched, and the owner can retry or delete. Empty project list offers import; exact-cap files proceed to probe, over-cap files fail without full buffering. Partial probe failure exposes no playable original. Source playback/download requires an ownership check, not a public file URL, and serves the working copy (never the unnormalized original).
 
 ### F-002 — Local transcription and correction
 
@@ -196,14 +196,14 @@ Every value below is a proposed **[assumption]**, not demonstrated performance o
 
 | ID | Proposed contract | Enforcement |
 |---|---|---|
-| Q:input | One MP4; one H.264 video stream and one AAC audio stream; at most 600000 ms and 1073741824 bytes (1 GiB); constant 30 fps; long edge at most 1920 pixels and short edge at most 1080; zero rotation and zero starting timestamps | Stream upload byte limit; probe actual media, inspect frame timestamps rather than average frame rate alone; reject VFR and unsupported tracks/timestamps. Extra subtitle streams may be reported but are not preserved |
-| Q:jobs | One heavy processing job at a time; at most 5 queued per owner; each child process at most 900 seconds; process-tree cancellation within 5 seconds; retained logs at most 1 MiB per job | Transactional enqueue/claim, wall-clock timeout, capped asynchronous stdout/stderr capture, observed child exit |
+| Q:input | Tested list: MP4 or MOV; H.264 or HEVC 8-bit SDR video (BT.709, BT.601 or untagged); AAC audio; average 23–61 fps (constant or variable); up to 3840x2160 in either orientation; rotation and non-zero start times allowed; at most 600000 ms and 1073741824 bytes (1 GiB). Canonical working-copy contract: MP4, H.264 8-bit SDR BT.709 limited-range, AAC, constant 30 fps, <= 1920x1080, zero rotation, zero start | Stream upload byte limit; probe actual container, streams, colour/bit-depth tags and frame timestamps; refuse HDR (PQ/HLG or >8-bit), missing audio or anything outside the tested list. Fast-path inputs already matching the canonical contract pass straight through; all other tested-list inputs run a queued Normalize job whose output must pass canonical validation unchanged |
+| Q:jobs | One heavy processing job at a time (Normalize, Transcribe, Analyze, Render); at most 5 queued per owner; each child process at most 900 seconds; process-tree cancellation within 5 seconds; retained logs at most 1 MiB per job | Transactional enqueue/claim, wall-clock timeout, capped asynchronous stdout/stderr capture, observed child exit |
 | Q:detector | Default threshold −40 dBFS, minimum run 1500 ms, preserved handles 300 ms per side; permitted threshold [−60,−20], minimum [500,5000] ms, handles [100,1000] ms | Validate finite numeric settings and units; propose only a positive padded interior |
 | Q:matching | Similarity at least 0.85 for manually grouped takes (no similarity gate for takes confirmed directly from a transcript proposal); compare a confirmed complete take with up to 3 preceding confirmed takes in the same section | Pairwise comparison only; no transitive equivalence grouping, automatic winner or deletion |
 | Q:render | Duration within one output frame at 30 fps of the manifest expectation; measured A/V offset at most 50 ms on timed fixtures | Probe/full decode, expected duration comparison, independently measured sync markers in integration tests |
 | Q:recovery | At most one automatic retry for a recoverable interruption | Never automatically retry invalid media, source drift, revoked approval, cancellation or deletion |
 
-Frame/memory budgets, free-disk reserve, total completion latency and lease heartbeat are not established. Measure them on the target machine before promising real-footage support or speed. Process timeout is a safety limit, not a processing-time promise. Normalizing unsupported phone footage is outside this version.
+Frame/memory budgets, free-disk reserve, total completion latency and lease heartbeat are not established. Measure them on the target machine before promising real-footage support or speed. Process timeout is a safety limit, not a processing-time promise.
 
 ### 5.3 Access, native processes and private media
 
@@ -227,7 +227,7 @@ For lexical comparison, collect each confirmed take's text from usable lines of 
 
 ### 6.2 Identity and immutable approval
 
-Hash original file bytes with SHA-256. Bind approval to a SHA-256 digest of a canonical UTF-8 snapshot containing source hash, transcript revision or explicit unavailable state, settings, candidate decisions, kept ranges, plan revision and review acknowledgements. Define a versioned deterministic serialization before implementing the hash; differently ordered object properties must not create accidental changes. Hashes establish identity, not meaning or consent.
+Hash the uploaded original and the canonical working copy with SHA-256. Approval and export bind to a SHA-256 digest of a canonical UTF-8 snapshot containing the working-copy source hash (the file the plan times refer to and the render reads), transcript revision or explicit unavailable state, settings, candidate decisions, kept ranges, plan revision and review acknowledgements. The uploaded original's SHA-256 and probe summary are recorded alongside in the Source record and export manifest so every export traces back to the exact upload. Define a versioned deterministic serialization before implementing the hash; differently ordered object properties must not create accidental changes. Hashes establish identity, not meaning or consent.
 
 Before rendering and before publishing its artifact, recheck source identity, current approval, job generation and project deletion state. Output publication is atomic within private storage, with crash reconciliation between file and database state. At-most-once visible publication is the goal; native execution itself may run more than once after a retry.
 
@@ -236,7 +236,7 @@ Before rendering and before publishing its artifact, recheck source identity, cu
 | Record | Required information |
 |---|---|
 | Owner/project | Owner ID, title, consent affirmation/time, source ID, state and concurrency revision |
-| Source | Generated private path, display name, SHA-256, byte count, duration, stream/cadence metadata and validation outcome |
+| Source | Working-copy private path, SHA-256, byte count, duration, stream/cadence metadata, plus immutable uploaded original path, original SHA-256, original probe summary, display name and validation outcome |
 | Transcript revision/segment | Original and corrected text, segment ID, source bounds, timing provenance, model/tool identifiers and revision |
 | Section/take/candidate | Confirmed ranges and section IDs, candidate reason/pair, settings revision, pending/keep/remove state and warnings |
 | Plan/approval | Immutable ranges and decisions, dependency revisions, snapshot digest, approver/time, acknowledgements and revocation |

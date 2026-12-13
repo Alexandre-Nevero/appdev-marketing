@@ -1,4 +1,5 @@
 ﻿using Microsoft.EntityFrameworkCore;
+using RoughCut.Web.Jobs;
 using RoughCut.Web.Models;
 
 namespace RoughCut.Web.Data;
@@ -19,9 +20,38 @@ public sealed class ProjectList(RoughCutDb db)
 
         var ready = rows.Where(r => r.project.State == SourceState.Ready).Select(r => r.project.Id).ToList();
         var pending = await PendingAsync(ready, cancellation);
+        var preparingIds = rows.Where(r => r.project.State == SourceState.Preparing).Select(r => r.project.Id).ToList();
+        var preparing = await PreparingAsync(preparingIds, rows.ToDictionary(r => r.project.Id, r => r.source.DurationMs), cancellation);
 
         return [.. rows.Select(r => Summary(r.project, r.source,
-            pending.TryGetValue(r.project.Id, out var count) ? count : null))];
+            pending.TryGetValue(r.project.Id, out var count) ? count : null,
+            preparing.TryGetValue(r.project.Id, out var status) ? status : null))];
+    }
+
+    async Task<Dictionary<Guid, PreparingStatus>> PreparingAsync(
+        IReadOnlyList<Guid> projectIds, Dictionary<Guid, long> durations, CancellationToken cancellation)
+    {
+        if (projectIds.Count == 0) return [];
+        var jobs = await db.Jobs.AsNoTracking()
+            .Where(j => projectIds.Contains(j.ProjectId) && j.Type == JobType.Normalize)
+            .OrderByDescending(j => j.CreatedAtUtc)
+            .ToListAsync(cancellation);
+
+        var result = new Dictionary<Guid, PreparingStatus>();
+        foreach (var group in jobs.GroupBy(j => j.ProjectId))
+        {
+            var latest = group.First();
+            var durationMs = durations.GetValueOrDefault(group.Key);
+            var canRetry = latest.State is JobState.Failed or JobState.Cancelled;
+            result[group.Key] = new PreparingStatus(
+                latest.State,
+                latest.Stage ?? (latest.State == JobState.Queued ? "Waiting to prepare working copy" : "Preparing working copy"),
+                latest.ProcessedMs,
+                durationMs,
+                latest.State == JobState.Failed ? latest.Error : latest.State == JobState.Cancelled ? "Preparation was cancelled." : null,
+                canRetry);
+        }
+        return result;
     }
 
     // Pending suggestions per project: the non-superseded candidates the newest plan revision has not decided.
@@ -66,7 +96,7 @@ public sealed class ProjectList(RoughCutDb db)
                 g => decided.TryGetValue(g.Key, out var ids) ? g.Count(c => !ids.Contains(c.Id)) : g.Count());
     }
 
-    static ProjectSummary Summary(Project project, Source source, int? pending) => new(
+    static ProjectSummary Summary(Project project, Source source, int? pending, PreparingStatus? preparing) => new(
         project.Title,
         project.State,
         new DateTimeOffset(DateTime.SpecifyKind(project.CreatedAtUtc, DateTimeKind.Utc)),
@@ -77,5 +107,6 @@ public sealed class ProjectList(RoughCutDb db)
         RejectionReason: source.Rejection,
         ReviewUrl: project.State == SourceState.Ready ? $"/Projects/{project.Id}/Review" : null,
         Pending: pending,
-        Id: project.Id);
+        Id: project.Id,
+        Preparing: preparing);
 }

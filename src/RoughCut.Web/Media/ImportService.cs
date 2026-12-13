@@ -1,6 +1,7 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using RoughCut.Web.Data;
+using RoughCut.Web.Jobs;
 using System.Security.Cryptography;
 using RoughCut.Web.Models;
 
@@ -13,13 +14,14 @@ public sealed record ImportError(string Field, string Message);
 // ProjectId is set when a project was created (Ready or Rejected); Errors when the form was refused.
 public sealed record ImportResult(Guid? ProjectId, IReadOnlyList<ImportError> Errors);
 
-// F-001: stream the upload into private staging, hash it, probe it, check it, then keep or discard it.
-public sealed class ImportService(RoughCutDb db, PrivateStorage storage, MediaProbe probe, DiskSpace? disk = null)
+// F-001: stream the upload into private staging, hash it, probe it, check it against the tested list, then
+// keep it (Ready on fast path, or Preparing with a queued Normalize job) or discard it (Rejected).
+public sealed class ImportService(RoughCutDb db, PrivateStorage storage, MediaProbe probe, DiskSpace? disk = null, JobQueue? queue = null)
 {
     public long MaxBytes { get; private init; } = 1_073_741_824;   // FRD Q:input: 1 GiB
 
     // Tests use a small cap instead of writing a gigabyte to disk.
-    public ImportService WithMaxBytes(long maxBytes) => new(db, storage, probe, disk) { MaxBytes = maxBytes };
+    public ImportService WithMaxBytes(long maxBytes) => new(db, storage, probe, disk, queue) { MaxBytes = maxBytes };
 
     public async Task<ImportResult> ImportAsync(string ownerId, string? title, bool consent, string fileName,
         Stream upload, CancellationToken cancellation = default)
@@ -54,22 +56,34 @@ public sealed class ImportService(RoughCutDb db, PrivateStorage storage, MediaPr
 
             var report = await probe.ProbeAsync(staging, cancellation);
             var check = report is null
-                ? new FormatCheck(null, "This recording is outside the supported format. It could not be read as a video file.")
-                : MediaFormat.Check(report);
+                ? new ImportCheck(ImportDecision.Rejected, null, null,
+                    "This recording is outside the supported format. It could not be read as a video file.", [])
+                : MediaFormat.CheckImport(report);
 
+            if (check.Decision == ImportDecision.NeedsNormalize && disk is not null
+                && !disk.HasRoomFor(storage.Root, NormalizeHandler.WorkingCopyEstimateBytes(check.Original!.DurationMs)))
+                return Refused([StorageUnavailable]);
+
+            var state = check.Decision switch
+            {
+                ImportDecision.FastPath => SourceState.Ready,
+                ImportDecision.NeedsNormalize => SourceState.Preparing,
+                _ => SourceState.Rejected,
+            };
             var project = new Project
             {
                 OwnerId = ownerId,
                 Title = title!.Trim(),
                 ConsentedAtUtc = DateTime.UtcNow,
                 CreatedAtUtc = DateTime.UtcNow,
-                State = check.Supported ? SourceState.Ready : SourceState.Rejected,
+                State = state,
             };
             var source = new Source
             {
                 ProjectId = project.Id,
                 DisplayName = Path.GetFileName(fileName.Replace('\\', '/')),
                 Sha256 = sha256,
+                OriginalSha256 = check.Accepted ? sha256 : null,
                 Bytes = bytes,
                 Rejection = check.Rejection,
                 Notes = [.. check.Notes],
@@ -78,7 +92,7 @@ public sealed class ImportService(RoughCutDb db, PrivateStorage storage, MediaPr
             // The move and the save happen under one write transaction (one writer at a time, WriteLock): start-up cleanup
             // holds the same lock while it looks for originals no project owns, so it never sees this one half done.
             await using var transaction = await db.Database.BeginTransactionAsync(cancellation);
-            if (check.Facts is { } facts)
+            if (check.Decision == ImportDecision.FastPath && check.Facts is { } facts)
             {
                 source.DurationMs = (long)facts.Duration.TotalMilliseconds;
                 (source.VideoCodec, source.AudioCodec) = (facts.VideoCodec, facts.AudioCodec);
@@ -88,21 +102,53 @@ public sealed class ImportService(RoughCutDb db, PrivateStorage storage, MediaPr
                 var folder = Path.Combine(storage.Root, "sources", project.Id.ToString("N"));
                 Directory.CreateDirectory(folder);
                 storedFolder = folder;
-                source.StoredPath = Path.Combine(folder, "original.mp4");
-                File.Move(staging, source.StoredPath);
+                var originalPath = Path.Combine(folder, "original.mp4");
+                File.Move(staging, originalPath);
+                source.StoredPath = originalPath;
+                source.OriginalPath = originalPath;
+            }
+            else if (check.Decision == ImportDecision.NeedsNormalize && check.Original is { } original)
+            {
+                source.DurationMs = original.DurationMs;
+                source.OriginalSummary = original.Summary;
+
+                var folder = Path.Combine(storage.Root, "sources", project.Id.ToString("N"));
+                Directory.CreateDirectory(folder);
+                storedFolder = folder;
+                var extension = original.IsQuickTime ? ".mov" : ".mp4";
+                var originalPath = Path.Combine(folder, "original" + extension);
+                File.Move(staging, originalPath);
+                source.OriginalPath = originalPath;
             }
 
             db.Projects.Add(project);
             db.Sources.Add(source);
-            // PRD §6.5: saved together with the project, so the event and the project never disagree.
-            db.Events.Add(new AppEvent
+            if (check.Decision != ImportDecision.NeedsNormalize)
             {
-                Kind = check.Supported ? EventKind.ImportValidated : EventKind.ImportRejected,
-                OwnerId = ownerId,
-                ProjectId = project.Id,
-                DurationMs = started.ElapsedMilliseconds,
-            });
+                // PRD §6.5: saved together with the project, so the event and the project never disagree.
+                // Preparing projects record ImportValidated once Normalize passes MediaFormat.Check (BR-006).
+                db.Events.Add(new AppEvent
+                {
+                    Kind = check.Decision == ImportDecision.FastPath ? EventKind.ImportValidated : EventKind.ImportRejected,
+                    OwnerId = ownerId,
+                    ProjectId = project.Id,
+                    DurationMs = started.ElapsedMilliseconds,
+                });
+            }
             await db.SaveChangesAsync(cancellation);
+
+            if (check.Decision == ImportDecision.NeedsNormalize)
+            {
+                var jobs = queue ?? new JobQueue(db);
+                var queued = await jobs.SubmitAsync(ownerId, project.Id, JobType.Normalize,
+                    NormalizeHandler.RequestKey(sha256), cancellation);
+                if (queued.Error is not null)
+                {
+                    await transaction.RollbackAsync(cancellation);
+                    return Refused([new("", queued.Error)]);
+                }
+            }
+
             committing = project.Id;
             await transaction.CommitAsync(cancellation);
             storedFolder = null;   // owned by the saved project from here on
@@ -144,6 +190,28 @@ public sealed class ImportService(RoughCutDb db, PrivateStorage storage, MediaPr
         {
             return null;
         }
+    }
+
+    // Re-queues a failed or cancelled Normalize job for a Preparing project. Returns an error message or null.
+    public async Task<string?> RetryNormalizeAsync(string ownerId, Guid projectId, CancellationToken cancellation = default)
+    {
+        var row = await (
+            from p in db.Projects.AsNoTracking()
+            where p.Id == projectId && p.OwnerId == ownerId && p.State == SourceState.Preparing
+                  && p.Lifecycle == ProjectLifecycle.Active
+            join s in db.Sources.AsNoTracking() on p.Id equals s.ProjectId
+            select new { s.OriginalPath, s.OriginalSha256, s.DurationMs }
+        ).SingleOrDefaultAsync(cancellation);
+        if (row is null || row.OriginalPath is null || row.OriginalSha256 is null || !File.Exists(row.OriginalPath))
+            return "Sign in or open a project you own.";
+
+        if (disk is not null && !disk.HasRoomFor(storage.Root, NormalizeHandler.WorkingCopyEstimateBytes(row.DurationMs)))
+            return StorageUnavailable.Message;
+
+        var jobs = queue ?? new JobQueue(db);
+        var result = await jobs.SubmitAsync(ownerId, projectId, JobType.Normalize,
+            NormalizeHandler.RequestKey(row.OriginalSha256), cancellation);
+        return result.Error;
     }
 
     // The title and consent rules on their own, so the page can report them even when no file was chosen.

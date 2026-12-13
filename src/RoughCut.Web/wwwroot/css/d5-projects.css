@@ -372,9 +372,11 @@
     box-shadow: inset 0 -1px 0 rgba(0, 0, 0, .2), 0 0 0 2px rgba(47, 191, 104, .2);
 }
 .d5p .state[data-state="uploading"],
-.d5p .state[data-state="validating"] { background: none; color: var(--d5-ink, #171716); }
+.d5p .state[data-state="validating"],
+.d5p .state[data-state="preparing"] { background: none; color: var(--d5-ink, #171716); }
 .d5p .state[data-state="uploading"]::before,
-.d5p .state[data-state="validating"]::before {
+.d5p .state[data-state="validating"]::before,
+.d5p .state[data-state="preparing"]::before {
     background: var(--d5-orange, #ff5a1f);
     box-shadow: inset 0 -1px 0 rgba(0, 0, 0, .2), 0 0 0 2px rgba(255, 90, 31, .22);
 }

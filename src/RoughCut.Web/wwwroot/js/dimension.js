@@ -234,11 +234,33 @@
     let curY = 0;
     let lockUntil = 0;
     let wheelAcc = 0;
-    // One wheel gesture moves one clip. A gesture ends after a short pause in wheel events, so a
-    // touchpad flick's momentum tail, which outlasts the step lock, cannot move a second clip.
-    const WHEEL_GESTURE_GAP = 200;
-    let wheelAt = -Infinity;
-    let wheelSpent = false;
+    // One swipe moves one clip. After a move, the rest of that swipe (a touchpad's momentum tail,
+    // which outlasts the step lock) is swallowed. A tail only shrinks, so a new swipe shows up as the
+    // input turning around, a 200 ms pause, or the smoothed delta climbing well above where the tail
+    // had decayed to. A pause alone is not enough: on a recorded Windows touchpad, quick swipes were
+    // only 82-185 ms apart, while a single swipe never paused for more than 34 ms.
+    const swipe = { spent: false, at: -Infinity, sign: 0, recent: [], peak: 0, low: Infinity, decaying: false };
+    const spendSwipe = () => Object.assign(swipe, { spent: true, recent: [], peak: 0, low: Infinity, decaying: false });
+    function isNewSwipe(e) {
+        const sign = Math.sign(e.deltaY);
+        const fresh = e.timeStamp - swipe.at > 200 || (swipe.sign !== 0 && sign !== swipe.sign);
+        swipe.at = e.timeStamp;
+        swipe.sign = sign;
+        const d = Math.abs(e.deltaY);
+        if (fresh || !swipe.spent || d < 3) return fresh; // near-zero blips occur inside tails
+        swipe.recent.push(d);
+        if (swipe.recent.length > 3) swipe.recent.shift();
+        if (swipe.recent.length < 3) return false;
+        const m = [...swipe.recent].sort((x, y) => x - y)[1]; // the median ignores one-off spikes
+        if (!swipe.decaying) {
+            // Still the moving swipe's own build-up: wait until it has clearly started to fade.
+            swipe.peak = Math.max(swipe.peak, m);
+            if (m < 0.6 * swipe.peak) Object.assign(swipe, { decaying: true, low: m });
+            return false;
+        }
+        swipe.low = Math.min(swipe.low, m);
+        return m > 1.5 * swipe.low + 3;
+    }
     let touchY = 0;
     let idxTimer = 0;
     const choices = new Map();
@@ -1023,12 +1045,10 @@
             return;
         }
         if (state !== "chain" || !e.deltaY) return;
-        const now = performance.now();
-        if (now - wheelAt > WHEEL_GESTURE_GAP) wheelSpent = false;
-        wheelAt = now;
-        // The rest of a gesture that already moved a clip is swallowed, even at either end,
+        if (isNewSwipe(e)) swipe.spent = false;
+        // The rest of a swipe that already moved a clip is swallowed, even at either end,
         // so its tail neither moves another clip nor scrolls the page.
-        if (wheelSpent) {
+        if (swipe.spent) {
             e.preventDefault();
             return;
         }
@@ -1041,7 +1061,7 @@
         e.preventDefault();
         wheelAcc += e.deltaY;
         if (Math.abs(wheelAcc) >= 40) {
-            wheelSpent = step(wheelAcc > 0 ? 1 : -1);
+            if (step(wheelAcc > 0 ? 1 : -1)) spendSwipe();
             wheelAcc = 0;
         }
     }, { passive: false });

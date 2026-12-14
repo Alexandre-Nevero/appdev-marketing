@@ -1,0 +1,19 @@
+name: Keep Azure App Service awake
+
+on:
+  schedule:
+    # Ping every 15 minutes so Azure App Service Free F1 does not unload the worker.
+    # /healthz does not touch Azure SQL, so the free database stays auto-paused.
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping /healthz
+        run: >
+          curl -fsS --max-time 30 --retry 2 --retry-delay 5
+          https://getcutlist.azurewebsites.net/healthz

@@ -63,7 +63,7 @@ Keep the connection string and the owner password in App Service settings only. 
 
 ## 4. Keep the app loaded (optional)
 
-A Free F1 app is unloaded after a quiet spell, and the next visitor waits a few seconds while it starts. Azure's **Always On** needs a paid plan. A free uptime monitor does the same job: point it at `https://<your-app>.azurewebsites.net/healthz` with a 5-minute interval (UptimeRobot's free plan, for example).
+A Free F1 app is unloaded after a quiet spell, and the next visitor waits a few seconds (or can hit a `503 Site Unavailable` while the F1 worker re-allocates). Azure's **Always On** needs a paid plan. This repo includes [`.github/workflows/keep-alive.yml`](../.github/workflows/keep-alive.yml), which pings `https://getcutlist.azurewebsites.net/healthz` every 15 minutes (you can also use a free uptime monitor such as UptimeRobot at a 5–15 minute interval).
 
 `/healthz` never touches the database, so the pings never wake it. Set this up only with `Jobs__Enabled=false`: with the worker on, a loaded app keeps the database awake around the clock.
 

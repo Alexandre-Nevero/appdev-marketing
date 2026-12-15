@@ -45,6 +45,9 @@ public sealed class LandingAndDemoTests
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK), $"HEAD {path}");
     }
 
+    static string Name(IElement element) =>
+        (element.GetAttribute("aria-label") is { Length: > 0 } label ? label : element.TextContent).Trim();
+
     [TestCase("Development")]
     [TestCase("Production")]
     public async Task The_landing_page_is_public_and_carries_the_dimension_chrome(string environment)
@@ -61,6 +64,31 @@ public sealed class LandingAndDemoTests
         Assert.That(page.QuerySelector("link[href*='dimension.css']"), Is.Not.Null);
         Assert.That(page.QuerySelector("link[href*='dimension-site.css']"), Is.Not.Null);
         Assert.That(page.Body!.TextContent, Does.Contain("NASA does not endorse Cutlist"));
+    }
+
+    [TestCase("/")]
+    [TestCase("/demo")]
+    [TestCase("/demo/source")]
+    [TestCase(SignIn)]
+    public async Task One_header_keeps_home_and_sign_in_in_place_as_sample_navigation_changes(string path)
+    {
+        using var app = new TestApp(environment: "Production");
+        var response = await Anonymous(app).GetAsync(path);
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        var page = await Page(response);
+        var header = Expect.Single(page.QuerySelectorAll("header"), h => h.QuerySelector("nav[aria-label='Main']") != null);
+        var home = Expect.Single(header.QuerySelectorAll("a[href='/']"));
+        Assert.That(Name(home), Does.Contain("Cutlist"));
+        var main = Expect.Single(header.QuerySelectorAll("nav[aria-label='Main']"));
+        if (path == SignIn)
+            Assert.That(Expect.Single(main.QuerySelectorAll("span[aria-current='page']")).TextContent.Trim(), Is.EqualTo("Sign in"));
+        else
+            Expect.Single(main.QuerySelectorAll($"a[href='{SignIn}']"));
+        if (path.StartsWith("/demo", StringComparison.Ordinal))
+            Expect.Single(header.QuerySelectorAll("nav[aria-label='Editing steps']"));
+        else
+            Expect.Single(header.QuerySelectorAll("a[href^='/demo']"));
     }
 
     [TestCase("Development", "/demo", "Sample video", "Sample project.")]
@@ -101,6 +129,26 @@ public sealed class LandingAndDemoTests
         Assert.That(page.QuerySelector(".v2-theme")?.GetAttribute("role"), Is.EqualTo("toolbar"));
         // "How it works" is the reel's one escape; the hidden skip link that repeated it is gone.
         Assert.That(page.QuerySelector(".dim-jump"), Is.Null);
+    }
+
+    [Test]
+    public async Task Landing_reel_keeps_how_it_works_and_the_sample_steps_without_a_scroll_hint()
+    {
+        using var app = new TestApp(environment: "Production");
+        var page = await Page(await Anonymous(app).GetAsync("/"));
+
+        var howItWorks = Expect.Single(page.QuerySelectorAll("a[href='#steps']"));
+        Assert.That(Name(howItWorks), Does.Contain("How it works"));
+        var stepLinks = page.QuerySelectorAll("#steps a").ToArray();
+        foreach (var step in new[] { "Add video", "Review", "Your cut", "Download" })
+            Assert.That(stepLinks.Any(link => Name(link).StartsWith(step, StringComparison.Ordinal)), Is.True,
+                $"The landing page keeps the '{step}' sample step.");
+
+        var scrollHint = page.QuerySelectorAll("body *")
+            .Where(element => element.Children.Length == 0
+                && element.TextContent.Trim().Equals("Scroll", StringComparison.OrdinalIgnoreCase))
+            .Select(element => element.LocalName).ToArray();
+        Assert.That(scrollHint, Is.Empty, "The reel must not show a standalone Scroll instruction.");
     }
 
     [Test]
@@ -368,6 +416,38 @@ public sealed class LandingAndDemoTests
         var export = await Page(exportResponse);
         Assert.That(export.Body!.TextContent, Does.Contain("Nothing comes out"));
         Assert.That(export.QuerySelector("a[download]"), Is.Null);
+    }
+
+    [Test]
+    public async Task Sign_in_keeps_the_form_contract_with_labels_autocomplete_and_no_video()
+    {
+        using var app = new TestApp(environment: "Production");
+        var response = await Anonymous(app).GetAsync($"{SignIn}?returnUrl=%2FProjects");
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        var page = await Page(response);
+        var form = Expect.Single(page.QuerySelectorAll($"form[method=post][action='{SignIn}']"));
+        var token = Expect.Single(form.QuerySelectorAll("input[name='__RequestVerificationToken']"));
+        Assert.That(token.GetAttribute("value"), Is.Not.Empty);
+        var returnUrl = Expect.Single(form.QuerySelectorAll("input[name='ReturnUrl']"));
+        Assert.That(returnUrl.GetAttribute("value"), Is.EqualTo("/Projects"));
+
+        var fields = new[]
+        {
+            (Name: "UserName", Label: "Username", Autocomplete: "username"),
+            (Name: "Password", Label: "Password", Autocomplete: "current-password"),
+        };
+        foreach (var field in fields)
+        {
+            var input = Expect.Single(form.QuerySelectorAll($"input[name='{field.Name}']"));
+            var id = input.GetAttribute("id");
+            Assert.That(id, Is.Not.Empty, field.Name);
+            Assert.That(page.QuerySelector($"label[for='{id}']")?.TextContent.Trim(), Is.EqualTo(field.Label), field.Name);
+            Assert.That(input.GetAttribute("autocomplete"), Is.EqualTo(field.Autocomplete), field.Name);
+        }
+
+        Assert.That(page.QuerySelectorAll("video"), Is.Empty);
+        Assert.That(page.QuerySelectorAll("[autoplay]"), Is.Empty);
     }
 
     [TestCase("/Projects")]

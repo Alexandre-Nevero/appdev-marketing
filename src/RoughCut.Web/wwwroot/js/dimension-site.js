@@ -139,9 +139,4 @@
   } else {
     for (const c of cards) c.setAttribute("data-inview", "true");
   }
-
-  // Sign-in thumbnails loop like the reference; hold the poster frame under reduced motion.
-  if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
-    for (const v of document.querySelectorAll("[data-auth-thumb]")) { v.removeAttribute("autoplay"); v.pause(); }
-  }
 })();

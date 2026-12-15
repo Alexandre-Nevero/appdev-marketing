@@ -2,7 +2,9 @@
 @{
     Layout = null;
     ViewData["Title"] = "Sign in";
+    ViewData["AuthCurrent"] = "signin";
     var invalid = !ViewData.ModelState.IsValid;
+    var hosted = !Network.Value.LoopbackOnly;
 }
 @* The form is the whole contract: action, field names (UserName, Password, ReturnUrl), the antiforgery
    token, and error text that comes from the server (ModelState). Restyle freely around it. *@
@@ -12,11 +14,11 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Sign in · Cutlist</title>
-    <meta name="description" content="@(Network.Value.LoopbackOnly ? "Owner access to Cutlist, the local rough-cut assistant. Your recordings stay on this computer." : "Owner access to Cutlist, the rough-cut assistant. Your recordings are uploaded to and stored on the Cutlist server.")">
+    <meta name="description" content="@(hosted ? "Owner access to Cutlist, the rough-cut assistant. Your recordings are uploaded to and stored on the Cutlist server." : "Owner access to Cutlist, the local rough-cut assistant. Your recordings stay on this computer.")">
     <script>
         try {
             var t = localStorage.getItem('dim-theme');
-            if (t === 'light') document.documentElement.setAttribute('data-theme', 'light');
+            if (t === 'dark') document.documentElement.setAttribute('data-theme', 'dark');
             else if (t === 'system') document.documentElement.removeAttribute('data-theme');
             else document.documentElement.setAttribute('data-theme', 'light');
         } catch (e) { /* private mode: stay light */ }
@@ -25,39 +27,48 @@
     <link rel="preload" href="/fonts/dimension/poppins-latin-500-normal.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="preload" href="/fonts/dimension/geist-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="~/css/dimension-site.css" asp-append-version="true">
+    <link rel="stylesheet" href="~/css/header.css" asp-append-version="true">
+    <link rel="stylesheet" href="~/css/sign-in.css" asp-append-version="true">
 </head>
 <body class="dim-page motion-v2 auth-page">
     <a class="dim-skip" href="#main">Skip to content</a>
 
-    @{ ViewData["AuthCurrent"] = "signin"; }
-    <partial name="_AuthBar" />
+    <partial name="_SiteHeader" />
 
     <main id="main" class="auth-main">
         <section class="auth-shell" aria-labelledby="sign-in-heading">
             <header class="auth-head">
-                <p class="auth-kicker">Owner access</p>
                 <h1 class="auth-title" id="sign-in-heading">Sign in to Cutlist</h1>
-                <p class="auth-sub">@(Network.Value.LoopbackOnly ? "Your recordings stay on this computer." : "Your recordings are uploaded to and stored on the Cutlist server.")</p>
             </header>
-            <div class="auth-card">
-                <form class="auth-form" method="post" action="/Account/SignIn">
-                    @Html.AntiForgeryToken()
-                    <div asp-validation-summary="ModelOnly" class="auth-error" role="alert"></div>
-                    <input type="hidden" name="ReturnUrl" value="@Model.ReturnUrl">
+
+            <form class="auth-form" method="post" action="/Account/SignIn">
+                @Html.AntiForgeryToken()
+                <div asp-validation-summary="ModelOnly" class="auth-error" role="alert"></div>
+                <input type="hidden" name="ReturnUrl" value="@Model.ReturnUrl">
+
+                <div class="auth-field">
                     <label class="auth-label" for="UserName">Username</label>
                     <input id="UserName" name="UserName" type="text" autocomplete="username" required value="@Model.UserName"
-                           placeholder="owner" aria-invalid="@(invalid ? "true" : null)">
+                           aria-invalid="@(invalid ? "true" : null)" autofocus>
+                </div>
+
+                <div class="auth-field">
                     <label class="auth-label" for="Password">Password</label>
                     <input id="Password" name="Password" type="password" autocomplete="current-password" required
-                           placeholder="Password" aria-invalid="@(invalid ? "true" : null)">
-                    <button class="auth-submit" type="submit">Sign in</button>
-                </form>
-            </div>
-            <div class="auth-thumbs" aria-hidden="true">
-                <span><video data-auth-thumb src="/media/sample/clips/01-take-1.mp4" poster="/media/sample/clips/01-take-1.jpg" muted loop playsinline autoplay preload="metadata"></video></span>
-                <span><video data-auth-thumb src="/media/sample/clips/04-flyby.mp4" poster="/media/sample/clips/04-flyby.jpg" muted loop playsinline autoplay preload="metadata"></video></span>
-                <span><video data-auth-thumb src="/media/sample/clips/08-lunar-science.mp4" poster="/media/sample/clips/08-lunar-science.jpg" muted loop playsinline autoplay preload="metadata"></video></span>
-            </div>
+                           aria-invalid="@(invalid ? "true" : null)">
+                </div>
+
+                <button class="auth-submit" type="submit">Sign in</button>
+            </form>
+
+            <p class="auth-privacy">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false">
+                    <rect x="3.75" y="6" width="16.5" height="12" rx="2.5" stroke="currentColor" stroke-width="1.5"></rect>
+                    <path d="M3.75 13h16.5" stroke="currentColor" stroke-width="1.5"></path>
+                    <circle cx="7.25" cy="15.5" r="1" fill="currentColor"></circle>
+                </svg>
+                <span>@(hosted ? "Your recordings are uploaded to and stored on the Cutlist server." : "Your recordings stay on this computer.")</span>
+            </p>
         </section>
     </main>
 
@@ -67,9 +78,12 @@
         (function () {
             var form = document.querySelector('.auth-form');
             if (!form || !window.fetch) return;
-            form.addEventListener('focusin', function () {
+            function wake() {
                 fetch('/Account/Wake', { method: 'POST', credentials: 'same-origin' }).catch(function () { });
-            }, { once: true });
+            }
+            form.addEventListener('focusin', wake, { once: true });
+            // The username field autofocuses, so the first focus can land before this listener exists.
+            if (form.contains(document.activeElement)) wake();
         })();
     </script>
     <script src="~/js/dimension-site.js" asp-append-version="true" defer></script>

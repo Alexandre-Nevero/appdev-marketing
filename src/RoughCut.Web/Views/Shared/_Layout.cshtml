@@ -2,8 +2,7 @@
     var sample = ViewData["Sample"] is true;
     var project = ViewData["Project"] as ProjectContext;
     var place = ViewData["Place"] as string;
-    var stepIndex = project is not null ? (int)project.Current : 0;
-    var addVideoHref = ViewData["AddVideoHref"] as string ?? "/Projects#add-video";
+    ViewData["Masthead"] = "app";
 }
 <!DOCTYPE html>
 <html lang="en" data-feel-tone="crisp" data-design="d5">
@@ -17,6 +16,7 @@
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true">
     <link rel="stylesheet" href="~/css/feel.css" asp-append-version="true">
     <link rel="stylesheet" href="~/css/studio.css" asp-append-version="true">
+    <link rel="stylesheet" href="~/css/header.css" asp-append-version="true">
     @await RenderSectionAsync("Styles", required: false)
     <script>
         addEventListener('pagereveal', ({ viewTransition }) => {
@@ -44,58 +44,7 @@
 <body>
     <a class="skip" href="#main">Skip to content</a>
     <div class="chassis">
-        <header class="masthead">
-            <div class="masthead-inner">
-                <a class="brand" href="/" aria-label="Cutlist, home">
-                    <img src="/favicon.svg" width="34" height="34" alt="">
-                    Cutlist
-                </a>
-                <span class="grille" aria-hidden="true"></span>
-                <p class="model">@(Network.Value.LoopbackOnly ? "Runs on this computer" : "Runs on the Cutlist server")</p>
-                @* The places only exist inside the app; the landing and demo pages offer the way in instead. *@
-                @if (User.Identity?.IsAuthenticated == true)
-                {
-                    <nav class="places" aria-label="Main">
-                        <a href="/Projects" aria-current="@(place == "projects" ? "page" : null)">Projects</a>
-                        <a href="/Setup" aria-current="@(place == "setup" ? "page" : null)">Setup</a>
-                    </nav>
-                }
-                else if (sample)
-                {
-                    <nav class="places" aria-label="Main">
-                        <a href="/Account/SignIn">Sign in</a>
-                    </nav>
-                }
-                @if (project is not null || place == "projects")
-                {
-                    var reviewStepReady = ViewData["ReviewStepReady"] is true;
-                    var planStepReady = ViewData["PlanStepReady"] is true;
-                    var steps = new (string Label, string? Href, string Icon)[] { ("Add video", addVideoHref, "upload-simple"), ("Review", project?.SourceHref, "pict-repeat"), ("Your cut", project?.PlanHref, "scissors"), ("Download", null, "download-simple") };
-                    <nav class="step-shell" aria-label="Editing steps">
-                        <ol class="steps">
-                            @for (var i = 0; i < steps.Length; i++)
-                            {
-                                var step = steps[i];
-                                var clickable = (i < stepIndex || (i == 1 && stepIndex == 0 && reviewStepReady) || (i == 2 && stepIndex == 1 && planStepReady)) && step.Href is not null;
-                                // On Review, the page's script opens or closes "Your cut" as decisions change. An id, not a
-                                // data- attribute: Razor drops a null id but always writes data- attributes, even when null.
-                                var planStepId = i == 2 && stepIndex == 1 ? "plan-step" : null;
-                                <li>
-                                    @if (clickable)
-                                    {
-                                        <a class="step-pill" href="@step.Href" id="@planStepId"><svg class="icon step-icon" aria-hidden="true"><use href="/icons/icons.svg#@step.Icon"></use></svg><span>@(i + 1)</span>@step.Label</a>
-                                    }
-                                    else
-                                    {
-                                        <span class="step-pill" aria-current="@(i == stepIndex ? "step" : null)" aria-disabled="@(i != stepIndex ? "true" : null)" id="@planStepId"><svg class="icon step-icon" aria-hidden="true"><use href="/icons/icons.svg#@step.Icon"></use></svg><span>@(i + 1)</span>@step.Label</span>
-                                    }
-                                </li>
-                            }
-                        </ol>
-                    </nav>
-                }
-            </div>
-        </header>
+        <partial name="_SiteHeader" />
         @{
             var sampleNote = ViewData["SampleNote"] as string ?? (place == "setup" ? "Design preview. These are example setup results." : "Design preview. Review and export use sample media, not your video.");
         }

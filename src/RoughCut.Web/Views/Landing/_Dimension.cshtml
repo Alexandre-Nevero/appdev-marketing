@@ -62,16 +62,19 @@
         @* The ring plays sample media, so the first screen says so (DESIGN.md: keep the sample note visible). *@
         <p class="dim-title-local">@(Network.Value.LoopbackOnly ? "Runs on your computer. No upload." : "Your video is uploaded to the Cutlist server for processing.")<span class="dim-title-sample">The clips shown are NASA sample footage.</span></p>
     </div>
+    @* One centred composition: the decision above the bent row of clips (seated by dimension.js), the
+       take and its controls right under it. *@
     <div class="dim-chain" data-dim-chain hidden>
-        <div class="dim-chain-inner" data-dim-inner></div>
-        <div class="dim-fade" data-dim-fade aria-hidden="true"></div>
-        <div class="dim-side-l" data-dim-l>
+        <div class="dim-head" data-dim-head>
             <div class="dim-kicker">
                 <span class="dim-num" data-dim-num></span>
                 <span class="dim-status" data-dim-status aria-live="polite"></span>
             </div>
             <h2 class="dim-name" data-dim-name tabindex="-1"></h2>
             <p class="dim-prompt" data-dim-prompt></p>
+        </div>
+        <div class="dim-row" data-dim-row></div>
+        <div class="dim-panel" data-dim-panel>
             <div class="dim-listen" data-dim-listen>
                 <span class="dim-metam" data-dim-metam></span>
                 <button class="dim-text" type="button" data-dim-compare></button>
@@ -102,22 +105,19 @@
             <div class="dim-browsing" data-dim-browsing hidden>
                 <button type="button" class="dim-primary" data-dim-return>Back to review</button>
                 <div class="dim-browse-steps">
-                    <button type="button" class="dim-pager-btn" data-dim-step="-1" aria-label="Previous clip">↑</button>
-                    <button type="button" class="dim-pager-btn" data-dim-step="1" aria-label="Next clip">↓</button>
+                    <button type="button" class="dim-pager-btn" data-dim-step="-1" aria-label="Previous clip">←</button>
+                    <button type="button" class="dim-pager-btn" data-dim-step="1" aria-label="Next clip">→</button>
                 </div>
             </div>
-        </div>
-        <aside class="dim-side-r" data-dim-r>
-            <span class="dim-disc" data-dim-disc></span>
             <p class="dim-desc" data-dim-desc></p>
-        </aside>
+        </div>
         <p class="dim-reel-note">Artemis II sample · Nothing is saved or approved here.</p>
         <button type="button" class="dim-browse dim-text" data-dim-browse aria-haspopup="dialog">
             <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true">
                 <rect x="1" y="1" width="5" height="5" rx="1"/><rect x="10" y="1" width="5" height="5" rx="1"/>
                 <rect x="1" y="10" width="5" height="5" rx="1"/><rect x="10" y="10" width="5" height="5" rx="1"/>
             </svg>
-            Browse all @clips.Length clips
+            <span class="dim-browse-label">Browse all @clips.Length clips</span>
         </button>
         <dialog class="dim-library" data-dim-library aria-labelledby="clip-heading">
             <div class="dim-library-head">
@@ -136,10 +136,6 @@
                 }
             </div>
         </dialog>
-    </div>
-    <div class="dim-scroll" data-dim-scroll aria-hidden="true" hidden>
-        <span class="dim-scroll-word">Scroll</span>
-        <div class="dim-scroll-track"><span class="dim-scroll-line"></span><span class="dim-scroll-bead"></span></div>
     </div>
     <a class="dim-howto" href="#steps">How it works
         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M19 12l-7 7-7-7"></path></svg>

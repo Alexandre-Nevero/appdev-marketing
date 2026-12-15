@@ -54,18 +54,6 @@ html.dim-lock {
     max-width: 100%;
 }
 
-@keyframes dimBead {
-    0% { transform: translate(-50%, 0); opacity: 0; }
-    16% { opacity: 1; }
-    68% { opacity: 1; }
-    100% { transform: translate(-50%, 34px); opacity: 0; }
-}
-
-@keyframes dimFade {
-    from { opacity: 0; }
-    to { opacity: 1; }
-}
-
 .dim-ambient {
     pointer-events: none;
     position: absolute;
@@ -87,11 +75,11 @@ html.dim-lock {
     background: radial-gradient(120% 90% at 50% 120%, rgba(255, 255, 255, 0.04), transparent 55%);
 }
 
+/* Touch scrolls the page here too: the page's scroll position drives the reel. */
 .dim-intro {
     position: absolute;
     inset: 0;
     z-index: 10;
-    touch-action: none;
     cursor: default;
 }
 
@@ -153,7 +141,8 @@ html.dim-lock {
     text-align: center;
     gap: 12px;
     padding-inline: 20px;
-    padding-block-end: calc(2 * var(--dim-intro-lift, 0px));
+    padding-block-start: max(0px, calc(-2 * var(--dim-intro-lift, 0px)));
+    padding-block-end: max(0px, calc(2 * var(--dim-intro-lift, 0px)));
     /* The intro fades and scales the words from script every frame; on their own layer that is a
        composite, not a repaint of the blurred text shadows and the soft ground behind them. */
     will-change: opacity, transform;
@@ -263,35 +252,79 @@ html.dim-lock {
     display: none;
 }
 
-.dim-chain-inner {
+/* One centred composition under the header (dimension.js publishes the measures): the decision
+   above, the bent row of clips, the take and its controls right under it. The row's height is the
+   active card's, so nothing else moves while the row slides from clip to clip. */
+.dim-head,
+.dim-panel {
+    position: absolute;
+    inset-inline: 0;
+    z-index: 20;
+    margin-inline: auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    will-change: transform, opacity;
+}
+
+.dim-head {
+    bottom: calc(100% - var(--dim-row-top, 40svh) + 14px);
+    width: min(max(var(--dim-card-w, 480px), 340px), calc(100% - 32px));
+}
+
+.dim-panel {
+    top: calc(var(--dim-row-top, 40svh) + var(--dim-card-h, 270px) + 14px);
+    width: min(440px, calc(100% - 32px));
+}
+
+/* The bent row. Each card is seated by dimension.js on a concave curve: the active card lies flat in
+   the middle and the others turn toward the viewer. A low perspective origin makes their outer
+   edges rise as they grow. */
+.dim-row {
+    position: absolute;
+    inset-inline: 0;
+    top: var(--dim-row-top, 40svh);
+    z-index: 10;
+    height: var(--dim-card-h, 270px);
+    perspective-origin: 50% 90%;
+}
+
+.dim-card,
+.dim-ctx {
     position: absolute;
     left: 50%;
     top: 0;
-    will-change: transform;
-}
-
-.dim-slot {
-    position: absolute;
-    left: 0;
-    transform: translateX(-50%);
-}
-
-.dim-thread {
-    pointer-events: none;
-    position: absolute;
-    left: 50%;
-    transform: translateX(-50%);
-}
-
-.dim-card {
-    position: relative;
-    display: block;
+    width: var(--dim-card-w, 480px);
+    height: var(--dim-card-h, 270px);
+    margin-left: calc(var(--dim-card-w, 480px) / -2);
     padding: 0;
     border: 0;
     overflow: hidden;
-    border-radius: 24px;
+    border-radius: 20px;
+    backface-visibility: hidden;
+    will-change: transform, opacity;
+}
+
+.dim-card {
+    display: block;
     cursor: pointer;
-    box-shadow: 0 34px 90px -26px rgba(0, 0, 0, 0.5);
+    box-shadow: 0 30px 70px -30px rgba(0, 0, 0, 0.5);
+}
+
+.dim-card.dim-on {
+    box-shadow: 0 34px 90px -26px rgba(0, 0, 0, 0.55);
+}
+
+/* Posters past either end of the list: decoration only. */
+.dim-ctx {
+    pointer-events: none;
+    box-shadow: 0 24px 60px -30px rgba(0, 0, 0, 0.4);
+}
+
+.dim-compact .dim-card,
+.dim-compact .dim-ctx {
+    border-radius: 14px;
 }
 
 .dim-card-poster {
@@ -318,28 +351,11 @@ html.dim-lock {
     display: none;
 }
 
-.dim-fade {
-    pointer-events: none;
-    position: absolute;
-    inset-inline: 0;
-    bottom: 0;
-    z-index: 15;
-    height: 20vh;
-}
-
-.dim-side-l {
-    position: absolute;
-    z-index: 20;
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    will-change: transform, opacity;
-}
-
 .dim-kicker {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
+    justify-content: center;
     gap: 6px 12px;
 }
 
@@ -354,7 +370,7 @@ html.dim-lock {
 }
 
 .dim-name {
-    margin: 6px 0 0;
+    margin: 4px 0 0;
     font-family: var(--font-heading);
     font-weight: 600;
     line-height: 1.04;
@@ -407,21 +423,31 @@ html.dim-lock {
 }
 
 .dim-prompt {
-    margin: 8px 0 0;
-    max-width: 34ch;
+    margin: 6px 0 0;
     font-family: var(--font-geist-sans);
     font-size: 14px;
     line-height: 1.45;
     color: var(--ed);
-    text-wrap: pretty;
+    text-wrap: balance;
+    /* A browsed clip's prompt is its whole spoken line; the full view keeps every word. */
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+    overflow: hidden;
+}
+
+.dim-compact .dim-prompt {
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
 }
 
 .dim-listen {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
+    justify-content: center;
     gap: 4px 14px;
-    margin-top: 8px;
 }
 
 .dim-metam {
@@ -493,28 +519,34 @@ html.dim-lock {
     transform: scale(0.98);
 }
 
+/* A quiet line under the controls: the take's words, or what this view changes. */
 .dim-desc {
     margin: 10px 0 0;
-    max-width: 34ch;
+    max-width: 52ch;
     font-family: var(--font-geist-sans);
-    font-size: 14px;
-    line-height: 1.6;
+    font-size: 13px;
+    line-height: 1.45;
     color: var(--eu);
+    text-wrap: balance;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
 }
-/* Before and after sit on one row in the lower band, on a near-solid ground, so the figures
-   stay off the speaker's face and the caption reads at body size. */
+/* Before and after sit on one row in a low band across the shoulders, so the figures stay off the
+   speaker's face. */
 .dim-outcome-card {
     position: absolute;
-    inset: 0;
+    inset: auto 0 0;
     display: grid;
     grid-template-columns: auto auto auto;
-    align-content: end;
     align-items: center;
     justify-content: center;
-    gap: 6px 14px;
-    padding: 24px 20px 22px;
+    gap: 2px 12px;
+    padding: 30px 16px 12px;
     text-align: center;
-    background: linear-gradient(to top, color-mix(in srgb, var(--ec) 96%, transparent) 0%, color-mix(in srgb, var(--ec) 88%, transparent) 30%, color-mix(in srgb, var(--ec) 40%, transparent) 50%, transparent 66%);
+    background: linear-gradient(to top, color-mix(in srgb, var(--ec) 94%, transparent) 0%, color-mix(in srgb, var(--ec) 78%, transparent) 55%, transparent 100%);
     color: var(--ed);
     font-family: var(--font-geist-sans);
     text-shadow: 0 1px 2px var(--ec), 0 0 20px var(--ec);
@@ -523,7 +555,7 @@ html.dim-lock {
 .dim-outcome-before,
 .dim-outcome-after {
     font-family: var(--font-heading);
-    font-size: clamp(1.75rem, 4vw, 2.75rem);
+    font-size: clamp(1.15rem, 2.2vw, 1.75rem);
     font-variant-numeric: tabular-nums;
     font-weight: 600;
     line-height: 1;
@@ -544,9 +576,8 @@ html.dim-lock {
 .dim-outcome-note {
     grid-column: 1 / -1;
     justify-self: center;
-    margin-top: 2px;
-    max-width: 30ch;
-    font-size: 16px;
+    max-width: 36ch;
+    font-size: 13px;
     font-weight: 500;
     line-height: 1.35;
     color: var(--ed);
@@ -564,10 +595,9 @@ html.dim-lock {
 
 .dim-decide {
     display: grid;
-    gap: 10px;
-    margin-top: 12px;
+    gap: 8px;
+    margin-top: 8px;
     width: 100%;
-    max-width: 340px;
 }
 
 .dim-decide-keys {
@@ -590,10 +620,9 @@ html.dim-lock {
 
 .dim-result {
     display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;
-    margin-top: 12px;
     width: 100%;
-    max-width: 340px;
 }
 
 .dim-choice-row {
@@ -630,6 +659,7 @@ html.dim-lock {
 }
 
 .dim-result-cta {
+    grid-column: 1 / -1;
     width: 100%;
 }
 
@@ -639,9 +669,8 @@ html.dim-lock {
     align-items: center;
     justify-content: space-between;
     gap: 8px 12px;
-    margin-top: 12px;
+    margin-top: 8px;
     width: 100%;
-    max-width: 340px;
 }
 
 .dim-browse-steps {
@@ -738,30 +767,8 @@ html.dim-lock {
     display: none;
 }
 
-.dim-side-r {
-    position: absolute;
-    z-index: 20;
-    display: flex;
-    flex-direction: column;
-    align-items: flex-end;
-    text-align: right;
-    will-change: transform, opacity;
-}
-
-.dim-disc {
-    font-family: var(--font-heading);
-    font-weight: 600;
-    letter-spacing: -0.01em;
-    font-size: clamp(1.35rem, 5.5vw, 2.2rem);
-}
-
-.dim-stack .dim-side-r {
-    display: none;
-}
-
-/* What the reel is, once the headline has gone: bottom left above "How it works" beside the
-   card; in the stacked reel, the bottom row between "Browse all 9 clips" and "How it works".
-   Phones have no room for it there and their decision panel already says what each clip is. */
+/* What the reel is, once the headline has gone: bottom left above "How it works". Phones have no
+   room for it and their decision already says what each clip is. */
 .dim-reel-note {
     position: absolute;
     left: 4.5vw;
@@ -776,28 +783,17 @@ html.dim-lock {
     text-wrap: pretty;
 }
 
-.dim-stack .dim-reel-note {
-    left: calc(4.5vw + 184px);
-    right: 316px;
-    bottom: calc(14px + env(safe-area-inset-bottom, 0px));
-    max-width: 44ch;
-    min-height: 44px;
-    display: flex;
-    align-items: center;
-    font-size: 12px;
-    line-height: 1.4;
-}
-
 @media (max-width: 800px) {
     .dim .dim-chain .dim-reel-note {
         display: none;
     }
 }
 
+/* Top right, just under the header; on phones, in the bottom row. */
 .dim-browse {
     position: absolute;
     right: 4.5vw;
-    top: 7vh;
+    top: calc(var(--dim-top, 76px) + 16px);
     z-index: 30;
     min-height: 44px;
     padding: 0 14px;
@@ -816,12 +812,31 @@ html.dim-lock {
     }
 }
 
-.dim-stack .dim-browse {
+.dim-compact .dim-browse {
     left: 4.5vw;
     right: auto;
     top: auto;
     bottom: calc(14px + env(safe-area-inset-bottom, 0px));
     z-index: 40;
+}
+
+/* The narrowest phones keep only the icon, so the bottom row still fits; the name stays for
+   screen readers. */
+@media (max-width: 359px) {
+    .dim-compact .dim-browse {
+        justify-content: center;
+        width: 44px;
+        padding: 0;
+    }
+
+    .dim-compact .dim-browse-label {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+    }
 }
 
 .dim-library {
@@ -940,22 +955,6 @@ html.dim-lock {
     }
 }
 
-.dim-scroll {
-    pointer-events: none;
-    position: absolute;
-    bottom: calc(5vh + 36px);
-    left: 4.5vw;
-    z-index: 40;
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 14px;
-    animation: dimFade 0.7s ease;
-    /* 21% bigger, anchored to the bottom-left corner. */
-    transform: scale(1.21);
-    transform-origin: 0 100%;
-}
-
 .dim-howto {
     position: absolute;
     left: 4.5vw;
@@ -1010,16 +1009,12 @@ html.dim-lock {
     transition: color .2s var(--ease), background .2s var(--ease), transform 160ms var(--ease);
 }
 
-/* Keep clear of the floating project card on wide, short screens. */
+/* In the reel: inside the active card's top-right corner, off the speaker's face. */
 .dim-chain-on .dim-sound {
     left: auto;
     right: var(--dim-sound-right);
-    top: max(12px, var(--dim-sound-edge));
+    top: calc(var(--dim-row-top, 40svh) + 12px);
     bottom: auto;
-}
-.dim-stack.dim-chain-on .dim-sound {
-    top: auto;
-    bottom: var(--dim-sound-edge);
 }
 .dim-sound::after {
     content: "";
@@ -1074,8 +1069,7 @@ html.dim-lock {
     pointer-events: none;
     transition: opacity 120ms var(--ease), transform 120ms var(--ease);
 }
-.dim-chain-on .dim-sound::before { left: auto; right: 0; }
-.dim-chain-on:not(.dim-stack) .dim-sound::before { top: calc(100% + 8px); bottom: auto; }
+.dim-chain-on .dim-sound::before { left: auto; right: 0; top: calc(100% + 8px); bottom: auto; }
 .dim-sound[aria-pressed="true"]::before { content: "Sound on"; }
 .dim-sound:hover::before,
 .dim-sound:focus-visible::before {
@@ -1093,54 +1087,6 @@ html.dim-lock {
     .dim-sound .snd-off path:last-child { transition: none !important; }
 }
 
-
-.dim-scroll[hidden] {
-    display: none;
-}
-
-.dim-scroll-word {
-    font-family: var(--font-geist-sans);
-    font-size: 10.5px;
-    text-transform: uppercase;
-    line-height: 1;
-    letter-spacing: 0.42em;
-    color: var(--eu);
-}
-
-.dim-scroll-track {
-    position: relative;
-    margin-left: 0.2em;
-    height: 40px;
-    width: 7px;
-}
-
-.dim-scroll-line {
-    position: absolute;
-    left: 50%;
-    top: 0;
-    height: 100%;
-    width: 1px;
-    transform: translateX(-50%);
-    background: linear-gradient(to bottom, transparent, var(--ep) 20%, var(--ep) 80%, transparent);
-}
-
-.dim-scroll-bead {
-    position: absolute;
-    left: 50%;
-    top: 0;
-    height: 6px;
-    width: 6px;
-    border-radius: 999px;
-    background: var(--ed);
-    box-shadow: 0 0 10px 1.5px var(--ep);
-    animation: dimBead 2.1s cubic-bezier(0.45, 0, 0.25, 1) infinite;
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .dim-scroll-bead {
-        animation: none;
-    }
-}
 
 /* Detail overlay (appended to body) */
 .dim-detail {
@@ -1247,21 +1193,11 @@ html.dim-lock {
     }
 
     .dim-name {
-        font-size: clamp(1.6rem, 2.8vw, 2.5rem);
-    }
-
-    .dim-disc {
-        font-size: clamp(1.6rem, 2.8vw, 2.5rem);
-    }
-
-    .dim-desc {
-        font-size: 15px;
+        font-size: clamp(1.6rem, 2.4vw, 2.25rem);
     }
 }
 
-/* Stacked reel (phones, and windows too narrow for text beside the card): the decision panel
-   owns the lower half and one bottom row holds "Browse all 9 clips" and "How it works", clear of
-   the folded card at the bottom right. */
+/* Paging while browsing all clips. */
 .dim-pager-btn {
     display: inline-flex;
     align-items: center;
@@ -1292,49 +1228,19 @@ html.dim-lock {
     }
 }
 
-.dim-stack.dim-chain-on .dim-howto {
+/* Phones: one bottom row holds "Browse all 9 clips" and "How it works", clear of the folded card at
+   the bottom right. */
+.dim-compact.dim-chain-on .dim-howto {
     left: auto;
     right: 204px;
     bottom: calc(14px + env(safe-area-inset-bottom, 0px));
 }
 
+/* The folded card keeps only its icon there. */
 @media (max-width: 640px) {
-    .dim-stack.dim-chain-on .dim-howto {
+    .dim-compact.dim-chain-on .dim-howto {
         right: 70px;
     }
-}
-
-.dim-stack .dim-decide,
-.dim-stack .dim-result,
-.dim-stack .dim-browsing {
-    margin-top: 10px;
-    max-width: none;
-}
-
-.dim-stack .dim-result {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
-.dim-stack .dim-result-cta {
-    grid-column: 1 / -1;
-}
-
-.dim-stack .dim-prompt {
-    max-width: none;
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-    line-clamp: 2;
-    overflow: hidden;
-}
-
-.dim-stack .dim-desc {
-    margin-top: 10px;
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 3;
-    line-clamp: 3;
-    overflow: hidden;
 }
 
 @media (prefers-reduced-motion: reduce) {

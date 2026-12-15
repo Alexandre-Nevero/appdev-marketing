@@ -1,0 +1,86 @@
+@{
+    var surface = ViewData["Masthead"] as string;
+    var app = surface == "app";
+    var signedIn = User.Identity?.IsAuthenticated == true;
+    var place = ViewData["Place"] as string;
+    var project = ViewData["Project"] as ProjectContext;
+    var onSignIn = ViewData["AuthCurrent"] as string == "signin";
+    var surfaceClass = surface switch { "app" => "masthead--app", "overlay" => "masthead--overlay", _ => null };
+}
+<header class="masthead @surfaceClass">
+    <div class="masthead-inner">
+        <a class="brand" href="/" aria-label="Cutlist, home">
+            <img src="/favicon.svg" width="28" height="28" alt=""><span class="brand-name">Cutlist</span>
+        </a>
+        @if (app && (project is not null || place == "projects"))
+        {
+            var stepIndex = project is not null ? (int)project.Current : 0;
+            var addVideoHref = ViewData["AddVideoHref"] as string ?? "/Projects#add-video";
+            var reviewStepReady = ViewData["ReviewStepReady"] is true;
+            var planStepReady = ViewData["PlanStepReady"] is true;
+            var steps = new (string Label, string? Href, string Icon)[] { ("Add video", addVideoHref, "upload-simple"), ("Review", project?.SourceHref, "pict-repeat"), ("Your cut", project?.PlanHref, "scissors"), ("Download", null, "download-simple") };
+            <nav class="step-shell" aria-label="Editing steps">
+                <ol class="steps">
+                    @for (var i = 0; i < steps.Length; i++)
+                    {
+                        var step = steps[i];
+                        var clickable = (i < stepIndex || (i == 1 && stepIndex == 0 && reviewStepReady) || (i == 2 && stepIndex == 1 && planStepReady)) && step.Href is not null;
+                        // On Review, the page's script opens or closes "Your cut" as decisions change. An id, not a
+                        // data- attribute: Razor drops a null id but always writes data- attributes, even when null.
+                        var planStepId = i == 2 && stepIndex == 1 ? "plan-step" : null;
+                        <li>
+                            @if (clickable)
+                            {
+                                <a class="step-pill" href="@step.Href" id="@planStepId"><svg class="icon step-icon" aria-hidden="true"><use href="/icons/icons.svg#@step.Icon"></use></svg><span>@(i + 1)</span>@step.Label</a>
+                            }
+                            else
+                            {
+                                <span class="step-pill" aria-current="@(i == stepIndex ? "step" : null)" aria-disabled="@(i != stepIndex ? "true" : null)" id="@planStepId"><svg class="icon step-icon" aria-hidden="true"><use href="/icons/icons.svg#@step.Icon"></use></svg><span>@(i + 1)</span>@step.Label</span>
+                            }
+                        </li>
+                    }
+                </ol>
+            </nav>
+        }
+        <div class="masthead-end">
+            @if (!app)
+            {
+                @* One Tab stop for the three themes; the arrow keys move between them (dimension-site.js). *@
+                <div class="v2-theme" role="toolbar" aria-label="Theme">
+                    <button type="button" data-dim-theme="light" aria-label="Light theme" title="Light theme" aria-pressed="true">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="4" stroke="currentColor" stroke-width="1.6"></circle><path d="M12 2.8v2.4M12 18.8v2.4M21.2 12h-2.4M5.2 12H2.8M18.5 5.5l-1.7 1.7M7.2 16.8l-1.7 1.7M18.5 18.5l-1.7-1.7M7.2 7.2 5.5 5.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"></path></svg>
+                    </button>
+                    <button type="button" data-dim-theme="dark" aria-label="Dark theme" title="Dark theme" aria-pressed="false">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M20.2 14.1A8.3 8.3 0 0 1 9.9 3.8a8.3 8.3 0 1 0 10.3 10.3Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"></path></svg>
+                    </button>
+                    <button type="button" data-dim-theme="system" aria-label="System theme" title="Follow system theme" aria-pressed="false">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="8.2" stroke="currentColor" stroke-width="1.6"></circle><path d="M12 3.8v16.4A8.2 8.2 0 0 0 12 3.8Z" fill="currentColor"></path></svg>
+                    </button>
+                </div>
+            }
+            <nav class="places" aria-label="Main">
+                @if (!app)
+                {
+                    <a data-sample-link href="/demo?fresh=true">Sample</a>
+                }
+                @if (signedIn)
+                {
+                    @* Inside the editor Projects is a place; on a public page it is the way back in. *@
+                    <a class="@(app ? null : "masthead-key")" href="/Projects" aria-current="@(place == "projects" ? "page" : null)">Projects</a>
+                    @if (app)
+                    {
+                        <a href="/Setup" aria-current="@(place == "setup" ? "page" : null)">Setup</a>
+                    }
+                }
+                else if (onSignIn)
+                {
+                    <span aria-current="page">Sign in</span>
+                }
+                else
+                {
+                    <a class="masthead-key" href="/Account/SignIn">Sign in</a>
+                }
+            </nav>
+        </div>
+    </div>
+</header>

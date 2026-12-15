@@ -18,7 +18,7 @@
     <script>
         try {
             var t = localStorage.getItem('dim-theme');
-            if (t === 'light') document.documentElement.setAttribute('data-theme', 'light');
+            if (t === 'dark') document.documentElement.setAttribute('data-theme', 'dark');
             else if (t === 'system') document.documentElement.removeAttribute('data-theme');
             else document.documentElement.setAttribute('data-theme', 'light');
         } catch (e) { /* private mode: stay light */ }
@@ -27,11 +27,13 @@
     <link rel="preload" href="/fonts/dimension/poppins-latin-500-normal.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="preload" href="/fonts/dimension/geist-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="~/css/dimension-site.css" asp-append-version="true">
+    <link rel="stylesheet" href="~/css/header.css" asp-append-version="true">
+    <link rel="stylesheet" href="~/css/sign-in.css" asp-append-version="true">
 </head>
 <body class="dim-page motion-v2 auth-page">
     <a class="dim-skip" href="#main">Skip to content</a>
 
-    <partial name="_AuthBar" />
+    <partial name="_SiteHeader" />
 
     <main id="main" class="auth-main">
         <section class="auth-shell" aria-labelledby="waking-heading">

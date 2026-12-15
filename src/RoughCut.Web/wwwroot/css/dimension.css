@@ -344,7 +344,14 @@ html.dim-lock {
     width: 100%;
     object-fit: cover;
     background: transparent;
-    will-change: transform;
+    opacity: 0;
+    transition: opacity 160ms ease-out;
+    will-change: transform, opacity;
+}
+
+/* Only the centered playing clip fades over its poster; paused and side cards always show their thumbnail. */
+.dim-card.dim-playing video {
+    opacity: 1;
 }
 
 .dim-card video[data-media-error="true"] {
@@ -1244,6 +1251,7 @@ html.dim-lock {
 }
 
 @media (prefers-reduced-motion: reduce) {
+    .dim-card video,
     .dim-pager-btn,
     .dim-primary,
     .dim-text,

@@ -622,8 +622,3 @@ body:not(:has(.dim-chain-on)) .dim-cardwrap { display: none; }
   }
   .dim-footbase { margin-top: 32px; padding-top: 20px; gap: 12px; }
 }
-
-
-/* The page still scrolls; the bar itself stays out of the frame. */
-html { scrollbar-width: none; }
-html::-webkit-scrollbar { display: none; }

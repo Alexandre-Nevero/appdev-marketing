@@ -108,9 +108,10 @@
 
     // The shared header sits over the stage in a 76px band.
     const headerBottom = () => Math.max(76, document.querySelector("body > header")?.getBoundingClientRect().bottom || 0);
+    const stageW = () => root.clientWidth || document.documentElement.clientWidth || window.innerWidth;
 
     function layout() {
-        const s = window.innerWidth, a = window.innerHeight, mob = s <= 700;
+        const s = stageW(), a = window.innerHeight, mob = window.innerWidth <= 700;
         // One centred composition under the header: the decision (HEAD), the active 16:9 card, then the
         // take and its controls (PANEL); phones keep a bottom row for browsing and "How it works" (FOOT).
         // The card is as wide as the screen allows while the bent row still shows a neighbour on each
@@ -248,18 +249,25 @@
     publishGeom();
 
     // The reel is a sticky stage inside a taller track (_Dimension.cshtml), and the page's own scroll
-    // position picks the card: wheel, touchpad, touch and keys all scroll the page natively, and none
-    // of it is cancelled. The opening owns the first INTRO of the stage's height and each card then owns
-    // SEG (60svh, then 35svh each; set on .dim-track as --dim-run). The first scroll down breaks the
-    // opening apart, and the opening's longer stretch keeps a steady scroll (~1000 px/s, measured on a
-    // 844px phone) from carrying past the first decision while the shatter plays (~0.55 s). Past the
-    // last card the page scrolls on.
+    // position continuously scrubs the row: wheel, touchpad, touch and keys all scroll natively and
+    // nothing is cancelled. Card 0 sits at INTRO, consecutive cards are SEG apart, and TAIL gives a
+    // short beat on the last card before the reel unsticks into "How it works". Once scrolling pauses,
+    // the row settles cleanly onto a whole card and only then starts playing its video.
     const track = root.closest("[data-dim-track]");
-    const INTRO = 0.6, SEG = 0.35;
+    const INTRO = 0.35, SEG = 0.34, TAIL = 0.35;
     const introPx = () => root.offsetHeight * INTRO;
     const segPx = () => root.offsetHeight * SEG;
+    const cardY = (n) => introPx() + n * segPx();
+    const maxCardY = () => cardY(items.length - 1);
     const trackY = () => (track ? -track.getBoundingClientRect().top : 0);
     let lastY = trackY();
+    let scrollDir = 1;
+    let targetPos = 0;
+    let scrubbing = false;
+    let scrubRaf = 0;
+    let scrubLast = 0;
+    let settleTimer = 0;
+    let snapCancel = null;
     let leaving = false;   // "How it works" is gliding out: the cards it passes do not play
     const choices = { take: "pending", pause: "pending" };
     const ea = { spin: 0, spinT: 0, bloom: 0, pile: 0, title: 0, titleStart: false, solo: 0, introDone: false, t0: 0, settledAt: 0, last: 0 };
@@ -304,18 +312,40 @@
 
     const cur = () => items[b];
 
-    // Above card 0's stretch (the opening's, once it has broken apart) the reel stays on card 0.
-    const indexAt = (y) => clamp(Math.floor((y - introPx()) / segPx()), 0, items.length - 1);
+    const posAt = (y) => clamp((y - introPx()) / segPx(), 0, Math.max(items.length - 1, 0));
+    const indexAt = (y) => clamp(Math.round(posAt(y)), 0, Math.max(items.length - 1, 0));
     // Browsing all clips lengthens the track; review shortens it again.
-    const sizeTrack = () => track?.style.setProperty("--dim-run", `${Math.round(100 * (INTRO + SEG * items.length))}svh`);
-    // Buttons, keys, cards and browsing put the page on the middle of that card's stretch. The stage is
-    // sticky, so the instant jump is invisible and go()'s own tween animates the card; a smooth scroll
-    // would pass through, and play, every card in between.
-    function scrollToCard(n) {
+    const sizeTrack = () => track?.style.setProperty("--dim-run", `${Math.round(100 * (INTRO + SEG * Math.max(items.length - 1, 0) + TAIL))}svh`);
+
+    function cancelSnap() {
+        if (!snapCancel) return;
+        const fn = snapCancel;
+        snapCancel = null;
+        fn();
+    }
+
+    function clearSettle() {
+        if (settleTimer) {
+            clearTimeout(settleTimer);
+            settleTimer = 0;
+        }
+    }
+
+    function setScrollTop(trackOffset) {
         if (!track) return;
-        const top = window.scrollY + track.getBoundingClientRect().top + introPx() + (n + 0.5) * segPx();
-        window.scrollTo({ top: Math.round(top), behavior: "instant" });
+        const top = window.scrollY + track.getBoundingClientRect().top + trackOffset;
+        window.scrollTo({ top: Math.max(0, Math.round(top)), behavior: "instant" });
         lastY = trackY();
+    }
+
+    // Buttons, keys, cards and browsing put the page right on that card's resting offset. The stage is
+    // sticky, so the instant jump is invisible and go()'s own tween animates the card; a smooth scroll
+    // would pass through every card in between.
+    function scrollToCard(n) {
+        cancelSnap();
+        clearSettle();
+        scrubbing = false;
+        setScrollTop(cardY(n));
     }
     const lockPage = (on) => document.documentElement.classList.toggle("dim-lock", on);
 
@@ -379,11 +409,13 @@
             delete video.dataset.mediaError;
             delete card.dataset.mediaError;
             if (video === cardVids[b] && state === "chain" && !detailOpen && !library.open) {
+                card.classList.remove("dim-playing");
                 video.pause();
                 video.src = cut.src;
                 video.load();
                 syncVideo();
             } else if (video.hasAttribute("src")) {
+                card.classList.remove("dim-playing");
                 video.pause();
                 video.removeAttribute("src");
                 video.load();
@@ -543,8 +575,10 @@
 
     function teardownVids() {
         playback++;
-        for (const v of cardVids) {
+        for (let i = 0; i < cardVids.length; i++) {
+            const v = cardVids[i];
             if (!v) continue;
+            cards[i]?.classList.remove("dim-playing");
             v.pause();
             v.removeAttribute("src");
             v.load();
@@ -565,24 +599,58 @@
 
     // A late rejection from the previous card must never restart it over the new one.
     let playback = 0;
+
+    function resetCardVideo(card, video, rewind) {
+        card?.classList.remove("dim-playing");
+        if (!video) return;
+        video.muted = true;
+        if (!video.paused) video.pause();
+        if (rewind && video.readyState >= 1 && video.currentTime > 0) {
+            try { video.currentTime = 0; } catch { /* ignore unseekable state */ }
+        }
+    }
+
+    function pauseCardVideos(rewind) {
+        playback++;
+        for (let i = 0; i < cardVids.length; i++) resetCardVideo(cards[i], cardVids[i], rewind);
+    }
+
+    function revealWhenReady(card, video, request) {
+        const show = () => {
+            if (request !== playback || video.paused) return;
+            card.classList.add("dim-playing");
+        };
+        if (video.requestVideoFrameCallback) video.requestVideoFrameCallback(show);
+        else if (video.readyState >= 2 && !video.seeking) show();
+        else video.addEventListener("playing", show, { once: true });
+    }
+
     function syncVideo() {
         const request = ++playback;
         const active = state === "chain" && !detailOpen && !library.open ? cardVids[b] : null;
-        for (const video of cardVids) {
-            if (video === active) continue;
-            video.muted = true;
-            video.pause();
+        const activeCard = active ? cards[b] : null;
+        for (let i = 0; i < cardVids.length; i++) {
+            if (cardVids[i] === active) continue;
+            resetCardVideo(cards[i], cardVids[i], true);
         }
-        if (!active) return;
-        if (active.getAttribute("src") !== active.dataset.src) {
+        if (!active || !activeCard) return;
+        const sameSrc = active.getAttribute("src") === active.dataset.src;
+        if (!sameSrc) {
+            activeCard.classList.remove("dim-playing");
             active.pause();
             active.src = active.dataset.src;
             active.load();
         }
         active.muted = !soundOn;
+        if (sameSrc && !active.paused && active.readyState >= 2) {
+            activeCard.classList.add("dim-playing");
+            return;
+        }
+        revealWhenReady(activeCard, active, request);
         active.play().catch((err) => {
             if (request !== playback || err.name !== "NotAllowedError" || active.muted) return;
             active.muted = true;
+            revealWhenReady(activeCard, active, request);
             active.play().catch(() => {}); // the poster stays visible when autoplay is blocked
         });
     }
@@ -682,7 +750,7 @@
             if (!el || !s) return;
             const o0 = parseFloat(el.style.opacity), b0 = Number.isNaN(o0) ? 1 : o0;
             tw({
-                tag: "shatter", delay: 0.006 * n2, dur: 0.42, ease: p2in,
+                tag: "shatter", delay: 0.006 * n2, dur: 0.32, ease: p2in,
                 update: (k) => {
                     el.style.transform = `translate(-50%,-50%) translate(${s.px.toFixed(1)}px,${s.py.toFixed(1)}px) rotate(${s.rot.toFixed(2)}deg) scale(${(s.sc * (1 + 0.35 * k)).toFixed(3)})`;
                     el.style.opacity = (b0 * (1 - k)).toFixed(3);
@@ -690,10 +758,18 @@
             });
         });
         const p0 = parseFloat(poly.style.opacity) || 0;
-        tw({ tag: "shatter", dur: 0.25, update: (k) => { poly.style.opacity = (p0 * (1 - k)).toFixed(3); } });
+        tw({ tag: "shatter", dur: 0.22, update: (k) => { poly.style.opacity = (p0 * (1 - k)).toFixed(3); } });
         const t0 = parseFloat(titleWrap.style.opacity), tb = Number.isNaN(t0) ? 1 : t0;
-        tw({ tag: "shatter", dur: 0.32, ease: p2in, update: (k) => { titleWrap.style.opacity = (tb * (1 - k)).toFixed(3); titleWrap.style.transform = `scale(${(1 + 0.05 * k).toFixed(3)})`; } });
-        tw({ tag: "shatter", delay: 0.55, dur: 0.01, update: () => {}, done: () => { if (state === "shatter") toChain(); } });
+        tw({ tag: "shatter", dur: 0.26, ease: p2in, update: (k) => { titleWrap.style.opacity = (tb * (1 - k)).toFixed(3); titleWrap.style.transform = `scale(${(1 + 0.05 * k).toFixed(3)})`; } });
+        tw({ tag: "shatter", delay: 0.35, dur: 0.01, update: () => {}, done: () => { if (state === "shatter") toChain(); } });
+    }
+
+    function syncActiveIndex(n) {
+        if (n === b || !items[n]) return;
+        b = n;
+        if (items === guide && cur().kind === "take") lastTake = b;
+        updateLabels();
+        applyTheme();
     }
 
     function toChain() {
@@ -702,36 +778,78 @@
         root.classList.add("dim-chain-on");
         introLayer.style.display = "none";
         chainLayer.hidden = false;
-        // Start on the card the page is scrolled to: scrolling may have carried on through the
-        // shatter, and a reload can restore a position deep in the reel.
-        b = indexAt(trackY());
+        let y = trackY();
+        // A normal scroll through the brief shatter (even on a 640px phone) should land cleanly on
+        // card 0 seated right at cardY(0) so Take 1 is never skipped and the next notch moves at once.
+        // Only a deep jump past card 2 (e.g. direct jump toward the bottom) keeps its deep position.
+        if (y < cardY(2)) {
+            setScrollTop(introPx());
+            y = trackY();
+        }
+        const livePos = posAt(y);
+        b = clamp(Math.round(livePos), 0, items.length - 1);
         if (cur().kind === "take") lastTake = b;
         buildChain();
         updateLabels();
         applyTheme();
+        const midScroll = !reduced && y > introPx() + 24;
+        if (midScroll) {
+            pos = targetPos = livePos;
+            place();
+            row.style.transform = "";
+            head.style.opacity = "1";
+            head.style.transform = "";
+            panel.style.opacity = "1";
+            panel.style.transform = "";
+            scheduleSettle();
+            return;
+        }
         // The row arrives as the ring leaves: it slides the last half card into place and grows to size.
         const from = b + 0.5;
         pos = from;
+        targetPos = b;
         place();
         row.style.transform = "scale(0.94)";
-        tw({ tag: "chainy", dur: 0.7, ease: p3out, update: (k) => { pos = from + (b - from) * k; place(); } });
+        tw({ tag: "chainy", dur: 0.55, ease: p3out, update: (k) => { pos = from + (b - from) * k; place(); } });
         tw({
-            tag: "rowin", dur: 0.6, ease: p3out,
+            tag: "rowin", dur: 0.5, ease: p3out,
             update: (k) => { row.style.transform = `scale(${(0.94 + 0.06 * k).toFixed(4)})`; },
             done: () => { row.style.transform = ""; },
         });
-        pop(head, 0.12);
-        pop(panel, 0.18);
+        pop(head, 0.08);
+        pop(panel, 0.14);
         syncVideo();
     }
 
-    // fromScroll: the page's scroll position chose n, so the page is already there.
-    function go(n, fromScroll) {
+    function restoreIntro() {
+        cancelSnap();
+        clearSettle();
+        scrubbing = false;
+        ["shatter", "chainy", "rowin"].forEach(killTag);
+        killTag(head);
+        killTag(panel);
+        row.style.transform = "";
+        pauseCardVideos(true);
+        state = "intro";
+        root.classList.remove("dim-chain-on", "dim-shatter");
+        chainLayer.hidden = true;
+        introLayer.style.display = "";
+        titleWrap.style.display = "";
+        titleWrap.style.opacity = "1";
+        titleWrap.style.transform = "";
+        ea.bloom = 1; ea.pile = 1; ea.title = 1; ea.titleStart = true; ea.solo = 1;
+        ea.introDone = true; ea.settledAt = 0; ea.last = 0;
+        applyTheme();
+        paintIntro();
+    }
+
+    // Programmatic navigation (buttons, keys, card click, browse).
+    function go(n) {
         if (detailOpen || library.open || state !== "chain" || !items[n]) return;
         const from = b;
         const hadFocus = chainLayer.contains(document.activeElement);
         b = n;
-        if (!fromScroll) scrollToCard(n);
+        scrollToCard(n);
         if (items === guide && cur().kind === "take") lastTake = b;
         updateLabels();
         applyTheme();
@@ -739,18 +857,21 @@
         if (hadFocus && (cards[from] === document.activeElement || !document.activeElement.getClientRects().length || document.activeElement === document.body)) {
             elName.focus({ preventScroll: true });
         }
-        // The row slides sideways from wherever it is drawn to the new card (a little longer for a
-        // longer way) and comes to rest exactly on it.
+        // The row slides sideways from wherever it is drawn to the new card and comes to rest flat on it.
         killTag("chainy");
         const p0 = pos;
+        targetPos = n;
         tw({
-            tag: "chainy", dur: 0.55 + 0.12 * Math.min(Math.abs(n - p0), 3), ease: p3out,
+            tag: "chainy", dur: 0.45 + 0.1 * Math.min(Math.abs(n - p0), 3), ease: p3out,
             update: (k) => { pos = p0 + (n - p0) * k; place(); },
         });
     }
 
     // The same player serves both lists. Switching list rebuilds the row.
     function rebuild() {
+        cancelSnap();
+        clearSettle();
+        scrubbing = false;
         ["chainy", "rowin"].forEach(killTag);
         row.style.transform = "";
         for (const el of [head, panel]) {
@@ -761,7 +882,7 @@
         buildChain();
         updateLabels();
         applyTheme();
-        pos = b;
+        pos = targetPos = b;
         place();
         syncVideo();
     }
@@ -855,7 +976,7 @@
                 detailOpen = false;
                 lockPage(false);
                 // A browser that ignores the lock (older iOS) may have scrolled the page behind the view.
-                if (indexAt(trackY()) !== b) scrollToCard(b);
+                if (Math.abs(trackY() - cardY(b)) > 2) scrollToCard(b);
                 cards[b].focus({ preventScroll: true });
                 syncVideo();
             },
@@ -870,112 +991,114 @@
     }
 
     // ---- Intro rAF loop ----
-    function introFrame() {
-        if (state === "intro") {
-            const now = performance.now();
-            if (!ea.t0) ea.t0 = now;
-            const r = (now - ea.t0) / 1000;
-            const s = window.innerWidth, a = window.innerHeight;
-            if (s !== geom.vw || a !== geom.vh) { geom = layout(); publishGeom(); }
-            const l = s / 2, c = geom.introCy;
-            const d = 0.38 * Math.min(s, a);
-            const hov = geom.ovScale, g = geom.seedScale;
-            // The spin is measured in 60 Hz frames of elapsed time, not in frames drawn, so it turns at
-            // the same speed on a 120/144 Hz screen and does not stall through a dropped frame.
-            const f = ea.last ? clamp((now - ea.last) / (1000 / 60), 0, 4) : 0;
-            ea.last = now;
-            if (!reduced && ea.introDone) ea.spinT += 58e-5 * f;
-            ea.spin += (ea.spinT - ea.spin) * (1 - Math.pow(1 - 0.09, f));
-            if (ea.introDone && !ea.settledAt) ea.settledAt = r;
-            const y = reduced ? 0 : ea.introDone ? smooth(clamp((r - ea.settledAt) / 1.3, 0, 1)) : 0;
-            const pts = [];
-            let blocked = false;
-            const u = hov / 0.245; // matches the layout() scale clamp
-            const pileFade = 1 - ea.title;
-            for (let i = 0; i < clips.length; i++) {
-                let px, py, rot, sc, op, bt = 1, bl = 0;
-                const w = ringCards[i];
-                if (!w) continue;
-                const k = i * STEP - ea.spin;
-                const j = i === 0 ? 0 : (seed(13 * i) - 0.5) * 8;
-                if (ea.introDone) {
-                    const t = d * (1 + 0.016 * y * Math.sin(0.45 * r + 0.7 * i));
-                    px = l + t * geom.ringKx * Math.cos(k);
-                    py = c + t * geom.ringKy * Math.sin(k);
-                    rot = j; sc = hov; op = 1;
-                    if (w.style.filter !== "none") w.style.filter = "none";
-                } else if (i === 0) {
-                    const ee = smooth(clamp(ea.bloom, 0, 1));
-                    const rr = k + 1.7 * Math.pow(1 - ee, 1.5);
-                    const ii = d * ee;
-                    px = l + ii * geom.ringKx * Math.cos(rr);
-                    py = c + ii * geom.ringKy * Math.sin(rr);
-                    rot = j * ee;
-                    const o2 = 0.62 + 0.38 * clamp(ea.solo, 0, 1);
-                    sc = lerp(g, hov, ee) * o2;
-                    op = clamp(ea.solo, 0, 1);
-                    bt = ee;
-                    w.style.zIndex = "60";
-                } else {
-                    const rr2 = (i / clips.length) * 0.32;
-                    const o2 = smooth(clamp((ea.bloom - rr2) / (1 - rr2), 0, 1));
-                    const mm = k + 1.7 * Math.pow(1 - o2, 1.5);
-                    const yy = d * o2;
-                    px = l + yy * geom.ringKx * Math.cos(mm);
-                    py = c + yy * geom.ringKy * Math.sin(mm);
-                    rot = j * o2;
-                    sc = lerp(g, hov, o2);
-                    op = clamp(ea.solo, 0, 1) * smooth(clamp((o2 - 0.06) / 0.7, 0, 1));
-                    bt = o2;
-                    w.style.zIndex = "20";
-                }
-                if (!ea.introDone && bt < 1) {
-                    // Pile: the sharp card holds alone at centre, then ghosts cycle in around it
-                    // while the bloom lifts each one out to its ring seat.
-                    const front = i === 0;
-                    const lead = front ? sineOut(clamp((r - PILE.leadDelay) / PILE.leadDur, 0, 1)) : 1;
-                    const vis = front ? lead : smooth(clamp((ea.pile - PILE.hold - (i - 1) * PILE.stagger) / PILE.ramp, 0, 1));
-                    const mv = smooth(clamp((ea.pile - PILE.hold - (i > 1 ? (i - 1) * PILE.stagger : 0)) / PILE.ramp, 0, 1));
-                    const rad = u * mv * (front ? PILE.frontR : PILE.r1 * (1 - 0.06 * i));
-                    px = lerp(l + pileCos[i] * rad, px, bt);
-                    py = lerp(c + pileSin[i] * rad, py, bt);
-                    rot = lerp(j * vis * 0.6, rot, bt);
-                    sc = lerp(g * (front ? geom.frontScale * lerp(PILE.leadScale, 1, lead) : PILE.scale * (1 - 0.06 * mv)), sc, bt);
-                    op = lerp(vis * (front ? 1 : PILE.ghost + (1 - PILE.ghost) * ea.pile) * pileFade, op, bt);
-                    bl = front ? PILE.leadBlur * (1 - lead) : PILE.blur * (1 - bt) * vis * pileFade;
-                }
-                if (geom.words) {
-                    const half = (ringW * sc) / 2, b = geom.words;
-                    if (op > 0.15 && px + half > b.left && px - half < b.right && py + half > b.top && py - half < b.bottom) blocked = true;
-                    if (ea.title > 0) {
-                        // Distance from the card's box to the words, so a card overlapping the
-                        // headline is dimmed even when its centre is outside it.
-                        const gap = Math.max(b.left - px - half, px - half - b.right, b.top - py - half, py - half - b.bottom);
-                        // Phones cannot clear the words at all, so a card crossing them fades out fully
-                        // there, over a short reach so the cards above and below the words stay lit.
-                        const floor = geom.mobile ? 0 : 0.12, reach = half * (geom.mobile ? 0.5 : 1.5);
-                        // The dimming arrives with the headline, so a card already over the words (the
-                        // big playing take early in the bloom) fades as they appear instead of in one frame.
-                        op *= lerp(1, floor + (1 - floor) * smooth(clamp(gap / reach, 0, 1)), ea.title);
-                    }
-                }
-                es[i] = { px, py, rot, sc };
-                w.style.transform = `translate(-50%,-50%) translate(${px.toFixed(1)}px,${py.toFixed(1)}px) rotate(${rot.toFixed(2)}deg) scale(${sc.toFixed(3)})`;
-                w.style.opacity = op.toFixed(3);
-                if (bl > 0.05) {
-                    // Quarter-pixel steps: fine enough that the focus pull reads as continuous.
-                    const q = Math.round(bl * 4) / 4;
-                    if (blurAt[i] !== q) { blurAt[i] = q; w.style.filter = `blur(${q.toFixed(2)}px)`; }
-                } else if (blurAt[i]) {
-                    blurAt[i] = 0;
-                    w.style.filter = "none";
-                }
-                if (op > 0.05) pts.push(`${px.toFixed(1)},${py.toFixed(1)}`);
+    function paintIntro() {
+        const now = performance.now();
+        if (!ea.t0) ea.t0 = now;
+        const r = (now - ea.t0) / 1000;
+        const s = stageW(), a = window.innerHeight;
+        if (s !== geom.vw || a !== geom.vh) { geom = layout(); publishGeom(); }
+        const l = s / 2, c = geom.introCy;
+        const d = 0.38 * Math.min(s, a);
+        const hov = geom.ovScale, g = geom.seedScale;
+        // The spin is measured in 60 Hz frames of elapsed time, not in frames drawn, so it turns at
+        // the same speed on a 120/144 Hz screen and does not stall through a dropped frame.
+        const f = ea.last ? clamp((now - ea.last) / (1000 / 60), 0, 4) : 0;
+        ea.last = now;
+        if (!reduced && ea.introDone) ea.spinT += 58e-5 * f;
+        ea.spin += (ea.spinT - ea.spin) * (1 - Math.pow(1 - 0.09, f));
+        if (ea.introDone && !ea.settledAt) ea.settledAt = r;
+        const y = reduced ? 0 : ea.introDone ? smooth(clamp((r - ea.settledAt) / 1.3, 0, 1)) : 0;
+        const pts = [];
+        let blocked = false;
+        const u = hov / 0.245; // matches the layout() scale clamp
+        const pileFade = 1 - ea.title;
+        for (let i = 0; i < clips.length; i++) {
+            let px, py, rot, sc, op, bt = 1, bl = 0;
+            const w = ringCards[i];
+            if (!w) continue;
+            const k = i * STEP - ea.spin;
+            const j = i === 0 ? 0 : (seed(13 * i) - 0.5) * 8;
+            if (ea.introDone) {
+                const t = d * (1 + 0.016 * y * Math.sin(0.45 * r + 0.7 * i));
+                px = l + t * geom.ringKx * Math.cos(k);
+                py = c + t * geom.ringKy * Math.sin(k);
+                rot = j; sc = hov; op = 1;
+                if (w.style.filter !== "none") w.style.filter = "none";
+            } else if (i === 0) {
+                const ee = smooth(clamp(ea.bloom, 0, 1));
+                const rr = k + 1.7 * Math.pow(1 - ee, 1.5);
+                const ii = d * ee;
+                px = l + ii * geom.ringKx * Math.cos(rr);
+                py = c + ii * geom.ringKy * Math.sin(rr);
+                rot = j * ee;
+                const o2 = 0.62 + 0.38 * clamp(ea.solo, 0, 1);
+                sc = lerp(g, hov, ee) * o2;
+                op = clamp(ea.solo, 0, 1);
+                bt = ee;
+                w.style.zIndex = "60";
+            } else {
+                const rr2 = (i / clips.length) * 0.32;
+                const o2 = smooth(clamp((ea.bloom - rr2) / (1 - rr2), 0, 1));
+                const mm = k + 1.7 * Math.pow(1 - o2, 1.5);
+                const yy = d * o2;
+                px = l + yy * geom.ringKx * Math.cos(mm);
+                py = c + yy * geom.ringKy * Math.sin(mm);
+                rot = j * o2;
+                sc = lerp(g, hov, o2);
+                op = clamp(ea.solo, 0, 1) * smooth(clamp((o2 - 0.06) / 0.7, 0, 1));
+                bt = o2;
+                w.style.zIndex = "20";
             }
-            if (!ea.titleStart && r >= PILE.bloomAt && (!blocked || r > PILE.titleBy)) startTitle();
-            poly.setAttribute("points", pts.length ? pts.concat(pts[0]).join(" ") : "");
-            poly.style.opacity = (0.5 * y).toFixed(3);
+            if (!ea.introDone && bt < 1) {
+                // Pile: the sharp card holds alone at centre, then ghosts cycle in around it
+                // while the bloom lifts each one out to its ring seat.
+                const front = i === 0;
+                const lead = front ? sineOut(clamp((r - PILE.leadDelay) / PILE.leadDur, 0, 1)) : 1;
+                const vis = front ? lead : smooth(clamp((ea.pile - PILE.hold - (i - 1) * PILE.stagger) / PILE.ramp, 0, 1));
+                const mv = smooth(clamp((ea.pile - PILE.hold - (i > 1 ? (i - 1) * PILE.stagger : 0)) / PILE.ramp, 0, 1));
+                const rad = u * mv * (front ? PILE.frontR : PILE.r1 * (1 - 0.06 * i));
+                px = lerp(l + pileCos[i] * rad, px, bt);
+                py = lerp(c + pileSin[i] * rad, py, bt);
+                rot = lerp(j * vis * 0.6, rot, bt);
+                sc = lerp(g * (front ? geom.frontScale * lerp(PILE.leadScale, 1, lead) : PILE.scale * (1 - 0.06 * mv)), sc, bt);
+                op = lerp(vis * (front ? 1 : PILE.ghost + (1 - PILE.ghost) * ea.pile) * pileFade, op, bt);
+                bl = front ? PILE.leadBlur * (1 - lead) : PILE.blur * (1 - bt) * vis * pileFade;
+            }
+            if (geom.words) {
+                const half = (ringW * sc) / 2, b = geom.words;
+                if (op > 0.15 && px + half > b.left && px - half < b.right && py + half > b.top && py - half < b.bottom) blocked = true;
+                if (ea.title > 0) {
+                    // Distance from the card's box to the words, so a card overlapping the
+                    // headline is dimmed even when its centre is outside it.
+                    const gap = Math.max(b.left - px - half, px - half - b.right, b.top - py - half, py - half - b.bottom);
+                    // Phones cannot clear the words at all, so a card crossing them fades out fully
+                    // there, over a short reach so the cards above and below the words stay lit.
+                    const floor = geom.mobile ? 0 : 0.12, reach = half * (geom.mobile ? 0.5 : 1.5);
+                    // The dimming arrives with the headline, so a card already over the words (the
+                    // big playing take early in the bloom) fades as they appear instead of in one frame.
+                    op *= lerp(1, floor + (1 - floor) * smooth(clamp(gap / reach, 0, 1)), ea.title);
+                }
+            }
+            es[i] = { px, py, rot, sc };
+            w.style.transform = `translate(-50%,-50%) translate(${px.toFixed(1)}px,${py.toFixed(1)}px) rotate(${rot.toFixed(2)}deg) scale(${sc.toFixed(3)})`;
+            w.style.opacity = op.toFixed(3);
+            if (bl > 0.05) {
+                // Quarter-pixel steps: fine enough that the focus pull reads as continuous.
+                const q = Math.round(bl * 4) / 4;
+                if (blurAt[i] !== q) { blurAt[i] = q; w.style.filter = `blur(${q.toFixed(2)}px)`; }
+            } else if (blurAt[i]) {
+                blurAt[i] = 0;
+                w.style.filter = "none";
+            }
+            if (op > 0.05) pts.push(`${px.toFixed(1)},${py.toFixed(1)}`);
         }
+        if (!ea.titleStart && r >= PILE.bloomAt && (!blocked || r > PILE.titleBy)) startTitle();
+        poly.setAttribute("points", pts.length ? pts.concat(pts[0]).join(" ") : "");
+        poly.style.opacity = (0.5 * y).toFixed(3);
+    }
+
+    function introFrame() {
+        if (state === "intro") paintIntro();
         requestAnimationFrame(introFrame);
     }
 
@@ -995,7 +1118,7 @@
             for (let i = 0; i < cardVids.length; i++) {
                 const t = cardVids[i];
                 if (!t) continue;
-                const want = (state === "chain" && i === b) ? 1 : 0;
+                const want = (state === "chain" && i === b && cards[i]?.classList.contains("dim-playing")) ? 1 : 0;
                 floatAmt[i] = (floatAmt[i] ?? 0) + (want - (floatAmt[i] ?? 0)) * 0.08;
                 const a = floatAmt[i];
                 if (a < 0.002) {
@@ -1028,15 +1151,136 @@
     }
 
     // ---- Input ----
-    // The page scrolls natively everywhere; the stage only reads where it is. The stage sits at the top
-    // of the screen for as long as the track covers it.
+    // The page scrolls natively everywhere; the stage reads scrollY continuously, smoothly follows it,
+    // and gently settles onto a whole card once scrolling pauses. Video only plays when settled.
     const pinned = () => Math.abs(root.getBoundingClientRect().top) <= 2;
     const atFirst = () => b === 0;
     const atLast = () => b === items.length - 1;
 
+    function startScrubLoop() {
+        if (scrubRaf) return;
+        scrubLast = performance.now();
+        const step = (now) => {
+            scrubRaf = 0;
+            if (!scrubbing || state !== "chain") return;
+            const dt = clamp((now - scrubLast) / 1000, 0.001, 0.05);
+            scrubLast = now;
+            const alpha = 1 - Math.exp(-dt * 24);
+            pos += (targetPos - pos) * alpha;
+            if (Math.abs(targetPos - pos) < 0.0008) {
+                pos = targetPos;
+                scrubbing = false;
+            }
+            syncActiveIndex(clamp(Math.round(pos), 0, items.length - 1));
+            place();
+            if (scrubbing) scrubRaf = requestAnimationFrame(step);
+        };
+        scrubRaf = requestAnimationFrame(step);
+    }
+
+    function snapScrollTo(targetTrackY, onDone) {
+        cancelSnap();
+        if (!track) { onDone?.(); return; }
+        const startY = trackY();
+        const dist = targetTrackY - startY;
+        if (Math.abs(dist) < 1.5 || reduced) {
+            setScrollTop(targetTrackY);
+            onDone?.();
+            return;
+        }
+        const dur = clamp(160 + Math.abs(dist) * 0.35, 180, 300);
+        const t0 = performance.now();
+        let raf = 0;
+        let active = true;
+        const stop = () => {
+            if (!active) return;
+            active = false;
+            if (raf) cancelAnimationFrame(raf);
+            if (snapCancel === stop) snapCancel = null;
+        };
+        snapCancel = stop;
+        const step = (now) => {
+            if (!active) return;
+            const k = clamp((now - t0) / dur, 0, 1);
+            const curY = startY + dist * p3out(k);
+            setScrollTop(curY);
+            if (state === "chain") {
+                pos = curY < introPx()
+                    ? (items === guide ? -0.18 * (1 - clamp(curY / introPx(), 0, 1)) : 0)
+                    : posAt(curY);
+                targetPos = pos;
+                syncActiveIndex(clamp(Math.round(pos), 0, items.length - 1));
+                place();
+            }
+            if (k < 1) raf = requestAnimationFrame(step);
+            else { stop(); onDone?.(); }
+        };
+        raf = requestAnimationFrame(step);
+    }
+
+    function settleToCard(n) {
+        scrubbing = false;
+        snapScrollTo(cardY(n), () => {
+            if (state !== "chain") return;
+            pos = targetPos = n;
+            syncActiveIndex(n);
+            place();
+            syncVideo();
+        });
+    }
+
+    function onScrollSettled() {
+        settleTimer = 0;
+        if (state !== "chain" || detailOpen || library.open || leaving) return;
+        const y = trackY();
+        // Past the last card (or scrolled off screen into "How it works"): never yank the user back.
+        if (!pinned() || y >= maxCardY() - 1) {
+            const last = items.length - 1;
+            if (y >= maxCardY() - 1) {
+                scrubbing = false;
+                pos = targetPos = last;
+                syncActiveIndex(last);
+                place();
+            }
+            if (pinned()) syncVideo();
+            else pauseCardVideos(false);
+            return;
+        }
+        // Above card 0: return to the settled hero if pulled past halfway, else settle onto card 0.
+        if (y < introPx()) {
+            if (items === guide && y <= introPx() * 0.55) {
+                snapScrollTo(0, () => { if (state === "chain") restoreIntro(); });
+                return;
+            }
+            settleToCard(0);
+            return;
+        }
+        const raw = posAt(y);
+        const floor = Math.floor(raw), frac = raw - floor;
+        let target;
+        if (frac < 0.015) target = floor;
+        else if (frac > 0.985) target = Math.min(floor + 1, items.length - 1);
+        else if (scrollDir > 0) target = frac >= 0.28 ? Math.min(floor + 1, items.length - 1) : floor;
+        else target = frac <= 0.72 ? floor : Math.min(floor + 1, items.length - 1);
+        settleToCard(target);
+    }
+
+    function scheduleSettle() {
+        clearSettle();
+        settleTimer = setTimeout(onScrollSettled, 190);
+    }
+
+    // Any fresh user gesture wins over a settle snap immediately.
+    const interruptSnap = () => cancelSnap();
+    window.addEventListener("wheel", interruptSnap, { passive: true });
+    window.addEventListener("touchstart", interruptSnap, { passive: true });
+
     window.addEventListener("scroll", () => {
-        const y = trackY(), down = y > lastY;
+        const y = trackY(), dy = y - lastY;
+        if (Math.abs(dy) < 0.5) return;
+        const down = dy > 0;
         lastY = y;
+        scrollDir = down ? 1 : -1;
         if (detailOpen || library.open || leaving) return;
         // Any scroll down skips the opening; scrolling up (Replay's glide back to the top) never does.
         if (state === "intro") {
@@ -1044,8 +1288,30 @@
             return;
         }
         if (state !== "chain") return; // toChain() reads the position once the shatter ends
-        const n = indexAt(y);
-        if (n !== b) go(n, true);
+        cancelSnap();
+        killTag("chainy");
+        if (!down && y <= 6 && items === guide) {
+            restoreIntro();
+            return;
+        }
+        const tPos = y < introPx()
+            ? (items === guide ? -0.18 * (1 - clamp(y / introPx(), 0, 1)) : 0)
+            : posAt(y);
+        const nearest = clamp(Math.round(tPos), 0, items.length - 1);
+        // Pause videos while gliding across cards so rapid up/down scroll never stalls on decoding.
+        if (!pinned() || nearest !== b || Math.abs(tPos - b) > 0.08 || y < introPx() * 0.9) {
+            pauseCardVideos(nearest !== b);
+        }
+        if (reduced) {
+            pos = targetPos = nearest;
+            syncActiveIndex(nearest);
+            place();
+        } else {
+            targetPos = tPos;
+            scrubbing = true;
+            startScrubLoop();
+        }
+        scheduleSettle();
     }, { passive: true });
 
     // "How it works": a pointer click glides down to the steps; a keyboard press keeps the native
@@ -1191,6 +1457,9 @@
     });
 
     window.addEventListener("dim:replay", () => {
+        cancelSnap();
+        clearSettle();
+        scrubbing = false;
         ["intro", "shatter", "chainy", "rowin", "detail", "detail-out"].forEach(killTag);
         killTag(head);
         killTag(panel);
@@ -1234,9 +1503,9 @@
                 // The cards take their size from CSS, so the row only needs seating again.
                 place();
                 // A rotated phone keeps its card: a card's stretch is a share of the screen height,
-                // so the page moves to where that card now starts. A browser bar sliding away
+                // so the page moves to where that card now rests. A browser bar sliding away
                 // changes nothing here, since the stretch is measured in svh.
-                if (pinned() && indexAt(trackY()) !== b) scrollToCard(b);
+                if (pinned() && !scrubbing && !snapCancel && Math.abs(trackY() - cardY(b)) > 2) scrollToCard(b);
             }
         }, 150);
     });

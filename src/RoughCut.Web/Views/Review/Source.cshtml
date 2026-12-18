@@ -285,10 +285,6 @@
                     <button type="button" role="tab" id="tab-suggestions" aria-controls="panel-suggestions" aria-selected="true" data-tab="suggestions">Suggestions</button>
                     <button type="button" role="tab" id="tab-transcript" aria-controls="panel-transcript" aria-selected="false" data-tab="transcript" disabled="@(Model.Segments.Count == 0)">Transcript</button>
                 </div>
-                @if (Model.Suggestions.Count > 0)
-                {
-                    <span class="ed-found">@Model.Suggestions.Count found</span>
-                }
             </div>
 
             <div class="ed-panel" id="panel-suggestions" role="tabpanel" aria-labelledby="tab-suggestions">
@@ -335,7 +331,7 @@
 
                 @if (Model.Suggestions.Count > 0)
                 {
-                    <p class="ed-summary">Could save up to <strong class="num">@Timeline.Seconds(possibleMs)</strong> · <span class="num" data-reviewed>@reviewed</span> of @Model.Suggestions.Count decided</p>
+                    <p class="ed-summary">Could save up to <strong class="num">@Timeline.Seconds(possibleMs)</strong></p>
                     @if (kinds.Count > 1)
                     {
                         <div class="ed-filter" role="group" aria-label="Show">

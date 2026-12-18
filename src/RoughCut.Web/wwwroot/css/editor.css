@@ -100,7 +100,6 @@ body.is-editor { display: flex; flex-direction: column; block-size: 100dvh; over
 .ed-side-tabs button[aria-selected="true"] { color: var(--text); }
 .ed-side-tabs button[aria-selected="true"]::after { content: ""; position: absolute; inset-inline: 0; inset-block-end: -1px; block-size: 2px; border-radius: 2px; background: var(--text); }
 .ed-side-tabs button:disabled { opacity: .4; cursor: default; }
-.ed-found { margin-inline-start: auto; padding: 3px 9px; border-radius: 8px; background: var(--surface-3); color: var(--text-2); font-size: 12px; font-weight: 550; }
 .ed-panel { min-block-size: 0; overflow: auto; padding: 12px; display: flex; flex-direction: column; gap: 10px; scrollbar-width: thin; }
 .ed-summary { color: var(--text-3); font-size: 12.5px; }
 .ed-summary strong { color: var(--text-2); font-weight: 600; }

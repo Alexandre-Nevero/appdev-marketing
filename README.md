@@ -32,33 +32,33 @@ Local transcription and candidate detection surface repeated takes and quiet pau
 
 ## Preview
 
-The public landing page and four guided workflow screens using labelled NASA Artemis II sample media (`wwwroot/media/sample/sample.mp4`):
+The public landing page and the sample project, using labelled NASA Artemis II sample media (`wwwroot/media/sample/sample.mp4`):
 
 <p align="center">
-  <img src="assets/screenshots/welcome.png" alt="Cutlist landing page with sample-take thumbnails in a ring around the title See every cut, with Sample and Sign in links" width="100%">
+  <img src="assets/screenshots/welcome.png" alt="Cutlist landing page: the headline Cut the retakes. Keep the take you meant., Try the sample and Start editing buttons, and a screenshot of the editor" width="100%">
   <br>
-  <sub><b>Landing</b> (<code>/</code>) — the Dimension take-ring intro over “See every cut”, leading into the public sample (<code>/demo</code>) or owner sign-in (<code>/Account/SignIn</code>).</sub>
+  <sub><b>Landing</b> (<code>/</code>) — hero, one interactive take decision on the sample, How it works, privacy, and a final call to action into the sample (<code>/demo</code>) or owner sign-in (<code>/Account/SignIn</code>).</sub>
 </p>
 
 <table>
   <tr>
     <td width="50%" valign="top">
-      <img src="assets/screenshots/demo.png" alt="Cutlist sample video entry with D5 field-monitor player and floating white studio inspector"><br>
-      <sub><b>Sample video</b> (<code>/demo</code>) — loaded NASA Artemis II clip in the D5 field-monitor player beside the floating studio inspector and clickable cue previews.</sub>
+      <img src="assets/screenshots/demo.png" alt="Cutlist editor: top bar with undo, redo and Export, the player, the suggestion panel with a repeated take open, and the timeline with markers and waveform"><br>
+      <sub><b>Editor</b> (<code>/demo</code>, <code>/Projects/{id}/Review</code>) — player, suggestions by category with what, where, why and time saved, and a zoomable timeline with waveform and words.</sub>
     </td>
     <td width="50%" valign="top">
-      <img src="assets/screenshots/source-review.png" alt="Cutlist source review showing pairwise take playback, underlined word differences, and Up next suggestion playlist"><br>
-      <sub><b>Review suggestions</b> (<code>/demo/source</code>, <code>/preview/source</code>) — pairwise dark OLED video comparison with underlined word differences, hover-to-play, and a sticky <b>Up next</b> playlist sidebar.</sub>
+      <img src="assets/screenshots/source-review.png" alt="Cutlist editor with take 2 chosen and a long pause open: Before and After the cut previews, Keep original, Apply cut and Review later"><br>
+      <sub><b>Deciding</b> — every suggestion stays amber until you choose: Keep original, Apply cut, Use take 1 / 2, Keep both, or Review later. Undo and redo with Ctrl+Z / Ctrl+Shift+Z.</sub>
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <img src="assets/screenshots/cut-plan.png" alt="Cutlist cut-plan review with original vs planned runtime, proportional recording strip, D5 monitor preview, and approval gate"><br>
-      <sub><b>Check your cut</b> (<code>/demo/plan</code>, <code>/preview/plan</code>) — before-and-after <code>Doto</code> runtime, proportional recording strip, D5 field-monitor preview, and revision-bound approval.</sub>
+      <img src="assets/screenshots/cut-plan.png" alt="Cutlist final cut page: original, cut and saved durations, a preview that skips the cuts, the export panel with resolution, and the list of what comes out"><br>
+      <sub><b>Final cut</b> (<code>/demo/export</code>, <code>/Projects/{id}/Export</code>) — original vs. cut length, time saved, a preview that plays the joins, what comes out, and the export size. Exporting approves this exact cut.</sub>
     </td>
     <td width="50%" valign="top">
-      <img src="assets/screenshots/export-ready.png" alt="Cutlist export screen showing completed sample rough cut preview and MP4 download action"><br>
-      <sub><b>Download</b> (<code>/demo/export</code>, <code>/preview/export?state=ready</code>) — D5 field-monitor playback with Original/Cut toggle, MP4 download, and full package details.</sub>
+      <img src="assets/screenshots/export-ready.png" alt="Cutlist final cut page after export with the exported video and the Download MP4 button"><br>
+      <sub><b>Export</b> — real job states and processed-duration progress, then the MP4 and an export package. The original file is never changed.</sub>
     </td>
   </tr>
 </table>
@@ -66,15 +66,15 @@ The public landing page and four guided workflow screens using labelled NASA Art
 ## How it works
 
 ```text
-1. Sample / Add video → 2. Review suggestions (pairwise takes & pauses)
-  → 3. Check your cut & approve exact revision → 4. Render & download rough cut
+1. Upload → 2. Processing (check, transcribe, find suggestions)
+  → 3. Review in the editor → 4. Final cut: approve this exact cut and export
 ```
 
-- **Landing (`/`) & Sign in (`/Account/SignIn`)** — the Dimension take-ring landing at `/` with light/dark/system theme switching; owner sign-in unlocks `/Projects` and `/Setup`.
-- **Step 1 — Sample video / Projects (`/demo`, `/Projects`)** — `/demo` opens on the loaded NASA Artemis II clip inside the custom D5 field-monitor player beside a floating white studio inspector (with `Doto` length/suggestion readouts and clickable cue previews). Signed-in owners import one MP4 at `/Projects` with explicit permission check and visible format refusal instead of silent conversion.
-- **Step 2 — Review suggestions (`/demo/source`, `/preview/source`)** — YouTube/Loom-style 2-column stage: pairwise dark OLED video tiles on the left (hover-to-play + click-to-pin, `1`/`2` keyboard playback, underlined word-level diffs, quiet `More context & why`, `Recording timeline`, and `Read the transcript` drawers) and a sticky **Up next** playlist sidebar on the right.
-- **Step 3 — Check your cut (`/demo/plan`, `/preview/plan`)** — original vs. planned `Doto` runtime, proportional recording strip (collapsing removed ranges into splice marks in Planned view), D5 field-monitor cut preview, required acknowledgement of flagged joins, and revision-bound orange approval key.
-- **Step 4 — Download (`/demo/export`, `/preview/export`)** — honest job states (`queued`, `running`, `cancel_requested`, `cancelled`, `succeeded`, `failed`), real processed-duration progress (no invented percentages), D5 field-monitor playback (with `Play the original` / `Play your cut` toggle on `/demo`), and a private MP4 plus manifest, transcript, and edit summary package.
+- **Landing (`/`) & Sign in (`/Account/SignIn`)** — a short dark landing page with one live take decision on the sample; owner sign-in unlocks `/Projects` and `/Setup`.
+- **Projects (`/Projects`, `/Projects/New`)** — a dashboard of videos with status, length and one next action each; upload takes one MP4 or MOV with a permission check and a visible format refusal instead of silent conversion.
+- **Processing (`/Projects/{id}`)** — the real stages (checking the file, transcribing, finding suggestions) with processed-duration progress; no invented percentages. Analysis starts on its own after import.
+- **Editor (`/Projects/{id}/Review`, `/demo`)** — the player, a suggestions panel (repeated takes, long pauses, extra footage before and after speech) with what, where, why, time saved and before/after previews, a transcript, and a zoomable timeline with waveform, word track and markers for proposed, kept and cut parts. Choices: Keep original, Apply cut, Use take 1 / 2, Keep both, Review later; drag on the waveform to cut a selection by hand. Every change is saved as a new plan revision and can be undone or redone.
+- **Final cut (`/Projects/{id}/Export`, `/demo/export`)** — original and cut durations, time saved, a preview that skips the cuts, the list of what comes out (approved vs. your choice), open suggestions to keep or review first, and the export size (original, or 1080p / 720p when smaller than the recording). Export approves exactly the plan revision and snapshot shown, then renders; honest job states (`queued`, `running`, `cancel_requested`, `cancelled`, `succeeded`, `failed`) and a private MP4 plus manifest, transcript and edit summary package.
 - **Setup (`/Setup`, `/preview/setup`)** — verifies FFmpeg (`6.0+`), `whisper.cpp`, and model readiness with OS-specific install commands and explicit manual-mode disclosure when ASR is missing.
 
 ## Run locally
@@ -92,22 +92,23 @@ dotnet run --project src/RoughCut.Web
 dotnet run --project src/RoughCut.Web -- create-owner <username>
 ```
 
-The public sample starts at `/demo` (no sign-in or upload required) and walks through `/demo/source` → `/demo/plan` → `/demo/export` in every environment.
+The public sample opens the editor at `/demo` (no sign-in or upload required) and continues to the final cut at `/demo/export` in every environment. Choices live in the address (`?d1=t2&d2=removed`), so nothing is saved.
+
+The landing page section "See what Cutlist can do." (`/#demos`) also opens three more NASA recordings the same way: `/demo/podcast`, `/demo/lesson` and `/demo/product`. Their transcripts and suggestions come from Cutlist's own pipeline run on those exact clips (`DemoLibraryBuild`). Their final cut at `/demo/{slug}/export` is a labelled preview that does not render a file. Sources, windows, encode settings and licence notes are in [`wwwroot/media/demos/README.md`](src/RoughCut.Web/wwwroot/media/demos/README.md).
 
 In `Development`, the `/preview/*` sample screens are also available for signed-in owners (outside `Development`, `/preview/*` and demo-import routes return `404`):
 
 | Route | Screen | Example states (`?state=...`) |
 |---|---|---|
 | `/preview/projects` | Projects & import | `empty`, `errors` |
-| `/preview/source` | Review suggestions | `asr-failed`, `no-suggestions`, `uncertain`, `edited` |
-| `/preview/plan` | Check your cut | `stale`, `conflict`, `no-kept`, `approved` |
-| `/preview/export` | Jobs & export | `ready`, `running`, `failed`, `interrupted`, `cancelled`, `stale`, `cleanup`, `deleted` |
+| `/preview/source` | Editor | `asr-failed`, `no-suggestions`, `uncertain`, `edited` |
+| `/preview/export` | Final cut & export | `ready`, `running`, `failed`, `interrupted`, `cancelled`, `stale`, `cleanup`, `deleted` |
 | `/preview/setup` | Setup | `missing`, `unsupported`, `no-model`, `manual` |
 
 ## Look and stack
 
-- **Interface:** Floating Studio Canvas (`studio.css`) built on the D5 Field Recorder system ([DESIGN.md](DESIGN.md)) — edge-to-edge gallery-stone ground (`#f6f6f4` → `#e7e6e3`), frosted translucent pill navigation (`999px` capsules), pure-white floating islands, dark `#121311` OLED **D5 field-monitor players** (`monitor.js`) with GPU `scaleX()` scrub rails, intent-safe hover-to-play + click-to-pin (`site.js`), self-hosted `Instrument Sans`, `Doto` dot-matrix readouts, and `Literata` speech excerpts, with signature `#ff5a1f` orange reserved strictly for Approve and Download and full `prefers-reduced-motion` support. The landing page (`/`) runs the Dimension theme (`Poppins` and `Geist`, light/dark/system switch).
-- **Frontend:** ASP.NET Core MVC on `.NET 10`, server-rendered Razor views, plain CSS, minimal vanilla JavaScript, and Phosphor icons. No Bootstrap, jQuery, or SPA framework.
+- **Interface:** one dark system ([DESIGN.md](DESIGN.md)): neutral greys, self-hosted `Instrument Sans`, monospace timecodes, orange `#ff5a1f` only for the primary action, the selected item and applied cuts, amber for suggestions still to decide, and no gradients, glow or glassmorphism. Shared styles in `cl.css`; the editor in `editor.css` / `editor.js`; the landing page in `landing.css` / `landing.js`.
+- **Frontend:** ASP.NET Core MVC on `.NET 10`, server-rendered Razor views, plain CSS, minimal vanilla JavaScript, Phosphor icons, and a waveform drawn on a canvas from FFmpeg peaks. No Bootstrap, jQuery, or SPA framework.
 - **Backend:** EF Core with Microsoft SQL Server (local SQL Server Express by default, Azure SQL when hosted), loopback-only ASP.NET Core Identity cookie sign-in, a durable database-backed local `JobWorker`, and separately installed `FFmpeg` and `whisper.cpp`. No mandatory cloud account, paid API, GPU, LLM, or Python service.
 
 ## Documentation
@@ -117,7 +118,7 @@ In `Development`, the `/preview/*` sample screens are also available for signed-
 | [Documentation index](docs/index.md) | Source-of-truth map and active decision overlays. |
 | [Product requirements (PRD)](docs/prd.md) | Users, scope, `F` features, `US` stories, `BR` rules, outcomes, and app flow. |
 | [Functional requirements (FRD)](docs/frd.md) | Mechanics, errors (`ERR-001` to `ERR-010`), limits (§5), calculations (§6), and acceptance checks (§7). |
-| [Design system](DESIGN.md) | D5 Field Recorder tokens, typography, components, motion, the Dimension landing experiment, and brand mark. |
+| [Design system](DESIGN.md) | The dark editor system: colour roles, typography, layout, information architecture, components and editor behaviour. |
 | [Product design context](PRODUCT.md) | Brand commitments, frontend/backend seam, and non-goals. |
 | [ADR 0001](docs/adr/ADR-0001-local-review-first.md), [ADR 0003](docs/adr/ADR-0003-course-required-stack.md) & [Decision ledger](docs/decision-ledger.md) | Local review-first architecture, the course-required stack (SQL Server, NUnit, Moq), and immutable identifiers. |
 | [Deploying to Azure](docs/deploy.md) | Azure for Students: App Service plus Azure SQL. |
@@ -169,7 +170,7 @@ Required by [FRD §5.1](docs/frd.md#51-minimal-architecture-and-free-dependencie
 | Moq | 4.21.0 | NuGet | BSD-3-Clause | Mocks in tests only | No |
 | Microsoft.AspNetCore.Mvc.Testing, Microsoft.NET.Test.Sdk, coverlet.collector, AngleSharp | 10.0.15, 17.14.1, 6.0.4, 1.10.5 | NuGet | MIT | Tests only | No |
 
-The app only starts FFmpeg and whisper.cpp as separate programs at paths the owner configures; it does not bundle or redistribute them. Distributing the FFmpeg build above would bring GPL v3 obligations, so any future bundling needs a license review first ([FRD §5.1](docs/frd.md#51-minimal-architecture-and-free-dependencies)). Frontend fonts and icons carry their own license files under `src/RoughCut.Web/wwwroot`.
+The app only starts FFmpeg and whisper.cpp as separate programs at paths the owner configures; it does not bundle or redistribute them. Distributing the FFmpeg build above would bring GPL v3 obligations, so any future bundling needs a license review first ([FRD §5.1](docs/frd.md#51-minimal-architecture-and-free-dependencies)). Frontend fonts, icons and the landing page's scroll libraries carry their own license files under `src/RoughCut.Web/wwwroot`.
 
 ## Open questions
 

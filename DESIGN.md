@@ -1,238 +1,163 @@
 ---
 name: Cutlist
-description: A small, honest field recorder. One clear step at a time, from an original recording to a cut the creator approves.
+description: A warm dark editing tool. The recording and the owner's decisions carry the screen; orange marks the main action and the cuts the owner chose, with a soft orange glow behind hero moments.
 colors:
-  body: "#c3c0b8"
-  plate: "#e6e4df"
-  plate-hi: "#f1f0ec"
-  key: "#f6f5f1"
-  key-hover: "#fbfaf7"
-  skirt: "#b2afa7"
-  seam: "#bcb9b1"
-  ink: "#171716"
-  ink-2: "#47463f"
-  ink-3: "#5d5b55"
-  oled: "#121311"
-  oled-line: "#2c2d29"
-  px: "#f2f0e9"
-  px-2: "#aaa79d"
-  orange: "#ff5a1f"
-  orange-hover: "#ff6d38"
-  orange-skirt: "#bd3c0b"
-  ok: "#156344"
-  ok-wash: "#dfeee4"
-  error: "#a12631"
-  error-wash: "#f9e1df"
-  strip-kept: "#9c9990"
-  strip-pending: "#f2f0e9"
-  strip-out-dark: "#4a4944"
-  strip-out-light: "#161614"
+  bg: "#111113"
+  bg-raised: "#141416"
+  surface: "#18181b"
+  surface-2: "#1e1e22"
+  surface-3: "#27272c"
+  hover: "#2b2b31"
+  line: "#232327"
+  line-2: "#2e2e34"
+  line-3: "#45454d"
+  text: "#ededef"
+  text-2: "#a5a5ae"
+  text-3: "#74747d"
+  accent: "#ec6127"
+  accent-hi: "#f47436"
+  proposed: "#f0b13c"
+  kept: "#46c37b"
+  danger: "#f0565c"
+  info: "#74a7ff"
+  focus: "#8fb6ff"
 typography:
-  display:
+  ui:
     fontFamily: "Instrument Sans, system-ui, sans-serif"
-    fontSize: "clamp(46px, 6vw, 82px)"
-    fontWeight: 650
-    lineHeight: .96
-    letterSpacing: "-0.04em"
-  title:
-    fontFamily: "Instrument Sans, system-ui, sans-serif"
-    fontSize: "2.35rem"
-    fontWeight: 650
-    lineHeight: 1.12
+    fontSize: "14px"
+    fontWeight: 400
+    lineHeight: 1.5
   heading:
     fontFamily: "Instrument Sans, system-ui, sans-serif"
-    fontSize: "1.5rem"
-    fontWeight: 650
-  body:
-    fontFamily: "Instrument Sans, system-ui, sans-serif"
-    fontSize: "1rem"
-    fontWeight: 450
-    lineHeight: 1.5
-  label:
-    fontFamily: "Instrument Sans, system-ui, sans-serif"
-    fontSize: "0.875rem"
     fontWeight: 600
-  readout:
-    fontFamily: "Doto, ui-monospace, monospace"
-    fontSize: "2rem"
-    fontWeight: 800
+    letterSpacing: "-0.01em"
+  timecode:
+    fontFamily: "ui-monospace, Cascadia Mono, Menlo, Consolas, monospace"
     fontVariant: "tabular-nums"
-    letterSpacing: "0.02em"
-  speech:
-    fontFamily: "Literata, Georgia, serif"
-    fontSize: "1.08rem"
-    fontWeight: 500
-    lineHeight: 1.5
-  first-visit:
-    fontFamily: "Gochi Hand, cursive"
-    fontSize: "1.2rem"
-    fontWeight: 400
 rounded:
-  key: "11px"
-  plate: "18px"
-  display: "18px"
-  chip: "7px"
-spacing:
-  group: "8px"
-  section: "20px"
-  card: "26px"
-  phone-card: "16px"
-components:
-  key:
-    backgroundColor: "{colors.key}"
-    textColor: "{colors.ink}"
-    rounded: "{rounded.key}"
-    height: "46px"
-    padding: "0 18px"
-  key-primary:
-    backgroundColor: "#242422"
-    textColor: "{colors.px}"
-    rounded: "{rounded.key}"
-    height: "48px"
-  key-orange:
-    backgroundColor: "{colors.orange}"
-    textColor: "#1b0b03"
-    rounded: "{rounded.key}"
-    height: "54px"
-  plate:
-    backgroundColor: "{colors.plate}"
-    rounded: "{rounded.plate}"
-    padding: "{spacing.card}"
-  display:
-    backgroundColor: "{colors.oled}"
-    textColor: "{colors.px}"
-    rounded: "{rounded.display}"
-  chip:
-    backgroundColor: "#d6d3cc"
-    textColor: "{colors.ink-2}"
-    rounded: "{rounded.chip}"
-  ready-chip:
-    backgroundColor: "{colors.oled}"
-    textColor: "{colors.px}"
-    rounded: "{rounded.chip}"
+  sm: "6px"
+  base: "10px"
+  lg: "14px"
+  card: "16px"
+  pill: "999px"
 ---
 
 # Design System: Cutlist
 
 ## Overview
 
-**Creative North Star: "A small, honest instrument."**
+Cutlist is a rough-cut assistant for one talking-head recording. It should feel like a professional editor
+(CapCut, Descript, DaVinci Resolve, Linear): dark, calm, dense where the work is, and quiet everywhere else.
 
-Cutlist looks like a field recorder made for one job: an aluminium chassis, a dark readout, and labelled keys. The recording is the subject. The interface never decorates a decision it cannot make.
+Three rules come from the product, not from taste:
 
-The shell is one shared device. The top plate holds the brand, the project and the step dial. Below it, one screen at a time shows the picture, the suggestion, the cut, or the finished file. Page-specific styles load after the shared sheet, so each screen can add its own panel layout without restyling the chassis.
-
-**Key Characteristics:**
-
-- Aluminium ground, pale plates, hairlines that read as seams, and keys with real travel.
-- Dark OLED displays for time, playback state and outcomes. Doto appears at small sizes for numbers only.
-- Instrument Sans for every label, heading and sentence.
-- One orange key per screen: approve, make video, or download. Nothing else is solid orange.
-- Every state has words beside it. Colour never carries the meaning alone.
+1. **Nothing is removed silently (BR-001).** A suggestion is only a proposal until the owner chooses. The UI always
+   shows which parts are *original*, *proposed*, *kept* and *cut*, and never draws a proposal as a cut.
+2. **The original is never touched.** Every export is a new file; the final-cut page says so next to the button.
+3. **Approval is of an exact cut.** Export approves the plan revision and snapshot digest the page showed. If the
+   plan changed since, nothing is approved and the page says "This project changed. Review the current version."
 
 ## Colors
 
-The chassis is grey aluminium. Plates are lighter than the body so groups read as inset panels, not floating cards. Seams are 1px lines with a highlight below them.
+Neutral greys carry the interface (`--bg` → `--surface-3`, `--line` → `--line-3`, `--text` → `--text-3`). Color is
+semantic and rare:
 
-The OLED is near black with a faint inner line. Timecodes, playback state, progress and consequence sentences sit on it in warm white. Secondary readout text is dimmer, never below 4.5:1 against the OLED.
+| Token | Use | Never |
+|---|---|---|
+| `--accent` `#ec6127` (orange) | The primary action on a screen (Export, Download, Add a video), the selected item, and cuts the owner applied | Proposals, decoration, headings |
+| `--proposed` `#f0b13c` (amber) | Suggestions still to decide ("To review", "Later"), as outlines and badges | Anything already decided |
+| `--kept` `#46c37b` (green) | Kept on purpose, tool ready, saved | Primary actions |
+| `--danger` `#f0565c` | Errors, failed jobs, refused files | Cuts (a cut is not an error) |
+| `--info` `#74a7ff` | Neutral notices; `--focus` is the focus ring | |
 
-Orange is reserved for one action per screen (`--d5-orange`): approve, make video, or download. Pending suggestions use the pale readout colour, not orange, so the orange key stays the only thing that looks approved. Success uses green; a rejected import or failed job uses red. A removed range uses neutral hatching.
-
-All shared colours are CSS variables on `:root`: `--d5-body`, `--d5-plate`, `--d5-key`, `--d5-seam`, `--d5-ink`, `--d5-oled`, `--d5-orange`, `--d5-display-font`. Page CSS may add its own values but must not redefine these.
+Surfaces are flat greys with a 1px line. Warmth comes from a faint orange radial glow behind page content and hero
+moments (landing card, processing ring, the export success card) and a soft orange shadow on primary buttons. No
+glow inside the editor, where the recording must carry the screen. No glassmorphism.
 
 ## Typography
 
-Instrument Sans carries the interface: headings at 650, body at 450, labels at 600. It is self-hosted, with the licence beside it in `wwwroot/fonts`.
-
-Doto is the readout face, and only that. Use it for timecodes, planned length, progress numbers, step numerals inside the dial, and the small count on a chip. It never sets a sentence, a label, or a button. Weight 800 with `ROND 100` gives the rounded dot-matrix shape; keep it at 12px or larger.
-
-Literata holds spoken excerpts, as the product spec requires. Gochi Hand stays reserved for the first-visit hints, which never carry required instructions. Tabular numerals everywhere a time can change.
+One family: self-hosted **Instrument Sans** (`wwwroot/fonts`), 14px base, 600 for headings. **Gochi Hand** is used
+once, for the handwritten note beside the landing video. Timecodes, runtimes and
+sizes use the system monospace with tabular numbers (`.num`, `.tc`, `time`) so digits do not jump while playing.
+Copy is short and plain: a heading names the state ("Your video is ready", "Making your video"), one line explains it.
 
 ## Layout
 
-The chassis is full width below 960px and a capped 1360px instrument above it, sitting on the aluminium ground with a 30px corner radius and a deep, soft shadow.
+- **App pages** (`/Projects`, `/Projects/New`, `/Setup`, processing, final cut): a left icon rail from
+  `_Layout.cshtml` (brand, Projects / Upload / Setup, a "Local" lock and the account menu) beside the page. Below
+  760px the rail becomes a top bar. Primary buttons on these pages are pills.
+- **Editor** (`/Projects/{id}/Review`, `/demo`): the rail plus a full-height grid with its own top bar (title with
+  project menu, undo/redo, save status, runtime, detection settings, Export), the player on the left, the
+  Suggestions/Transcript card on the right (take thumbnails and Keep take N / Keep both), a filmstrip timeline with
+  cut overlays, and a "Review progress" footer. Below 980px it stacks: player, timeline, panel; below 760px the rail
+  is hidden.
+- **Public pages** (`/`, `/Account/SignIn`): the same dark system. The landing page is short: hero, one interactive
+  decision, How it works, privacy, final call to action.
 
-One header keeps Cutlist at the left and account links at the right. The editor puts its steps in the centre on wide screens and in a bottom bar on phones. The project bar repeats the project title and the current step, and only appears once a project exists.
+## Information architecture
 
-Content sits in a workspace capped at 1120px with 28px inline padding. Review puts the player beside the decision; the plan puts the summary and cut list beside the approval column; download puts the finished picture beside the download key. Below 800px those columns stack, the approval column stops being sticky, and below 480px card padding drops to 16px.
+| Route | Screen |
+|---|---|
+| `/` | Landing |
+| `/Account/SignIn` | Owner sign-in |
+| `/Projects` | Projects dashboard (status, length, next action per video) |
+| `/Projects/New` | Upload: one MP4 or MOV, consent, visible format refusal |
+| `/Projects/{id}` | Processing: real stages (checking, transcribing, finding suggestions), no invented percentages |
+| `/Projects/{id}/Review` | Editor |
+| `/Projects/{id}/Export` | Final cut: durations, time saved, what comes out, size, progress, download |
+| `/Setup` | Local tools (FFmpeg, whisper.cpp, speech model) |
+| `/demo`, `/demo/export` | The same editor and final cut on the NASA sample, without sign-in; nothing is saved |
 
-## Elevation & Depth
-
-Depth comes from the chassis, not from stacked cards. Plates use an inset highlight, a 1px outline, and a 1px lower edge. Keys sit on a visible skirt and travel down 3px when pressed. The OLED sits flush inside its plate with a thin frame.
-
-Do not add a third elevation. Don't put a shadowed card inside a shadowed card.
-
-## Shapes
-
-Keys use 11px corners, plates and displays use 18px, small chips use 7px. There are no pills. The chassis uses 30px corners on desktop and none on a full-width phone layout.
-
-Focus is a 2px ink outline with a 3px offset, and a 6px radius on the ring. On the OLED the ring switches to the pale readout colour.
+`/Projects/{id}/Plan` and `/demo/plan` redirect to the final-cut page.
 
 ## Components
 
-- **Key (`.btn`):** the shared button. Light face, dark label, 1px outline, 4px skirt, 80ms press. `aria-pressed="true"` keeps the key down and inverts its face. Disabled keys keep a readable face instead of fading into the plate. This class is the contract used by every screen.
-- **Primary key (`.btn-primary`):** near-black face with a warm-white label for the next step. It is never orange.
-- **Orange key:** apply it with `data-approve` or `data-download`. These are the only solid orange surfaces in the product. The download key appears only for a finished render.
-- **Plate (`.card`):** the inset panel. One per group. It holds a single decision or a single summary.
-- **OLED (`.runtime`, `.outcome`, `.review-player`, `.player-caption`):** the readout. Doto numbers, dim labels, no colour except the orange progress sweep on a running render.
-- **Step dial (`.steps`, `.step-pill`):** the four steps in a recessed tray. The current step is the raised key, `aria-current="step"`; completed steps are links; future steps are not actionable. Below 640px the numerals are dropped, never the labels.
-- **State chip (`.state`):** a small plate key. Ready, uploading and validating read on the OLED; rejected reads in the error wash. Each carries the FRD word verbatim and an LED dot as a second cue.
-- **Recording strip (`.strip`):** proportional to source time on the OLED. Kept is grey, pending is readout white, removed is dark hatching. Planned view collapses removals to 3px splice marks.
-- **Check key (`.check input`):** the same travel and skirt as a key, with an indicator dot that goes dark when checked. Used for the consent box and the flagged-join acknowledgement.
-- **Approval:** the acknowledgement stays next to its join. The orange approve key stays disabled until every suggestion is decided, the review box is checked, and any flagged join is acknowledged. No timer, no inferred approval.
-- **Review decision keys (`.d5r-decide`):** equal-weight keys, never a preselected cut. On desktop with a mouse (1181px and up) each key shows its shortcut at rest (←, B and → on a retake; K and R on a pause), as the take chips show 1 and 2. On the sample review (decisions kept in the page), a pointer choice moves on to the next suggestion after 900ms, with the bar along "Next suggestion" showing it coming; a keyboard choice stays on screen, focus where it was, until N. On a live project every choice is saved and the page reloads on the first suggestion still to decide. Short takes are never cut. Long takes scroll in place, in a words box sized to keep the choices on screen (phones, the 801 to 1180px card, and the gallery panel), and the last visible line fades while more words wait below.
-- **Review drawers (`.d5r-drawer`):** Timeline, Transcript, Possible retakes (when the live transcript proposes repeated phrases) and Source tools sit under the stage as one exclusive set (`<details name>`), so opening one closes the other. An opened drawer scrolls into view only as far as it needs, instantly with Reduce Motion, keeps focus on its toggle, and stops above the phone's tab bar and dock (`--d5r-bars`, the same measure the page pads by). The open toggle takes the Suggestions bar's selected ink face. The transcript scrolls in its own focusable box, capped at `min(60svh, 32rem)`, with an edge shadow while more lines wait beyond it. Possible retakes carries a Doto count chip on its toggle, plays one proposed take at a time on its own small player, and offers one-click confirmation once analysis matches the transcript revision (or pre-fills Source tools via "Edit before confirming"). Source tools keep the detector settings behind one closed Settings disclosure, in plain words with each default as the placeholder, so Find suggestions runs on the defaults.
+Shared components live in `css/cl.css`:
+
+- **Buttons** `.btn`, `.btn-primary` (orange, one per screen), `.btn-ghost`, `.btn-icon`, `.btn-sm`, `.btn-lg`.
+- **Badges** `.badge[data-tone=warn|ok|accent|danger]` for state words (To review, Later, Kept, Cut, Using take 2).
+- **Panels** `.panel` with `.panel-head` / `.panel-body`; **menus** `details.menu` + `.menu-panel`.
+- **Notices** `.notice` (+ `-warn`, `-error`), always with an icon and a sentence that says what to do next.
+- **Progress** `.bar` shows real processed duration; `data-indeterminate="true"` when no honest percentage exists.
+
+Editor parts (`css/editor.css`): `.ed-item` suggestion rows; the `.ed-detail` decision card (what, where, why, time
+saved, before/after preview, then Keep original / Apply cut / Review later, or Use take 1 / Use take 2 / Keep both);
+`.ed-mark` timeline markers (`data-state` = `pending|later|kept|removed`); the waveform canvas, zoomable ruler and
+playhead. Final-cut parts (`css/cl-pages.css`): `.fc-numbers` (Original, Your cut, Saved), `.fc-cut-list` (what comes
+out, with "Approved" or "Your choice"), `.fc-step` side panels.
+
+## Editor behaviour
+
+The server renders the truth. `editor.js` submits the editor's forms with `fetch` and swaps the marked regions
+(`data-swap="top|side|timeline"` and the `data-editor-data` JSON island), so the video keeps playing; if a request
+fails it falls back to a normal form post. Undo and redo are server-side plan revisions (history is never rewritten).
+In the sample (`data-live="false"`) every choice is a plain link that keeps the decision in the URL, and undo/redo is
+a client-side stack of those URLs.
+
+Keyboard: Space play, ← → seek, ↑ ↓ / J previous and next suggestion, 1 / 2 / K / C / L choose, X cut selection,
+O original vs. your cut, M mute, F full screen, + − 0 zoom, Ctrl+Z / Ctrl+Shift+Z undo and redo.
 
 ## Motion
 
-The chassis is still. Only the screen area changes: pages crossfade with a 18px direction shift, the top plate and step dial keep their positions.
+Short and functional: 120–200ms `--ease` on hover, selection and panel swaps. Nothing animates on scroll. Playback,
+the playhead and the render progress bar are the only continuous motion. `prefers-reduced-motion` turns transitions off.
 
-Keys travel 3px on press and release in 240ms. Press is 80 to 90ms, so the key answers the finger. Disclosures fade in without delaying the action. The practice strip closes its removed take without animating layout.
+## Screen code
 
-With Reduce Motion: no page shift, no key travel, no LED blink. Pressed keys dim instead, pages crossfade only, and every value changes without transition.
-
-## Screen CSS
-
-`site.css` owns the chassis. `header.css` styles the shared `_SiteHeader` partial. `feel.css` owns press, reveal and page transition timing. Screen owners add one file per screen, named `wwwroot/css/d5-{page}.css`, and load it through the layout's optional `Styles` section:
-
-```cshtml
-@section Styles {
-    <link rel="stylesheet" href="~/css/d5-setup.css" asp-append-version="true">
-}
-```
-
-That section renders after `site.css` and `feel.css`, before the scripts, so later rules can refine a screen without touching the shared contract. A screen file scopes itself with one top-level class, for example `.d5-export` or `.d5-setup`, and reads the shared variables instead of repeating colour values.
+| Screen | View | Styles / script |
+|---|---|---|
+| Landing | `Views/Landing/Index.cshtml` | `landing.css`, `landing.js` |
+| Sign in, waking, error | `Views/Account/SignIn.cshtml`, `Views/Shared/Waking.cshtml`, `Views/Shared/Error.cshtml` | `cl-pages.css` |
+| Projects, upload, processing | `Views/Projects/*.cshtml` | `cl-pages.css`, `projects.js`, `upload.js` |
+| Setup | `Views/Setup/Index.cshtml` | `cl-pages.css` |
+| Editor | `Views/Review/Source.cshtml` | `editor.css`, `editor.js` |
+| Final cut and export | `Views/Export/Index.cshtml`, `Views/Export/_ExportForm.cshtml` | `cl-pages.css`, `export.js` |
 
 ## Do's and Don'ts
 
-- Do show FRD state words and error text. Add practical recovery beside errors.
-- Do keep the orange key unique on each screen, and say what it does.
-- Do label every LED state with a word.
-- Do keep the sample note visible on any screen that uses sample media. On phones it wraps to a second line; it is never cut short.
-- Do not add rounded pills, glowing buttons, purple gradients, mascots or Inter.
-- Do not set body copy or headings in Doto.
-- Do not paint pending suggestions orange, and never make cutting the default.
-- Do not invent progress, hide a competing decision, or claim a download finished.
-
-## Dimension experiment (landing replica)
-
-The landing replica on branch `dimension-landing` deliberately ignores the D5 system to test a rebrand against the Motion "Dimension" section. These values are settled:
-
-- **Ground:** `#c3bfb9` with the light palette by default; the dark palette stays behind the theme switch. Why: the mid-tone needs dark ink to stay readable.
-  <!-- 2026-12-06: "use this color instead of the dark/black background" -->
-- **Sound:** reel videos carry their own audio through one visible speaker switch; the switch starts off (browsers block sound until a click) and remembers the visitor's choice. Only the active take is audible, and the full-screen view follows the same switch. Why: talking-head footage is its content, and one stream avoids nine overlapping.
-  <!-- 2026-12-06: "enable the sound for each videos" -->
-- **Display sizes:** ring cards keep the reference `ovScale .245` and settle at 83px at 1440×900. The playing first take is larger than the reference so it can be watched: it peaks at min(340px, 72vw, 54vh) (340px on desktop, 281px at 390 wide) and enters from .62 of that. On desktop the settled ring is wide enough that no card crosses any line of the words at any point of its turn; on phones it cannot be, so side cards pass behind the words and fade out there. Cards over the words dim as the headline fades in, never in one frame. The landing subtitle scales 15-17px.
-  <!-- 2026-12-11: "Solo peak 340px capped min(340,72vw,54vh) via frontScale, ring unchanged 83px, headline stays gated to bloomAt 2.6. Verify 1920/1366/390 widths, no word overlap at settled ring." -->
-  <!-- 2026-12-08: "make the first 5 seconds match the reference but keep our samples and the light background" -->
-- **Navigation.** The landing and sign-in pages share the Cutlist home link, theme switcher, Sample link and account link. The editor keeps its own palette and adds the project steps.
-- **Sign-in.** Show visible Username and Password labels, one Sign in button and the storage disclosure. Keep sample videos on the landing page.
-- **First frame:** take 1 plays, muted and looping, alone at the centre for about 2.6 s; its poster stays on top until the clip shows a frame, so a slow or failed load never leaves a black card. Then the ring blooms and the H1 "Your video, without the retakes" and its subline fade in by about 3.5 s, at every width (32px on a phone, up to 72px on desktop), over a soft radial ground. The clip pauses when the ring settles. Any scroll down the page skips the hold at any moment and pauses the clip. Reduced motion shows the settled ring, the still poster and static words from the first frame, and never loads the clip.
-  <!-- 2026-12-11: "First ring card: add muted looping video (take-1) under poster, PILE bloomAt 2.6 / dur 3.47 / titleBy 2.95, play in startIntro, pause on shatter/bloom-done, keep reduced-motion instant" -->
-- **Hero action:** one ink "Try the sample" button with "Sign in to use your own video" as a text link beside it, then the where-it-runs line ("Runs on your computer. No upload." or the server wording) and, under it, "The clips shown are NASA sample footage." The first screen shows no sound switch and no floating card: both appear once the reel is playing. The card starts folded behind a "Replay or share" button (icon only on phones, where the reel's bottom row needs the room) and opens only when the visitor asks; it never unfolds itself. Copy says Cutlist *finds* retakes, never that it removes them. Why: one clear way in from the first screen.
-  <!-- 2026-12-12: landing critique, scope "P1 + P2s", "+" "Show it during the reel", edge controls "Defer until reel" -->
-- **Reel escape:** the bottom-left "How it works" link jumps to the steps section; it follows the hero links in the Tab order, so keyboard visitors leave the reel there. The three theme buttons are one Tab stop (← → move between them). The page's own scroll position drives the reel continuously: the reel stays on screen (sticky) inside a taller track with the native browser scrollbar visible, card 0 starts at 35svh, each card step is 34svh, and a 35svh tail holds the last card briefly before scrolling on to the steps. Wheel, touchpad and touch scroll the page natively and are never cancelled; when scrolling pauses inside the reel, the row gently settles onto the nearest card (never yanking back past the last card) and only then starts video playback, while inactive cards always show their still thumbnail. The first scroll down breaks the opening apart; scrolling back up to the top restores the settled hero while keeping choices intact (Replay still resets choices and replays the opening). Buttons, keys, a click on a card and clip browsing move the page instantly to that card's offset, which the sticky reel hides, so the card still animates into place. While the reel fills the screen, ↑ ↓, Page Up / Page Down and Home / End step one card at a time and let go at either end. The full-screen clip view and the clip list hold the page still while open, and a pointer click on "How it works" glides past the cards below without playing them. ← → and B choose a take on the pair; K and R choose keep or trim on the pause. Escape returns from clip browsing to review. Why: a steady wheel or a long touchpad scroll used to be read as one swipe and cancelled, and discrete scroll thresholds later left long dead zones and decode stalls on reversals; continuous scrubbing with settle-time playback keeps every scroll responsive.
-  <!-- 2026-12-15: smooth continuous scroll-scrubbing with gentle settle snap, deferred video playback on settle, poster reset for inactive cards, restored native scrollbar, and settled hero restore at top. -->
-- **Reel:** the opening ring keeps all 9 clips from the one Artemis II sample recording (`clips/01-take-1` through `10-pause`, omitting `05-pause`): one true retake pair labelled "Take 1" / "Take 2", six lines said once, and the pause. Guided review walks two editing decisions: "Compare takes" on `01-take-1` / `06-take-2`, where only take 1 names Artemis II, then "The final pause" on `10-pause`, where trimming saves 6.5 s of the 7.1 s pause and keeps a short margin at each end. The six said-once lines stay out of the walk unless explored, and `Your preview` closes it. Any choice updates the preview at once from the original `sample.mp4` or one of the five pre-rendered cuts in `cuts/` (1:09.8 → 1:03.3, plus 1:06.3, 0:59.8, 1:06.0 and 0:59.5). Undecided material stays in playback and reads "To decide"; when nothing comes out, the outcome card hides the crossed-out before length and its arrow. Every sample link starts at `/demo?fresh=true`; labelled buttons read "Try the sample", then `/demo/source?d1=…&d2=…` ("Continue review") after one choice and `/demo/plan?d1=…&d2=…` ("Check your cut") after both; Replay resets both choices, the preview and every sample link. `Browse all 9 clips` opens a modal `<dialog>` listing every clip on desktop and phones; picking one enters clip browsing (`Clip N of 9`) without changing either decision, and `Back to review` or Escape restores the previous decision and focus. The reel note reads "Artemis II sample · Nothing is saved or approved here."
-- **Reel layout.** After the opening ring, the clips form a horizontal arc. Each step of the page scroll centres one playing clip and reveals the current choice. Keep the angled neighbours quieter than the active clip. Place choices directly below the picture and keep text off the speaker’s face. Keep the How it works link and omit the separate Scroll prompt.
-  <!-- All 9 reel clips come from Dr. Kelsey Young's Artemis II interview (SVS 14934), so the reel note names one recording. -->
+- Do show every suggestion with what it is, where it is, why it was found and how much time it saves.
+- Do keep the owner's last decision visible and undoable.
+- Do use real job states only: queued, running, cancel requested, cancelled, succeeded, failed.
+- Don't color a proposal orange, and don't say Cutlist "removes" anything by itself.
+- Don't add a second primary button to a screen.
+- Don't load fonts, scripts or media from a CDN; everything is served by the app.

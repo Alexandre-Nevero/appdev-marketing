@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Data Structures Behind Cutlist · Group 2</title>
+<style>
+:root{--bg:#171716;--panel:#22221f;--ink:#F1F0EC;--muted:#9a978f;--orange:#FF5A1F;--line:#34332f}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;background:var(--bg);color:var(--ink);font:14px/1.5 Arial,Helvetica,sans-serif}
+body{display:grid;grid-template-rows:1fr auto}
+main{display:grid;grid-template-columns:1fr 340px;min-height:0}
+body.clean main{grid-template-columns:1fr}
+body.clean aside,body.clean footer{display:none}
+.stage{display:grid;place-items:center;padding:24px;min-height:0}
+body.clean .stage{padding:0}
+.stage img{max-width:100%;max-height:100%;aspect-ratio:16/9;object-fit:contain;border-radius:6px;box-shadow:0 10px 40px #0008;user-select:none}
+body.clean .stage img{border-radius:0;box-shadow:none}
+aside{border-left:1px solid var(--line);background:var(--panel);padding:24px;overflow:auto}
+.cap{font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
+.who{font-size:16px;margin-bottom:18px}.who b{color:var(--orange);font-weight:normal;font-size:13px;margin-left:6px}
+.say{font-size:15px;line-height:1.65;margin-bottom:22px}
+.show{color:var(--muted);font-size:13px}
+footer{display:flex;align-items:center;gap:16px;padding:10px 24px;border-top:1px solid var(--line)}
+button,a.btn{background:none;border:1px solid var(--line);color:var(--ink);padding:6px 14px;border-radius:999px;cursor:pointer;font:inherit;text-decoration:none}
+button:hover,a.btn:hover{border-color:var(--orange);color:var(--orange)}
+.count{font-variant-numeric:tabular-nums;color:var(--muted);min-width:60px}
+.bar{flex:1;height:3px;background:var(--line);border-radius:2px;overflow:hidden}.bar i{display:block;height:100%;background:var(--orange);transition:width .2s}
+.timer{font-variant-numeric:tabular-nums;color:var(--muted)}
+.hint{color:var(--muted);font-size:12px}
+@media (max-width:900px){main{grid-template-columns:1fr}aside{display:none}}
+</style></head><body>
+<main><div class="stage"><img id="slide" alt=""></div>
+<aside><div class="cap">Speaker</div><div class="who" id="who"></div>
+<div class="cap">Say</div><p class="say" id="say"></p>
+<div class="cap">On screen</div><p class="show" id="show"></p></aside></main>
+<footer><button id="prev" aria-label="Previous slide">←</button><button id="next" aria-label="Next slide">→</button>
+<span class="count" id="count"></span><div class="bar"><i id="bar"></i></div>
+<span class="timer" id="timer" title="Click to reset">0:00</span>
+<button id="present">Present (F)</button><a class="btn" href="Cutlist_DSA_Presentation.pptx" download>Download .pptx</a>
+<span class="hint">← → to move · F full screen · N notes</span></footer>
+<script>
+const N=11, notes=[{"speaker":"Dañganan, Marian","say":"Hi! We're Group 2 from BSCS 2-3. Our APPDEV project is Cutlist, a web app that turns one raw talking-head recording into a rough cut. Here's where data structures and algorithms do the real work.","show":"Cover slide. Let the orange arrow marks settle before speaking.","secs":14},{"speaker":"Dañganan, Marian","say":"Here's our sample, a NASA interview clip. One line is said twice, and there are long pauses. So Cutlist must find repeated takes, merge the cuts, map source time to the final video, and queue the slow media jobs.","show":"Point to Take 1 and Take 2, then the two pauses, then the numbered circles 1 to 4.","secs":16},{"speaker":"Dañganan, Marian","say":"Every screen runs on DSA. Review uses linear search, Levenshtein distance, and hash sets. Your Cut uses sorting, merging, and a prefix sum. Download uses a queue and B+ tree indexes.","show":"Move across the three app screens, 2 to 4, from left to right.","secs":12},{"speaker":"Herrero, Helena","say":"Four data structures do the work. Arrays hold the words and edit ranges. Hash sets check words like 'um' in constant time. A SQL Server job table acts as a first-in, first-out queue. And B+ tree indexes find records in log n time.","show":"Go left to right: Array, Hash table, Queue, B+ tree.","secs":17},{"speaker":"Herrero, Helena","say":"Cuts are millisecond ranges that arrive in any order. We sort them by start time with .NET's OrderBy, which uses introsort, so it's O(n log n). Then one linear pass merges ranges that overlap or touch. Here, three removals become one, and seven of ten seconds stay.","show":"Read the dark bars, then the orange merged row, then '3 → 1' and '7,000 ms'.","secs":19},{"speaker":"Herrero, Helena","say":"To place each kept part in the final video, we use a prefix sum: each offset is the total length before it, so 0, 1,000, and 4,000 milliseconds. That's O(k).","show":"Follow the dashed lines from the source down to the offsets +0, +1,000 and +4,000.","secs":12},{"speaker":"Nevero, Alexandre","say":"We find retakes with a linear search over the word array. In our sample, the same eight words come back 38 seconds later. Words are in time order, not sorted, so binary search can't help, and a 60-second window keeps the cost at N times w.","show":"Point to the bold words in both takes, then the numbers 8, 38 s and O(N × w).","secs":18},{"speaker":"Nevero, Alexandre","say":"Then we score two takes with the word-level Levenshtein distance, using dynamic programming with two rolling rows. But similar isn't the same: adding 'not' still scores 0.90. So Cutlist flags it, and the creator decides.","show":"Point to the orange 'not', then the 0.90 half circle, then the flag.","secs":14},{"speaker":"Payoyo, Bennett","say":"Slow jobs like transcribing and rendering go into a queue. The page returns right away, up to five jobs wait per owner, and one worker runs the oldest job first, with a 900-second limit per tool.","show":"Read the four pills from top to bottom, then the three numbers on the right.","secs":14},{"speaker":"Payoyo, Bennett","say":"Here's every cost on one screen, from log n lookups to n log n sorting.","show":"Sweep down the left column, then the right column.","secs":6},{"speaker":"Payoyo, Bennett","say":"Cutlist is standard DSA put to work, and nothing is cut until the creator approves. Next, we'd add binary search, hashed word sequences, and testing on real footage. Thank you!","show":"End on 'Thank You'. Hold the slide for two seconds.","secs":12}];
+const src=i=>"slides/slide-"+String(i+1).padStart(2,"0")+".png";
+let i=Math.min(Math.max((parseInt(location.hash.slice(1))||1)-1,0),N-1);
+const $=id=>document.getElementById(id);
+for(let k=0;k<N;k++){new Image().src=src(k)}
+function show(){const s=notes[i]||{};$("slide").src=src(i);$("slide").alt="Slide "+(i+1);
+$("who").innerHTML=(s.speaker||"")+(s.secs?"<b>~"+s.secs+" s</b>":"");$("say").textContent=s.say||"";$("show").textContent=s.show||"";
+$("count").textContent=(i+1)+" / "+N;$("bar").style.width=((i+1)/N*100)+"%";history.replaceState(null,"","#"+(i+1))}
+const go=d=>{i=Math.min(Math.max(i+d,0),N-1);show()};
+$("prev").onclick=()=>go(-1);$("next").onclick=()=>go(1);$("slide").onclick=()=>go(1);
+const fs=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen();
+$("present").onclick=fs;document.addEventListener("fullscreenchange",()=>document.body.classList.toggle("clean",!!document.fullscreenElement));
+addEventListener("keydown",e=>{if(["ArrowRight","PageDown"," "].includes(e.key)){e.preventDefault();go(1)}
+else if(["ArrowLeft","PageUp"].includes(e.key))go(-1);else if(e.key==="Home"){i=0;show()}else if(e.key==="End"){i=N-1;show()}
+else if(e.key==="f"||e.key==="F")fs();else if(e.key==="n"||e.key==="N")document.body.classList.toggle("clean")});
+let t0=Date.now();$("timer").onclick=()=>t0=Date.now();
+setInterval(()=>{const s=Math.floor((Date.now()-t0)/1000);$("timer").textContent=Math.floor(s/60)+":"+String(s%60).padStart(2,"0")},500);
+show();
+</script></body></html>

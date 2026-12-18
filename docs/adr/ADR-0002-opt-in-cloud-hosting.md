@@ -2,6 +2,8 @@
 
 Date: 2026-12-09. Status: Accepted. Related decision: DEC-002. Hosting target narrowed to Azure for Students (App Service + Azure SQL) by [ADR-0003](ADR-0003-course-required-stack.md); the Render Free target is withdrawn.
 
+Status note (2026-12-18): the code has no dynamic platform proxy fallback. Forwarded headers are trusted only from loopback and `Network:KnownProxies`/`Network:KnownNetworks`; with neither set, the proxy is not trusted and the app logs a warning ([deploy](../deploy.md)). The FRD §5.3 and §5.1 overlay is reconciled into the FRD.
+
 ## Context
 
 [FRD §5.3](../frd.md#53-access-native-processes-and-private-media) specifies owner-local operation on loopback only, with no public deployment. [FRD §5.1](../frd.md#51-minimal-architecture-and-free-dependencies) requires dependency source, build flags, version, and license to be inventoried, and warns that FFmpeg's effective license depends on the actual build. Free hosting on Render (Docker) and Azure for Students (App Service Linux F1) requires loopback and migration settings that differ from the owner-local defaults. See [deploy](../deploy.md).

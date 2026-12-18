@@ -81,11 +81,14 @@ public sealed class ProjectListTests : IDisposable
     [Test]
     public async Task Only_the_owners_own_projects_are_listed()
     {
+        // Arrange
         Add("owner-1", "Mine", SourceState.Ready, Utc(20, 9));
         Add("owner-2", "Someone else's", SourceState.Ready, Utc(21, 9));
 
+        // Act
         var rows = await List("owner-1");
 
+        // Assert
         Assert.That(Expect.Single(rows).Title, Is.EqualTo("Mine"));
     }
 

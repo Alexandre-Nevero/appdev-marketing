@@ -1,13 +1,13 @@
 ---
 schema_version: 2.1.0
 status: draft
-last_updated: 2026-12-13
+last_updated: 2026-12-18
 doc: frd
 owns: per-feature inputs, validation, outputs, UI states, errors, concurrency, technical limits, calculations, acceptance checks
 ---
 # Functional Requirements — Raw-Takes Rough-Cut Assistant
 
-Version 0.1. Observable mechanics, not an implemented API. Product criteria live in [PRD §5](prd.md); this document owns technical limits (§5), calculations and data (§6), and acceptance checks (§7). All proposed defaults remain subject to feasibility testing.
+Version 0.1. Observable mechanics, implemented in `src/RoughCut.Web`; the controllers own the exact routes. Product criteria live in [PRD §5](prd.md); this document owns technical limits (§5), calculations and data (§6), and acceptance checks (§7). All proposed defaults remain subject to feasibility testing.
 
 ## 1. Coverage
 
@@ -32,7 +32,7 @@ Implements US-001. Screens: projects/import and source review. Rules: BR-003, BR
 
 | Input | Required / source | Validation | On invalid |
 |---|---|---|---|
-| Project title | yes, owner form | Trimmed, nonempty plain text; display-encode; never used as path | ERR-001; retain entered text |
+| Project title | yes, owner form; the owner can rename an Active project later | Trimmed, nonempty plain text, at most 200 characters as typed; display-encode; never used as path. Not part of the approval snapshot (§6.2), so a rename keeps approval | ERR-001; retain entered text |
 | Recording consent | yes, owner form | Explicit affirmation of permission to process the recording | ERR-001; no upload processing |
 | One file | yes, multipart upload | Byte cap and actual probed media contract: Q:input; extension/MIME alone insufficient | ERR-002 or ERR-003; clean staging file |
 | Request identity/token | yes, authenticated form | Access rules in §5.3; valid antiforgery token and owner | ERR-004; do not reveal project existence |
@@ -188,7 +188,7 @@ Proposed stack: C# ASP.NET Core MVC on .NET 10 LTS, Razor views, EF Core with Mi
 
 Use separately installed `ffprobe`/FFmpeg for media processing and `whisper.cpp` for local speech recognition. A multilingual Whisper base model is the initial candidate; record the exact artifact and checksum, then benchmark before choosing a larger model. Whisper.net is an alternative integration, not an additional required dependency. Setup may require internet; cached-model processing must not. No mandatory paid APIs, subscription, GPU or cloud account. Hardware, electricity, disk, maintenance and license obligations still have costs.
 
-Dependency source, build flags, model origin, version and license must be inventoried. FFmpeg's effective license depends on the actual build; do not assume every binary is LGPL-only. Do not bundle executables or models until distribution terms have been checked. Evidence and primary sources remain in the [research record](../research/2026-11-16-rough-cut-local-automation.md).
+Dependency source, build flags, model origin, version and license must be inventoried. FFmpeg's effective license depends on the actual build; do not assume every binary is LGPL-only. Do not bundle executables or models until distribution terms have been checked. Evidence and primary sources remain in the [research record](../research/2026-11-16-rough-cut-local-automation.md). The opt-in container image installs Debian's `ffmpeg` package (FFmpeg >= 6.0, GPLv2+/GPLv3+ depending on Debian build flags, not LGPL-only; [ADR-0002](adr/ADR-0002-opt-in-cloud-hosting.md)).
 
 ### 5.2 Numeric policy
 
@@ -207,7 +207,7 @@ Frame/memory budgets, free-disk reserve, total completion latency and lease hear
 
 ### 5.3 Access, native processes and private media
 
-Owner-local operation on loopback only; no public deployment. Use local ASP.NET Core Identity cookie sign-in, local account bootstrap rather than open registration, antiforgery validation for writes, and ownership checks for every project, media range request, job and export. Never serve uploads from a public static directory. No remote media URLs, arbitrary filesystem paths or arbitrary FFmpeg arguments are accepted.
+Owner-local operation on loopback only by default (`Network:LoopbackOnly=true`). Hosting is opt-in: only a host that sets `Network:LoopbackOnly=false` accepts remote callers ([ADR-0002](adr/ADR-0002-opt-in-cloud-hosting.md), [deploy](deploy.md)). Use local ASP.NET Core Identity cookie sign-in, local account bootstrap rather than open registration, a header Sign out button (`POST /Account/SignOut`, antiforgery-checked) that clears the cookie, antiforgery validation for writes, and ownership checks for every project, media range request, job and export. Never serve uploads from a public static directory. No remote media URLs, arbitrary filesystem paths or arbitrary FFmpeg arguments are accepted.
 
 Use trusted executable paths and `ProcessStartInfo.ArgumentList` with shell execution disabled. FFmpeg and FFprobe that are not configured are looked up at startup in absolute `PATH` folders only (never the current folder, a relative or an empty entry), and the full path found is what runs; a configured path that is missing is reported, never replaced. Use generated per-job work directories, drain both output streams asynchronously, cap logs, bound execution, cancel the child process tree and keep native parsers patched. Do not log transcript text, tokens or media content. Treat uploaded transcripts, metadata and native-tool output as data, never instructions.
 
@@ -247,7 +247,7 @@ Foreign keys enforce ownership relationships; unique request and artifact identi
 
 ## 7. Acceptance Checks and Evaluation
 
-These are required future checks, **not implemented or passing application tests**.
+The NUnit suite in `tests/RoughCut.Web.Tests` automates these checks (`dotnet test RoughCut.slnx`: 807 passed, 0 failed on 2026-12-18; tests name the TC they cover where one applies). The usefulness evaluation below is still a future check.
 
 | Check | Traces | Required observable result |
 |---|---|---|

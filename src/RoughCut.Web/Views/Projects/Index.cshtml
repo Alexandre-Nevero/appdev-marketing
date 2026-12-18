@@ -109,6 +109,7 @@
                             }
                             @if (project.Id != Guid.Empty)
                             {
+                                <p class="hint"><a asp-controller="Projects" asp-action="Edit" asp-route-id="@project.Id" aria-label="Rename @project.Title">Rename</a></p>
                                 <details class="disclosure">
                                     <summary>Delete this project</summary>
                                     <form method="post" asp-controller="Projects" asp-action="Delete" asp-route-id="@project.Id">

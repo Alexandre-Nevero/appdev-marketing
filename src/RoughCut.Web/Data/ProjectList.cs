@@ -28,6 +28,41 @@ public sealed class ProjectList(RoughCutDb db)
             preparing.TryGetValue(r.project.Id, out var status) ? status : null))];
     }
 
+    // The title of one of the owner's Active projects, or null: another owner's, missing or deleting project
+    // reads the same as no project (ERR-004).
+    public Task<string?> TitleAsync(string ownerId, Guid projectId, CancellationToken cancellation = default) =>
+        db.Projects.AsNoTracking()
+            .Where(p => p.Id == projectId && p.OwnerId == ownerId && p.Lifecycle == ProjectLifecycle.Active)
+            .Select(p => p.Title)
+            .SingleOrDefaultAsync(cancellation);
+
+    // Renames one of the owner's Active projects. The title is not part of the approval snapshot (FRD §6.2), so
+    // renaming never revokes an approval (BR-004); a later render reads the new title for its edit summary.
+    // The transaction takes the write lock before the read (WriteLock), so a deletion either finishes first
+    // (NotFound) or waits until the rename is saved.
+    public async Task<RenameOutcome> RenameAsync(string ownerId, Guid projectId, string title,
+        CancellationToken cancellation = default)
+    {
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellation);
+        var project = await db.Projects.SingleOrDefaultAsync(
+            p => p.Id == projectId && p.OwnerId == ownerId && p.Lifecycle == ProjectLifecycle.Active, cancellation);
+        if (project is null) return RenameOutcome.NotFound;
+
+        project.Title = title.Trim();
+        try
+        {
+            await db.SaveChangesAsync(cancellation);
+            await transaction.CommitAsync(cancellation);
+            return RenameOutcome.Renamed;
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            // Another write changed the project after it was read: nothing is saved, the owner tries again (ERR-005).
+            db.ChangeTracker.Clear();
+            return RenameOutcome.Changed;
+        }
+    }
+
     async Task<Dictionary<Guid, PreparingStatus>> PreparingAsync(
         IReadOnlyList<Guid> projectIds, Dictionary<Guid, long> durations, CancellationToken cancellation)
     {
@@ -110,3 +145,7 @@ public sealed class ProjectList(RoughCutDb db)
         Id: project.Id,
         Preparing: preparing);
 }
+
+// What a rename did: saved, refused because the project is not the owner's Active project (ERR-004), or refused
+// because the project changed while it was being saved (ERR-005).
+public enum RenameOutcome { Renamed, NotFound, Changed }

@@ -216,7 +216,7 @@ public sealed class ImportService(RoughCutDb db, PrivateStorage storage, MediaPr
 
     // ERR-001 field messages, shared with ImportViewModel's annotations so the form and the service say the same thing.
     public const string TitleRequired = "Enter a title.";
-    public const int TitleMaxLength = 200;   // characters, untrimmed; the FRD sets no limit, this one is ours
+    public const int TitleMaxLength = 200;   // characters as typed, before trimming (FRD F-001)
     public const string TitleTooLong = "Enter a title of 200 characters or fewer.";
     public const string ConsentRequired = "Confirm you have permission to process this recording.";
     public const string RecordingRequired = "Choose an MP4 recording.";

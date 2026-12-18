@@ -213,6 +213,7 @@ public sealed class AtomicityTests
     // Issue 1: the worker can take the lead (and clean up) while this copy serves an upload. The import moves its
     // original into sources/ and then saves its project; cleanup must never see the folder without the record.
     [Test]
+    [Category("RealMedia")]
     public async Task Cleanup_never_removes_an_original_an_import_is_saving()
     {
         ImportResult? imported = null;

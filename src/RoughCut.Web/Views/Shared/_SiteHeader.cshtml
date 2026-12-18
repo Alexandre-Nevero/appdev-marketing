@@ -81,6 +81,12 @@
                     <a class="masthead-key" href="/Account/SignIn">Sign in</a>
                 }
             </nav>
+            @if (signedIn && !onSignIn)
+            {
+                <form class="masthead-signout" method="post" asp-controller="Account" asp-action="Leave">
+                    <button type="submit">Sign out</button>
+                </form>
+            }
         </div>
     </div>
 </header>

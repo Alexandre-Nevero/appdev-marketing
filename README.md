@@ -28,7 +28,7 @@
 
 Local transcription and candidate detection surface repeated takes and quiet pauses one suggestion at a time. Original speech and human approval stay in control: nothing comes out until you inspect the context and explicitly approve one exact plan revision.
 
-> **Project status:** draft specifications (`PRD` + `FRD`) and an ASP.NET Core MVC app (`.NET 10`) in `src/RoughCut.Web` with an NUnit and Moq test suite (`WebApplicationFactory`). Microsoft SQL Server persistence (EF Core), loopback-only Identity cookie sign-in, the durable local job worker, and FFmpeg/`whisper.cpp` execution are implemented. The public `/demo` workflow uses labelled NASA Artemis II sample media (`sample.mp4` plus pre-rendered cuts) and does not probe, process, or export uploaded files. Real-footage ASR evaluation, user study results, and instructor sign-off are not available yet.
+> **Project status:** draft specifications (`PRD` + `FRD`) and an ASP.NET Core MVC app (`.NET 10`) in `src/RoughCut.Web` with an NUnit and Moq test suite (`WebApplicationFactory`). Microsoft SQL Server persistence (EF Core), Identity cookie sign-in (loopback-only unless hosting is opt-in), the durable local job worker, and FFmpeg/`whisper.cpp` execution are implemented. The public `/demo` workflow uses labelled NASA Artemis II sample media (`sample.mp4` plus pre-rendered cuts) and does not probe, process, or export uploaded files. Real-footage ASR evaluation, user study results, and instructor sign-off are not available yet.
 
 ## Preview
 
@@ -70,8 +70,8 @@ The public landing page and four guided workflow screens using labelled NASA Art
   → 3. Check your cut & approve exact revision → 4. Render & download rough cut
 ```
 
-- **Landing (`/`) & Sign in (`/Account/SignIn`)** — the Dimension take-ring landing at `/` with light/dark/system theme switching; owner sign-in unlocks `/Projects` and `/Setup`.
-- **Step 1 — Sample video / Projects (`/demo`, `/Projects`)** — `/demo` opens on the loaded NASA Artemis II clip inside the custom D5 field-monitor player beside a floating white studio inspector (with `Doto` length/suggestion readouts and clickable cue previews). Signed-in owners import one MP4 at `/Projects` with explicit permission check and visible format refusal instead of silent conversion.
+- **Landing (`/`) & Sign in (`/Account/SignIn`)** — the Dimension take-ring landing at `/` with light/dark/system theme switching; owner sign-in unlocks `/Projects` and `/Setup`, and the header's **Sign out** button (`POST /Account/SignOut`) ends the session.
+- **Step 1 — Sample video / Projects (`/demo`, `/Projects`)** — `/demo` opens on the loaded NASA Artemis II clip inside the custom D5 field-monitor player beside a floating white studio inspector (with `Doto` length/suggestion readouts and clickable cue previews). Signed-in owners import one MP4 or MOV recording at `/Projects` with an explicit permission check and rename a project at `/Projects/{id}/Edit`. A supported recording that is not already 30 fps H.264 gets a disclosed private working copy; anything else is refused with a plain reason.
 - **Step 2 — Review suggestions (`/demo/source`, `/preview/source`)** — YouTube/Loom-style 2-column stage: pairwise dark OLED video tiles on the left (hover-to-play + click-to-pin, `1`/`2` keyboard playback, underlined word-level diffs, quiet `More context & why`, `Recording timeline`, and `Read the transcript` drawers) and a sticky **Up next** playlist sidebar on the right.
 - **Step 3 — Check your cut (`/demo/plan`, `/preview/plan`)** — original vs. planned `Doto` runtime, proportional recording strip (collapsing removed ranges into splice marks in Planned view), D5 field-monitor cut preview, required acknowledgement of flagged joins, and revision-bound orange approval key.
 - **Step 4 — Download (`/demo/export`, `/preview/export`)** — honest job states (`queued`, `running`, `cancel_requested`, `cancelled`, `succeeded`, `failed`), real processed-duration progress (no invented percentages), D5 field-monitor playback (with `Play the original` / `Play your cut` toggle on `/demo`), and a private MP4 plus manifest, transcript, and edit summary package.
@@ -92,9 +92,11 @@ dotnet run --project src/RoughCut.Web
 dotnet run --project src/RoughCut.Web -- create-owner <username>
 ```
 
+On a computer without FFmpeg or whisper.cpp, skip the tests that need them with `dotnet test RoughCut.slnx --filter "TestCategory!=RealMedia"`. The remaining tests still need SQL Server Express.
+
 The public sample starts at `/demo` (no sign-in or upload required) and walks through `/demo/source` → `/demo/plan` → `/demo/export` in every environment.
 
-In `Development`, the `/preview/*` sample screens are also available for signed-in owners (outside `Development`, `/preview/*` and demo-import routes return `404`):
+In `Development`, the `/preview/*` sample screens are also available for signed-in owners (outside `Development`, `/preview/*` returns `404`):
 
 | Route | Screen | Example states (`?state=...`) |
 |---|---|---|
@@ -106,9 +108,9 @@ In `Development`, the `/preview/*` sample screens are also available for signed-
 
 ## Look and stack
 
-- **Interface:** Floating Studio Canvas (`studio.css`) built on the D5 Field Recorder system ([DESIGN.md](DESIGN.md)) — edge-to-edge gallery-stone ground (`#f6f6f4` → `#e7e6e3`), frosted translucent pill navigation (`999px` capsules), pure-white floating islands, dark `#121311` OLED **D5 field-monitor players** (`monitor.js`) with GPU `scaleX()` scrub rails, intent-safe hover-to-play + click-to-pin (`site.js`), self-hosted `Instrument Sans`, `Doto` dot-matrix readouts, and `Literata` speech excerpts, with signature `#ff5a1f` orange reserved strictly for Approve and Download and full `prefers-reduced-motion` support. The landing page (`/`) runs the Dimension theme (`Poppins` and `Geist`, light/dark/system switch).
+- **Interface:** Floating Studio Canvas (`studio.css`) built on the D5 Field Recorder system ([DESIGN.md](DESIGN.md)) — edge-to-edge gallery-stone ground (`#f6f6f4` → `#e7e6e3`), frosted translucent pill navigation (`999px` capsules), pure-white floating islands, dark `#121311` OLED **D5 field-monitor players** (`monitor.js`) with GPU `scaleX()` scrub rails, intent-safe hover-to-play + click-to-pin (`site.js`), self-hosted `Instrument Sans`, `Doto` dot-matrix readouts, and `Literata` speech excerpts, with signature `#ff5a1f` orange reserved for one key per screen (approve, make video, or download) and full `prefers-reduced-motion` support. The landing page (`/`) runs the Dimension theme (`Poppins` and `Geist`, light/dark/system switch).
 - **Frontend:** ASP.NET Core MVC on `.NET 10`, server-rendered Razor views, plain CSS, minimal vanilla JavaScript, and Phosphor icons. No Bootstrap, jQuery, or SPA framework.
-- **Backend:** EF Core with Microsoft SQL Server (local SQL Server Express by default, Azure SQL when hosted), loopback-only ASP.NET Core Identity cookie sign-in, a durable database-backed local `JobWorker`, and separately installed `FFmpeg` and `whisper.cpp`. No mandatory cloud account, paid API, GPU, LLM, or Python service.
+- **Backend:** EF Core with Microsoft SQL Server (local SQL Server Express by default, Azure SQL when hosted), ASP.NET Core Identity cookie sign-in (loopback-only unless hosting is opt-in), a durable database-backed local `JobWorker`, and separately installed `FFmpeg` and `whisper.cpp`. No mandatory cloud account, paid API, GPU, LLM, or Python service.
 
 ## Documentation
 
@@ -149,7 +151,7 @@ Product specifications are intentionally limited to PRD and FRD (lean CEF profil
 - Microsoft SQL Server Express (instance `.\SQLEXPRESS`, Windows sign-in) for the app and the tests; SQL Server Management Studio to inspect the database (`roughcut_<hash>`).
 - Separately installed `FFmpeg` (`6.0+`) and `ffprobe` for local probing and rendering.
 - Optional `whisper.cpp` and an explicitly downloaded local Whisper model for automatic transcription (manual review works without them).
-- Initial recording envelope (`Q:input`, proposed in [FRD §5.2](docs/frd.md#52-numeric-policy)): one MP4 up to `1 GiB` (`10` minutes), H.264 video, AAC audio, constant `30 fps`, up to `1920×1080`, zero rotation, and zero starting timestamps.
+- Recording envelope (`Q:input`, [FRD §5.2](docs/frd.md#52-numeric-policy)): one MP4 or MOV up to `1 GiB` (`10` minutes), H.264 or HEVC 8-bit SDR video, AAC audio, `23`–`61 fps` average, up to `3840×2160`; rotation and non-zero start times are allowed. A recording that is not already constant `30 fps` H.264 up to `1920×1080` is converted to a private working copy; the original is kept unchanged.
 
 ### Dependency inventory
 
@@ -173,4 +175,4 @@ The app only starts FFmpeg and whisper.cpp as separate programs at paths the own
 
 ## Open questions
 
-Instructor approval of this replacement direction, final COMP 019 rubric and deadline, deployment constraints, team roles and availability, target-machine performance budgets, dependency distribution licenses, and consented multi-speaker footage evaluation remain unresolved. See [`docs/prd.md` §8](docs/prd.md#8-dependencies--open-questions).
+Instructor approval of this replacement direction, target-machine performance budgets, dependency distribution licenses, and consented multi-speaker footage evaluation remain unresolved. The COMP 019 final project guidelines and rubric are in [`docs/references/`](docs/references/). See [`docs/prd.md` §8](docs/prd.md#8-dependencies--open-questions).

@@ -92,6 +92,8 @@ dotnet run --project src/RoughCut.Web
 dotnet run --project src/RoughCut.Web -- create-owner <username>
 ```
 
+On a computer without FFmpeg or whisper.cpp, skip the tests that need them with `dotnet test RoughCut.slnx --filter "TestCategory!=RealMedia"`. The remaining tests still need SQL Server Express.
+
 The public sample starts at `/demo` (no sign-in or upload required) and walks through `/demo/source` → `/demo/plan` → `/demo/export` in every environment.
 
 In `Development`, the `/preview/*` sample screens are also available for signed-in owners (outside `Development`, `/preview/*` and demo-import routes return `404`):

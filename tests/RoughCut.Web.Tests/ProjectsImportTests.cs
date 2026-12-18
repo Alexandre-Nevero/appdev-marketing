@@ -60,10 +60,13 @@ public sealed class ProjectsImportTests
     [Test]
     public async Task Projects_needs_sign_in()
     {
+        // Arrange
         var anonymous = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
 
+        // Act
         var response = await anonymous.GetAsync("/Projects");
 
+        // Assert
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
         var location = response.Headers.Location!;
         Assert.That(location.IsAbsoluteUri ? location.PathAndQuery : location.OriginalString, Does.StartWith("/Account/SignIn"));
@@ -72,10 +75,13 @@ public sealed class ProjectsImportTests
     [Test]
     public async Task A_supported_recording_becomes_a_ready_row_with_its_media_facts()
     {
+        // Arrange
         var client = await app.SignedInClientAsync(Email, Password);
 
+        // Act
         var response = await Import(client, "valid.mp4", title: "Lesson 4 - Recursion");
 
+        // Assert
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
         Assert.That(response.Headers.Location?.OriginalString, Is.EqualTo("/Projects"));
         var row = Expect.Single(Rows(await Page(await client.GetAsync("/Projects"))));

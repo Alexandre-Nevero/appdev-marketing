@@ -39,6 +39,7 @@ public sealed class SetupCheckTests : IDisposable
     static Tool Row(SetupScreen screen, string name) => Expect.Single(screen.Tools, t => t.Name == name);
 
     [Test]
+    [Category("RealMedia")]
     public async Task FFmpeg_found_on_PATH_says_where_it_was_found()
     {
         var screen = await Check(new LocalToolsOptions

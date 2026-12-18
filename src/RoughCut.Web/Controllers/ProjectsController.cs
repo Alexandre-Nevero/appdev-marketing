@@ -39,7 +39,7 @@ public class ProjectsController(ProjectList projects, ImportService import, User
             // The service checks the form again, then the file itself: byte cap, probe and tested list.
             await using var upload = form.Recording!.OpenReadStream();
             var result = await import.ImportAsync(Owner, form.Title, form.Consent, form.Recording.FileName, upload, cancellation);
-            if (result.ProjectId is not null) return Redirect("/Projects");   // Ready or Rejected: the new row explains which
+            if (result.ProjectId is not null) return RedirectToAction(nameof(Index));   // Ready or Rejected: the new row explains which
             foreach (var error in result.Errors) ModelState.AddModelError(error.Field, error.Message);
         }
 
@@ -62,7 +62,34 @@ public class ProjectsController(ProjectList projects, ImportService import, User
     {
         var error = await import.RetryNormalizeAsync(Owner, id, cancellation);
         if (error == "Sign in or open a project you own.") return NotFound();
-        return Redirect("/Projects");
+        return RedirectToAction(nameof(Index));
+    }
+
+    // F-001 rename. Another owner's, missing or deleting project is a plain 404 (ERR-004).
+    [HttpGet("/Projects/{id:guid}/Edit")]
+    public async Task<IActionResult> Edit(Guid id, CancellationToken cancellation) =>
+        await projects.TitleAsync(Owner, id, cancellation) is { } title
+            ? View(new EditProjectViewModel { Id = id, CurrentTitle = title, Title = title })
+            : NotFound();
+
+    // Post, then redirect to the list, then get: a saved rename never re-posts on refresh.
+    [HttpPost("/Projects/{id:guid}/Edit")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Edit([FromRoute] Guid id, EditProjectViewModel form, CancellationToken cancellation)
+    {
+        form.Id = id;   // the route names the project; a posted "id" field binds to nothing
+        if (ModelState.IsValid)
+        {
+            var outcome = await projects.RenameAsync(Owner, id, form.Title!, cancellation);
+            if (outcome == RenameOutcome.Renamed) return RedirectToAction(nameof(Index));
+            if (outcome == RenameOutcome.Changed)
+                ModelState.AddModelError("", "This project changed. Review the current version.");   // ERR-005
+        }
+
+        // ERR-001 or ERR-005: the form comes back with the typed title. A project that is not the owner's
+        // Active project is a 404 whatever was typed.
+        form.CurrentTitle = await projects.TitleAsync(Owner, id, cancellation);
+        return form.CurrentTitle is null ? NotFound() : View(form);
     }
 
     // F-008: deliberate, confirmed, antiforgery-checked. Deleting again retries an unfinished cleanup.
@@ -83,6 +110,6 @@ public class ProjectsController(ProjectList projects, ImportService import, User
                 UnfinishedDeletions = await deletion.UnfinishedAsync(Owner, cancellation),
             });
         }
-        return Redirect("/Projects");
+        return RedirectToAction(nameof(Index));
     }
 }

@@ -288,11 +288,14 @@ public sealed class PlanTests
     [Test]
     public async Task A_plan_edit_revokes_the_approval()
     {
+        // Arrange
         var plan = await Current();
         await Plans(p => p.ApproveAsync(owner, project, 0, plan.Digest, true));
 
+        // Act
         await Plans(p => p.RemoveAsync(owner, project, 0, 1000, 2000));
 
+        // Assert
         Assert.That((await Current()).Approval, Is.EqualTo(ApprovalState.Revoked));
         Assert.That(await Plans(p => p.ApprovedSnapshotAsync(project)), Is.Null);
         app.WithDb(db => Assert.That(db.Approvals.Single().RevokedAtUtc, Is.Not.Null));

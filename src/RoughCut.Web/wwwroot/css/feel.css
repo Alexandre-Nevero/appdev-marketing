@@ -32,7 +32,7 @@
 }
 
 /* Keys travel in site.css. These controls answer under the finger instead. */
-:where(.brand, .places a, a.step-pill, .suggestion-row, .disclosure > summary, .check input[type="checkbox"]) {
+:where(.brand, .places a, .masthead-signout button, a.step-pill, .suggestion-row, .disclosure > summary, .check input[type="checkbox"]) {
   -webkit-tap-highlight-color: transparent;
   touch-action: manipulation;
   transition:
@@ -46,7 +46,7 @@
   --feel-press-depth: calc((1 + var(--feel-press)) / 2);
   transform-origin: left center;
 }
-:where(.brand, .places a, a.step-pill, .suggestion-row, .disclosure > summary, .check input[type="checkbox"]):active:not(:disabled),
+:where(.brand, .places a, .masthead-signout button, a.step-pill, .suggestion-row, .disclosure > summary, .check input[type="checkbox"]):active:not(:disabled),
 .check:active input[type="checkbox"]:not(:disabled) {
   scale: var(--feel-press-depth, var(--feel-press));
   transition-duration: var(--feel-fast);
@@ -121,7 +121,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   :root { --feel-reveal: var(--feel-fast); }
-  :where(.brand, .places a, a.step-pill, .suggestion-row, .disclosure > summary, .check input[type="checkbox"]):active:not(:disabled),
+  :where(.brand, .places a, .masthead-signout button, a.step-pill, .suggestion-row, .disclosure > summary, .check input[type="checkbox"]):active:not(:disabled),
   .check:active input[type="checkbox"]:not(:disabled) { scale: none; opacity: .85; }
   .practice-track > span { transition: none; }
   .decision-enter:not([hidden]), [data-import-fields]:not([hidden]),

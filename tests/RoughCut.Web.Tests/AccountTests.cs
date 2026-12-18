@@ -75,8 +75,11 @@ public sealed class AccountTests
     [Test]
     public async Task The_right_password_signs_in_and_goes_to_projects()
     {
+        // Arrange: owner created in SetUp
+        // Act
         var response = await SignIn(Client(), OwnerName, Password);
 
+        // Assert
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
         Assert.That(response.Headers.Location?.OriginalString, Is.EqualTo("/Projects"));
         Assert.That(HasSignInCookie(response), Is.True);
@@ -89,8 +92,11 @@ public sealed class AccountTests
     [TestCase("nobody", Password)]
     public async Task A_wrong_username_or_password_gets_the_same_message_and_no_cookie(string userName, string password)
     {
+        // Arrange: owner created in SetUp
+        // Act
         var response = await SignIn(Client(), userName, password);
 
+        // Assert
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         Assert.That(HasSignInCookie(response), Is.False);
         Assert.That((await Page(response)).Body!.TextContent, Does.Contain("Username or password is incorrect."));

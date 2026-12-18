@@ -109,19 +109,36 @@
   gap: 6px;
 }
 .masthead .places { display: flex; align-items: center; gap: 4px; margin: 0; }
-.masthead .places :is(a, span) {
+.masthead .masthead-signout { display: flex; align-items: center; gap: 6px; margin: 0; }
+.masthead .masthead-signout::before {
+  content: "";
+  inline-size: 1px;
+  block-size: 18px;
+  background: var(--mh-edge);
+}
+.masthead .places :is(a, span),
+.masthead .masthead-signout button {
   display: inline-flex;
   align-items: center;
   min-block-size: 44px;
   padding: 0 14px;
+  border: 0;
   border-radius: 12px;
   background: transparent;
   color: var(--mh-ink-2);
+  font-family: inherit;
   font-size: 14px;
   font-weight: 600;
+  line-height: 1.2;
   text-decoration: none;
   white-space: nowrap;
   box-shadow: none;
+}
+.masthead .masthead-signout button {
+  appearance: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
 }
 .masthead .places .masthead-key {
   background: var(--mh-key);
@@ -179,10 +196,22 @@
   }
   .masthead .step-pill { min-block-size: 38px; padding: 0 14px; border-radius: 9px; }
 }
-/* Tablets: the brand, four steps and two places still share one row. */
+/* Tablets: the brand, four steps and signed-in links still share one row. */
+@media (min-width: 801px) and (max-width: 1080px) {
+  .masthead--app:has(.step-shell):has(.masthead-signout) .masthead-inner { grid-template-columns: auto 1fr auto; }
+  .masthead--app:has(.step-shell):has(.masthead-signout) .step-shell { margin-inline: 8px; }
+}
 @media (min-width: 801px) and (max-width: 960px) {
   .masthead .step-pill,
-  .masthead--app .places a { padding-inline: 10px; }
+  .masthead--app .places a,
+  .masthead--app .masthead-signout button { padding-inline: 10px; }
+}
+@media (min-width: 801px) and (max-width: 880px) {
+  .masthead--app:has(.step-shell):has(.masthead-signout) .step-pill,
+  .masthead--app:has(.step-shell):has(.masthead-signout) .places a,
+  .masthead--app:has(.step-shell):has(.masthead-signout) .masthead-signout button { padding-inline: 8px; }
+  .masthead--app:has(.step-shell):has(.masthead-signout) .masthead-signout,
+  .masthead--app:has(.step-shell):has(.masthead-signout) .masthead-end { gap: 4px; }
 }
 
 /* The page sheets round every focused control to 6px; the ring here keeps each control's own corners. */
@@ -190,15 +219,16 @@
   outline: 2px solid var(--mh-ink);
   outline-offset: 2px;
 }
-.masthead :is(.brand, .places a):focus-visible { border-radius: 12px; }
+.masthead :is(.brand, .places a, .masthead-signout button):focus-visible { border-radius: 12px; }
 .masthead .v2-theme button:focus-visible { border-radius: 8px; }
-/* The editor's brand and places take their press and fade from feel.css; public pages fade here. */
-.masthead:not(.masthead--app) :is(.brand, .places a, .v2-theme button) {
+/* Public pages fade here. */
+.masthead:not(.masthead--app) :is(.brand, .places a, .masthead-signout button, .v2-theme button) {
   transition: background-color 140ms ease, color 140ms ease, box-shadow 140ms ease;
 }
 @media (hover: hover) and (pointer: fine) {
   .masthead .brand:hover,
   .masthead .places a:not(.masthead-key, [aria-current="page"]):hover,
+  .masthead .masthead-signout button:hover,
   .masthead .v2-theme button:not([aria-pressed="true"]):hover { background: var(--mh-hover); color: var(--mh-ink); }
   .masthead .places .masthead-key:hover { background: var(--mh-plate); }
 }
@@ -208,11 +238,21 @@
 }
 @media (max-width: 480px) {
   .masthead { --mh-inset: 12px; }
+  .masthead:not(.masthead--app):has(.masthead-signout) .places :is(a, span),
+  .masthead:not(.masthead--app):has(.masthead-signout) .masthead-signout button { padding-inline: 10px; }
+}
+@media (max-width: 460px) {
+  .masthead:not(.masthead--app):has(.masthead-signout) .brand-name { display: none; }
+  .masthead:not(.masthead--app):has(.masthead-signout) .masthead-signout::before { display: none; }
 }
 @media (max-width: 419px) {
   .masthead .brand { padding-inline: 8px; gap: 7px; }
-  .masthead .places :is(a, span) { padding-inline: 9px; }
+  .masthead .places :is(a, span),
+  .masthead .masthead-signout button { padding-inline: 9px; }
+  .masthead .masthead-signout { gap: 3px; }
   .masthead-end { gap: 3px; }
+  .masthead:not(.masthead--app):has(.masthead-signout) .places :is(a, span),
+  .masthead:not(.masthead--app):has(.masthead-signout) .masthead-signout button { padding-inline: 7px; font-size: 13px; }
 }
 @media (max-width: 389px) {
   .masthead .brand-name { display: none; }
@@ -220,7 +260,9 @@
 @media (max-width: 360px) {
   .masthead { --mh-inset: 8px; }
   .masthead .places { gap: 2px; }
+  .masthead .masthead-signout::before { display: none; }
+  .masthead:not(.masthead--app):has(.masthead-signout) .brand { padding-inline: 6px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .masthead:not(.masthead--app) :is(.brand, .places a, .v2-theme button) { transition: none; }
+  .masthead:not(.masthead--app) :is(.brand, .places a, .masthead-signout button, .v2-theme button) { transition: none; }
 }

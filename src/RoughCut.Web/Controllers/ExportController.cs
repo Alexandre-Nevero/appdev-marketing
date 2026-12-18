@@ -105,7 +105,7 @@ public sealed class ExportController(RoughCutDb db, UserManager<IdentityUser> us
         var result = await exports.RequestAsync(Owner, id, approvalId, cancellation);
         if (result.Error == NotYours) return NotFound();
         if (result.Error is not null) TempData["ExportError"] = result.Error;
-        return Redirect($"/Projects/{id}/Export");
+        return RedirectToAction(nameof(Index), new { id });
     }
 
     [HttpPost("/Projects/{id:guid}/Jobs/{jobId:guid}/Cancel")]
@@ -120,7 +120,7 @@ public sealed class ExportController(RoughCutDb db, UserManager<IdentityUser> us
                            && x.p.OwnerId == owner && x.p.Lifecycle == ProjectLifecycle.Active, cancellation);
         if (!matches) return NotFound();
         if (await jobs.CancelAsync(owner, jobId, cancellation) is null) return NotFound();
-        return Redirect($"/Projects/{id}/Export");
+        return RedirectToAction(nameof(Index), new { id });
     }
 
     static string FileSize(string path) =>

@@ -107,10 +107,13 @@ public sealed class ImportFormTests
     [Test]
     public async Task A_title_over_200_characters_is_refused_and_kept_for_editing()
     {
+        // Arrange
         var title = new string('a', 201);
 
+        // Act
         var response = await Import(title, consent: true, Recording);
 
+        // Assert
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         var page = await Page(response);
         var input = page.QuerySelector("input[name=Title]")!;
@@ -197,6 +200,7 @@ public sealed class ImportFormTests
     [Test]
     public async Task The_delete_form_posts_to_its_project_with_one_token_and_deletes_it()
     {
+        // Arrange
         var project = Guid.NewGuid();
         app.WithDb(db =>
         {
@@ -204,8 +208,10 @@ public sealed class ImportFormTests
             db.Sources.Add(new Source { ProjectId = project, DisplayName = "lesson.mp4", Sha256 = new string('a', 64), DurationMs = 6000 });
             db.SaveChanges();
         });
+        // Act
         var page = await Page(await client.GetAsync("/Projects"));
 
+        // Assert
         var forms = page.QuerySelectorAll("form");
         Assert.That(forms.Select(f => f.QuerySelectorAll("input[name=__RequestVerificationToken]").Length), Is.All.EqualTo(1));
         var delete = page.QuerySelector("#project-list form")!;
@@ -213,9 +219,11 @@ public sealed class ImportFormTests
         Assert.That(delete.GetAttribute("method"), Is.EqualTo("post"));
 
         var token = delete.QuerySelector("input[name=__RequestVerificationToken]")!.GetAttribute("value")!;
+        // Act
         var response = await client.PostAsync(delete.GetAttribute("action"), new FormUrlEncodedContent(
             new Dictionary<string, string> { ["__RequestVerificationToken"] = token, ["confirm"] = "true" }));
 
+        // Assert
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
         Assert.That(response.Headers.Location?.OriginalString, Is.EqualTo("/Projects"));
         Assert.That((await Page(await client.GetAsync("/Projects"))).QuerySelector("#project-list"), Is.Null);

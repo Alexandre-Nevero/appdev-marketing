@@ -1,0 +1,39 @@
+@model EditProjectViewModel
+@{
+    ViewData["Title"] = "Rename video";
+    ViewData["Place"] = "projects";
+    string? Invalid(string key) => ViewData.ModelState[key]?.Errors.Count > 0 ? "true" : null;
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/d5-projects.css" asp-append-version="true">
+}
+
+<main id="main" class="workspace d5p d5p-returning">
+    <div class="d5p-library-head">
+        <div>
+            <p class="d5p-label">Your videos</p>
+            <h1>Rename video</h1>
+        </div>
+    </div>
+
+    <section class="d5p-plate d5p-import" aria-labelledby="current-title">
+        <div class="d5p-import-head">
+            <p class="d5p-label">Current title</p>
+            <h2 id="current-title">@Model.CurrentTitle</h2>
+        </div>
+
+        <form class="d5p-form" method="post" asp-controller="Projects" asp-action="Edit" asp-route-id="@Model.Id">
+            <div asp-validation-summary="ModelOnly" class="notice notice-error" role="alert"></div>
+            <div class="field d5p-field">
+                <label asp-for="Title"></label>
+                <input asp-for="Title" type="text" required autocomplete="off"
+                       aria-describedby="title-hint title-error" aria-invalid="@Invalid("Title")">
+                <span asp-validation-for="Title" id="title-error" class="field-error"></span>
+            </div>
+            <p id="title-hint" class="hint">Only the title changes. Your recording, cuts and approval stay as they are.</p>
+            <button type="submit" class="btn btn-primary">Save title</button>
+            <p class="d5p-footnote"><a asp-controller="Projects" asp-action="Index">Cancel</a></p>
+        </form>
+    </section>
+</main>

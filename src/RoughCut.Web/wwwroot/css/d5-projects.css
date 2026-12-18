@@ -50,6 +50,7 @@
     line-height: 1.15;
     letter-spacing: -.02em;
     text-wrap: pretty;
+    overflow-wrap: anywhere;   /* a 200-character title on the rename page */
 }
 
 /* ---------- empty screen ---------- */

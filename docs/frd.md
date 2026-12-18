@@ -1,7 +1,7 @@
 ---
 schema_version: 2.1.0
 status: draft
-last_updated: 2026-12-13
+last_updated: 2026-12-18
 doc: frd
 owns: per-feature inputs, validation, outputs, UI states, errors, concurrency, technical limits, calculations, acceptance checks
 ---
@@ -32,7 +32,7 @@ Implements US-001. Screens: projects/import and source review. Rules: BR-003, BR
 
 | Input | Required / source | Validation | On invalid |
 |---|---|---|---|
-| Project title | yes, owner form | Trimmed, nonempty plain text; display-encode; never used as path | ERR-001; retain entered text |
+| Project title | yes, owner form; the owner can rename an Active project later | Trimmed, nonempty plain text, at most 200 characters as typed; display-encode; never used as path. Not part of the approval snapshot (§6.2), so a rename keeps approval | ERR-001; retain entered text |
 | Recording consent | yes, owner form | Explicit affirmation of permission to process the recording | ERR-001; no upload processing |
 | One file | yes, multipart upload | Byte cap and actual probed media contract: Q:input; extension/MIME alone insufficient | ERR-002 or ERR-003; clean staging file |
 | Request identity/token | yes, authenticated form | Access rules in §5.3; valid antiforgery token and owner | ERR-004; do not reveal project existence |

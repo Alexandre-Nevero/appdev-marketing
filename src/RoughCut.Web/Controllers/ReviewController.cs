@@ -22,15 +22,16 @@ public sealed class ReviewController(PlanService plans, TranscriptService transc
 
     string Owner => users.GetUserId(User)!;
 
-    string SourcePath(Guid id) => $"/Projects/{id}/Review";
-    string PlanPath(Guid id) => $"/Projects/{id}/Plan";
+    // Post, then redirect, then get: each edit lands back on the screen it came from.
+    RedirectToActionResult ToSource(Guid id) => RedirectToAction(nameof(Source), new { id });
+    RedirectToActionResult ToPlan(Guid id) => RedirectToAction(nameof(Plan), new { id });
 
     // A value that is missing or cannot be read binds as 0 (or null) and only marks the model state invalid.
     // Edits never go ahead on such a value: "abc" as a start time must not become 0 (ERR-001).
-    IActionResult Unreadable(string errorKey, string path)
+    IActionResult Unreadable(string errorKey, IActionResult back)
     {
         TempData[errorKey] = CheckFields;
-        return Redirect(path);
+        return back;
     }
 
     // edit: a proposal key, whose takes "Edit before confirming" puts in the manual section form. at: show the
@@ -49,7 +50,7 @@ public sealed class ReviewController(PlanService plans, TranscriptService transc
         var result = await transcripts.RequestAsync(Owner, id, cancellation);
         if (result.Error == NotYours) return NotFound();
         if (result.Error is not null) TempData["ReviewError"] = result.Error;
-        return Redirect(SourcePath(id));
+        return ToSource(id);
     }
 
     [HttpPost("/Projects/{id:guid}/Source/Transcript/Correct")]
@@ -57,11 +58,11 @@ public sealed class ReviewController(PlanService plans, TranscriptService transc
     public async Task<IActionResult> Correct(Guid id, [BindRequired] int expectedRevision, [BindRequired] int lineIndex,
         string? text, CancellationToken cancellation)
     {
-        if (!ModelState.IsValid) return Unreadable("ReviewError", SourcePath(id));
+        if (!ModelState.IsValid) return Unreadable("ReviewError", ToSource(id));
         var result = await transcripts.CorrectAsync(Owner, id, expectedRevision, lineIndex, text ?? "", cancellation);
         if (result.Error == NotYours) return NotFound();
         if (result.Error is not null) TempData["ReviewError"] = result.Error;
-        return Redirect(SourcePath(id));
+        return ToSource(id);
     }
 
     [HttpPost("/Projects/{id:guid}/Source/Sections")]
@@ -69,12 +70,12 @@ public sealed class ReviewController(PlanService plans, TranscriptService transc
     public async Task<IActionResult> ConfirmSections(Guid id, long[]? startMs, long[]? endMs, CancellationToken cancellation)
     {
         // Every take needs its own start and end: lists of different lengths are never paired up.
-        if (!ModelState.IsValid || (startMs?.Length ?? 0) != (endMs?.Length ?? 0)) return Unreadable("ReviewError", SourcePath(id));
+        if (!ModelState.IsValid || (startMs?.Length ?? 0) != (endMs?.Length ?? 0)) return Unreadable("ReviewError", ToSource(id));
         var takes = (startMs ?? []).Zip(endMs ?? []).Select(pair => new PlanRange(pair.First, pair.Second)).ToList();
         var result = await sections.ConfirmAsync(Owner, id, takes, cancellation);
         if (result.Error == NotYours) return NotFound();
         if (result.Error is not null) TempData["ReviewError"] = result.Error;
-        return Redirect(SourcePath(id));
+        return ToSource(id);
     }
 
     // One click on a transcript proposal (F-003). The page sends the transcript revision it showed and the proposal's
@@ -84,15 +85,15 @@ public sealed class ReviewController(PlanService plans, TranscriptService transc
     public async Task<IActionResult> ConfirmProposal(Guid id, [BindRequired] int transcriptRevision, string? key,
         CancellationToken cancellation)
     {
-        if (!ModelState.IsValid || RetakeProposer.Ranges(key) is not [var first, ..]) return Unreadable("ReviewError", SourcePath(id));
+        if (!ModelState.IsValid || RetakeProposer.Ranges(key) is not [var first, ..]) return Unreadable("ReviewError", ToSource(id));
         var result = await sections.ConfirmProposalAsync(Owner, id, transcriptRevision, key!, cancellation);
         if (result.Error == NotYours) return NotFound();
         if (result.Error is not null)
         {
             TempData["ReviewError"] = result.Error;
-            return Redirect(SourcePath(id));
+            return ToSource(id);
         }
-        return Redirect($"{SourcePath(id)}?at={first.StartMs}");
+        return RedirectToAction(nameof(Source), new { id, at = first.StartMs });
     }
 
     [HttpPost("/Projects/{id:guid}/Source/Sections/{sectionId:guid}/Remove")]
@@ -102,7 +103,7 @@ public sealed class ReviewController(PlanService plans, TranscriptService transc
         var error = await sections.RemoveAsync(Owner, id, sectionId, cancellation);
         if (error == NotYours) return NotFound();
         if (error is not null) TempData["ReviewError"] = error;
-        return Redirect(SourcePath(id));
+        return ToSource(id);
     }
 
     [HttpPost("/Projects/{id:guid}/Source/Analyze")]
@@ -110,14 +111,14 @@ public sealed class ReviewController(PlanService plans, TranscriptService transc
     public async Task<IActionResult> Analyze(Guid id, double? thresholdDbfs, long? minimumMs, long? handleMs,
         CancellationToken cancellation)
     {
-        if (!ModelState.IsValid) return Unreadable("ReviewError", SourcePath(id));   // never replaced by defaults
+        if (!ModelState.IsValid) return Unreadable("ReviewError", ToSource(id));   // never replaced by defaults
         var defaults = DetectorSettings.Default;
         var settings = new DetectorSettings(thresholdDbfs ?? defaults.ThresholdDbfs, minimumMs ?? defaults.MinimumMs,
             handleMs ?? defaults.HandleMs);
         var result = await analysis.RequestAsync(Owner, id, settings, cancellation);
         if (result.Error == NotYours) return NotFound();
         if (result.Error is not null) TempData["ReviewError"] = result.Error;
-        return Redirect(SourcePath(id));
+        return ToSource(id);
     }
 
     [HttpPost("/Projects/{id:guid}/Plan/Decide")]
@@ -128,25 +129,25 @@ public sealed class ReviewController(PlanService plans, TranscriptService transc
         if (!ModelState.IsValid || !Enum.TryParse<DecisionChoice>(choice, ignoreCase: true, out var decision))
         {
             TempData["ReviewError"] = CheckFields;
-            return Redirect(SourcePath(id));
+            return ToSource(id);
         }
 
         var result = await plans.DecideAsync(Owner, id, expectedRevision, candidateId, decision, acknowledgeFlags,
             cancellation);
         if (result.Error == NotYours) return NotFound();
         if (result.Error is not null) TempData["ReviewError"] = result.Error;
-        return Redirect(returnUrl is not null && Url.IsLocalUrl(returnUrl) ? returnUrl : SourcePath(id));
+        return returnUrl is not null && Url.IsLocalUrl(returnUrl) ? LocalRedirect(returnUrl) : ToSource(id);
     }
 
     [HttpPost("/Projects/{id:guid}/Plan/KeepPending")]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> KeepPending(Guid id, [BindRequired] int expectedRevision, CancellationToken cancellation)
     {
-        if (!ModelState.IsValid) return Unreadable("ReviewError", SourcePath(id));
+        if (!ModelState.IsValid) return Unreadable("ReviewError", ToSource(id));
         var result = await plans.KeepPendingAsync(Owner, id, expectedRevision, cancellation);
         if (result.Error == NotYours) return NotFound();
         if (result.Error is not null) TempData["ReviewError"] = result.Error;
-        return Redirect(SourcePath(id));
+        return ToSource(id);
     }
 
     [HttpGet("/Projects/{id:guid}/Plan")]
@@ -161,11 +162,11 @@ public sealed class ReviewController(PlanService plans, TranscriptService transc
     public async Task<IActionResult> Remove(Guid id, [BindRequired] int expectedRevision, [BindRequired] long startMs,
         [BindRequired] long endMs, CancellationToken cancellation)
     {
-        if (!ModelState.IsValid) return Unreadable("ApprovalError", PlanPath(id));
+        if (!ModelState.IsValid) return Unreadable("ApprovalError", ToPlan(id));
         var result = await plans.RemoveAsync(Owner, id, expectedRevision, startMs, endMs, cancellation);
         if (result.Error == NotYours) return NotFound();
         if (result.Error is not null) TempData["ApprovalError"] = result.Error;
-        return Redirect(PlanPath(id));
+        return ToPlan(id);
     }
 
     [HttpPost("/Projects/{id:guid}/Plan/Restore")]
@@ -173,11 +174,11 @@ public sealed class ReviewController(PlanService plans, TranscriptService transc
     public async Task<IActionResult> Restore(Guid id, [BindRequired] int expectedRevision, [BindRequired] long startMs,
         [BindRequired] long endMs, CancellationToken cancellation)
     {
-        if (!ModelState.IsValid) return Unreadable("ApprovalError", PlanPath(id));
+        if (!ModelState.IsValid) return Unreadable("ApprovalError", ToPlan(id));
         var result = await plans.RestoreAsync(Owner, id, expectedRevision, startMs, endMs, cancellation);
         if (result.Error == NotYours) return NotFound();
         if (result.Error is not null) TempData["ApprovalError"] = result.Error;
-        return Redirect(PlanPath(id));
+        return ToPlan(id);
     }
 
     [HttpPost("/Projects/{id:guid}/Plan")]
@@ -185,7 +186,7 @@ public sealed class ReviewController(PlanService plans, TranscriptService transc
     public async Task<IActionResult> Approve(Guid id, [BindRequired] int expectedRevision, string? digest, bool reviewed,
         CancellationToken cancellation)
     {
-        if (!ModelState.IsValid) return Unreadable("ApprovalError", PlanPath(id));
+        if (!ModelState.IsValid) return Unreadable("ApprovalError", ToPlan(id));
         var result = await plans.ApproveAsync(Owner, id, expectedRevision, digest ?? "", reviewed, cancellation);
         if (result.Error == NotYours) return NotFound();
         if (result.Error is not null)
@@ -195,7 +196,7 @@ public sealed class ReviewController(PlanService plans, TranscriptService transc
             ViewData["ApprovalError"] = result.Error;
             return View("~/Views/Review/Plan.cshtml", screen);
         }
-        return Redirect(PlanPath(id));
+        return ToPlan(id);
     }
 
     // The one place the screens are loaded; null means "do not reveal this project exists". proposals: Review Source

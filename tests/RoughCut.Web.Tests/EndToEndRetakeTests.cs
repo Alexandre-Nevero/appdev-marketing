@@ -118,6 +118,8 @@ public sealed class EndToEndRetakeTests
                 ["key"] = key,
             }));
         Assert.That(confirmed.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
+        Assert.That(confirmed.Headers.Location?.OriginalString,
+            Is.EqualTo($"/Projects/{projectId}/Review?at={RoughCut.Web.Analysis.RetakeProposer.Ranges(key)![0].StartMs}"));
 
         // 6. Decide Remove on take 1 (and Keep any other pending quiet candidates if present).
         var reviewAfterConfirm = await Page($"/Projects/{projectId}/Review");

@@ -53,7 +53,7 @@ public sealed class AccountController(SignInManager<IdentityUser> signIn) : Cont
     public async Task<IActionResult> Leave()
     {
         await signIn.SignOutAsync();
-        return LocalRedirect("/Account/SignIn");
+        return RedirectToAction(nameof(SignIn));
     }
 
     ViewResult Refuse(SignInViewModel model, string message)

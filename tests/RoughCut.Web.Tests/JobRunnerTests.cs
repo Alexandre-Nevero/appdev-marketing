@@ -376,14 +376,17 @@ public sealed class JobRunnerTests : IDisposable
     [Test]
     public async Task A_queued_job_is_handed_to_its_handler_exactly_once()
     {
+        // Arrange
         var handler = new Mock<IJobHandler>();
         handler.Setup(h => h.Type).Returns(JobType.Transcribe);
         handler.Setup(h => h.RunAsync(It.IsAny<JobRun>(), It.IsAny<CancellationToken>())).ReturnsAsync(JobOutcome.Success());
         using var ownBed = new JobTestBed(handler.Object);
         var job = (await ownBed.Submit()).Job!;
 
+        // Act
         var ran = await ownBed.UseAsync(s => s.GetRequiredService<JobRunner>().RunNextAsync(CancellationToken.None));
 
+        // Assert
         Assert.That(ran, Is.True);
         handler.Verify(h => h.RunAsync(It.Is<JobRun>(r => r.JobId == job.Id), It.IsAny<CancellationToken>()), Times.Once);
         Assert.That(ownBed.Load(job.Id).State, Is.EqualTo(JobState.Succeeded));
@@ -392,14 +395,17 @@ public sealed class JobRunnerTests : IDisposable
     [Test]
     public async Task A_job_cancelled_before_it_runs_never_invokes_its_handler()
     {
+        // Arrange
         var handler = new Mock<IJobHandler>();
         handler.Setup(h => h.Type).Returns(JobType.Transcribe);
         using var ownBed = new JobTestBed(handler.Object);
         var job = (await ownBed.Submit()).Job!;
         await ownBed.UseAsync(s => s.GetRequiredService<JobQueue>().CancelAsync("owner-1", job.Id));
 
+        // Act
         var ran = await ownBed.UseAsync(s => s.GetRequiredService<JobRunner>().RunNextAsync(CancellationToken.None));
 
+        // Assert
         Assert.That(ran, Is.False);
         handler.Verify(h => h.RunAsync(It.IsAny<JobRun>(), It.IsAny<CancellationToken>()), Times.Never);
     }

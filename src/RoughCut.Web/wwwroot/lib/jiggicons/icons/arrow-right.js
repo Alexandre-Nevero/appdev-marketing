@@ -1,0 +1,4 @@
+// Arrow right (arrow-right) — Jiggicons, https://jiggicons.com
+// Part of the paid Jiggicons set: licensed to the key holder, not for redistribution.
+const arrowRight = {"v":1,"id":"arrow-right","name":"Arrow right","category":"Arrows & navigation","svg":{"outline":{"markup":"<g fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><g data-rig-layer=\"0\" style=\"transform-box:view-box;transform-origin:88.54% 50%\"><path d=\"M2.75 12L21.25 12\"/></g><g data-rig-layer=\"0\" style=\"transform-box:view-box;transform-origin:88.54% 50%\"><path d=\"M16.25 7L20.83 11.58A0.6 0.6 0 0 1 20.83 12.42L16.25 17\"/></g></g>","mass":[[14.82,12,52.1]]}},"motion":{"ms":1000,"sound":[{"m":"air","t":0.12,"v":0.7,"p":1.01}],"outline":[[-1,21.25,12,{"x":{"push":[[-0.9,0,0.11],[1.7,0.09,0.3]],"spring":[7,0.5]},"sq":{"push":[[0.07,0.08,0.22],[-0.06,0.24,0.34]],"spring":[7.5,0.4]}}]],"dir":[1,0]}};
+export default arrowRight;

@@ -35,56 +35,55 @@ public sealed class DemoProjectTests
     static DemoRecording Recording(string slug) =>
         DemoLibrary.Deserialize(File.ReadAllText(Path.Combine(Folder(slug), "demo.json")))!;
 
+    // The hero reel holds every recording, each opening in the editor, and plays a short clip of each, served by the app.
     [Test]
-    public async Task Landing_lists_the_sample_and_every_demo_project_with_working_media()
+    public async Task The_reel_opens_the_sample_and_every_demo_project_and_plays_each()
     {
         using var app = new TestApp(environment: "Production");
         var client = Anonymous(app);
         var page = await Page(await client.GetAsync("/"));
 
-        var section = page.QuerySelector("section#demos")!;
-        Assert.That(section.QuerySelector("h2")!.TextContent.Trim(), Is.EqualTo("See what Cutlist can do."));
-        var cards = section.QuerySelectorAll("[data-dm]");
-        Assert.That(cards.Select(c => c.QuerySelector(".dm-scenario")!.TextContent.Trim()),
-            Is.EqualTo(["Creator introduction", "Podcast recording", "Educational lesson", "Product walkthrough"]));
-        Assert.That(cards.Select(c => c.QuerySelector("a.dm-try")!.GetAttribute("href")),
-            Is.EqualTo(["/demo?fresh=true", .. Slugs.Select(s => $"/demo/{s}")]));
-
-        foreach (var card in cards)
+        // A click on a card (or the phone) opens its recording in the editor.
+        var cards = page.QuerySelectorAll("[data-hx] [data-hx-card]");
+        Assert.That(cards.Select(c => (c.QuerySelector("figcaption")!.TextContent.Trim(), c.GetAttribute("data-href"))).Distinct(),
+            Is.EqualTo(new[] { ("Creator introduction", "/demo?fresh=true"), ("Podcast recording", "/demo/podcast"),
+                ("Educational lesson", "/demo/lesson"), ("Product walkthrough", "/demo/product") }));
+        Assert.That(page.QuerySelectorAll("[data-hx] .hx-panel").Select(p => p.GetAttribute("data-href")), Is.EqualTo(cards.Select(c => c.GetAttribute("data-href"))));
+        var videos = page.QuerySelectorAll("[data-hx] video");
+        Assert.That(videos, Is.Not.Empty);
+        foreach (var video in videos)
         {
-            Assert.That(card.QuerySelector("a.dm-try")!.TextContent.Trim(), Is.EqualTo("Try demo"));
-            var poster = card.QuerySelector(".dm-thumb img")!;
-            Assert.That(poster.GetAttribute("loading"), Is.EqualTo("lazy"));
-            // The preview clip loads only when asked for: no src until hover, and preload none.
-            var video = card.QuerySelector(".dm-thumb video")!;
+            // Clips load only when their card is on screen: no src, preload none, muted, with the still as poster.
             Assert.That(video.GetAttribute("src"), Is.Null);
             Assert.That(video.GetAttribute("preload"), Is.EqualTo("none"));
             Assert.That(video.HasAttribute("muted"), Is.True);
-            foreach (var src in new[] { poster.GetAttribute("src")!, video.GetAttribute("data-src")! })
-            {
-                using var head = await client.SendAsync(new HttpRequestMessage(HttpMethod.Head, src));
-                Assert.That(head.StatusCode, Is.EqualTo(HttpStatusCode.OK), src);
-            }
-            Assert.That(card.QuerySelectorAll(".dm-marks i"), Is.Not.Empty);
+        }
+        foreach (var src in videos.SelectMany(v => new[] { v.GetAttribute("poster")!, v.GetAttribute("data-src")! }).Distinct())
+        {
+            using var head = await client.SendAsync(new HttpRequestMessage(HttpMethod.Head, src));
+            Assert.That(head.StatusCode, Is.EqualTo(HttpStatusCode.OK), src);
         }
     }
 
+    // What the phone shows for a recording is exactly what the pipeline found in it.
     [Test]
-    public async Task Each_card_counts_exactly_what_the_pipeline_found()
+    public async Task The_reel_shows_exactly_what_the_pipeline_found()
     {
         using var app = new TestApp(environment: "Production");
         var page = await Page(await Anonymous(app).GetAsync("/"));
         foreach (var slug in Slugs)
         {
             var recording = Recording(slug);
-            var card = page.QuerySelectorAll("[data-dm]").Single(c => c.QuerySelector("a.dm-try")!.GetAttribute("href") == $"/demo/{slug}");
             var repeats = recording.Suggestions.Where(s => s.Kind == SuggestionKind.RepeatedTake).ToList();
-            Assert.That(card.QuerySelectorAll(".dm-marks i[data-kind='repeat']"), Has.Length.EqualTo(repeats.Sum(s => s.Takes.Count)), slug);
-            Assert.That(card.QuerySelectorAll(".dm-marks i[data-kind='pause']"),
+            var card = page.QuerySelectorAll("[data-hx-card]").First(c => c.GetAttribute("data-href") == $"/demo/{slug}");
+            var panel = page.QuerySelectorAll(".hx-panel").First(c => c.GetAttribute("data-href") == $"/demo/{slug}");
+            Assert.That(panel.QuerySelectorAll(".hx-bar i[data-kind='repeat']"), Has.Length.EqualTo(repeats.Sum(s => s.Takes.Count)), slug);
+            Assert.That(panel.QuerySelectorAll(".hx-bar i[data-kind='pause']"),
                 Has.Length.EqualTo(recording.Suggestions.Count(s => s.Kind == SuggestionKind.QuietSection)), slug);
-            Assert.That(card.QuerySelector(".dm-length")!.TextContent.Trim(), Is.EqualTo(Timeline.Format(recording.SourceMs)), slug);
+            Assert.That(panel.QuerySelector(".hx-panel-top .num")!.TextContent.Trim(), Is.EqualTo(Timeline.Format(recording.SourceMs)), slug);
             if (repeats.Count > 0)
-                Assert.That(card.QuerySelector(".dm-found")!.TextContent, Does.Contain($"{repeats.Count} repeated take"), slug);
+                Assert.That((card.GetAttribute("data-a"), card.GetAttribute("data-a-label")),
+                    Is.EqualTo((repeats.Count.ToString(), repeats.Count == 1 ? "repeated take" : "repeated takes")), slug);
         }
     }
 

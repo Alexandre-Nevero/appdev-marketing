@@ -29,14 +29,14 @@ public sealed class LandingAndDemoTests
 
     [TestCase("Development")]
     [TestCase("Production")]
-    public async Task The_landing_page_is_public_and_carries_the_interactive_sample(string environment)
+    public async Task The_landing_page_is_public_and_carries_the_demo_reel(string environment)
     {
         using var app = new TestApp(environment: environment);
         var response = await Anonymous(app).GetAsync("/");
 
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         var page = await Page(response);
-        Assert.That(page.QuerySelector("#demo [data-lp-demo]"), Is.Not.Null);
+        Assert.That(page.QuerySelector(".hx [data-hx]"), Is.Not.Null);
         Assert.That(page.QuerySelector("a[href='/demo?fresh=true']"), Is.Not.Null);
         Assert.That(page.QuerySelector($"header a[href='{SignIn}']"), Is.Not.Null);
         Assert.That(page.QuerySelector("nav[aria-label='Main']"), Is.Not.Null);
@@ -59,31 +59,6 @@ public sealed class LandingAndDemoTests
         Expect.None(sources, s => s.StartsWith("http", StringComparison.OrdinalIgnoreCase) || s.StartsWith("//", StringComparison.Ordinal));
         foreach (var src in sources.Distinct())
             await HeadOk(client, src.Split('?')[0]);
-    }
-
-    // The landing demo is the sample's real repeated take: both takes, each choice naming what it would cut.
-    [Test]
-    public async Task Landing_demo_offers_both_takes_and_keep_both_without_choosing_for_you()
-    {
-        using var app = new TestApp(environment: "Production");
-        var page = await Page(await Anonymous(app).GetAsync("/"));
-        var demo = page.QuerySelector("[data-lp-demo]")!;
-
-        var takes = demo.QuerySelectorAll("[data-take]");
-        Assert.That(takes.Select(t => t.GetAttribute("data-take")), Is.EqualTo(["1", "2"]));
-        Expect.Each(takes, t => Assert.That(t.GetAttribute("data-fate"), Is.EqualTo("open")));
-        var plays = demo.QuerySelectorAll("[data-lp-play]").Select(b => b.GetAttribute("data-lp-play")!).ToArray();
-        Assert.That(plays, Has.Length.EqualTo(2));
-
-        var choices = demo.QuerySelectorAll("[data-lp-choose]");
-        Assert.That(choices.Select(c => c.TextContent.Trim()), Is.EqualTo(["Use take 1", "Use take 2", "Keep both"]));
-        Expect.Each(choices, c => Assert.That(c.GetAttribute("aria-pressed"), Is.EqualTo("false")));
-        // Using one take cuts exactly the other one; keeping both cuts nothing.
-        Assert.That(choices[0].GetAttribute("data-cut"), Is.EqualTo(plays[1]));
-        Assert.That(choices[1].GetAttribute("data-cut"), Is.EqualTo(plays[0]));
-        Assert.That(choices[2].GetAttribute("data-cut"), Is.Empty);
-        Assert.That(demo.QuerySelector("[data-lp-outcome]")!.TextContent, Is.EqualTo("Nothing is cut until you choose."));
-        Assert.That(demo.QuerySelector("[data-lp-runtime]")!.TextContent, Is.EqualTo("01:09.8"));
     }
 
     [TestCase("/")]
@@ -161,7 +136,7 @@ public sealed class LandingAndDemoTests
         // BR-001: nothing on the page may say Cutlist removes anything by itself.
         Assert.That(page.QuerySelector("meta[name='description']")?.GetAttribute("content") ?? "", Does.Not.Contain("removes").IgnoreCase);
         Assert.That(page.Body!.TextContent, Does.Not.Contain("removes").IgnoreCase);
-        Assert.That(page.QuerySelector("h1")!.TextContent, Is.EqualTo("Clean up your talking videos. Without editing every second."));
+        Assert.That(page.QuerySelector("h1")!.TextContent, Is.EqualTo("Cut the retakes. Keep your best take."));
         Assert.That(page.Body!.TextContent, Does.Contain("Nothing is removed until you approve it."));
         Expect.Each(page.QuerySelectorAll($"a[href='{SignIn}']").Where(a => a.TextContent.Contains("own video")),
             a => Assert.That(a.TextContent.Trim(), Is.EqualTo("Sign in to use your own video")));

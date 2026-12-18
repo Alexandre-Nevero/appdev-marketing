@@ -29,44 +29,53 @@ public sealed class LandingShowcaseTests
     }
 
     [Test]
-    public async Task The_feature_showcase_is_an_accessible_tab_set_with_the_first_tab_chosen()
+    public async Task The_features_scroll_past_one_screen_that_shows_the_first_recording()
     {
         var (page, client, app) = await Landing(hosted: false);
         using (app) using (client)
         {
             var section = page.QuerySelector("section#features")!;
             Assert.That(section.QuerySelector("h2")!.TextContent, Is.EqualTo("An editor built around your decisions"));
-            var tabs = section.QuerySelectorAll("[role='tablist'] [role='tab']");
-            Assert.That(tabs.Select(t => t.QuerySelector(".sc-tab-title")!.TextContent),
+            var steps = section.QuerySelectorAll("[data-ft-root] .ft-list [data-ft]");
+            Assert.That(steps.Select(s => s.QuerySelector(".ft-kicker")!.TextContent.Trim()),
                 Is.EqualTo(["Repeated takes", "Long pauses", "Extra footage", "Final cut preview"]));
-            Assert.That(tabs.Select(t => t.GetAttribute("aria-selected")), Is.EqualTo(["true", "false", "false", "false"]));
-            Assert.That(tabs.Select(t => t.GetAttribute("tabindex")), Is.EqualTo(["0", "-1", "-1", "-1"]));
-
-            foreach (var tab in tabs)
+            Assert.That(steps.Select(s => s.GetAttribute("data-active")), Is.EqualTo(["true", "false", "false", "false"]));
+            foreach (var step in steps)
             {
-                var panel = page.GetElementById(tab.GetAttribute("aria-controls")!)!;
-                Assert.That(panel.GetAttribute("role"), Is.EqualTo("tabpanel"));
-                Assert.That(panel.GetAttribute("aria-labelledby"), Is.EqualTo(tab.Id));
-                var chosen = tab.GetAttribute("aria-selected") == "true";
-                Assert.That(panel.GetAttribute("data-active"), Is.EqualTo(chosen ? "true" : "false"));
-                Assert.That(panel.HasAttribute("inert"), Is.EqualTo(!chosen), "only the chosen panel is reachable");
+                var slug = step.GetAttribute("data-ft");
+                var chosen = step.GetAttribute("data-active") == "true";
+                var heading = page.GetElementById(step.GetAttribute("aria-labelledby")!)!;
+                Assert.That(heading.TagName, Is.EqualTo("H3"));
+                Assert.That(heading.TextContent, Is.Not.Empty);
+                Assert.That(step.QuerySelector("a.ft-cta")!.GetAttribute("href"), Is.EqualTo("/demo/podcast"));
+
+                // One screen holds every recording; only the chosen one is shown and reachable.
+                var slide = section.QuerySelector($".ft-stage [data-ft-slide='{slug}']")!;
+                Assert.That(slide.GetAttribute("data-active"), Is.EqualTo(chosen ? "true" : "false"));
+                Assert.That(slide.HasAttribute("inert"), Is.EqualTo(!chosen));
+                Assert.That(slide.QuerySelector("video")!.GetAttribute("aria-label"), Is.Not.Empty);
+
+                var dot = section.QuerySelector($".ft-dots [data-ft-dot='{slug}']")!;
+                Assert.That(dot.GetAttribute("aria-controls"), Is.EqualTo(step.Id));
+                Assert.That(dot.GetAttribute("aria-current"), Is.EqualTo(chosen ? "true" : "false"));
+                Assert.That(dot.TextContent.Trim(), Is.EqualTo(step.QuerySelector(".ft-kicker")!.TextContent.Trim()));
             }
-            Assert.That(section.QuerySelector(".sc-foot a")!.GetAttribute("href"), Is.EqualTo("/demo/podcast"));
         }
     }
 
     [Test]
-    public async Task How_it_works_lists_the_four_steps_beside_their_recordings()
+    // How it works is a run of four steps, each with its own recording.
+    public async Task How_it_works_lists_the_four_steps_each_with_its_recording()
     {
         var (page, client, app) = await Landing(hosted: false);
         using (app) using (client)
         {
-            var items = page.QuerySelectorAll("#steps [data-sl-item]");
+            var items = page.QuerySelectorAll("#steps [data-hw] ol > li[data-hw-step]");
             Assert.That(items.Select(i => i.QuerySelector("h3")!.TextContent.Trim()), Is.EqualTo(["1 Upload", "2 Review", "3 Approve", "4 Export"]));
+            Assert.That(items.Select(i => i.GetAttribute("data-hw-step")), Is.EqualTo(["upload", "review", "approve", "export"]));
             Assert.That(items.Select(i => i.GetAttribute("data-active")), Is.EqualTo(["true", "false", "false", "false"]));
-            Assert.That(items.Select(i => i.QuerySelector("button")!.GetAttribute("aria-pressed")), Is.EqualTo(["true", "false", "false", "false"]));
             foreach (var item in items)
-                Assert.That(page.QuerySelector($"#sl-media [data-sl-slide='{item.GetAttribute("data-sl-item")}'] video"), Is.Not.Null);
+                Assert.That(item.QuerySelector(".hw-screen video"), Is.Not.Null);
         }
     }
 
@@ -128,7 +137,8 @@ public sealed class LandingShowcaseTests
         using (app) using (client)
         {
             Assert.That(page.QuerySelectorAll("h2 .lp-hl").Select(h => h.TextContent),
-                Is.EquivalentTo(new[] { "can do.", "your decisions", "works" }));
+                Is.EquivalentTo(new[] { "your decisions", "works", "stays yours", "real recording" }));
+            Assert.That(page.QuerySelector("#final-heading")!.TextContent, Is.EqualTo("See it on a real recording"));
             Assert.That(page.QuerySelector("#steps h2")!.TextContent, Is.EqualTo("How it works"));
         }
     }

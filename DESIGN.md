@@ -1,16 +1,16 @@
 ---
 name: Cutlist
-description: A warm dark editing tool. The recording and the owner's decisions carry the screen; orange marks the main action and the cuts the owner chose, with a soft orange glow behind hero moments.
+description: A warm dark glass editing tool. Frosted translucent panels float over soft ambient light; the recording and the owner's decisions carry the screen, and orange marks the main action and the cuts the owner chose.
 colors:
   bg: "#111113"
-  bg-raised: "#141416"
-  surface: "#18181b"
-  surface-2: "#1e1e22"
-  surface-3: "#27272c"
-  hover: "#2b2b31"
-  line: "#232327"
-  line-2: "#2e2e34"
-  line-3: "#45454d"
+  bg-raised: "rgb(0 0 0 / 0.24)"
+  surface: "rgb(255 255 255 / 0.055)"
+  surface-2: "rgb(255 255 255 / 0.085)"
+  surface-3: "rgb(255 255 255 / 0.11)"
+  hover: "rgb(255 255 255 / 0.13)"
+  line: "rgb(255 255 255 / 0.1)"
+  line-2: "rgb(255 255 255 / 0.14)"
+  line-3: "rgb(255 255 255 / 0.22)"
   text: "#ededef"
   text-2: "#a5a5ae"
   text-3: "#74747d"
@@ -70,9 +70,21 @@ semantic and rare:
 | `--danger` `#f0565c` | Errors, failed jobs, refused files | Cuts (a cut is not an error) |
 | `--info` `#74a7ff` | Neutral notices; `--focus` is the focus ring | |
 
-Surfaces are flat greys with a 1px line. Warmth comes from a faint orange radial glow behind page content and hero
-moments (landing card, processing ring, the export success card) and a soft orange shadow on primary buttons. No
-glow inside the editor, where the recording must carry the screen. No glassmorphism.
+The whole site is **glassmorphism** over ambient light:
+
+- **Light.** The page root (`html` in `cl.css`) carries fixed radial blobs: orange top-left, rose top-right, amber
+  bottom-right, violet bottom-left. The editor uses a dimmer set so the video stays the brightest thing on screen.
+  The body is clear so the light shows through.
+- **Glass.** Panels, cards, the rail, the editor top bar, side panel and timeline use a translucent white fill
+  (`--glass-fill`, a 160° gradient), a light 1px edge (`--line`), a top highlight (`--glass-hi`), a soft drop shadow
+  (`--glass-shadow`) and `backdrop-filter: var(--glass-blur)`. Neutral tokens (`--surface*`, `--line*`, `--hover`) are
+  translucent white, so buttons, segments and hovers are glass too; inputs are recessed dark glass (`--bg-raised`).
+- **Readability first.** Menus use near-solid glass (`--glass-solid`) so text behind them never shows through. Video
+  frames, thumbnails and timeline labels stay opaque.
+- **Stacking.** A blurred surface forms its own layer, so any glass card holding an open menu is lifted
+  (`:has(details[open])`), and the rail and editor top bar sit above the page.
+- A soft orange shadow stays on primary buttons, and hero moments (processing ring, export success card) keep their
+  orange glow.
 
 ## Typography
 

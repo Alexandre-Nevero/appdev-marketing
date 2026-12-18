@@ -1,5 +1,6 @@
-/* Cutlist UI: one dark system for the app and the public pages.
-   Neutral surfaces carry the work; orange marks the primary action and cuts the owner has applied.
+/* Cutlist UI: one dark glass system for the app and the public pages.
+   Surfaces are frosted glass (translucent white, backdrop blur, a light top edge) over warm ambient light.
+   Orange marks the primary action and cuts the owner has applied.
    Suggestions still to decide are amber outlines, never orange (nothing is cut until the owner says so). */
 
 @font-face {
@@ -19,14 +20,19 @@
 :root {
   color-scheme: dark;
   --bg: #111113;
-  --bg-raised: #141416;
-  --surface: #18181b;
-  --surface-2: #1e1e22;
-  --surface-3: #27272c;
-  --hover: #2c2c32;
-  --line: #232327;
-  --line-2: #2e2e34;
-  --line-3: #43434b;
+  --bg-raised: rgb(0 0 0 / 0.24);
+  --surface: rgb(255 255 255 / 0.055);
+  --surface-2: rgb(255 255 255 / 0.085);
+  --surface-3: rgb(255 255 255 / 0.11);
+  --hover: rgb(255 255 255 / 0.13);
+  --line: rgb(255 255 255 / 0.1);
+  --line-2: rgb(255 255 255 / 0.14);
+  --line-3: rgb(255 255 255 / 0.22);
+  --glass-blur: saturate(160%) blur(24px);
+  --glass-hi: inset 0 1px 0 rgb(255 255 255 / 0.1);
+  --glass-fill: linear-gradient(160deg, rgb(255 255 255 / 0.085), rgb(255 255 255 / 0.025) 65%);
+  --glass-shadow: 0 24px 60px -32px rgb(0 0 0 / 0.85);
+  --glass-solid: rgb(30 27 29 / 0.94);
   --text: #f1f0ee;
   --text-2: #a9a8ad;
   --text-3: #75747b;
@@ -48,7 +54,7 @@
   --radius-sm: 6px;
   --radius: 10px;
   --radius-lg: 14px;
-  --shadow: 0 16px 40px -16px rgb(0 0 0 / 0.75), 0 0 0 1px var(--line-2);
+  --shadow: 0 20px 50px -18px rgb(0 0 0 / 0.8), 0 0 0 1px var(--line-2), var(--glass-hi);
   --font: "Instrument Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --hand: "Gochi Hand", "Segoe Print", "Bradley Hand", cursive;
   --mono: ui-monospace, "SF Mono", "Cascadia Mono", "Segoe UI Mono", Menlo, Consolas, monospace;
@@ -57,10 +63,31 @@
 }
 
 *, *::before, *::after { box-sizing: border-box; }
-html { -webkit-text-size-adjust: 100%; background: var(--bg); }
+html { -webkit-text-size-adjust: 100%; }
 body {
-  margin: 0; min-height: 100dvh; background: var(--bg); color: var(--text);
+  margin: 0; min-height: 100dvh; background: transparent; color: var(--text);
   font: 400 14px/1.5 var(--font); -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility;
+}
+/* Ambient light behind the glass: warm blobs fixed to the viewport, so every frosted surface has color to blur.
+   It lives on the root; the body stays clear so the light shows through. */
+html {
+  background:
+    radial-gradient(44% 50% at 8% 4%, rgb(236 97 39 / 0.32), transparent 70%),
+    radial-gradient(36% 44% at 94% 10%, rgb(214 72 112 / 0.22), transparent 70%),
+    radial-gradient(48% 54% at 76% 100%, rgb(240 150 50 / 0.2), transparent 70%),
+    radial-gradient(36% 46% at 0% 96%, rgb(124 84 214 / 0.2), transparent 70%),
+    radial-gradient(30% 34% at 46% 46%, rgb(236 97 39 / 0.07), transparent 70%),
+    var(--bg);
+  background-attachment: fixed;
+}
+html:has(.is-editor) {
+  background:
+    radial-gradient(40% 50% at 4% 0%, rgb(236 97 39 / 0.22), transparent 70%),
+    radial-gradient(36% 46% at 100% 100%, rgb(240 150 50 / 0.16), transparent 70%),
+    radial-gradient(34% 44% at 100% 0%, rgb(214 72 112 / 0.14), transparent 70%),
+    radial-gradient(30% 40% at 50% 100%, rgb(124 84 214 / 0.14), transparent 70%),
+    var(--bg);
+  background-attachment: fixed;
 }
 :where(h1, h2, h3, h4, p, ol, ul, dl, dd, figure, blockquote) { margin: 0; }
 :where(ol, ul) { padding: 0; list-style: none; }
@@ -101,6 +128,7 @@ kbd {
   min-block-size: 34px; padding: 0 13px; border: 1px solid var(--b-line); border-radius: var(--radius);
   background: var(--b-bg); color: var(--b-ink); font-size: 13.5px; font-weight: 550; line-height: 1;
   text-decoration: none; white-space: nowrap; cursor: pointer; user-select: none;
+  box-shadow: var(--glass-hi); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
   transition: background-color .12s, border-color .12s, color .12s, transform .08s;
 }
 .btn:hover { --b-bg: var(--surface-3); --b-line: var(--line-3); }
@@ -108,7 +136,7 @@ kbd {
 .btn:disabled, .btn[aria-disabled="true"] { opacity: .45; cursor: not-allowed; pointer-events: none; }
 .btn-primary { --b-bg: var(--accent); --b-line: var(--accent); --b-ink: #fff; box-shadow: 0 6px 18px -8px var(--accent-glow), inset 0 1px 0 rgb(255 255 255 / .14); }
 .btn-primary:hover { --b-bg: var(--accent-hi); --b-line: var(--accent-hi); }
-.btn-ghost { --b-bg: transparent; --b-line: transparent; --b-ink: var(--text-2); }
+.btn-ghost { --b-bg: transparent; --b-line: transparent; --b-ink: var(--text-2); box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
 .btn-ghost:hover { --b-bg: var(--surface-2); --b-line: transparent; --b-ink: var(--text); }
 .btn-danger { --b-ink: var(--danger); }
 .btn-danger:hover { --b-bg: var(--danger-soft); --b-line: rgb(244 91 95 / .4); }
@@ -190,7 +218,8 @@ kbd {
 .menu > summary::-webkit-details-marker { display: none; }
 .menu-panel {
   position: absolute; inset-inline-end: 0; inset-block-start: calc(100% + 6px); z-index: 40; min-inline-size: 220px;
-  padding: 6px; border-radius: 10px; background: var(--surface-2); box-shadow: var(--shadow);
+  padding: 6px; border-radius: 12px; background: var(--glass-solid); box-shadow: var(--shadow);
+  -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
 }
 .menu-panel--start { inset-inline: 0 auto; }
 .menu-item {
@@ -222,7 +251,8 @@ kbd {
 .has-rail .sample-bar + .shell { min-block-size: calc(100dvh - 33px); }
 .rail {
   position: sticky; inset-block-start: 0; block-size: 100dvh; display: flex; flex-direction: column; align-items: stretch; gap: 18px;
-  padding: 16px 10px; border-inline-end: 1px solid var(--line); background: #141416;
+  padding: 16px 10px; border-inline-end: 1px solid var(--line); background: rgb(255 255 255 / 0.03);
+  -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); box-shadow: inset -1px 0 0 rgb(255 255 255 / 0.03);
 }
 .has-rail .sample-bar + .shell .rail { block-size: calc(100dvh - 33px); }
 .rail-brand { justify-content: center; gap: 6px; font-size: 14px; }
@@ -240,8 +270,7 @@ kbd {
 .rail-local { display: grid; justify-items: center; gap: 3px; color: var(--text-3); font-size: 10.5px; font-weight: 550; }
 .rail-local .icon { inline-size: 15px; block-size: 15px; color: var(--kept); }
 .rail-account .menu-panel { inset-inline-start: calc(100% + 8px); inset-inline-end: auto; inset-block: auto 0; }
-.shell-main { min-inline-size: 0; position: relative; background: radial-gradient(38% 45% at 100% 100%, rgb(236 97 39 / .07), transparent 70%), radial-gradient(30% 30% at 60% 0%, rgb(236 97 39 / .04), transparent 70%); }
-.is-editor .shell-main { background: none; }
+.shell-main { min-inline-size: 0; position: relative; }
 .avatar {
   display: grid; place-items: center; inline-size: 34px; block-size: 34px; border: 1px solid var(--line-2); border-radius: 50%;
   background: var(--surface-2); color: var(--text-2); font-size: 12.5px; font-weight: 650; cursor: pointer;
@@ -256,7 +285,7 @@ kbd {
 }
 .site-top::before {
   content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
-  border-block-end: 1px solid var(--line); background: rgb(17 17 19 / .74);
+  border-block-end: 1px solid var(--line); background: rgb(20 18 20 / .5);
   -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px);
 }
 @supports (animation-timeline: scroll()) {
@@ -292,7 +321,10 @@ html:has(.site-top) { scroll-padding-block-start: 84px; }
 .crumbs a:hover { color: var(--text); }
 .crumbs .icon { inline-size: 12px; block-size: 12px; }
 
-.panel { border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface); }
+.panel {
+  border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--glass-fill);
+  -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); box-shadow: var(--glass-hi), var(--glass-shadow);
+}
 .panel-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px; border-block-end: 1px solid var(--line); }
 .panel-head h2 { font-size: 14px; }
 .panel-body { padding: 16px; }
@@ -306,7 +338,7 @@ html:has(.site-top) { scroll-padding-block-start: 84px; }
   .shell { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
   .rail {
     position: sticky; z-index: 30; block-size: auto !important; flex-direction: row; align-items: center; gap: 10px;
-    padding: 8px 12px; border-inline-end: 0; border-block-end: 1px solid var(--line); background: rgb(20 20 22 / .94); backdrop-filter: blur(10px);
+    padding: 8px 12px; border-inline-end: 0; border-block-end: 1px solid var(--line); background: rgb(24 21 23 / .6); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
   }
   .rail-brand span { display: none; }
   .rail-nav { display: flex; gap: 2px; }
@@ -327,3 +359,8 @@ html:has(.site-top) { scroll-padding-block-start: 84px; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
+
+/* Glass surfaces (backdrop-filter) form their own stacking layers. Lift the one that holds an open menu so the menu
+   draws above its neighbours instead of under them. */
+.rail { z-index: 30; }
+:is(.panel, .pc, .ed-side, .ed-tl):has(details[open]) { position: relative; z-index: 15; }

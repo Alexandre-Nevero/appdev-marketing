@@ -1,4 +1,5 @@
 @model ExportScreen
+@using RoughCut.Web.Models.Forms
 @{
     ViewData["Title"] = "Download";
     string Time(int ms) => Timeline.Format(ms);
@@ -16,6 +17,9 @@
         : Model.IsRenderRunning || Model.IsStale ? "uploading"
         : Model.StatusWord is null ? null
         : "rejected";
+    // The form model "Make my video" posts. asp-for reads the field's type and annotations; the input keeps the
+    // name and value it has always posted.
+    var renderForm = new RenderForm();
 }
 
 <main id="main" class="workspace d5-export">
@@ -85,7 +89,7 @@
             @if (Model.CanRetryRender)
             {
                 <form method="post" asp-controller="Export" asp-action="Render" asp-route-id="@projectId" asp-antiforgery="true">
-                    <input type="hidden" name="approvalId" value="@Model.ApprovalId" />
+                    <input type="hidden" asp-for="@renderForm.ApprovalId" name="approvalId" value="@Model.ApprovalId" id="retry-approval-id" />
                     <button class="btn btn-primary" type="submit">@Model.RenderActionLabel</button>
                 </form>
             }
@@ -146,7 +150,7 @@
             <h2>Make your video</h2>
             <p>Cutlist makes a new file from the cut you approved. @Model.OriginalStorageNote(Network.Value.LoopbackOnly)</p>
             <form method="post" asp-controller="Export" asp-action="Render" asp-route-id="@projectId" asp-antiforgery="true">
-                <input type="hidden" name="approvalId" value="@Model.ApprovalId" />
+                <input type="hidden" asp-for="@renderForm.ApprovalId" name="approvalId" value="@Model.ApprovalId" id="render-approval-id" />
                 <button class="btn btn-primary" type="submit">@Model.RenderActionLabel</button>
             </form>
         </section>

@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using RoughCut.Web.Data;
 using RoughCut.Web.Media;
 using RoughCut.Web.Models;
+using RoughCut.Web.Models.Forms;
 
 namespace RoughCut.Web.Controllers;
 
@@ -95,9 +96,9 @@ public class ProjectsController(ProjectList projects, ImportService import, User
     // F-008: deliberate, confirmed, antiforgery-checked. Deleting again retries an unfinished cleanup.
     [HttpPost("/Projects/{id:guid}/Delete")]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Delete(Guid id, bool confirm, CancellationToken cancellation)
+    public async Task<IActionResult> Delete([FromRoute] Guid id, [Bind(Prefix = "")] DeleteProjectForm form, CancellationToken cancellation)
     {
-        if (!confirm) return BadRequest("Confirm that you want to delete this project.");
+        if (!ModelState.IsValid) return BadRequest(DeleteProjectForm.ConfirmRequired);   // confirm missing, false or unreadable
         var result = await deletion.DeleteAsync(Owner, id, cancellation);
         if (result.State is null) return NotFound();                           // ERR-004, nothing disclosed
         if (result.State == ProjectLifecycle.CleanupFailed)

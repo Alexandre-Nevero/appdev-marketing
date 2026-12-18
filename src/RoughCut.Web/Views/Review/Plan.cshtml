@@ -1,4 +1,5 @@
 @model ReviewScreen
+@using RoughCut.Web.Models.Forms
 @{
     ViewData["Title"] = "Check your cut";
     ViewData["Project"] = Model.Context(Step.Plan);
@@ -10,6 +11,12 @@
     // Live screens post to the backend; the preview keeps its decisions in the URL (plan.js).
     var live = ViewData["Sample"] is not true && Model.IsLive;
     var projectId = Model.ProjectId ?? Guid.Empty;
+    // The form models these forms post. asp-for reads each field's type and annotations; every input keeps the name
+    // and value it has always posted, and an id of its own, since the range forms share field names.
+    var rangeForm = new PlanRangeForm();
+    var approvalForm = new ApprovalForm();
+    // A checkbox posts only when ticked, as the binders expect: no hidden "false" field beside it.
+    ViewContext.CheckBoxHiddenInputRenderMode = CheckBoxHiddenInputRenderMode.None;
 }
 
 <main id="main" class="workspace d5-plan" data-plan data-source-ms="@Model.SourceMs" data-live="@(live ? "true" : null)">
@@ -117,6 +124,7 @@
                             @if (cut.FirstFlaggedRange && Model.CanApprove && !live)
                             {
                                 <label class="check d5p-ack">
+                                    @* No asp-for: this box posts a suggestion number into SampleApprovalForm.Acknowledged, and the input tag helper can't bind a checkbox to an int[]. *@
                                     <input type="checkbox" name="acknowledged" value="@s.Number" form="approve-cut" required>
                                     <span>I checked the cut at @Time(range.Start) and the difference between the takes.</span>
                                 </label>
@@ -149,9 +157,9 @@
                                     <span class="hint d5p-tc">@Time(range.Start) to @Time(range.End)</span>
                                 </div>
                                 <form method="post" asp-controller="Review" asp-action="Restore" asp-route-id="@projectId" asp-antiforgery="true">
-                                    <input type="hidden" name="expectedRevision" value="@Model.Plan" />
-                                    <input type="hidden" name="startMs" value="@range.Start" />
-                                    <input type="hidden" name="endMs" value="@range.End" />
+                                    <input type="hidden" asp-for="@rangeForm.ExpectedRevision" name="expectedRevision" value="@Model.Plan" id="restore-@(m)-revision" />
+                                    <input type="hidden" asp-for="@rangeForm.StartMs" name="startMs" value="@range.Start" id="restore-@(m)-start" />
+                                    <input type="hidden" asp-for="@rangeForm.EndMs" name="endMs" value="@range.End" id="restore-@(m)-end" />
                                     <button class="btn" type="submit">Restore this range</button>
                                 </form>
                             </div>
@@ -164,7 +172,8 @@
                 <details class="disclosure d5p-why">
                     <summary>Add a manual cut</summary>
                     <form class="actions" method="post" asp-controller="Review" asp-action="Remove" asp-route-id="@projectId" asp-antiforgery="true">
-                        <input type="hidden" name="expectedRevision" value="@Model.Plan" />
+                        <input type="hidden" asp-for="@rangeForm.ExpectedRevision" name="expectedRevision" value="@Model.Plan" id="remove-revision" />
+                        @* No asp-for on number fields: for each type="number" input the tag helper adds a hidden "__Invariant" field to the form, which this form has never posted. *@
                         <label class="hint">From (source ms) <input type="number" name="startMs" min="0" max="@Model.SourceMs" required /></label>
                         <label class="hint">To (source ms) <input type="number" name="endMs" min="0" max="@Model.SourceMs" required /></label>
                         <button class="btn" type="submit">Remove this range</button>
@@ -286,13 +295,13 @@
                     <form id="approve-cut" method="post" action="@Model.PlanHref" asp-antiforgery="true" data-approve-form>
                         @if (live)
                         {
-                            <input type="hidden" name="expectedRevision" value="@Model.Plan" />
-                            <input type="hidden" name="digest" value="@Model.Digest" />
+                            <input type="hidden" asp-for="@approvalForm.ExpectedRevision" name="expectedRevision" value="@Model.Plan" id="approve-revision" />
+                            <input type="hidden" asp-for="@approvalForm.Digest" name="digest" value="@Model.Digest" id="approve-digest" />
                         }
                         @if (Model.CanApprove)
                         {
                             <p class="hint">Approving locks this cut exactly as listed. Any later edit needs a new approval.</p>
-                            <label class="check"><input type="checkbox" name="reviewed" value="true" required> @Model.ReviewConfirmationLabel</label>
+                            <label class="check"><input type="checkbox" asp-for="@approvalForm.Reviewed" name="reviewed" value="true" required id="approve-reviewed"> @Model.ReviewConfirmationLabel</label>
                         }
                         <button class="btn btn-primary" type="submit" data-approve disabled="@(!Model.CanApprove)">Approve this cut <svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#lock-simple"></use></svg></button>
                     </form>

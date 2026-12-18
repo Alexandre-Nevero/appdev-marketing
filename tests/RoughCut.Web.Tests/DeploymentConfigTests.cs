@@ -398,7 +398,14 @@ public sealed class DeploymentConfigTests
         Assert.That(app.Services.GetServices<Microsoft.Extensions.Hosting.IHostedService>().OfType<RoughCut.Web.Jobs.JobWorker>(), Is.Empty);
 
         // Someone starting to sign in wakes it, and the owner is seeded then.
-        Assert.That((await client.PostAsync("/Account/Wake", null)).StatusCode, Is.EqualTo(HttpStatusCode.NoContent));
+        // The antiforgery cookie is Secure, so the plain-http test client would not send it back: forward it by hand.
+        using var signIn = await client.GetAsync("/Account/SignIn");
+        var token = new HtmlParser().ParseDocument(await signIn.Content.ReadAsStringAsync())
+            .QuerySelector("form input[name=__RequestVerificationToken]")!.GetAttribute("value")!;
+        using var wake = new HttpRequestMessage(HttpMethod.Post, "/Account/Wake");
+        wake.Headers.Add("RequestVerificationToken", token);
+        wake.Headers.TryAddWithoutValidation("Cookie", string.Join("; ", signIn.Headers.GetValues("Set-Cookie").Select(CookiePair)));
+        Assert.That((await client.SendAsync(wake)).StatusCode, Is.EqualTo(HttpStatusCode.NoContent));
         await PreparedAsync(app);
         using var scope = app.Services.CreateScope();
         Assert.That(await scope.ServiceProvider.GetRequiredService<RoughCutDb>().Users.CountAsync(), Is.EqualTo(1));

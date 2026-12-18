@@ -198,7 +198,7 @@
                         {
                             @if (live)
                             {
-                                <form class="actions d5r-decide" method="post" action="/Projects/@projectId/Plan/Decide" asp-antiforgery="true" role="group" aria-label="Choose which take to keep">
+                                <form class="actions d5r-decide" method="post" asp-controller="Review" asp-action="Decide" asp-route-id="@projectId" asp-antiforgery="true" role="group" aria-label="Choose which take to keep">
                                     <input type="hidden" name="expectedRevision" value="@Model.Plan" />
                                     <input type="hidden" name="candidateId" value="@s.CandidateId" />
                                     <input type="hidden" name="returnUrl" value="@Model.SourceHref" />
@@ -236,7 +236,7 @@
                         {
                             @if (live)
                             {
-                                <form class="actions d5r-decide d5r-two" method="post" action="/Projects/@projectId/Plan/Decide" asp-antiforgery="true" role="group" aria-label="Decide whether to keep the pause">
+                                <form class="actions d5r-decide d5r-two" method="post" asp-controller="Review" asp-action="Decide" asp-route-id="@projectId" asp-antiforgery="true" role="group" aria-label="Decide whether to keep the pause">
                                     <input type="hidden" name="expectedRevision" value="@Model.Plan" />
                                     <input type="hidden" name="candidateId" value="@s.CandidateId" />
                                     <input type="hidden" name="returnUrl" value="@Model.SourceHref" />
@@ -339,7 +339,7 @@
 
                 @if (live && (Model.Pending > 0 || Model.HasHiddenRemovals))
                 {
-                    <form method="post" action="/Projects/@projectId/Plan/KeepPending" asp-antiforgery="true">
+                    <form method="post" asp-controller="Review" asp-action="KeepPending" asp-route-id="@projectId" asp-antiforgery="true">
                         <input type="hidden" name="expectedRevision" value="@Model.Plan" />
                         <button class="btn d5r-ghost" type="submit">@(Model.Pending > 0 ? $"Keep remaining ({Model.Pending})" : "Undo outdated cuts")</button>
                     </form>
@@ -377,7 +377,7 @@
                                     @if (segment.Edited) { <span class="tag">Edited</span> }
                                     @if (live && segment.LineIndex is { } lineIndex)
                                     {
-                                        <form class="actions" method="post" action="/Projects/@projectId/Source/Transcript/Correct" asp-antiforgery="true">
+                                        <form class="actions" method="post" asp-controller="Review" asp-action="Correct" asp-route-id="@projectId" asp-antiforgery="true">
                                             <input type="hidden" name="expectedRevision" value="@Model.TranscriptRevision" />
                                             <input type="hidden" name="lineIndex" value="@lineIndex" />
                                             <label class="hint">Correct line @(lineIndex + 1)
@@ -400,7 +400,7 @@
                             <p class="hint">The transcript has these words more than once. Confirm a group to compare its takes with the other suggestions. Matching words do not mean the takes say the same thing, and nothing comes out unless you choose it and approve.</p>
                             @if (!Model.ProposalsConfirmable)
                             {
-                                <form class="actions d5r-proposals-first" method="post" action="/Projects/@projectId/Source/Analyze" asp-antiforgery="true">
+                                <form class="actions d5r-proposals-first" method="post" asp-controller="Review" asp-action="Analyze" asp-route-id="@projectId" asp-antiforgery="true">
                                     <p>Find suggestions first. Then you can confirm these takes.</p>
                                     <button class="btn" type="submit">Find suggestions</button>
                                 </form>
@@ -428,7 +428,7 @@
                                         <div class="actions">
                                             @if (Model.ProposalsConfirmable)
                                             {
-                                                <form method="post" action="/Projects/@projectId/Source/Proposals" asp-antiforgery="true">
+                                                <form method="post" asp-controller="Review" asp-action="ConfirmProposal" asp-route-id="@projectId" asp-antiforgery="true">
                                                     <input type="hidden" name="transcriptRevision" value="@Model.ProposalRevision" />
                                                     <input type="hidden" name="key" value="@proposal.Key" />
                                                     <button class="btn" type="submit">Confirm these takes</button>
@@ -447,11 +447,11 @@
                     <details class="disclosure d5r-drawer" name="review-drawers" id="source-tools" open="@(Model.EditTakes.Count > 0)">
                         <summary><svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#gear-six"></use></svg>Source tools</summary>
                         <div class="actions">
-                            <form method="post" action="/Projects/@projectId/Source/Transcribe" asp-antiforgery="true">
+                            <form method="post" asp-controller="Review" asp-action="Transcribe" asp-route-id="@projectId" asp-antiforgery="true">
                                 <button class="btn" type="submit">Transcribe</button>
                             </form>
                             @* Find suggestions runs on the defaults; the tuning waits behind one disclosure, each field showing its default. *@
-                            <form class="actions" method="post" action="/Projects/@projectId/Source/Analyze" asp-antiforgery="true">
+                            <form class="actions" method="post" asp-controller="Review" asp-action="Analyze" asp-route-id="@projectId" asp-antiforgery="true">
                                 <button class="btn" type="submit">Find suggestions</button>
                                 <details class="disclosure d5r-settings">
                                     <summary>Settings</summary>
@@ -477,7 +477,7 @@
                                         <span>@part.Name · @Time(part.Range.Start) to @Time(part.Range.End)</span>
                                         @if (part.Id is { } sectionId)
                                         {
-                                            <form method="post" action="/Projects/@projectId/Source/Sections/@sectionId/Remove" asp-antiforgery="true">
+                                            <form method="post" asp-controller="Review" asp-action="RemoveSection" asp-route-id="@projectId" asp-route-sectionId="@sectionId" asp-antiforgery="true">
                                                 <button class="btn" type="submit">Remove section</button>
                                             </form>
                                         }
@@ -489,7 +489,7 @@
                             // Two empty takes, or the takes of the proposal being edited, ready to adjust.
                             IReadOnlyList<TimeRange?> formTakes = Model.EditTakes.Count > 0 ? [.. Model.EditTakes.Select(t => (TimeRange?)t)] : [null, null];
                         }
-                        <form class="actions" method="post" action="/Projects/@projectId/Source/Sections" asp-antiforgery="true">
+                        <form class="actions" method="post" asp-controller="Review" asp-action="ConfirmSections" asp-route-id="@projectId" asp-antiforgery="true">
                             @if (Model.EditTakes.Count > 0)
                             {
                                 <p class="hint d5r-edit-note" role="status">These are the proposed takes. Move their start and end if you need to, then confirm.</p>

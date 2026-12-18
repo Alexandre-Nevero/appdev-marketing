@@ -214,12 +214,21 @@ public sealed class ImportService(RoughCutDb db, PrivateStorage storage, MediaPr
         return result.Error;
     }
 
-    // The title and consent rules on their own, so the page can report them even when no file was chosen.
+    // ERR-001 field messages, shared with ImportViewModel's annotations so the form and the service say the same thing.
+    public const string TitleRequired = "Enter a title.";
+    public const int TitleMaxLength = 200;   // characters, untrimmed; the FRD sets no limit, this one is ours
+    public const string TitleTooLong = "Enter a title of 200 characters or fewer.";
+    public const string ConsentRequired = "Confirm you have permission to process this recording.";
+    public const string RecordingRequired = "Choose an MP4 recording.";
+
+    // The title and consent rules on their own. ImportViewModel's annotations apply the same rules to the form first;
+    // this keeps them for every other caller.
     public static List<ImportError> CheckForm(string? title, bool consent)
     {
         var errors = new List<ImportError>();
-        if (string.IsNullOrWhiteSpace(title)) errors.Add(new("Title", "Enter a title."));
-        if (!consent) errors.Add(new("Consent", "Confirm you have permission to process this recording."));
+        if (string.IsNullOrWhiteSpace(title)) errors.Add(new("Title", TitleRequired));
+        else if (title.Length > TitleMaxLength) errors.Add(new("Title", TitleTooLong));
+        if (!consent) errors.Add(new("Consent", ConsentRequired));
         return errors;
     }
 

@@ -126,7 +126,7 @@
             @if (sample) { <a class="btn" href="@Fixture("running")">Retry sample render</a> }
             @if (live && Model.ActiveJobId is null)
             {
-                <form method="post" action="/Projects/@projectId/Export/Render" asp-antiforgery="true">
+                <form method="post" asp-controller="Export" asp-action="Render" asp-route-id="@projectId" asp-antiforgery="true">
                     <input type="hidden" name="approvalId" value="@Model.ApprovalId" />
                     <button class="btn btn-primary" type="submit">Retry render</button>
                 </form>
@@ -151,7 +151,7 @@
                 }
                 <p class="d5-job-note">Only the stage and the duration observed so far are shown. Cutlist does not estimate a finish time.</p>
             </div>
-            <form method="post" action="/Projects/@projectId/Jobs/@activeJobId/Cancel" asp-antiforgery="true">
+            <form method="post" asp-controller="Export" asp-action="Cancel" asp-route-id="@projectId" asp-route-jobId="@activeJobId" asp-antiforgery="true">
                 <button class="btn" type="submit">Cancel render</button>
             </form>
         </section>
@@ -187,7 +187,7 @@
         <section class="card standalone d5-panel">
             <h2>Make your video</h2>
             <p>Cutlist makes a new file from the cut you approved. @(Network.Value.LoopbackOnly ? "Your original stays on this computer and is never changed." : "Your original stays on the Cutlist server and is never changed.")</p>
-            <form method="post" action="/Projects/@projectId/Export/Render" asp-antiforgery="true">
+            <form method="post" asp-controller="Export" asp-action="Render" asp-route-id="@projectId" asp-antiforgery="true">
                 <input type="hidden" name="approvalId" value="@Model.ApprovalId" />
                 <button class="btn btn-primary" type="submit">@(Model.Render is JobState.Failed or JobState.Cancelled ? "Retry render" : "Make my video")</button>
             </form>

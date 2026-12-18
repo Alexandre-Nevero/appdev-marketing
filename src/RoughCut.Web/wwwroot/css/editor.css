@@ -146,8 +146,8 @@ body.is-editor { display: flex; flex-direction: column; block-size: 100dvh; over
 .ed-detail > h2 { order: 0; }
 .ed-detail > .ed-flag { order: 1; }
 .ed-detail > :is(.ed-takes, .ed-context) { order: 2; }
-.ed-detail > .ed-listen { order: 3; }
 .ed-detail > .ed-decide { order: 4; }
+.ed-detail > .ed-listen { order: 3; }
 .ed-detail > .ed-outcome { order: 5; }
 .ed-detail > .ed-preview { order: 6; }
 .ed-detail > .ed-facts { order: 7; padding-block-start: 10px; border-block-start: 1px solid var(--line); }
@@ -159,8 +159,8 @@ body.is-editor { display: flex; flex-direction: column; block-size: 100dvh; over
 .ed-facts dd { color: var(--text); }
 .ed-link { padding: 0; border: 0; background: none; color: var(--text); text-decoration: underline; text-decoration-color: var(--line-3); text-underline-offset: 3px; font-size: 12.5px; }
 .ed-link:hover { text-decoration-color: currentColor; }
-.ed-why { color: var(--text-2); font-size: 13px; }
-.ed-why-label { display: block; margin-block-end: 2px; color: var(--text-3); font-size: 11.5px; font-weight: 550; }
+.ed-why { color: var(--text-3); font-size: 12.5px; }
+.ed-listen { color: var(--text-2); font-size: 12.5px; }
 .ed-flag { display: flex; gap: 8px; padding: 7px 10px; line-height: 1.4; border-radius: 8px; background: var(--proposed-soft); color: var(--text); font-size: 12.5px; }
 .ed-flag .icon { margin-block-start: 1px; color: var(--proposed); }
 
@@ -219,6 +219,7 @@ mark.diff { padding: 0 2px; border-radius: 3px; background: var(--proposed-soft)
 .ed-later[aria-pressed="true"] { --b-bg: var(--info-soft); --b-ink: var(--info); }
 .ed-ack { font-size: 12.5px; color: var(--text-2); }
 .ed-outcome { color: var(--text-2); font-size: 12.5px; }
+.ed-outcome:empty { display: none; }
 .ed-li[data-value="removed"] .ed-outcome, .ed-li[data-value^="t"] .ed-outcome { color: var(--accent-hi); }
 .ed-li[data-value="kept"] .ed-outcome { color: var(--kept); }
 .ed-step { display: flex; align-items: center; justify-content: space-between; padding-block-start: 8px; border-block-start: 1px solid var(--line); font-size: 12px; }
@@ -361,4 +362,3 @@ mark.diff { padding: 0 2px; border-radius: 3px; background: var(--proposed-soft)
   .ed-progress .bar { order: 3; flex-basis: 100%; }
   .ed-remaining { margin-inline-start: auto; }
 }
-.ed-listen { color: var(--text-2); font-size: 12.5px; }

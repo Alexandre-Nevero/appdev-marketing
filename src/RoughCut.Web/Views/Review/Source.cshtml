@@ -51,12 +51,8 @@
         _ => $"{Timeline.Seconds(s.Range.Length)} with no speech",
     };
 
-    string Description(Suggestion s) => s.Kind switch
-    {
-        SuggestionKind.RepeatedTake => "The same sentence was recorded twice.",
-        SuggestionKind.ExtraFootage => s.Range.Start == 0 ? $"{Timeline.Seconds(s.Range.Length)} before you start talking." : $"{Timeline.Seconds(s.Range.Length)} after you stop talking.",
-        _ => $"{Timeline.Seconds(s.Range.Length)} of silence detected.",
-    };
+    // The row already shows the kind and the time saved, so only a retake adds the words that were said twice.
+    string? Description(Suggestion s) => s.Kind == SuggestionKind.RepeatedTake && s.Takes.FirstOrDefault()?.Words is { Length: > 0 } ? Title(s) : null;
     string CutLabel(Suggestion s) => s.Kind == SuggestionKind.ExtraFootage ? "Trim it" : "Trim pause";
     string KeepLabel(Suggestion s) => s.Kind == SuggestionKind.ExtraFootage ? "Keep it" : "Keep pause";
 
@@ -354,7 +350,7 @@
                         var secondTake = repeat ? s.Takes.ElementAtOrDefault(1) : null;
                         var before = Model.Segments.LastOrDefault(x => x.Range is { } r && r.End <= s.Range.Start);
                         var after = Model.Segments.FirstOrDefault(x => x.Range is { } r && r.Start >= s.Range.End);
-                        var outcomes = new Dictionary<string, string> { ["pending"] = "Nothing is cut unless you choose it.", ["later"] = "Marked to come back to. Nothing is cut yet." };
+                        var outcomes = new Dictionary<string, string> { ["pending"] = "", ["later"] = "" };
                         if (repeat)
                         {
                             outcomes["kept"] = "Keeping both takes. Nothing is cut here.";
@@ -374,7 +370,10 @@
                                     <span class="ed-item-saves num">−@Timeline.Seconds(s.SavesMs).Replace(" s", "s")</span>
                                     <span class="badge" data-tone="@Tone(s)" data-word>@Word(s)</span>
                                 </span>
-                                <span class="ed-item-title">@Description(s)</span>
+                                @if (Description(s) is { } description)
+                                {
+                                    <span class="ed-item-title">@description</span>
+                                }
                                 <span class="ed-item-tc num">@Time(s.Range.Start)</span>
                             </button>
 
@@ -382,15 +381,10 @@
                                 <h2 id="decision-heading-@s.Number" tabindex="-1">@Heading(s)</h2>
                                 <dl class="ed-facts">
                                     <div><dt>Where</dt><dd><button class="ed-link num" type="button" data-seek="@s.Range.Start">@Time(s.Range.Start) – @Time(s.Range.End)</button></dd></div>
-                                    <div><dt>Saves</dt><dd class="num">@Timeline.Seconds(s.SavesMs)</dd></div>
                                 </dl>
                                 @if (s.Flag is { } flag && !repeat)
                                 {
                                     <p class="ed-flag"><svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#warning"></use></svg><span><strong>@flag.</strong> Listen before you choose.</span></p>
-                                }
-                                else if (s.Flag is not null)
-                                {
-                                    <p class="ed-flag"><svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#warning"></use></svg><span>The takes are not word for word the same. Listen to both before you choose.</span></p>
                                 }
 
                                 @if (repeat)
@@ -419,7 +413,7 @@
                                         {
                                             <p class="ed-said"><span class="num faint">@Time(b.Start)</span><q>@before!.Words</q></p>
                                         }
-                                        <p class="ed-gap"><span>@Timeline.Seconds(s.Range.Length) @(s.Kind == SuggestionKind.ExtraFootage ? "before or after speech" : "with no speech")</span></p>
+                                        <p class="ed-gap"><span>No speech</span></p>
                                         @if (after?.Range is { } a)
                                         {
                                             <p class="ed-said"><span class="num faint">@Time(a.Start)</span><q>@after!.Words</q></p>
@@ -429,7 +423,7 @@
 
                                 @if (s.Kind == SuggestionKind.QuietSection)
                                 {
-                                    <p class="ed-listen">This part is quiet. Listen to make sure nothing important would come out.</p>
+                                    <p class="ed-listen">This part is quiet. Listen before you cut it.</p>
                                 }
                                 <div class="ed-preview" role="group" aria-label="Preview this suggestion">
                                     <button class="btn btn-sm" type="button" data-preview="before" data-start="@Math.Max(0, s.Range.Start - 2500)" data-end="@Math.Min(Model.SourceMs, s.Range.End + 2500)"><svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#play"></use></svg>Before</button>
@@ -528,7 +522,10 @@
                                 }
 
                                 <p class="ed-outcome outcome" data-outcome data-says="@System.Text.Json.JsonSerializer.Serialize(outcomes)" aria-live="polite">@outcomes[value]</p>
-                                <p class="ed-why"><span class="ed-why-label">Why</span>@s.Reason</p>
+                                @if (s.Flag is null || !s.Reason.Contains(s.Flag, StringComparison.OrdinalIgnoreCase))
+                                {
+                                    <p class="ed-why">@s.Reason</p>
+                                }
                                 <div class="ed-step">
                                     <button class="btn btn-ghost btn-sm" type="button" data-prev disabled="@(i == 0)"><svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#caret-left"></use></svg>Previous</button>
                                     <span class="faint num">@(i + 1) / @Model.Suggestions.Count</span>

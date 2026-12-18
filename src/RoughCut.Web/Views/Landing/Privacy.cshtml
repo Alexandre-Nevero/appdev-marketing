@@ -1,0 +1,136 @@
+@{
+    // The privacy page. Every sentence here describes what this build of Cutlist does (ProjectDeletion, DemoController,
+    // the sign-in cookie in CutlistHostingExtensions), in the words of how it is running: a hosted page never says
+    // "No upload" or "on this computer", a local one never says "Cutlist server" (DeploymentConfigTests).
+    ViewData["Title"] = "Privacy";
+    ViewData["Place"] = "privacy";
+    var local = Network.Value.LoopbackOnly;
+    // The team. A member without a photo yet gets their initials (wwwroot/media/team).
+    var team = new[]
+    {
+        (Name: "Alexandre Nevero", Role: "Product owner", Photo: (string?)null,
+            GitHub: "https://github.com/Alexandre-Nevero", LinkedIn: "https://www.linkedin.com/in/alexandre-andrei-nevero/"),
+        (Name: "Marian Dañganan", Role: "Scrum master", Photo: (string?)null,
+            GitHub: "https://github.com/mdanganan0126-cmd", LinkedIn: "https://www.linkedin.com/in/marian-danganan-241158350/"),
+        (Name: "Helena Herrero", Role: "Full stack developer", Photo: (string?)"/media/team/helena-herrero.webp",
+            GitHub: "https://github.com/helenaherrero515", LinkedIn: "https://www.linkedin.com/in/helenaherrero515/"),
+        (Name: "Bennett Payoyo", Role: "Backend developer", Photo: (string?)"/media/team/bennett-payoyo.webp",
+            GitHub: "https://github.com/Yahiro025", LinkedIn: "https://www.linkedin.com/in/bennett-payoyo/"),
+    };
+    static string Initials(string name) => string.Concat(name.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(w => w[0]));
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/landing.css" asp-append-version="true">
+}
+@section Scripts {
+    <script src="~/js/landing.js" asp-append-version="true" defer></script>
+}
+
+<main id="main" class="lp pp">
+    <div class="pp-page">
+        <header class="pp-hero">
+            <h1>Privacy Policy</h1>
+            <p class="pp-meta">Last updated <time datetime="2026-12-19">19 December 2026</time></p>
+            <p class="pp-lede">This policy explains what Cutlist does with the videos you add, what it keeps, who can see it and how you can delete it.</p>
+        </header>
+
+        <article class="pp-doc">
+            <section id="where" aria-labelledby="where-h">
+                <h2 id="where-h">Where your video is processed</h2>
+                @if (local)
+                {
+                    <p>This Cutlist runs on your computer. When you add a video, it is saved in Cutlist’s private storage here, and every step happens on this machine: FFmpeg reads the audio, whisper.cpp writes the transcript, and Cutlist finds the retakes, long pauses and extra footage.</p>
+                    <p>Your video is never uploaded, and it is not sent to any other service for transcription or analysis.</p>
+                }
+                else
+                {
+                    <p>This Cutlist runs on a private server. When you upload a video, it is sent over an encrypted connection (HTTPS) to the Cutlist server and saved in its private storage. Every step happens on that server: FFmpeg reads the audio, whisper.cpp writes the transcript, and Cutlist finds the retakes, long pauses and extra footage.</p>
+                    <p>Your video is not sent to any other service for transcription or analysis.</p>
+                }
+            </section>
+
+            <section id="kept" aria-labelledby="kept-h">
+                <h2 id="kept-h">Information Cutlist keeps</h2>
+                <ul>
+                    <li><strong>Your account.</strong> Your user name and password. The password is stored only as a secure hash, never as the password itself. Accounts are created by whoever runs this Cutlist; there is no public sign-up.</li>
+                    <li><strong>Each project.</strong> The video you added, the working files made from it while it is processed, its transcript, the suggestions Cutlist found and every decision you made on them.</li>
+                    <li><strong>Your exports.</strong> Each new MP4 you export.</li>
+                </ul>
+                <p>All of it is kept until you delete the project, and only your account can open it.</p>
+            </section>
+
+            <section id="sample" aria-labelledby="sample-h">
+                <h2 id="sample-h">The sample and demo projects</h2>
+                <p>The sample and the demo projects open without an account. They use recordings that come with Cutlist. Nothing you do in them is saved, no project is created, and your own videos are never used.</p>
+            </section>
+
+            <section id="cookies" aria-labelledby="cookies-h">
+                <h2 id="cookies-h">Cookies</h2>
+                <p>Cutlist sets only the cookies it needs to work:</p>
+                <ul>
+                    <li><strong>A sign-in cookie</strong>, set when you sign in, keeps you signed in. Scripts on the page cannot read it, and other sites cannot send it along.@(local ? "" : " It is only ever sent over HTTPS.")</li>
+                    <li><strong>A form-protection cookie</strong> makes sure the sign-in form and other forms are sent from Cutlist itself, not from another site.</li>
+                </ul>
+                <p>There are no analytics, advertising or tracking cookies. Every script, font, image and video on these pages is served by this Cutlist itself, so no other company sees your visit.</p>
+            </section>
+
+            <section id="others" aria-labelledby="others-h">
+                <h2 id="others-h">Sharing your information</h2>
+                <p>Cutlist does not sell, rent or share your videos or anything made from them, and it does not send them to AI or analytics services.</p>
+                @if (local)
+                {
+                    <p>Everything stays in Cutlist’s storage here. As with any other file, people who can sign in to this computer’s account can reach it.</p>
+                }
+                else
+                {
+                    <p>The server is run on a hosting provider, which stores the files and the database for this Cutlist. The person who runs this Cutlist has administrator access to that server.</p>
+                }
+            </section>
+
+            <section id="delete" aria-labelledby="delete-h">
+                <h2 id="delete-h">Deleting your data</h2>
+                <p>You can delete a project from your projects list at any time. Access to it stops straight away, and any work still running on it is stopped. Cutlist then deletes the video you added, its working files and every export, and erases its transcript, suggestions and decisions.</p>
+                <p>What is left is an empty record that a project once existed, with no title, file name or transcript. If cleanup cannot finish, for example because a file is still in use, the project stays locked and you can try again.</p>
+            </section>
+
+            <section id="original" aria-labelledby="original-h">
+                <h2 id="original-h">Your original file</h2>
+                <p>Cutlist never changes the file you started with. Exporting always makes a new MP4.</p>
+            </section>
+
+            <section id="team" aria-labelledby="team-h">
+                <h2 id="team-h">Who makes Cutlist</h2>
+                <p>Cutlist is made by a team of four. These are the people responsible for the promises in this policy.</p>
+                <ul class="pp-team">
+                    @foreach (var m in team)
+                    {
+                        <li>
+                            @if (m.Photo is { } photo)
+                            {
+                                <img class="pp-team-photo" src="@photo" width="560" height="560" alt="" loading="lazy" decoding="async">
+                            }
+                            else
+                            {
+                                <span class="pp-team-photo pp-team-initials" aria-hidden="true">@Initials(m.Name)</span>
+                            }
+                            <strong>@m.Name</strong>
+                            <span class="pp-team-role">@m.Role</span>
+                            <span class="pp-team-links">
+                                <a href="@m.GitHub" rel="noopener" aria-label="@m.Name on GitHub"><svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#brand-github"></use></svg></a>
+                                <a href="@m.LinkedIn" rel="noopener" aria-label="@m.Name on LinkedIn"><svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#brand-linkedin"></use></svg></a>
+                            </span>
+                        </li>
+                    }
+                </ul>
+            </section>
+
+            <section id="changes" aria-labelledby="changes-h">
+                <h2 id="changes-h">Changes to this policy</h2>
+                <p>If what Cutlist keeps, or how it handles your video, changes, this policy is updated with it, and the date at the top shows when.</p>
+            </section>
+        </article>
+    </div>
+</main>
+
+<partial name="~/Views/Landing/_Footer.cshtml" />

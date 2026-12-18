@@ -62,15 +62,40 @@ if Chrome is not in the default Windows location.
 The NASA footage inside the editor is the demo-project media. Its sources and licence are in `../demos/README.md` and
 `../sample/README.md`.
 
-## Hero reel
+## Privacy cards ("Your recording stays yours")
 
-`reel/` holds eight portrait stills (360x576 WebP, about 16 KB each) for the cards that slide behind the phone at the
-top of the page. Each is one frame of a demo recording, cropped around the speaker: `1-sample` (`sample.mp4` at 3 s),
-`2-podcast` (12 s), `3-lesson` (22 s), `4-product` (3 s), `5-sample` (32 s), `6-podcast` (32 s), `7-lesson` (45 s) and
-`8-product` (22 s). The number in each name sets its place in the reel; the rest of the name says which demo card's
-findings go with it. The numbers in the phone and the chips come from those cards (`DemoLibrary.Cards()`), so they
-change when a demo is rebuilt. To replace a frame:
+`people/` holds the two photos behind the first and third privacy cards. Both are stock photos used under the
+[Unsplash License](https://unsplash.com/license) (free for commercial use, no permission or credit required; credited
+here anyway). They are not Cutlist users and are not shown using Cutlist.
+
+| File | Photo | Photographer |
+| --- | --- | --- |
+| `people/on-laptop.webp` | [A woman sitting on a couch using a laptop computer](https://unsplash.com/photos/a-woman-sitting-on-a-couch-using-a-laptop-computer-tq4JDWvUF4w) | Annie Spratt |
+| `people/podcaster.webp` | [Man in white crew neck t-shirt wearing black framed eyeglasses](https://unsplash.com/photos/man-in-white-crew-neck-t-shirt-wearing-black-framed-eyeglasses-tkXJoA_sn78) | Kit (formerly ConvertKit) |
+
+Each is an 880x1100 (4:5) crop, WebP quality 70, about 43 KB:
 
 ```sh
-ffmpeg -ss 12 -i ../demos/podcast/podcast.mp4 -frames:v 1 -vf "crop=ih*5/8:ih,scale=360:576" -c:v libwebp -quality 78 reel/2-podcast.webp
+curl -o laptop.jpg "https://images.unsplash.com/photo-1646323354823-644fd36651bf?w=880&h=1100&fit=crop&q=85&fm=jpg"
+ffmpeg -i laptop.jpg -c:v libwebp -quality 70 people/on-laptop.webp
+```
+
+The middle card reuses the `reel/6-podcast.webp` still as both the original and the exported file.
+
+## Hero reel
+
+`reel/` holds eight short silent clips (360x576 H.264, 6 s, about 1 MB together) for the cards that slide behind the
+phone at the top of the page, each with a WebP still of its first frame as the poster. Each is a centred portrait crop of
+one demo recording, from a stretch with no scene cut: `1-sample` (`sample.mp4` from 3 s), `2-podcast` (12 s),
+`3-lesson` (22 s), `4-product` (0.2 s, 5.8 s long), `5-sample` (45 s), `6-podcast` (32 s), `7-lesson` (45 s) and
+`8-product` (20.2 s). The number in each name sets its place in the reel; the rest says which demo card's findings go
+with it. The numbers in the phone and the chips come from those cards (`DemoLibrary.Cards()`), so they change when a
+demo is rebuilt. `landing.js` plays only the clips on screen; reduced motion and Save-Data keep the stills.
+
+To replace one, cut the clip and its still from the same time (check the stretch has no cut first, for example with
+`ffmpeg -i in.mp4 -vf "select='gt(scene,0.3)',metadata=print" -f null -`):
+
+```sh
+ffmpeg -ss 12 -i ../demos/podcast/podcast.mp4 -t 6 -an -vf "crop=ih*0.625:ih,scale=360:576:flags=lanczos,fps=30,format=yuv420p" -c:v libx264 -preset slow -crf 29 -profile:v main -movflags +faststart reel/2-podcast.mp4
+ffmpeg -ss 12 -i ../demos/podcast/podcast.mp4 -frames:v 1 -vf "crop=ih*0.625:ih,scale=360:576:flags=lanczos" -c:v libwebp -quality 74 reel/2-podcast.webp
 ```

@@ -237,7 +237,7 @@ public sealed class InterrogateRegressionTests
         app.WithDb(db => Assert.That(db.Jobs.Where(j => j.Type == JobType.Render), Is.Empty));
     }
 
-    // 6. Setup shows the signed-in user, never whichever account happens to be first in AspNetUsers.
+    // 6. Setup names the signed-in account (in the account menu), never whichever account happens to be first in AspNetUsers.
     [Test]
     public async Task Setup_shows_the_signed_in_users_email()
     {
@@ -246,7 +246,7 @@ public sealed class InterrogateRegressionTests
 
         var html = await second.GetStringAsync("/Setup");
 
-        Assert.That(html, Does.Contain($"Signed in as {SecondEmail}"));
+        Assert.That(html, Does.Contain($"Signed in as <strong>{SecondEmail}</strong>"));
         Assert.That(html, Does.Not.Contain(Email));
     }
 

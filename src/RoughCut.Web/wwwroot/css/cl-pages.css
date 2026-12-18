@@ -290,20 +290,28 @@
 .setup-command { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 10px; border: 1px solid var(--line-2); border-radius: var(--radius); background: var(--bg-raised); }
 .setup-command code { font: 12.5px/1.4 var(--mono); color: var(--text); overflow-wrap: anywhere; }
 .setup-actions { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-block: 20px 16px; }
-.setup-owner { padding-block-start: 16px; border-block-start: 1px solid var(--line); }
 
 /* ---------- Sign in and waking ---------- */
-.auth-page { background: radial-gradient(60% 50% at 50% 0%, rgb(236 97 39 / .10), transparent 70%), var(--bg); }
+.auth-page { background: radial-gradient(60% 50% at 50% 0%, rgb(236 97 39 / .10), transparent 70%); }
 .auth { display: grid; place-items: center; min-block-size: calc(100dvh - 76px); padding: 24px 16px 80px; }
-.auth-card { display: grid; gap: 18px; inline-size: min(100%, 400px); padding: 32px; border-radius: 18px; background: #16161a; box-shadow: 0 30px 80px -40px rgb(0 0 0 / .9); }
+.auth-card { display: grid; gap: 18px; inline-size: min(100%, 400px); padding: 32px; border-radius: 18px; border: 1px solid var(--line); background: var(--surface); box-shadow: var(--glass-hi), 0 30px 80px -40px rgb(0 0 0 / .9); }
 .auth-card h1 { font-size: 21px; letter-spacing: -.02em; }
 .auth-form { display: grid; gap: 14px; }
 .auth-submit { inline-size: 100%; margin-block-start: 4px; }
 .auth-error:empty, .auth-error.validation-summary-valid { display: none; }
 .auth-error { padding: 10px 12px; border: 1px solid rgb(244 91 95 / .35); border-radius: var(--radius); background: var(--danger-soft); color: var(--text); font-size: 13px; }
 .auth-error ul { margin: 0; padding: 0; list-style: none; }
-.auth-privacy { display: flex; align-items: center; gap: 8px; padding-block-start: 14px; border-block-start: 1px solid var(--line); color: var(--text-2); font-size: 12.5px; }
-.auth-privacy .icon { color: var(--kept); inline-size: 14px; block-size: 14px; }
 .auth-sub { color: var(--text-2); }
 .auth-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .auth-bar { margin-block-end: 4px; }
+
+/* ---------- Glass ---------- */
+/* Every card on the app pages is frosted glass over the ambient light (cl.css). */
+:is(.up-drop, .up-fields, .up-privacy, .dash-sample, .pc, .proc-card, .auth-card, .fc-done-stats) {
+  -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+}
+:is(.up-drop, .up-fields, .up-privacy, .dash-sample, .pc, .proc-card) { box-shadow: var(--glass-hi), var(--glass-shadow); }
+:is(.up-fields, .up-privacy, .dash-sample, .pc, .auth-card) { background: var(--glass-fill); }
+.pc:hover { background: linear-gradient(160deg, rgb(255 255 255 / .12), rgb(255 255 255 / .04) 65%); }
+.pc:hover { box-shadow: var(--glass-hi), 0 24px 50px -24px rgb(0 0 0 / .9); }
+.up-drop:hover { border-color: rgb(236 97 39 / .45); background: rgb(255 255 255 / .05); }

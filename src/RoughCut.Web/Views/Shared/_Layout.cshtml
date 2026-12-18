@@ -1,68 +1,107 @@
 ﻿@{
     var sample = ViewData["Sample"] is true;
-    var project = ViewData["Project"] as ProjectContext;
     var place = ViewData["Place"] as string;
-    ViewData["Masthead"] = "app";
+    var editor = ViewData["Editor"] is true;          // the editor draws its own top bar beside the rail
+    var signedIn = User.Identity?.IsAuthenticated == true;
+    var local = Network.Value.LoopbackOnly;
+    var name = User.Identity?.Name;
+    var sampleNote = ViewData["SampleNote"] as string ?? (place == "setup"
+        ? "Design preview. These are example setup results."
+        : "Sample project. Nothing you do here is saved, and your own videos are never used.");
+    // Signed-in app pages and the editor sit beside the sidebar rail; public pages get the top bar. The landing page is
+    // always a public page: signed in, its top bar leads back to your projects instead of to sign-in.
+    var rail = (signedIn && place != "home") || editor;
 }
 <!DOCTYPE html>
-<html lang="en" data-feel-tone="crisp" data-design="d5">
+<html lang="en" data-theme="dark">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-    <meta name="theme-color" content="#c3c0b8">
+    <meta name="theme-color" content="#111113">
     <title>@ViewData["Title"] · Cutlist</title>
     <link rel="icon" href="~/favicon.svg" type="image/svg+xml">
     <link rel="preload" href="~/fonts/instrument-sans-latin-standard-normal.woff2" as="font" type="font/woff2" crossorigin>
-    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true">
-    <link rel="stylesheet" href="~/css/feel.css" asp-append-version="true">
-    <link rel="stylesheet" href="~/css/studio.css" asp-append-version="true">
-    <link rel="stylesheet" href="~/css/header.css" asp-append-version="true">
+    <link rel="stylesheet" href="~/css/cl.css" asp-append-version="true">
     @await RenderSectionAsync("Styles", required: false)
-    <script>
-        addEventListener('pagereveal', ({ viewTransition }) => {
-            const from = window.navigation?.activation?.from?.url;
-            if (!viewTransition?.types || !from) return;
-            const steps = ['projects', 'review', 'plan', 'export'];
-            const step = (path) => {
-                const parts = path.toLowerCase().split('/').filter(Boolean);
-                const last = parts.pop() ?? 'projects';
-                const name = last === 'source' ? 'review' : last === 'demo' ? 'projects' : last;
-                if (parts.length > 0 && !parts.some((part) => part === 'preview' || part === 'demo' || part === 'projects')) return -1;
-                return steps.indexOf(name);
-            };
-            const previous = step(new URL(from).pathname);
-            const current = step(location.pathname);
-            if (previous >= 0 && current >= 0 && previous !== current) {
-                viewTransition.types.add(current > previous ? 'feel-forward' : 'feel-back');
-            }
-        });
-    </script>
-    <script src="~/js/site.js" asp-append-version="true" defer></script>
-    <script src="~/js/monitor.js" asp-append-version="true" defer></script>
+    <script src="~/js/cl.js" asp-append-version="true" defer></script>
     @await RenderSectionAsync("Scripts", required: false)
 </head>
-<body>
+<body class="@(editor ? "is-editor" : null) @(rail ? "has-rail" : null)">
     <a class="skip" href="#main">Skip to content</a>
-    <div class="chassis">
-        <partial name="_SiteHeader" />
-        @{
-            var sampleNote = ViewData["SampleNote"] as string ?? (place == "setup" ? "Design preview. These are example setup results." : "Design preview. Review and export use sample media, not your video.");
-        }
-        @if (sample && project is null)
-        {
-            <p class="sample-note" role="note">@sampleNote</p>
-        }
-        @if (project is not null)
-        {
-            <div class="project-bar">
-                <p class="project-context"><svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#video-camera"></use></svg>@project.Title</p>
-                @if (sample)
+    @if (sample)
+    {
+        <p class="sample-bar sample-note" role="note"><svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#info"></use></svg>@sampleNote</p>
+    }
+    @if (rail)
+    {
+        <div class="shell">
+            <aside class="rail">
+                <a class="rail-brand brand" href="@(signedIn ? "/Projects" : "/")" aria-label="Cutlist, @(signedIn ? "projects" : "home")">
+                    <img src="/favicon.svg" width="26" height="26" alt=""><span>Cutlist</span>
+                </a>
+                <nav class="rail-nav" aria-label="Main">
+                    @if (signedIn)
+                    {
+                        <a href="/Projects" aria-current="@(place == "projects" ? "page" : null)"><svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#folder"></use></svg><span>Projects</span></a>
+                        <a href="/Projects/New" aria-current="@(place == "new" ? "page" : null)"><svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#upload-simple"></use></svg><span>Upload</span></a>
+                        <a href="/Setup" aria-current="@(place == "setup" ? "page" : null)"><svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#gear-six"></use></svg><span>Setup</span></a>
+                    }
+                    else
+                    {
+                        <a href="/"><svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#caret-left"></use></svg><span>Home</span></a>
+                        <a href="/demo?fresh=true" aria-current="page"><svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#film"></use></svg><span>Sample</span></a>
+                        <a href="/Account/SignIn"><svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#user"></use></svg><span>Sign in</span></a>
+                    }
+                </nav>
+                <div class="rail-end">
+                    <span class="rail-local" title="@(local ? "Videos are processed on this computer and never uploaded." : "Videos are stored and processed on the Cutlist server.")">
+                        <svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#lock-simple"></use></svg><span>@(local ? "Local" : "Private")</span>
+                    </span>
+                    @if (signedIn)
+                    {
+                        <details class="menu rail-account">
+                            <summary class="avatar" aria-label="Account">@(string.IsNullOrEmpty(name) ? "?" : name[..1].ToUpperInvariant())</summary>
+                            <div class="menu-panel">
+                                <p class="menu-note">Signed in as <strong>@name</strong></p>
+                                <a class="menu-item" href="/Setup"><svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#gear-six"></use></svg>Setup</a>
+                                <div class="menu-sep"></div>
+                                <form method="post" action="/Account/SignOut" asp-antiforgery="true">
+                                    <button class="menu-item" type="submit"><svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#sign-out"></use></svg>Sign out</button>
+                                </form>
+                            </div>
+                        </details>
+                    }
+                </div>
+            </aside>
+            <div class="shell-main">
+                @RenderBody()
+            </div>
+        </div>
+    }
+    else
+    {
+        <header class="site-top">
+            <a class="brand" href="/" aria-label="Cutlist, home">
+                <img src="/favicon.svg" width="28" height="28" alt=""><span>Cutlist</span>
+            </a>
+            <nav class="site-nav" aria-label="Main">
+                <a href="/#steps">How it works</a>
+                <a href="/demo?fresh=true">Sample</a>
+            </nav>
+            <div class="site-top-end">
+                @if (signedIn)
                 {
-                    <p class="sample-note" role="note" title="@sampleNote">@sampleNote</p>
+                    <a class="site-signin" href="/Projects">Projects</a>
+                    <a class="btn btn-primary btn-pill btn-sm site-cta" href="/Projects/New">Upload a video</a>
+                }
+                else
+                {
+                    <a class="site-signin" href="/Account/SignIn">Sign in</a>
+                    <a class="btn btn-primary btn-pill btn-sm site-cta" href="/demo?fresh=true">Try the sample</a>
                 }
             </div>
-        }
+        </header>
         @RenderBody()
-    </div>
+    }
 </body>
 </html>

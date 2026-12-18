@@ -19,7 +19,7 @@ public sealed class StaticAssetTests
         using var client = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
         client.DefaultRequestHeaders.TryAddWithoutValidation("Accept-Encoding", "gzip, deflate, br");
 
-        await AssertAsset(client, "/css/site.css", "text/css");
+        await AssertAsset(client, "/css/cl.css", "text/css");
         await AssertAsset(client, "/favicon.svg", "image/svg+xml");
     }
 

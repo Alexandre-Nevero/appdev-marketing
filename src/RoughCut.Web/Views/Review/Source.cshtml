@@ -1,516 +1,766 @@
 @model ReviewScreen
+@using System.Globalization
+@using Microsoft.AspNetCore.WebUtilities
 @{
-    ViewData["Title"] = "Review suggestions";
-    ViewData["Project"] = Model.Context(Step.Source);
+    ViewData["Title"] = Model.Title;
+    ViewData["Editor"] = true;
+    var sample = ViewData["Sample"] is true;
+    var live = !sample && Model.ProjectId is not null;
+    var projectId = Model.ProjectId ?? Guid.Empty;
+    var detector = RoughCut.Web.Analysis.DetectorSettings.Default;
+    var setupHref = ViewData["SampleSetupHref"] as string ?? (sample ? "/preview/setup" : "/Setup");
+    var analyzed = sample || Model.Analyzed || Model.Suggestions.Count > 0;
+
     string Time(int ms) => Timeline.Format(ms);
-    string SecParam(int ms) => (ms / 1000.0).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+    string Pct(int ms) => (Model.SourceMs <= 0 ? 0 : ms * 100.0 / Model.SourceMs).ToString("0.###", CultureInfo.InvariantCulture);
+    string Sec(int ms) => (ms / 1000.0).ToString("0.###", CultureInfo.InvariantCulture);
+    string Kind(Suggestion s) => s.Kind switch { SuggestionKind.RepeatedTake => "repeat", SuggestionKind.ExtraFootage => "extra", _ => "pause" };
+    string KindLabel(Suggestion s) => s.Kind switch { SuggestionKind.RepeatedTake => "Repeated take", SuggestionKind.ExtraFootage => "Extra footage", _ => "Long pause" };
+    string Icon(Suggestion s) => s.Kind switch { SuggestionKind.RepeatedTake => "repeat", SuggestionKind.ExtraFootage => "trim", _ => "pause-gap" };
     string Value(Suggestion s) => s.Decision switch
     {
+        Decision.Pending when s.Later => "later",
         Decision.Pending => "pending",
         Decision.Kept => "kept",
-        _ => s.Kind == SuggestionKind.QuietSection ? "removed" : $"t{s.UsedTake}",
+        _ => s.IsRange ? "removed" : $"t{s.UsedTake}",
     };
     string Word(Suggestion s) => s.Decision switch
     {
-        Decision.Pending => "To decide",
+        Decision.Pending when s.Later => "Later",
+        Decision.Pending => "To review",
         Decision.Kept => s.Kind == SuggestionKind.RepeatedTake ? "Keeping both" : "Kept",
-        _ => s.Kind == SuggestionKind.QuietSection ? "Removed" : $"Using take {s.UsedTake}",
+        _ => s.IsRange ? "Cut" : $"Using take {s.UsedTake}",
     };
-    // A retake just confirmed from a proposal opens first (FocusAt); otherwise the first suggestion still to decide.
+    string Tone(Suggestion s) => s.Decision switch
+    {
+        Decision.Pending when s.Later => "info",
+        Decision.Pending => "warn",
+        Decision.Kept => "ok",
+        _ => "accent",
+    };
+    string Heading(Suggestion s) => s.Kind switch
+    {
+        SuggestionKind.RepeatedTake => s.Flag is { } f ? f + "." : "You said this twice. Which take stays?",
+        SuggestionKind.ExtraFootage => s.Range.Start == 0 ? $"Cut the first {Timeline.Seconds(s.Range.End)} before you speak?" : $"Cut the last {Timeline.Seconds(s.Range.Length)} after you finish?",
+        _ => $"Cut this {Timeline.Seconds(s.Range.Length)} pause?",
+    };
+    string Title(Suggestion s) => s.Kind switch
+    {
+        SuggestionKind.RepeatedTake => s.Takes.FirstOrDefault()?.Words is { Length: > 0 } w ? $"“{(w.Length > 46 ? w[..44].TrimEnd() + "…" : w)}”" : "Repeated take",
+        SuggestionKind.ExtraFootage => s.Range.Start == 0 ? "Before you start talking" : "After you stop talking",
+        _ => $"{Timeline.Seconds(s.Range.Length)} with no speech",
+    };
+
+    string Description(Suggestion s) => s.Kind switch
+    {
+        SuggestionKind.RepeatedTake => "The same sentence was recorded twice.",
+        SuggestionKind.ExtraFootage => s.Range.Start == 0 ? $"{Timeline.Seconds(s.Range.Length)} before you start talking." : $"{Timeline.Seconds(s.Range.Length)} after you stop talking.",
+        _ => $"{Timeline.Seconds(s.Range.Length)} of silence detected.",
+    };
+    string CutLabel(Suggestion s) => s.Kind == SuggestionKind.ExtraFootage ? "Trim it" : "Trim pause";
+    string KeepLabel(Suggestion s) => s.Kind == SuggestionKind.ExtraFootage ? "Keep it" : "Keep pause";
+
+    // The sample keeps its decisions in the URL: each choice is a link to the same screen with that one choice changed.
+    string SampleHref(Suggestion s, string value)
+    {
+        var href = Model.SourceHref;
+        var q = href.IndexOf('?');
+        var path = q < 0 ? href : href[..q];
+        var query = QueryHelpers.ParseQuery(q < 0 ? "" : href[q..]).ToDictionary(p => p.Key, p => p.Value.ToString());
+        query[$"d{s.Number}"] = value;
+        query.Remove("fresh");
+        return QueryHelpers.AddQueryString(path, query!);
+    }
+    string SampleKeepRest()
+    {
+        var href = Model.SourceHref;
+        foreach (var s in Model.Suggestions.Where(x => x.Decision == Decision.Pending)) href = SampleHrefFrom(href, s, "kept");
+        return href;
+    }
+    string SampleHrefFrom(string href, Suggestion s, string value)
+    {
+        var q = href.IndexOf('?');
+        var path = q < 0 ? href : href[..q];
+        var query = QueryHelpers.ParseQuery(q < 0 ? "" : href[q..]).ToDictionary(p => p.Key, p => p.Value.ToString());
+        query[$"d{s.Number}"] = value;
+        query.Remove("fresh");
+        return QueryHelpers.AddQueryString(path, query!);
+    }
+
     var focused = Model.FocusAt is { } focusAt ? Model.Suggestions.FirstOrDefault(s => s.Range.Start == focusAt && s.Decision == Decision.Pending) : null;
-    var selected = focused ?? Model.Suggestions.FirstOrDefault(s => s.Decision == Decision.Pending) ?? Model.Suggestions.FirstOrDefault();
+    var selected = focused ?? Model.Suggestions.FirstOrDefault(s => s.Decision == Decision.Pending && !s.Later)
+        ?? Model.Suggestions.FirstOrDefault(s => s.Decision == Decision.Pending) ?? Model.Suggestions.FirstOrDefault();
+    var reviewed = Model.Suggestions.Count(s => s.Decision != Decision.Pending);
+    var savesMs = Model.SourceMs - Model.RuntimeMs;
+    var possibleMs = Model.Suggestions.Sum(s => s.SavesMs);
+    var kinds = Model.Suggestions.Select(Kind).Distinct().ToList();
     var segmentsNote = Model.State switch
     {
-        "uncertain" => "Some transcript times are uncertain. Check the recording before you decide.",
-        "edited" => "The transcript was edited and the suggestion was checked again. The recorded speech did not change.",
+        "uncertain" => "Some transcript times are uncertain. Listen before you decide.",
+        "edited" => "The transcript was edited and the suggestions were checked again. The recorded speech did not change.",
         _ => null,
     };
-    // Live screens post to the backend; the preview keeps its decisions in the URL (plan.js).
-    var live = ViewData["Sample"] is not true && Model.ProjectId is not null;
-    var projectId = Model.ProjectId ?? Guid.Empty;
-    var detector = RoughCut.Web.Analysis.DetectorSettings.Default;   // Source tools show these as each field's default
-    // With nothing left to decide, the "Your cut" step opens from the tab bar too.
-    ViewData["PlanStepReady"] = Model.Suggestions.Count == 0 || Model.Pending == 0;
-
-    void ReviewNavigation()
+    var data = new
     {
-        <div class="d5r-review-nav" data-review-nav>
-            @if (selected is not null)
-            {
-                <span data-pending-count role="status">@Model.Pending left</span>
-                <button class="btn" type="button" data-previous hidden>
-                    <svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#arrow-left"></use></svg>Previous
-                </button>
-                <button class="btn d5r-forward" type="button" data-continue hidden>
-                    Next suggestion<kbd aria-hidden="true">N</kbd><svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#arrow-right"></use></svg>
-                </button>
-            }
-            <a class="btn d5r-forward" href="@Model.PlanHref" data-review-plan hidden="@(Model.Pending > 0)">Check your cut<kbd aria-hidden="true">N</kbd><svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#arrow-right"></use></svg></a>
-        </div>
-    }
+        sourceMs = Model.SourceMs,
+        live,
+        peaks = live ? $"/Projects/{projectId}/peaks" : Model.VideoUrl is not null ? Model.PeaksUrl : null,
+        removed = Model.Removed.Select(r => new[] { r.Start, r.End }),
+        manual = Model.ManualRemoved.Select(r => new[] { r.Start, r.End }),
+        suggestions = Model.Suggestions.Select(s => new
+        {
+            n = s.Number, kind = Kind(s), start = s.Range.Start, end = s.Range.End, value = Value(s),
+            removed = s.RemovedRanges().Select(r => new[] { r.Start, r.End }),
+            takes = s.Takes.Select(t => new { n = t.Number, start = t.Range.Start, end = t.Range.End }),
+        }),
+        segments = Model.Segments.Where(x => x.Range is not null && x.Words.Length > 0).Select(x => new { start = x.Range!.Value.Start, end = x.Range!.Value.End, text = x.Words }),
+    };
 }
 
 @section Styles {
-    <link rel="stylesheet" href="~/css/d5-source.css" asp-append-version="true">
+    <link rel="stylesheet" href="~/css/editor.css" asp-append-version="true">
+}
+@section Scripts {
+    <script src="~/js/editor.js" asp-append-version="true" defer></script>
 }
 
-<main id="main" class="workspace d5r" data-plan data-source-ms="@Model.SourceMs" data-live="@(live ? "true" : null)">
-    <div class="page-heading d5r-head">
-        <div class="d5r-headtext">
-            <h1>Review suggestions</h1>
-            <p class="lede">Play each take, then pick what stays.</p>
-        </div>
-    </div>
-
-    @if (TempData["ReviewError"] is string reviewError)
-    {
-        <div class="notice notice-error d5r-notice" role="alert"><strong>@reviewError</strong></div>
-    }
-    @if (Model.Transcript == TranscriptState.Failed)
-    {
-        <div class="notice notice-warm d5r-notice" role="status">
-            <strong>No usable transcript</strong>
-            <p>A local processing dependency is unavailable. @if (ViewData["SampleSetupHref"] is string setupHref)
-            {<a href="@setupHref">Sign in to check setup.</a>}
-            else
-            {<a href="@(ViewData["Sample"] is true ? "/preview/setup" : "/Setup")">Check setup.</a>}</p>
-            <p>You can still listen and decide whether each quiet section stays.</p>
-        </div>
-    }
-    @if (segmentsNote is not null)
-    {
-        <p class="notice notice-warm d5r-notice" role="status">@segmentsNote</p>
-    }
-
-    <div class="d5r-layout">
-        <div class="d5r-main">
-            <section class="review-choices d5r-stage" aria-label="Active suggestion">
-                @for (var i = 0; i < Model.Suggestions.Count; i++)
+<div class="ed" data-editor data-live="@(live ? "true" : "false")" data-source-ms="@Model.SourceMs" data-revision="@Model.Plan" data-digest="@Model.Digest">
+    <header class="ed-top" data-swap="top">
+        <details class="menu ed-project">
+            <summary class="ed-title" aria-label="@Model.Title, project menu">
+                <h1>@Model.Title</h1>
+                <svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#caret-down"></use></svg>
+            </summary>
+            <div class="menu-panel menu-panel--start">
+                @if (sample)
                 {
-                    var s = Model.Suggestions[i];
-                    var repeat = s.Kind == SuggestionKind.RepeatedTake;
-                    var value = Value(s);
-                    var before = Model.Segments.LastOrDefault(x => x.Range is { } r && r.End <= s.Range.Start);
-                    var after = Model.Segments.FirstOrDefault(x => x.Range is { } r && r.Start >= s.Range.End);
-                    var outcomes = new Dictionary<string, string> { ["pending"] = "Nothing comes out unless you choose and approve." };
-                    if (repeat)
+                    <a class="menu-item" href="/"><svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#caret-left"></use></svg>Back to Cutlist</a>
+                    <a class="menu-item" href="/Account/SignIn"><svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#user"></use></svg>Sign in to use your own video</a>
+                }
+                else
+                {
+                    <a class="menu-item" href="/Projects"><svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#folder"></use></svg>All projects</a>
+                    <a class="menu-item" href="/Projects/New"><svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#upload-simple"></use></svg>New project</a>
+                }
+                <div class="menu-sep"></div>
+                <a class="menu-item" href="@Model.ExportHref"><svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#download-simple"></use></svg>Final cut and export</a>
+            </div>
+        </details>
+
+        <div class="ed-history" role="group" aria-label="History">
+            @if (live)
+            {
+                <form method="post" action="/Projects/@projectId/Plan/Undo" asp-antiforgery="true" data-ed-action>
+                    <input type="hidden" name="expectedRevision" value="@Model.Plan">
+                    <input type="hidden" name="returnUrl" value="@Model.SourceHref">
+                    <button class="btn btn-ghost btn-icon" type="submit" disabled="@(!Model.CanUndo)" aria-label="Undo" title="Undo (Ctrl+Z)" data-undo><svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#undo"></use></svg></button>
+                </form>
+                <form method="post" action="/Projects/@projectId/Plan/Redo" asp-antiforgery="true" data-ed-action>
+                    <input type="hidden" name="expectedRevision" value="@Model.Plan">
+                    <input type="hidden" name="returnUrl" value="@Model.SourceHref">
+                    <button class="btn btn-ghost btn-icon" type="submit" disabled="@(!Model.CanRedo)" aria-label="Redo" title="Redo (Ctrl+Shift+Z)" data-redo><svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#redo"></use></svg></button>
+                </form>
+            }
+            else
+            {
+                <button class="btn btn-ghost btn-icon" type="button" disabled aria-label="Undo" title="Undo (Ctrl+Z)" data-sample-undo><svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#undo"></use></svg></button>
+                <button class="btn btn-ghost btn-icon" type="button" disabled aria-label="Redo" title="Redo (Ctrl+Shift+Z)" data-sample-redo><svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#redo"></use></svg></button>
+            }
+        </div>
+
+        <div class="ed-top-end">
+            <p class="ed-save" data-save data-saved="@(live ? (Network.Value.LoopbackOnly ? "Saved locally" : "All changes saved") : "Sample · not saved")">
+                @if (live)
+                {
+                    <span class="ed-save-dot" aria-hidden="true"></span><span data-save-text>@(Network.Value.LoopbackOnly ? "Saved locally" : "All changes saved")</span>
+                }
+                else
+                {
+                    <svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#info"></use></svg><span data-save-text>Sample · not saved</span>
+                }
+            </p>
+            <p class="ed-runtime runtime" title="Length of your cut">
+                <span class="num">@Time(Model.RuntimeMs)</span>
+                @if (savesMs > 0)
+                {
+                    <span class="ed-runtime-saved num">−@Timeline.Seconds(savesMs).Replace(" s", "s")</span>
+                }
+            </p>
+            @if (live)
+            {
+                <details class="menu" id="source-tools" open="@(Model.EditTakes.Count > 0)">
+                    <summary class="btn btn-ghost btn-icon" aria-label="Detection settings" title="Detection settings"><svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#sliders"></use></svg></summary>
+                    <div class="menu-panel ed-tools">
+                        <p class="menu-note">Run detection again with different settings. Your decisions on suggestions that stay the same are kept; anything new starts as “To review”.</p>
+                        <form class="ed-tools-form" method="post" action="/Projects/@projectId/Source/Analyze" asp-antiforgery="true">
+                            <label class="field"><span class="label">Quiet below (dB)</span><input type="number" name="thresholdDbfs" step="0.1" min="-60" max="-20" placeholder="@detector.ThresholdDbfs.ToString(CultureInfo.InvariantCulture)"></label>
+                            <label class="field"><span class="label">Shortest pause (ms)</span><input type="number" name="minimumMs" min="500" max="5000" placeholder="@detector.MinimumMs"></label>
+                            <label class="field"><span class="label">Padding kept each side (ms)</span><input type="number" name="handleMs" min="100" max="1000" placeholder="@detector.HandleMs"></label>
+                            <button class="btn btn-sm" type="submit">Find suggestions again</button>
+                        </form>
+                        <div class="menu-sep"></div>
+                        <form method="post" action="/Projects/@projectId/Source/Transcribe" asp-antiforgery="true">
+                            <button class="menu-item" type="submit"><svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#text-align-left"></use></svg>Transcribe again</button>
+                        </form>
+                        <details class="ed-sections" open="@(Model.EditTakes.Count > 0)">
+                            <summary class="menu-item"><svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#split"></use></svg>Mark takes by hand</summary>
+                            @if (Model.Sections.Count > 0)
+                            {
+                                <ul class="ed-section-list">
+                                    @foreach (var part in Model.Sections)
+                                    {
+                                        <li>
+                                            <span>@part.Name · <span class="num">@Time(part.Range.Start)–@Time(part.Range.End)</span></span>
+                                            @if (part.Id is { } sectionId)
+                                            {
+                                                <form method="post" action="/Projects/@projectId/Source/Sections/@sectionId/Remove" asp-antiforgery="true">
+                                                    <button class="btn btn-ghost btn-sm" type="submit">Remove section</button>
+                                                </form>
+                                            }
+                                        </li>
+                                    }
+                                </ul>
+                            }
+                            @{
+                                IReadOnlyList<TimeRange?> formTakes = Model.EditTakes.Count > 0 ? [.. Model.EditTakes.Select(t => (TimeRange?)t)] : [null, null];
+                            }
+                            <form class="ed-tools-form" method="post" action="/Projects/@projectId/Source/Sections" asp-antiforgery="true">
+                                @if (Model.EditTakes.Count > 0)
+                                {
+                                    <p class="hint" role="status">These are the proposed takes. Move their start and end if you need to, then confirm.</p>
+                                }
+                                @for (var t = 0; t < formTakes.Count; t++)
+                                {
+                                    <div class="ed-take-range">
+                                        <label class="field"><span class="label">Take @(t + 1) start (ms)</span><input type="number" name="startMs" min="0" required value="@formTakes[t]?.Start"></label>
+                                        <label class="field"><span class="label">Take @(t + 1) end (ms)</span><input type="number" name="endMs" min="0" required value="@formTakes[t]?.End"></label>
+                                    </div>
+                                }
+                                <button class="btn btn-sm" type="submit">Confirm takes</button>
+                            </form>
+                        </details>
+                    </div>
+                </details>
+            }
+            <a class="btn btn-primary ed-export" href="@Model.ExportHref" data-export>Export</a>
+        </div>
+    </header>
+
+    <main id="main" class="ed-main">
+        <section class="ed-stage" aria-label="Preview">
+            <div class="ed-player" data-player>
+                <div class="ed-screen">
+                    @if (Model.VideoUrl is { } video)
                     {
-                        outcomes["kept"] = "Keeping both. Nothing comes out here.";
-                        foreach (var take in s.Takes)
-                        {
-                            var others = s.Takes.Where(t => t != take);
-                            outcomes[$"t{take.Number}"] = $"Using take {take.Number}. {string.Join(" and ", others.Select(t => $"Take {t.Number} ({Timeline.Seconds(t.Range.Length)})"))} comes out when you approve.";
-                        }
+                        <video data-video src="@video" preload="auto" playsinline poster="@(sample ? Model.PosterUrl : null)" aria-label="Recording"></video>
                     }
                     else
                     {
-                        outcomes["kept"] = "Kept. The pause stays in your cut.";
-                        outcomes["removed"] = $"Removed. {Timeline.Seconds(s.Range.Length)} comes out when you approve.";
+                        <div class="ed-noplayer"><svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#film"></use></svg><p>The recording is not available to play.</p></div>
                     }
-                    <article class="card decision-card d5r-card" data-feel="page" data-detail="@s.Number" data-value="@value" data-start="@s.Range.Start"
-                             hidden="@(s != selected)" aria-labelledby="decision-heading-@s.Number">
-                        @{
-                            var firstTake = repeat ? s.Takes.ElementAtOrDefault(0) : null;
-                            var secondTake = repeat ? s.Takes.ElementAtOrDefault(1) : null;
-                        }
-                        <div class="d5r-media">
-                            @if (repeat)
+                    <p class="ed-player-tag" data-player-tag aria-live="polite">Original</p>
+                    <p class="ed-skip-toast" data-skip-toast hidden></p>
+                    <div class="ed-scrub" data-scrub role="slider" tabindex="-1" aria-label="Position" aria-valuemin="0" aria-valuemax="@Model.SourceMs" aria-valuenow="0">
+                        <span class="ed-scrub-fill" data-scrub-fill></span><span class="ed-scrub-knob" data-scrub-knob></span>
+                    </div>
+                </div>
+            </div>
+            <div class="ed-transport" role="group" aria-label="Playback">
+                <button class="ed-play" type="button" data-play aria-label="Play" title="Play (Space)"><svg class="icon ed-i-play" aria-hidden="true"><use href="/icons/icons.svg#play"></use></svg><svg class="icon ed-i-pause" aria-hidden="true"><use href="/icons/icons.svg#pause"></use></svg></button>
+                <button class="btn btn-ghost btn-icon" type="button" data-mute aria-label="Mute" aria-pressed="false" title="Mute (M)"><svg class="icon ed-i-on" aria-hidden="true"><use href="/icons/icons.svg#speaker"></use></svg><svg class="icon ed-i-off" aria-hidden="true"><use href="/icons/icons.svg#speaker-off"></use></svg></button>
+                <p class="ed-clock"><span class="num" data-now>00:00.0</span><span class="faint"> / </span><span class="num faint" data-total>@Time(Model.SourceMs)</span></p>
+                <span class="ed-transport-end">
+                    <div class="seg ed-mode" role="group" aria-label="Preview">
+                        <button type="button" data-mode="original" aria-pressed="true" title="Play the recording as it is">Original</button>
+                        <button type="button" data-mode="cut" aria-pressed="false" title="Play with your cuts skipped">Your cut</button>
+                    </div>
+                    <button class="btn btn-ghost ed-speed" type="button" data-speed aria-label="Playback speed" title="Playback speed">1x</button>
+                    <button class="btn btn-ghost btn-icon" type="button" data-fullscreen aria-label="Full screen" title="Full screen (F)"><svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#fullscreen"></use></svg></button>
+                </span>
+            </div>
+        </section>
+
+        <aside class="ed-side" aria-label="Review" data-swap="side">
+            <div class="ed-side-head">
+                <div class="ed-side-tabs" role="tablist" aria-label="Panels">
+                    <button type="button" role="tab" id="tab-suggestions" aria-controls="panel-suggestions" aria-selected="true" data-tab="suggestions">Suggestions</button>
+                    <button type="button" role="tab" id="tab-transcript" aria-controls="panel-transcript" aria-selected="false" data-tab="transcript" disabled="@(Model.Segments.Count == 0)">Transcript</button>
+                </div>
+                @if (Model.Suggestions.Count > 0)
+                {
+                    <span class="ed-found">@Model.Suggestions.Count found</span>
+                }
+            </div>
+
+            <div class="ed-panel" id="panel-suggestions" role="tabpanel" aria-labelledby="tab-suggestions">
+                @if (TempData["ReviewError"] is string reviewError)
+                {
+                    <div class="notice notice-error" role="alert"><svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#warning-circle"></use></svg><div><strong>@reviewError</strong></div></div>
+                }
+                @if (Model.Transcript == TranscriptState.Failed)
+                {
+                    <div class="notice notice-warn" role="status">
+                        <svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#warning"></use></svg>
+                        <div>
+                            <p><strong>No usable transcript</strong></p>
+                            <p>A local processing dependency is unavailable. <a href="@setupHref">Check setup.</a></p>
+                            <p>Repeated takes need a transcript. Pauses and extra footage were still checked.</p>
+                        </div>
+                    </div>
+                }
+                @if (live && Model.Transcript is TranscriptState.Queued or TranscriptState.Running)
+                {
+                    <p class="notice" role="status"><svg class="icon spin" aria-hidden="true"><use href="/icons/icons.svg#circle-notch"></use></svg><span>Transcribing speech. <a href="/Projects/@projectId">See progress</a></span></p>
+                }
+                @if (segmentsNote is not null)
+                {
+                    <p class="notice notice-warn" role="status"><svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#info"></use></svg><span>@segmentsNote</span></p>
+                }
+                @if (Model.HasHiddenRemovals)
+                {
+                    <p class="notice notice-warn" role="status"><svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#info"></use></svg><span>Some earlier cuts belong to suggestions that were found again. Keep them out of your cut with “Undo outdated cuts”.</span></p>
+                }
+                @if (live && !analyzed)
+                {
+                    <div class="ed-find">
+                        <p><strong>No suggestions yet.</strong> Cutlist hasn’t looked for repeated takes, pauses and extra footage in this recording.</p>
+                        <div class="ed-find-actions">
+                            @if (Model.Transcript == TranscriptState.Unavailable)
                             {
-                                @if (Model.VideoUrl is { } takeVideo)
+                                <form method="post" action="/Projects/@projectId/Source/Transcribe" asp-antiforgery="true"><button class="btn btn-sm" type="submit">Transcribe</button></form>
+                            }
+                            <form method="post" action="/Projects/@projectId/Source/Analyze" asp-antiforgery="true"><button class="btn btn-sm btn-primary" type="submit">Find suggestions</button></form>
+                        </div>
+                    </div>
+                }
+
+                @if (Model.Suggestions.Count > 0)
+                {
+                    <p class="ed-summary">Could save up to <strong class="num">@Timeline.Seconds(possibleMs)</strong> · <span class="num" data-reviewed>@reviewed</span> of @Model.Suggestions.Count decided</p>
+                    @if (kinds.Count > 1)
+                    {
+                        <div class="ed-filter" role="group" aria-label="Show">
+                            <button type="button" data-filter="all" aria-pressed="true">All</button>
+                            @if (kinds.Contains("repeat")) { <button type="button" data-filter="repeat" aria-pressed="false">Retakes</button> }
+                            @if (kinds.Contains("pause")) { <button type="button" data-filter="pause" aria-pressed="false">Pauses</button> }
+                            @if (kinds.Contains("extra")) { <button type="button" data-filter="extra" aria-pressed="false">Extra footage</button> }
+                        </div>
+                    }
+                }
+
+                <ol class="ed-list" id="suggestions" aria-label="Suggestions">
+                    @for (var i = 0; i < Model.Suggestions.Count; i++)
+                    {
+                        var s = Model.Suggestions[i];
+                        var repeat = s.Kind == SuggestionKind.RepeatedTake;
+                        var value = Value(s);
+                        var isSelected = s == selected;
+                        var firstTake = repeat ? s.Takes.ElementAtOrDefault(0) : null;
+                        var secondTake = repeat ? s.Takes.ElementAtOrDefault(1) : null;
+                        var before = Model.Segments.LastOrDefault(x => x.Range is { } r && r.End <= s.Range.Start);
+                        var after = Model.Segments.FirstOrDefault(x => x.Range is { } r && r.Start >= s.Range.End);
+                        var outcomes = new Dictionary<string, string> { ["pending"] = "Nothing is cut unless you choose it.", ["later"] = "Marked to come back to. Nothing is cut yet." };
+                        if (repeat)
+                        {
+                            outcomes["kept"] = "Keeping both takes. Nothing is cut here.";
+                            foreach (var take in s.Takes)
+                                outcomes[$"t{take.Number}"] = $"Using take {take.Number}. {string.Join(" and ", s.Takes.Where(t => t != take).Select(t => $"Take {t.Number} ({Timeline.Seconds(t.Range.Length)})"))} is cut from your video.";
+                        }
+                        else
+                        {
+                            outcomes["kept"] = "Kept. This part stays in your video.";
+                            outcomes["removed"] = $"Cut. {Timeline.Seconds(s.Range.Length)} comes out of your video.";
+                        }
+                        <li class="ed-li" data-kind="@Kind(s)" data-n="@s.Number" data-value="@value" data-selected="@(isSelected ? "true" : "false")">
+                            <button class="ed-item suggestion-row" type="button" data-select="@s.Number" aria-current="@(isSelected ? "true" : null)" aria-expanded="@(isSelected ? "true" : "false")" aria-controls="detail-@s.Number">
+                                <span class="ed-item-top">
+                                    <span class="visually-hidden">Suggestion @s.Number, </span>
+                                    <span class="ed-tag" data-kind="@Kind(s)"><svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#@Icon(s)"></use></svg><span class="ed-item-kind">@KindLabel(s)</span></span>
+                                    <span class="ed-item-saves num">−@Timeline.Seconds(s.SavesMs).Replace(" s", "s")</span>
+                                    <span class="badge" data-tone="@Tone(s)" data-word>@Word(s)</span>
+                                </span>
+                                <span class="ed-item-title">@Description(s)</span>
+                                <span class="ed-item-tc num">@Time(s.Range.Start)</span>
+                            </button>
+
+                            <article class="ed-detail" id="detail-@s.Number" data-detail="@s.Number" data-value="@value" data-start="@s.Range.Start" data-end="@s.Range.End" hidden="@(!isSelected)" aria-labelledby="decision-heading-@s.Number">
+                                <h2 id="decision-heading-@s.Number" tabindex="-1">@Heading(s)</h2>
+                                <dl class="ed-facts">
+                                    <div><dt>Where</dt><dd><button class="ed-link num" type="button" data-seek="@s.Range.Start">@Time(s.Range.Start) – @Time(s.Range.End)</button></dd></div>
+                                    <div><dt>Saves</dt><dd class="num">@Timeline.Seconds(s.SavesMs)</dd></div>
+                                </dl>
+                                @if (s.Flag is { } flag && !repeat)
                                 {
-                                    <div class="d5r-screen">
-                                        <video class="d5r-video" src="@(takeVideo)#t=@SecParam(firstTake!.Range.Start)" poster="@(ViewData["Sample"] is true ? "/media/sample/sample.jpg" : null)" preload="metadata" playsinline data-tile-video data-stage-video data-start="@firstTake!.Range.Start" data-end="@firstTake!.Range.End" aria-label="Take preview"></video>
-                                    </div>
-                                    <ol class="d5r-takes" aria-label="Takes">
+                                    <p class="ed-flag"><svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#warning"></use></svg><span><strong>@flag.</strong> Listen before you choose.</span></p>
+                                }
+                                else if (s.Flag is not null)
+                                {
+                                    <p class="ed-flag"><svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#warning"></use></svg><span>The takes are not word for word the same. Listen to both before you choose.</span></p>
+                                }
+
+                                @if (repeat)
+                                {
+                                    <ol class="ed-takes" aria-label="Takes">
                                         @foreach (var take in s.Takes)
                                         {
-                                            var fate = value == "pending" ? "open" : value == "kept" || take.Number == s.UsedTake ? "stays" : "out";
-                                            <li>
-                                                <figure class="take d5r-tile" data-take="@take.Number" data-fate="@fate" data-start="@take.Range.Start" data-end="@take.Range.End">
-                                                    <button class="d5r-take-key" type="button" data-play-media aria-pressed="false">
-                                                        <video class="d5r-thumb" src="@(takeVideo)#t=@SecParam(take.Range.Start)" poster="@(ViewData["Sample"] is true ? "/media/sample/sample.jpg" : null)" muted playsinline preload="metadata" tabindex="-1" aria-hidden="true" data-thumb></video>
-                                                        <svg class="icon d5r-icon-play" aria-hidden="true"><use href="/icons/icons.svg#play"></use></svg>
-                                                        <svg class="icon d5r-icon-pause" aria-hidden="true"><use href="/icons/icons.svg#pause"></use></svg>
-                                                        <span class="d5r-take-name"><span class="d5r-take-verb">Play </span><span class="d5r-take-word">take</span> @take.Number</span>
-                                                        <span class="tc">@Timeline.Seconds(take.Range.Length)</span>
-                                                        <kbd aria-hidden="true">@take.Number</kbd>
-                                                        <span class="d5r-progress" aria-hidden="true"></span>
-                                                    </button>
-                                                    <figcaption class="fate" data-fate-word>@(fate == "stays" ? "Stays" : fate == "out" ? "Comes out when you approve" : "To decide")</figcaption>
-                                                </figure>
+                                            var fate = value is "pending" or "later" ? "open" : value == "kept" || take.Number == s.UsedTake ? "stays" : "out";
+                                            <li class="ed-take take" data-take="@take.Number" data-fate="@fate" data-start="@take.Range.Start" data-end="@take.Range.End">
+                                                <button class="ed-take-thumb ed-take-play" type="button" data-play-range="@take.Range.Start,@take.Range.End" aria-pressed="false" aria-label="Play take @take.Number">
+                                                    <canvas data-thumb-at="@(take.Range.Start + Math.Min(1200, take.Range.Length / 2))" width="320" height="180" aria-hidden="true"></canvas>
+                                                    <span class="ed-take-playicon" aria-hidden="true"><svg class="icon ed-i-play"><use href="/icons/icons.svg#play"></use></svg></span>
+                                                    <span class="ed-take-check" aria-hidden="true"><svg class="icon"><use href="/icons/icons.svg#check"></use></svg></span>
+                                                    <span class="visually-hidden">Play take @take.Number</span>
+                                                </button>
+                                                <p class="ed-take-label">Take @take.Number <span class="num">· @Timeline.Seconds(take.Range.Length).Replace(" s", "s")</span> <span class="ed-fate" data-fate-word>@(fate == "stays" ? "Stays" : fate == "out" ? "Cut" : "")</span></p>
+                                                <p class="ed-take-words speech" data-line="@take.Number"><span class="visually-hidden">Take @take.Number: </span>@Html.Raw(Diff(take.Words, s.Takes.FirstOrDefault(t => t != take)?.Words))</p>
                                             </li>
                                         }
                                     </ol>
                                 }
-                            }
-                            else
-                            {
-                                <figure class="d5r-tile d5r-wide">
-                                    @if (Model.VideoUrl is { } pauseVideo)
-                                    {
-                                        var pauseStart = Math.Max(0, s.Range.Start - 3000);
-                                        <div class="d5r-well">
-                                            <video class="d5r-video" src="@(pauseVideo)#t=@SecParam(pauseStart)" poster="@(ViewData["Sample"] is true ? "/media/sample/sample.jpg" : null)" preload="metadata" playsinline data-tile-video data-start="@pauseStart" data-end="@Math.Min(Model.SourceMs, s.Range.End + 3000)" aria-label="Pause preview"></video>
-                                            <button class="btn btn-play d5r-play" type="button" data-play-media aria-pressed="false">
-                                                <svg class="icon d5r-icon-play" aria-hidden="true"><use href="/icons/icons.svg#play"></use></svg><svg class="icon d5r-icon-pause" aria-hidden="true"><use href="/icons/icons.svg#pause"></use></svg>Play the pause in context
-                                            </button>
-                                        </div>
-                                    }
-                                </figure>
-                            }
-                        </div>
-                        <div class="d5r-panel">
-                            <p class="d5r-meta">
-                                <span class="d5r-index-pill">@(i + 1) of @Model.Suggestions.Count</span>
-                                @if (ViewData["Sample"] is true && s.Decision != Decision.Pending)
+                                else
                                 {
-                                    <span class="hint d5r-sample-note">Example: already decided</span>
+                                    <div class="ed-context" aria-label="Surrounding speech">
+                                        @if (before?.Range is { } b)
+                                        {
+                                            <p class="ed-said"><span class="num faint">@Time(b.Start)</span><q>@before!.Words</q></p>
+                                        }
+                                        <p class="ed-gap"><span>@Timeline.Seconds(s.Range.Length) @(s.Kind == SuggestionKind.ExtraFootage ? "before or after speech" : "with no speech")</span></p>
+                                        @if (after?.Range is { } a)
+                                        {
+                                            <p class="ed-said"><span class="num faint">@Time(a.Start)</span><q>@after!.Words</q></p>
+                                        }
+                                    </div>
                                 }
-                            </p>
-                            @if (repeat)
-                            {
-                                <h2 id="decision-heading-@s.Number" tabindex="-1">@(s.Flag is { } f ? f + "." : "Which take do you want to keep?")</h2>
-                                @if (s.Flag is not null)
+
+                                @if (s.Kind == SuggestionKind.QuietSection)
                                 {
-                                    <p class="d5r-sub">Listen to both before you choose.</p>
+                                    <p class="ed-listen">This part is quiet. Listen to make sure nothing important would come out.</p>
                                 }
-                                <div class="d5r-lines">
-                                    @foreach (var take in s.Takes)
-                                    {
-                                        <p class="speech d5r-line" data-line="@take.Number"><span class="tc d5r-line-n" aria-hidden="true">@take.Number</span> <span class="visually-hidden">Take @take.Number: </span>@Html.Raw(Diff(take.Words, s.Takes.FirstOrDefault(t => t != take)?.Words))</p>
-                                    }
+                                <div class="ed-preview" role="group" aria-label="Preview this suggestion">
+                                    <button class="btn btn-sm" type="button" data-preview="before" data-start="@Math.Max(0, s.Range.Start - 2500)" data-end="@Math.Min(Model.SourceMs, s.Range.End + 2500)"><svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#play"></use></svg>Before</button>
+                                    <button class="btn btn-sm" type="button" data-preview="after" data-start="@Math.Max(0, s.Range.Start - 2500)" data-end="@Math.Min(Model.SourceMs, s.Range.End + 2500)" data-skip="@(repeat ? string.Join(';', s.Takes.Take(s.Takes.Count - 1).Select(t => $"{t.Range.Start},{t.Range.End}")) : $"{s.Range.Start},{s.Range.End}")"><svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#play"></use></svg>After the cut</button>
                                 </div>
-                            }
-                            else
-                            {
-                                <h2 id="decision-heading-@s.Number" tabindex="-1">@($"Keep this {Timeline.Seconds(s.Range.Length).Replace(" s", "-second")} pause?")</h2>
-                                @if (s.Flag is { } flag)
+
+                                @if (repeat)
                                 {
-                                    <p class="d5r-sub"><strong>@flag</strong>. Listen to both before you choose.</p>
+                                    <form class="ed-decide" method="@(live ? "post" : "get")" action="@(live ? $"/Projects/{projectId}/Plan/Decide" : null)" asp-antiforgery="@live" data-ed-action role="group" aria-label="Choose which take stays">
+                                        @if (live)
+                                        {
+                                            <input type="hidden" name="expectedRevision" value="@Model.Plan" />
+                                            <input type="hidden" name="candidateId" value="@s.CandidateId" />
+                                            <input type="hidden" name="returnUrl" value="@Model.SourceHref" />
+                                            @if (s.Flag is not null)
+                                            {
+                                                <label class="check ed-ack"><input type="checkbox" name="acknowledgeFlags" value="true" @(s.FlagsAcknowledged ? "checked" : null)> I listened to both takes and checked the difference.</label>
+                                            }
+                                        }
+                                        <div class="ed-choices">
+                                            @if (firstTake is not null)
+                                            {
+                                                @if (live)
+                                                {
+                                                    <button class="btn ed-choice" type="submit" name="choice" value="RemoveLaterTake" aria-pressed="@(value == $"t{firstTake.Number}" ? "true" : "false")" data-key="1">Keep take @firstTake.Number <kbd aria-hidden="true">1</kbd></button>
+                                                }
+                                                else
+                                                {
+                                                    <a class="btn ed-choice" href="@SampleHref(s, $"t{firstTake.Number}")" data-ed-nav aria-pressed="@(value == $"t{firstTake.Number}" ? "true" : "false")" data-key="1">Keep take @firstTake.Number <kbd aria-hidden="true">1</kbd></a>
+                                                }
+                                            }
+                                            @if (secondTake is not null)
+                                            {
+                                                @if (live)
+                                                {
+                                                    <button class="btn ed-choice ed-choice--apply" type="submit" name="choice" value="RemoveEarlierTake" aria-pressed="@(value == $"t{secondTake.Number}" ? "true" : "false")" data-key="2">Keep take @secondTake.Number <kbd aria-hidden="true">2</kbd></button>
+                                                }
+                                                else
+                                                {
+                                                    <a class="btn ed-choice ed-choice--apply" href="@SampleHref(s, $"t{secondTake.Number}")" data-ed-nav aria-pressed="@(value == $"t{secondTake.Number}" ? "true" : "false")" data-key="2">Keep take @secondTake.Number <kbd aria-hidden="true">2</kbd></a>
+                                                }
+                                            }
+                                            @if (live)
+                                            {
+                                                <button class="btn ed-choice" type="submit" name="choice" value="Keep" aria-pressed="@(value == "kept" ? "true" : "false")" data-key="k">Keep both <kbd aria-hidden="true">K</kbd></button>
+                                            }
+                                            else
+                                            {
+                                                <a class="btn ed-choice" href="@SampleHref(s, "kept")" data-ed-nav aria-pressed="@(value == "kept" ? "true" : "false")" data-key="k">Keep both <kbd aria-hidden="true">K</kbd></a>
+                                            }
+                                        </div>
+                                        @if (live)
+                                        {
+                                            <button class="btn btn-ghost btn-sm ed-later" type="submit" name="choice" value="Later" aria-pressed="@(value == "later" ? "true" : "false")" data-key="l"><svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#bookmark"></use></svg>Review later <kbd aria-hidden="true">L</kbd></button>
+                                        }
+                                        else
+                                        {
+                                            <a class="btn btn-ghost btn-sm ed-later" href="@SampleHref(s, "later")" data-ed-nav aria-pressed="@(value == "later" ? "true" : "false")" data-key="l"><svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#bookmark"></use></svg>Review later <kbd aria-hidden="true">L</kbd></a>
+                                        }
+                                    </form>
                                 }
                                 else
                                 {
-                                    <p class="d5r-reason">This part is quiet. Listen to make sure nothing important would come out.</p>
+                                    <form class="ed-decide" method="@(live ? "post" : "get")" action="@(live ? $"/Projects/{projectId}/Plan/Decide" : null)" asp-antiforgery="@live" data-ed-action role="group" aria-label="Decide whether to cut this part">
+                                        @if (live)
+                                        {
+                                            <input type="hidden" name="expectedRevision" value="@Model.Plan" />
+                                            <input type="hidden" name="candidateId" value="@s.CandidateId" />
+                                            <input type="hidden" name="returnUrl" value="@Model.SourceHref" />
+                                            @if (s.Flag is not null)
+                                            {
+                                                <label class="check ed-ack"><input type="checkbox" name="acknowledgeFlags" value="true" @(s.FlagsAcknowledged ? "checked" : null)> I listened to this part before cutting it.</label>
+                                            }
+                                        }
+                                        <div class="ed-choices">
+                                            @if (live)
+                                            {
+                                                <button class="btn ed-choice" type="submit" name="choice" value="Keep" aria-pressed="@(value == "kept" ? "true" : "false")" data-key="k">@KeepLabel(s) <kbd aria-hidden="true">K</kbd></button>
+                                                <button class="btn ed-choice ed-choice--apply" type="submit" name="choice" value="Remove" aria-pressed="@(value == "removed" ? "true" : "false")" data-key="c">@CutLabel(s) <kbd aria-hidden="true">C</kbd></button>
+                                            }
+                                            else
+                                            {
+                                                <a class="btn ed-choice" href="@SampleHref(s, "kept")" data-ed-nav aria-pressed="@(value == "kept" ? "true" : "false")" data-key="k">@KeepLabel(s) <kbd aria-hidden="true">K</kbd></a>
+                                                <a class="btn ed-choice ed-choice--apply" href="@SampleHref(s, "removed")" data-ed-nav aria-pressed="@(value == "removed" ? "true" : "false")" data-key="c">@CutLabel(s) <kbd aria-hidden="true">C</kbd></a>
+                                            }
+                                        </div>
+                                        @if (live)
+                                        {
+                                            <button class="btn btn-ghost btn-sm ed-later" type="submit" name="choice" value="Later" aria-pressed="@(value == "later" ? "true" : "false")" data-key="l"><svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#bookmark"></use></svg>Review later <kbd aria-hidden="true">L</kbd></button>
+                                        }
+                                        else
+                                        {
+                                            <a class="btn btn-ghost btn-sm ed-later" href="@SampleHref(s, "later")" data-ed-nav aria-pressed="@(value == "later" ? "true" : "false")" data-key="l"><svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#bookmark"></use></svg>Review later <kbd aria-hidden="true">L</kbd></a>
+                                        }
+                                    </form>
                                 }
-                            }
 
-                        @if (repeat)
-                        {
-                            @if (live)
-                            {
-                                <form class="actions d5r-decide" method="post" action="/Projects/@projectId/Plan/Decide" asp-antiforgery="true" role="group" aria-label="Choose which take to keep">
-                                    <input type="hidden" name="expectedRevision" value="@Model.Plan" />
-                                    <input type="hidden" name="candidateId" value="@s.CandidateId" />
-                                    <input type="hidden" name="returnUrl" value="@Model.SourceHref" />
-                                    @if (s.Flag is not null)
-                                    {
-                                        <label class="check"><input type="checkbox" name="acknowledgeFlags" value="true" @(s.FlagsAcknowledged ? "checked" : null)> I reviewed this join and the difference between the takes.</label>
-                                    }
-                                    @if (firstTake is not null)
-                                    {
-                                        <button class="btn" type="submit" name="choice" value="RemoveLaterTake" aria-pressed="@(value == $"t{firstTake.Number}" ? "true" : "false")">Use take @firstTake.Number <kbd aria-hidden="true"><svg class="icon"><use href="/icons/icons.svg#arrow-left"></use></svg></kbd></button>
-                                    }
-                                    <button class="btn d5r-keep" type="submit" name="choice" value="Keep" aria-pressed="@(value == "kept" ? "true" : "false")">Keep both <kbd aria-hidden="true">B</kbd></button>
-                                    @if (secondTake is not null)
-                                    {
-                                        <button class="btn" type="submit" name="choice" value="RemoveEarlierTake" aria-pressed="@(value == $"t{secondTake.Number}" ? "true" : "false")">Use take @secondTake.Number <kbd aria-hidden="true"><svg class="icon"><use href="/icons/icons.svg#arrow-right"></use></svg></kbd></button>
-                                    }
-                                </form>
-                            }
-                            else
-                            {
-                                <div class="actions d5r-decide" role="group" aria-label="Decide which take stays">
-                                    @if (firstTake is not null)
-                                    {
-                                        <button class="btn" type="button" data-decide="t@(firstTake.Number)" aria-pressed="@(value == $"t{firstTake.Number}" ? "true" : "false")">Use take @firstTake.Number <kbd aria-hidden="true"><svg class="icon"><use href="/icons/icons.svg#arrow-left"></use></svg></kbd></button>
-                                    }
-                                    <button class="btn d5r-keep" type="button" data-decide="kept" aria-pressed="@(value == "kept" ? "true" : "false")">Keep both <kbd aria-hidden="true">B</kbd></button>
-                                    @if (secondTake is not null)
-                                    {
-                                        <button class="btn" type="button" data-decide="t@(secondTake.Number)" aria-pressed="@(value == $"t{secondTake.Number}" ? "true" : "false")">Use take @secondTake.Number <kbd aria-hidden="true"><svg class="icon"><use href="/icons/icons.svg#arrow-right"></use></svg></kbd></button>
-                                    }
+                                <p class="ed-outcome outcome" data-outcome data-says="@System.Text.Json.JsonSerializer.Serialize(outcomes)" aria-live="polite">@outcomes[value]</p>
+                                <p class="ed-why"><span class="ed-why-label">Why</span>@s.Reason</p>
+                                <div class="ed-step">
+                                    <button class="btn btn-ghost btn-sm" type="button" data-prev disabled="@(i == 0)"><svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#caret-left"></use></svg>Previous</button>
+                                    <span class="faint num">@(i + 1) / @Model.Suggestions.Count</span>
+                                    <button class="btn btn-ghost btn-sm" type="button" data-next disabled="@(i == Model.Suggestions.Count - 1)">Next<kbd aria-hidden="true">J</kbd><svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#caret-right"></use></svg></button>
                                 </div>
-                            }
+                            </article>
+                        </li>
+                    }
+                </ol>
+
+                @if (analyzed && Model.Suggestions.Count == 0)
+                {
+                    <div class="empty ed-empty">
+                        <svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#check-circle"></use></svg>
+                        <h2>No suggestions in this recording</h2>
+                        <p>Cutlist found no repeated takes, long pauses or extra footage. Your cut keeps the whole recording unless you cut something yourself on the timeline.</p>
+                    </div>
+                }
+                @if (live && analyzed && Model.AnalysisNotes.Count > 0 && Model.Suggestions.Count > 0)
+                {
+                    <ul class="ed-notes">
+                        @foreach (var note in Model.AnalysisNotes)
+                        {
+                            <li><svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#info"></use></svg>@note</li>
+                        }
+                    </ul>
+                }
+
+                @if (Model.Pending > 0 || Model.HasHiddenRemovals)
+                {
+                    <div class="ed-bulk">
+                        @if (live)
+                        {
+                            <form method="post" action="/Projects/@projectId/Plan/KeepPending" asp-antiforgery="true" data-ed-action>
+                                <input type="hidden" name="expectedRevision" value="@Model.Plan" />
+                                <input type="hidden" name="returnUrl" value="@Model.SourceHref" />
+                                <button class="btn btn-ghost btn-sm" type="submit" data-keep-rest>@(Model.Pending > 0 ? $"Keep remaining ({Model.Pending})" : "Undo outdated cuts")</button>
+                            </form>
                         }
                         else
                         {
-                            @if (live)
-                            {
-                                <form class="actions d5r-decide d5r-two" method="post" action="/Projects/@projectId/Plan/Decide" asp-antiforgery="true" role="group" aria-label="Decide whether to keep the pause">
-                                    <input type="hidden" name="expectedRevision" value="@Model.Plan" />
-                                    <input type="hidden" name="candidateId" value="@s.CandidateId" />
-                                    <input type="hidden" name="returnUrl" value="@Model.SourceHref" />
-                                    @if (s.Flag is not null)
-                                    {
-                                        <label class="check"><input type="checkbox" name="acknowledgeFlags" value="true" @(s.FlagsAcknowledged ? "checked" : null)> I reviewed this part before removing it.</label>
-                                    }
-                                    <button class="btn" type="submit" name="choice" value="Keep" aria-pressed="@(value == "kept" ? "true" : "false")">Keep pause <kbd aria-hidden="true">K</kbd></button>
-                                    <button class="btn" type="submit" name="choice" value="Remove" aria-pressed="@(value == "removed" ? "true" : "false")">Remove pause <kbd aria-hidden="true">R</kbd></button>
-                                </form>
-                            }
-                            else
-                            {
-                                <div class="actions d5r-decide d5r-two" role="group" aria-label="Decide whether to keep the pause">
-                                    <button class="btn" type="button" data-decide="kept" aria-pressed="@(value == "kept" ? "true" : "false")">Keep pause <kbd aria-hidden="true">K</kbd></button>
-                                    <button class="btn" type="button" data-decide="removed" aria-pressed="@(value == "removed" ? "true" : "false")">Remove pause <kbd aria-hidden="true">R</kbd></button>
-                                </div>
-                            }
+                            <a class="btn btn-ghost btn-sm" href="@SampleKeepRest()" data-ed-nav data-keep-rest>Keep remaining (@Model.Pending)</a>
                         }
-
-                        @if (s == selected) { ReviewNavigation(); }
-                        <div class="d5r-card-foot">
-                            <p class="outcome d5r-outcome" data-outcome data-says="@System.Text.Json.JsonSerializer.Serialize(outcomes)" aria-live="polite">@outcomes[value]</p>
-                            <details class="disclosure d5r-why">
-                                <summary>Timing &amp; context</summary>
-                                <div class="d5r-more">
-                                    <p class="d5r-more-time">In recording: <span class="tc">@Time(s.Range.Start)</span> to <span class="tc">@Time(s.Range.End)</span></p>
-                                    <p>@(repeat ? "A take is one try at saying a line. These passages start with similar words, but similar wording does not mean they say the same thing." : s.Reason)</p>
-                                    @if (before is not null || after is not null)
-                                    {
-                                        <div class="d5r-context" aria-label="Surrounding speech">
-                                            @if (before?.Range is { } beforeStart)
-                                            {
-                                                <p class="d5r-said"><b>Before, <span class="tc">@Time(beforeStart.Start)</span></b><q>@before!.Words</q></p>
-                                            }
-                                            @if (!repeat)
-                                            {
-                                                <p class="d5r-gap"><span>@Timeline.Seconds(s.Range.Length), no speech</span></p>
-                                            }
-                                            @if (after?.Range is { } afterStart)
-                                            {
-                                                <p class="d5r-said"><b>After, <span class="tc">@Time(afterStart.Start)</span></b><q>@after!.Words</q></p>
-                                            }
-                                        </div>
-                                    }
-                                </div>
-                            </details>
-                        </div>
-                        </div>
-                    </article>
-                }
-                @if (selected is null)
-                {
-                    <div class="card decision-card d5r-card">
-                        <h2>No suggestions in this recording</h2>
-                        <p class="d5r-reason">Your cut keeps the whole recording. You can still check it and approve.</p>
-                        @if (live && Model.Proposals.Count > 0)
-                        {
-                            <p class="d5r-reason">The transcript has @(Model.Proposals.Count == 1 ? "one phrase" : $"{Model.Proposals.Count} phrases") said more than once. <a href="#possible-retakes" data-open-drawer>See the possible retakes</a>.</p>
-                        }
-                        @{ ReviewNavigation(); }
-                        @if (Model.VideoUrl is { } wholeVideo)
-                        {
-                            <figure class="d5r-tile d5r-wide">
-                                <div class="d5r-well">
-                                    <video class="d5r-video" src="@wholeVideo" poster="@(ViewData["Sample"] is true ? "/media/sample/sample.jpg" : null)" preload="metadata" controls playsinline aria-label="Original video"></video>
-                                </div>
-                            </figure>
-                        }
+                        <span class="hint">Undecided suggestions are kept as they are.</span>
                     </div>
                 }
-            </section>
 
-            <aside class="card d5r-sidebar" aria-label="Suggestions" hidden="@(selected is null && !Model.HasHiddenRemovals)">
-                <div class="d5r-side-head">
-                    <h2 class="d5r-side-title">Suggestions</h2>
-                </div>
-
-                <nav class="d5r-playlist-nav" aria-label="Choose a suggestion">
-                    <ol class="d5r-playlist" id="suggestions">
-                        @foreach (var s in Model.Suggestions)
+                @if (live && Model.Proposals.Count > 0)
+                {
+                    @* Transcript proposals not yet grouped: nothing is grouped or cut until the owner confirms, then chooses. *@
+                    <details class="ed-proposals" id="possible-retakes" data-proposals>
+                        <summary><svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#repeat"></use></svg>Possible retakes <span class="count num">@Model.Proposals.Count</span></summary>
+                        <p class="hint">The transcript has these words more than once. Confirm a group to compare its takes. Matching words do not mean the takes say the same thing, and nothing is cut unless you choose it.</p>
+                        @if (!Model.ProposalsConfirmable)
                         {
-                            var repeat = s.Kind == SuggestionKind.RepeatedTake;
-                            <li>
-                                <button class="suggestion-row d5r-item" type="button" data-select="@s.Number" aria-current="@(s == selected ? "true" : null)">
-                                    <span class="visually-hidden">Suggestion @s.Number, </span>
-                                    <svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#@(repeat ? "pict-repeat" : "pict-quiet")"></use></svg>
-                                    <span class="d5r-item-body">
-                                        <span class="d5r-item-kind">@(repeat ? "Retake" : "Quiet section")</span>
-                                        <span class="d5r-item-status">
-                                            <strong data-word>@Word(s)</strong>
-                                            <span class="d5r-item-tc">@Time(s.Range.Start)</span>
-                                        </span>
-                                    </span>
-                                </button>
-                            </li>
+                            <form class="ed-proposals-first" method="post" action="/Projects/@projectId/Source/Analyze" asp-antiforgery="true">
+                                <p>Find suggestions first. Then you can confirm these takes.</p>
+                                <button class="btn btn-sm" type="submit">Find suggestions</button>
+                            </form>
                         }
-                    </ol>
-                </nav>
-
-                @if (live && (Model.Pending > 0 || Model.HasHiddenRemovals))
-                {
-                    <form method="post" action="/Projects/@projectId/Plan/KeepPending" asp-antiforgery="true">
-                        <input type="hidden" name="expectedRevision" value="@Model.Plan" />
-                        <button class="btn d5r-ghost" type="submit">@(Model.Pending > 0 ? $"Keep remaining ({Model.Pending})" : "Undo outdated cuts")</button>
-                    </form>
-                }
-                else if (!live && Model.Pending > 0)
-                {
-                    <button class="btn d5r-ghost" type="button" data-keep-rest>Keep remaining (@Model.Pending)</button>
-                }
-            </aside>
-
-            <div class="d5r-drawers">
-                <details class="disclosure d5r-drawer" name="review-drawers">
-                    <summary>
-                        <svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
-                            <path d="M2 12h20M3 9v6m5-5v4m8-4v4m5-5v6M12 7v13" />
-                            <path d="M8.5 4h7L12 9z" stroke="none" fill="currentColor" />
-                        </svg>Timeline
-                    </summary>
-                    <div class="d5r-drawer-body">
-                        <partial name="_Strip" model="Model" />
-                    </div>
-                </details>
-
-                @if (Model.Segments.Count > 0)
-                {
-                    <details class="disclosure d5r-drawer" name="review-drawers">
-                        <summary><svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#text-align-left"></use></svg>Transcript</summary>
-                        <ol class="rows transcript" tabindex="0" aria-label="Transcript lines">
-                            @foreach (var segment in Model.Segments)
+                        <ol class="ed-proposal-list">
+                            @foreach (var proposal in Model.Proposals)
                             {
-                                <li>
-                                    @if (segment.Range is { } segRange) { <time>@Time(segRange.Start)</time> } else { <time>Timing unavailable</time> }
-                                    <span class="speech">@segment.Words</span>
-                                    @if (segment.Uncertain) { <span class="tag">Timing uncertain</span> }
-                                    @if (segment.Edited) { <span class="tag">Edited</span> }
-                                    @if (live && segment.LineIndex is { } lineIndex)
-                                    {
-                                        <form class="actions" method="post" action="/Projects/@projectId/Source/Transcript/Correct" asp-antiforgery="true">
-                                            <input type="hidden" name="expectedRevision" value="@Model.TranscriptRevision" />
-                                            <input type="hidden" name="lineIndex" value="@lineIndex" />
-                                            <label class="hint">Correct line @(lineIndex + 1)
-                                                <input type="text" name="text" value="@segment.Words" required />
-                                            </label>
-                                            <button class="btn" type="submit">Save words</button>
-                                        </form>
-                                    }
+                                <li class="ed-proposal">
+                                    <ol aria-label="@proposal.Takes.Count takes">
+                                        @foreach (var take in proposal.Takes)
+                                        {
+                                            <li>
+                                                <button class="btn btn-sm" type="button" data-proposal-play data-play-range="@take.Range.Start,@take.Range.End" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#play"></use></svg>Play take @take.Number</button>
+                                                <span class="num faint">@Time(take.Range.Start) to @Time(take.Range.End)</span>
+                                                <q class="speech">@take.Words</q>
+                                            </li>
+                                        }
+                                    </ol>
+                                    <div class="ed-proposal-actions">
+                                        @if (Model.ProposalsConfirmable)
+                                        {
+                                            <form method="post" action="/Projects/@projectId/Source/Proposals" asp-antiforgery="true">
+                                                <input type="hidden" name="transcriptRevision" value="@Model.ProposalRevision" />
+                                                <input type="hidden" name="key" value="@proposal.Key" />
+                                                <button class="btn btn-sm" type="submit">Confirm these takes</button>
+                                            </form>
+                                        }
+                                        <a class="btn btn-ghost btn-sm" href="@($"{Model.SourceHref}?edit={Uri.EscapeDataString(proposal.Key)}#source-tools")">Edit before confirming</a>
+                                    </div>
                                 </li>
                             }
                         </ol>
                     </details>
                 }
-                @if (live && Model.Proposals.Count > 0)
+            </div>
+
+            <div class="ed-panel" id="panel-transcript" role="tabpanel" aria-labelledby="tab-transcript" hidden>
+                @if (Model.Segments.Count > 0)
                 {
-                    @* F-003 transcript proposals: nothing is grouped or cut until the owner confirms, then chooses and approves. *@
-                    <details class="disclosure d5r-drawer" name="review-drawers" id="possible-retakes" data-proposals>
-                        <summary><svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#pict-repeat"></use></svg>Possible retakes <span class="d5r-count">@Model.Proposals.Count</span></summary>
-                        <div class="d5r-drawer-body d5r-proposals">
-                            <p class="hint">The transcript has these words more than once. Confirm a group to compare its takes with the other suggestions. Matching words do not mean the takes say the same thing, and nothing comes out unless you choose it and approve.</p>
-                            @if (!Model.ProposalsConfirmable)
-                            {
-                                <form class="actions d5r-proposals-first" method="post" action="/Projects/@projectId/Source/Analyze" asp-antiforgery="true">
-                                    <p>Find suggestions first. Then you can confirm these takes.</p>
-                                    <button class="btn" type="submit">Find suggestions</button>
-                                </form>
-                            }
-                            @if (Model.VideoUrl is { } proposalVideo)
-                            {
-                                <video class="d5r-proposal-video" src="@proposalVideo" preload="none" playsinline controls data-proposal-video aria-label="Player for the possible retakes"></video>
-                            }
-                            <ol class="d5r-proposal-list">
-                                @foreach (var proposal in Model.Proposals)
-                                {
-                                    <li class="d5r-proposal">
-                                        <ol class="d5r-proposal-takes" aria-label="@proposal.Takes.Count takes">
-                                            @foreach (var take in proposal.Takes)
-                                            {
-                                                <li>
-                                                    <button class="btn" type="button" data-proposal-play data-start="@take.Range.Start" data-end="@take.Range.End" aria-pressed="false">
-                                                        <svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#play"></use></svg>Play take @take.Number
-                                                    </button>
-                                                    <span class="tc">@Time(take.Range.Start) to @Time(take.Range.End)</span>
-                                                    <q class="speech">@take.Words</q>
-                                                </li>
-                                            }
-                                        </ol>
-                                        <div class="actions">
-                                            @if (Model.ProposalsConfirmable)
-                                            {
-                                                <form method="post" action="/Projects/@projectId/Source/Proposals" asp-antiforgery="true">
-                                                    <input type="hidden" name="transcriptRevision" value="@Model.ProposalRevision" />
-                                                    <input type="hidden" name="key" value="@proposal.Key" />
-                                                    <button class="btn" type="submit">Confirm these takes</button>
-                                                </form>
-                                            }
-                                            <a class="btn d5r-ghost" href="@($"{Model.SourceHref}?edit={Uri.EscapeDataString(proposal.Key)}#source-tools")">Edit before confirming</a>
-                                        </div>
-                                    </li>
-                                }
-                            </ol>
-                        </div>
-                    </details>
-                }
-                @if (live)
-                {
-                    <details class="disclosure d5r-drawer" name="review-drawers" id="source-tools" open="@(Model.EditTakes.Count > 0)">
-                        <summary><svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#gear-six"></use></svg>Source tools</summary>
-                        <div class="actions">
-                            <form method="post" action="/Projects/@projectId/Source/Transcribe" asp-antiforgery="true">
-                                <button class="btn" type="submit">Transcribe</button>
-                            </form>
-                            @* Find suggestions runs on the defaults; the tuning waits behind one disclosure, each field showing its default. *@
-                            <form class="actions" method="post" action="/Projects/@projectId/Source/Analyze" asp-antiforgery="true">
-                                <button class="btn" type="submit">Find suggestions</button>
-                                <details class="disclosure d5r-settings">
-                                    <summary>Settings</summary>
-                                    <div class="actions">
-                                        <label class="hint">Quiet below (dB) <input type="number" name="thresholdDbfs" step="0.1" min="-60" max="-20" placeholder="@detector.ThresholdDbfs.ToString(System.Globalization.CultureInfo.InvariantCulture)" /></label>
-                                        <label class="hint">Shortest quiet section (ms) <input type="number" name="minimumMs" min="500" max="5000" placeholder="@detector.MinimumMs" /></label>
-                                        <label class="hint">Padding kept each side (ms) <input type="number" name="handleMs" min="100" max="1000" placeholder="@detector.HandleMs" /></label>
-                                    </div>
-                                </details>
-                            </form>
-                        </div>
-                        <h3>Sections</h3>
-                        @if (Model.Sections.Count == 0)
+                    <ol class="ed-transcript transcript" aria-label="Transcript lines">
+                        @foreach (var segment in Model.Segments)
                         {
-                            <p class="hint">No section confirmed yet. Group two takes of the same passage to compare them.</p>
-                        }
-                        else
-                        {
-                            <ul class="rows">
-                                @foreach (var part in Model.Sections)
+                            var range = segment.Range;
+                            var cut = range is { } rr && Model.Removed.Any(x => x.Start <= rr.Start && x.End >= rr.End);
+                            <li class="ed-line" data-start="@range?.Start" data-end="@range?.End" data-cut="@(cut ? "true" : "false")">
+                                @if (range is { } segRange)
                                 {
-                                    <li>
-                                        <span>@part.Name · @Time(part.Range.Start) to @Time(part.Range.End)</span>
-                                        @if (part.Id is { } sectionId)
-                                        {
-                                            <form method="post" action="/Projects/@projectId/Source/Sections/@sectionId/Remove" asp-antiforgery="true">
-                                                <button class="btn" type="submit">Remove section</button>
-                                            </form>
-                                        }
-                                    </li>
+                                    <button class="ed-line-time num" type="button" data-seek="@segRange.Start">@Time(segRange.Start)</button>
                                 }
-                            </ul>
+                                else
+                                {
+                                    <span class="ed-line-time faint">Timing unavailable</span>
+                                }
+                                <span class="ed-line-text speech">@(segment.Words.Length > 0 ? segment.Words : "…")</span>
+                                @if (segment.Uncertain) { <span class="tag badge no-dot" data-tone="warn">Timing uncertain</span> }
+                                @if (segment.Edited) { <span class="tag badge no-dot">Edited</span> }
+                                @if (live && segment.LineIndex is { } lineIndex)
+                                {
+                                    <details class="ed-line-edit">
+                                        <summary class="btn btn-ghost btn-sm">Correct</summary>
+                                        <form method="post" action="/Projects/@projectId/Source/Transcript/Correct" asp-antiforgery="true">
+                                            <input type="hidden" name="expectedRevision" value="@Model.TranscriptRevision" />
+                                            <input type="hidden" name="lineIndex" value="@lineIndex" />
+                                            <label class="field"><span class="label">Correct line @(lineIndex + 1)</span>
+                                                <input type="text" name="text" value="@segment.Words" required />
+                                            </label>
+                                            <button class="btn btn-sm" type="submit">Save words</button>
+                                        </form>
+                                    </details>
+                                }
+                            </li>
                         }
-                        @{
-                            // Two empty takes, or the takes of the proposal being edited, ready to adjust.
-                            IReadOnlyList<TimeRange?> formTakes = Model.EditTakes.Count > 0 ? [.. Model.EditTakes.Select(t => (TimeRange?)t)] : [null, null];
-                        }
-                        <form class="actions" method="post" action="/Projects/@projectId/Source/Sections" asp-antiforgery="true">
-                            @if (Model.EditTakes.Count > 0)
-                            {
-                                <p class="hint d5r-edit-note" role="status">These are the proposed takes. Move their start and end if you need to, then confirm.</p>
-                            }
-                            @for (var t = 0; t < formTakes.Count; t++)
-                            {
-                                <label class="hint">Take @(t + 1) start (ms) <input type="number" name="startMs" min="0" required value="@formTakes[t]?.Start" /></label>
-                                <label class="hint">Take @(t + 1) end (ms) <input type="number" name="endMs" min="0" required value="@formTakes[t]?.End" /></label>
-                            }
-                            <button class="btn" type="submit">Confirm takes</button>
-                        </form>
-                    </details>
+                    </ol>
                 }
             </div>
-        </div>
-    </div>
-</main>
+        </aside>
 
-@section Scripts {
-    <script src="~/js/plan.js" asp-append-version="true" defer></script>
-}
+        <section class="ed-tl" aria-label="Timeline" data-swap="timeline">
+            <div class="ed-tl-bar">
+                <div class="ed-zoom" role="group" aria-label="Zoom">
+                    <button class="btn btn-ghost btn-sm btn-icon" type="button" data-zoom="out" aria-label="Zoom out" title="Zoom out (−)"><svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#zoom-out"></use></svg></button>
+                    <input type="range" min="1" max="24" step="0.5" value="1" data-zoom-range aria-label="Zoom level">
+                    <button class="btn btn-ghost btn-sm btn-icon" type="button" data-zoom="in" aria-label="Zoom in" title="Zoom in (+)"><svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#zoom-in"></use></svg></button>
+                    <button class="btn btn-ghost btn-sm btn-icon" type="button" data-zoom="fit" aria-label="Fit the whole recording" title="Fit (0)"><svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#fit"></use></svg></button>
+                </div>
+                <div class="ed-tl-tools">
+                    @if (live)
+                    {
+                        <form method="post" action="/Projects/@projectId/Plan/Remove" asp-antiforgery="true" data-ed-action data-cut-form>
+                            <input type="hidden" name="expectedRevision" value="@Model.Plan" />
+                            <input type="hidden" name="startMs" value="" data-cut-start />
+                            <input type="hidden" name="endMs" value="" data-cut-end />
+                            <input type="hidden" name="returnUrl" value="@Model.SourceHref" />
+                            <button class="btn btn-sm" type="submit" disabled data-cut-selection title="Cut the selected part (X)"><svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#scissors"></use></svg>Cut selection</button>
+                        </form>
+                        <form method="post" action="/Projects/@projectId/Plan/Restore" asp-antiforgery="true" data-ed-action data-restore-form hidden>
+                            <input type="hidden" name="expectedRevision" value="@Model.Plan" />
+                            <input type="hidden" name="startMs" value="" data-restore-start />
+                            <input type="hidden" name="endMs" value="" data-restore-end />
+                            <input type="hidden" name="returnUrl" value="@Model.SourceHref" />
+                            <button class="btn btn-sm" type="submit"><svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#arrow-counter-clockwise"></use></svg>Restore this cut</button>
+                        </form>
+                        <span class="hint ed-tl-hint" data-tl-hint>Drag across the waveform to select a part to cut.</span>
+                    }
+                    else
+                    {
+                        <span class="hint ed-tl-hint">Click a block to review it. Your own cuts work in your projects.</span>
+                    }
+                </div>
+                <ul class="ed-legend" aria-label="Legend">
+                    <li data-l="review">To review</li>
+                    <li data-l="cut">Cut</li>
+                    <li data-l="kept">Kept</li>
+                </ul>
+            </div>
+            <div class="ed-tl-scroll strip-wrap" data-tl-scroll>
+                <div class="ed-tl-inner" data-tl-inner>
+                    <div class="ed-ruler ruler" data-ruler aria-hidden="true"></div>
+                    <div class="ed-track ed-track--film ed-track--marks" aria-label="Suggestions on the timeline">
+                        <canvas data-film-canvas aria-hidden="true"></canvas>
+                        @foreach (var piece in Model.Pieces().Where(p => p.Suggestion is not null || p.Decision == "removed"))
+                        {
+                            var s = piece.Suggestion;
+                            var label = s is null ? "Your cut" : s.Kind == SuggestionKind.RepeatedTake ? $"Take {piece.Take}" : s.Kind == SuggestionKind.ExtraFootage ? "Extra footage" : "Quiet section";
+                            var state = s is not null && s.Later && s.Decision == Decision.Pending ? "later" : piece.Decision;
+                            var stateWord = state switch { "pending" => "To decide", "later" => "Later", "kept" => "Kept", "removed" => "Removed", _ => state };
+                            <button class="ed-mark" type="button" data-cue="@(s?.Number)" data-manual="@(s is null ? $"{piece.Range.Start},{piece.Range.End}" : null)" data-state="@state" data-kind="@(s is null ? "manual" : Kind(s))"
+                                    style="inset-inline-start:@Pct(piece.Range.Start)%;inline-size:@Pct(piece.Range.Length)%"
+                                    title="@label · @stateWord · @Time(piece.Range.Start)–@Time(piece.Range.End)">
+                                <span class="ed-mark-label">@label</span><span class="visually-hidden">, @stateWord, @Time(piece.Range.Start)</span>
+                            </button>
+                        }
+                    </div>
+                    <div class="ed-track ed-track--wave" data-wave aria-hidden="true">
+                        <canvas data-wave-canvas></canvas>
+                        @foreach (var cut in Model.Removed)
+                        {
+                            <span class="ed-cut" style="inset-inline-start:@Pct(cut.Start)%;inline-size:@Pct(cut.Length)%"></span>
+                        }
+                        <span class="ed-selection" data-selection hidden></span>
+                    </div>
+                    <div class="ed-track ed-track--words" aria-hidden="true">
+                        @foreach (var segment in Model.Segments.Where(x => x.Range is not null && x.Words.Length > 0))
+                        {
+                            <span class="ed-word" style="inset-inline-start:@Pct(segment.Range!.Value.Start)%;inline-size:@Pct(segment.Range!.Value.Length)%" title="@segment.Words">@segment.Words</span>
+                        }
+                    </div>
+                    <span class="ed-playhead" data-playhead aria-hidden="true"></span>
+                </div>
+            </div>
+            @if (Model.Suggestions.Count > 0)
+            {
+                var open = Model.Suggestions.Count - reviewed;
+                <footer class="ed-progress">
+                    <p><strong>Review progress</strong><span>@reviewed of @Model.Suggestions.Count @(Model.Suggestions.Count == 1 ? "decision" : "decisions") complete</span></p>
+                    <div class="bar" role="progressbar" aria-label="Review progress" aria-valuemin="0" aria-valuemax="@Model.Suggestions.Count" aria-valuenow="@reviewed"><i style="inline-size:@((reviewed * 100.0 / Model.Suggestions.Count).ToString("0", CultureInfo.InvariantCulture))%"></i></div>
+                    @if (open > 0)
+                    {
+                        <span class="ed-remaining"><svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#bookmark"></use></svg>@open remaining</span>
+                    }
+                    else
+                    {
+                        <a class="ed-remaining ed-remaining--done" href="@Model.ExportHref"><svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#check"></use></svg>All decided · Export</a>
+                    }
+                </footer>
+            }
+        </section>
+    </main>
+
+    <script type="application/json" data-editor-data>@Html.Raw(System.Text.Json.JsonSerializer.Serialize(data))</script>
+</div>
 
 @functions {
     // Marks the words that differ between two takes, so numbers and negations stand out (FRD F-003).

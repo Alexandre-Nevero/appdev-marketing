@@ -43,6 +43,12 @@ public sealed class AnalysisHandler(IOptions<LocalToolsOptions> tools, PrivateSt
                 ProposedEndMs = span.ProposedEndMs,
             });
 
+        await run.ReportAsync("Looking for extra footage");
+        var trims = await TrimsAsync(db, run.ProjectId, request.TranscriptRevision, source.DurationMs, cancellation);
+        // A trim covers the quiet start or end better than a pause suggestion inside it: one choice, not two.
+        candidates.RemoveAll(c => trims.Any(t => c.ProposedStartMs < t.ProposedEndMs && t.ProposedStartMs < c.ProposedEndMs));
+        candidates.AddRange(trims);
+
         await run.ReportAsync("Comparing takes");
         candidates.AddRange(await RepeatsAsync(db, run.ProjectId, request.TranscriptRevision, notes, cancellation));
 
@@ -117,6 +123,24 @@ public sealed class AnalysisHandler(IOptions<LocalToolsOptions> tools, PrivateSt
             try { Directory.Delete(work, recursive: true); }
             catch (IOException) { }   // a leftover private work folder is removed with the project (F-008)
         }
+    }
+
+    static async Task<List<Candidate>> TrimsAsync(RoughCutDb db, Guid projectId, int? transcriptRevision, long durationMs,
+        CancellationToken cancellation)
+    {
+        if (transcriptRevision is null) return [];
+        var lines = await db.TranscriptRevisions.AsNoTracking()
+            .Where(r => r.ProjectId == projectId && r.Number == transcriptRevision)
+            .SelectMany(r => r.Lines).ToListAsync(cancellation);
+        return [.. ExtraFootage.Find(lines, durationMs).Select(span => new Candidate
+        {
+            ProjectId = projectId,
+            Kind = CandidateKind.Trim,
+            MeasuredStartMs = span.SilentStartMs,
+            MeasuredEndMs = span.SilentEndMs,
+            ProposedStartMs = span.ProposedStartMs,
+            ProposedEndMs = span.ProposedEndMs,
+        })];
     }
 
     // Compares each confirmed take with up to 3 earlier takes of the same section (Q:matching, Repeats).

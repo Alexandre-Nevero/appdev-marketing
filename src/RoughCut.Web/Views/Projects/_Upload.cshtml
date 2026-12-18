@@ -1,0 +1,76 @@
+@model ProjectsViewModel
+@{
+    var local = Network.Value.LoopbackOnly;
+    var refused = ViewData.ModelState.ErrorCount > 0;
+    var formAlert = ViewData.ModelState[""]?.Errors.FirstOrDefault()?.ErrorMessage;
+    var formatRefused = ViewData.ModelState["Recording"]?.Errors.Any(e =>
+        e.ErrorMessage.StartsWith("This recording is outside the supported format.", StringComparison.Ordinal)) == true;
+    string? Invalid(string key) => ViewData.ModelState[key]?.Errors.Count > 0 ? "true" : null;
+}
+@* One recording in, nothing else asked up front. The title and consent appear once a file is chosen (upload.js),
+   or straight away when an import was refused so the typed title and each error stay visible. *@
+<form class="import-form up" method="post" action="/Projects/Import" enctype="multipart/form-data" asp-antiforgery="true"
+      data-import-form data-start-open="@refused.ToString().ToLowerInvariant()">
+    @if (formAlert is not null)
+    {
+        <p class="notice notice-error" role="alert"><svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#warning-circle"></use></svg><span>@formAlert</span></p>
+    }
+
+    <div class="up-drop" data-drop>
+        <span class="up-drop-icon" aria-hidden="true"><svg class="icon"><use href="/icons/icons.svg#cloud-upload"></use></svg></span>
+        <p class="up-drop-title" data-file-heading>Upload your video</p>
+        <p class="up-drop-sub" data-file-name role="status">Drag and drop or click to browse</p>
+        <ul id="video-limits" class="up-limits">
+            <li>MP4 or MOV</li>
+            <li>up to 10 minutes</li>
+            <li>up to 1 GiB</li>
+        </ul>
+        <p class="up-or" aria-hidden="true"><span>or</span></p>
+        <label class="btn file-picker">
+            <span data-file-label>Choose file</span>
+            <input id="Recording" name="Recording" type="file" accept=".mp4,.mov,video/mp4,video/quicktime" required
+                   aria-describedby="video-limits recording-error" aria-invalid="@Invalid("Recording")">
+        </label>
+        <div id="recording-error" class="field-error">@Html.ValidationMessage("Recording")</div>
+    </div>
+    @if (formatRefused)
+    {
+        <p class="hint">Keep your original. Export a copy with the settings under “Which videos work?”, then choose that copy.</p>
+    }
+
+    <div class="up-fields import-fields" data-import-fields>
+        <div class="field">
+            <label asp-for="Title">Project name</label>
+            <input asp-for="Title" type="text" required autocomplete="off" aria-describedby="title-error" aria-invalid="@Invalid("Title")">
+            <span asp-validation-for="Title" id="title-error" class="field-error"></span>
+        </div>
+        <div class="field">
+            <label class="check"><input asp-for="Consent" required aria-describedby="consent-error" aria-invalid="@Invalid("Consent")"> I have permission to edit this recording.</label>
+            <span asp-validation-for="Consent" id="consent-error" class="field-error"></span>
+        </div>
+        <div class="up-progress" data-upload-progress hidden>
+            <div class="up-progress-head"><span data-upload-label>Uploading</span><span class="num" data-upload-pct>0%</span></div>
+            <div class="bar"><i data-upload-bar style="inline-size:0%"></i></div>
+        </div>
+        <div class="up-actions">
+            <button type="submit" class="btn btn-primary" data-upload-submit>Start project <svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#arrow-right"></use></svg></button>
+            <button type="button" class="btn btn-ghost" data-upload-cancel hidden>Cancel upload</button>
+        </div>
+    </div>
+
+    <div class="up-privacy">
+        <span class="up-privacy-icon" aria-hidden="true"><svg class="icon"><use href="/icons/icons.svg#lock-simple"></use></svg></span>
+        <p>@if (local)
+            {<strong>Stays on this computer.</strong> <span>Cutlist transcribes and analyses your video locally. Your original file is never changed.</span>}
+            else
+            {<strong>It is uploaded to the Cutlist server for processing.</strong> <span>Only you can open it, and your original file is never changed.</span>}</p>
+    </div>
+
+    <details id="video-format" class="up-format" open="@formatRefused">
+        <summary>Which videos work?</summary>
+        <div>
+            <p>MP4 or MOV up to 1 GiB and 10 minutes: H.264 or HEVC 8-bit SDR video with AAC audio, 23 to 61 fps, up to 4K, landscape or portrait. When needed Cutlist makes a private 30 fps working copy; your original is never changed.</p>
+            <p>HDR video (10-bit, PQ or HLG) is not supported yet. Turn off HDR in your camera settings and record again.</p>
+        </div>
+    </details>
+</form>

@@ -1,230 +1,220 @@
 @model ProjectsViewModel
+@using RoughCut.Web.Jobs
 @{
     ViewData["Title"] = "Projects";
     ViewData["Place"] = "projects";
     var empty = Model.Projects.Count == 0;
-    var refused = ViewData.ModelState.ErrorCount > 0;
+    var sample = ViewData["Sample"] is true;
     var imported = ViewData["DemoImportedTitle"] as string;
-    var formAlert = ViewData.ModelState[""]?.Errors.FirstOrDefault()?.ErrorMessage;
-    var formatRefused = ViewData.ModelState["Recording"]?.Errors.Any(e =>
-        e.ErrorMessage.StartsWith("This recording is outside the supported format.", StringComparison.Ordinal)) == true;
-    string? Invalid(string key) => ViewData.ModelState[key]?.Errors.Count > 0 ? "true" : null;
+    var newHref = sample ? "/preview/projects?state=empty" : "/Projects/New";
+    int Count(string status) => Model.Projects.Count(p => p.Status == status);
+    var tabs = new (string Key, string Label, int N)[]
+    {
+        ("all", "All", Model.Projects.Count),
+        ("review", "To review", Count("review")),
+        ("processing", "Processing", Count("processing")),
+        ("ready", "Ready to export", Count("ready")),
+        ("problem", "Needs attention", Count("problem")),
+    };
+    var processing = Model.Projects.Where(p => p.Status == "processing" && p.Id != Guid.Empty).Select(p => p.Id).ToList();
+
+    (string Label, string Tone) Badge(ProjectSummary p) => p.Status switch
+    {
+        "problem" when p.State == SourceState.Rejected => ("Rejected", "danger"),
+        "problem" when p.State == SourceState.Preparing => ("Preparation failed", "danger"),
+        "problem" => ("Analysis failed", "danger"),
+        "review" => (p.Pending == 1 ? "1 to review" : $"{p.Pending} to review", "warn"),
+        "ready" => ("Ready to export", "ok"),
+        _ => p.State switch
+        {
+            SourceState.Uploading => ("Uploading", "busy"),
+            SourceState.Validating => ("Validating", "busy"),
+            SourceState.Preparing => ("Preparing", "busy"),
+            _ => (p.Progress?.Current?.Label ?? "Processing", "busy"),
+        },
+    };
 }
 
 @section Styles {
-    <link rel="stylesheet" href="~/css/d5-projects.css" asp-append-version="true">
+    <link rel="stylesheet" href="~/css/cl-pages.css" asp-append-version="true">
+}
+@section Scripts {
+    <script src="~/js/upload.js" asp-append-version="true" defer></script>
+    <script src="~/js/projects.js" asp-append-version="true" defer></script>
 }
 
-<main id="main" class="workspace d5p@(empty ? " d5p-empty" : " d5p-returning")">
+<main id="main" class="page dash@(empty ? " dash--empty" : null)">
     @if (Model.UnfinishedDeletions.Count > 0)
     {
-        <section class="d5p-plate d5p-notice notice notice-error" aria-labelledby="unfinished-heading">
-            <div class="d5p-import-head">
-                <p class="d5p-label">Cleanup</p>
-                <h2 id="unfinished-heading">Cleanup needs a retry</h2>
+        <section class="notice notice-error dash-alert" aria-labelledby="unfinished-heading">
+            <svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#warning-circle"></use></svg>
+            <div>
+                <h2 id="unfinished-heading" class="visually-hidden">Cleanup needs a retry</h2>
+                @foreach (var item in Model.UnfinishedDeletions)
+                {
+                    <p>Access is blocked, but cleanup is not finished. Retry cleanup.</p>
+                    <form method="post" action="/Projects/@item.ProjectId/Delete" asp-antiforgery="true">
+                        <input type="hidden" name="confirm" value="true">
+                        <button type="submit" class="btn btn-sm">Retry cleanup</button>
+                    </form>
+                }
             </div>
-            @foreach (var item in Model.UnfinishedDeletions)
-            {
-                <p>Access is blocked, but cleanup is not finished. Retry cleanup.</p>
-                <form method="post" action="/Projects/@item.ProjectId/Delete" asp-antiforgery="true">
-                    <input type="hidden" name="confirm" value="true">
-                    <button type="submit" class="btn">Retry cleanup</button>
-                </form>
-            }
         </section>
     }
-    @if (!empty)
+
+    @if (empty)
     {
-        <section class="d5p-library" aria-labelledby="projects-heading">
-            <div class="d5p-library-head">
-                <div>
-                    <p class="d5p-label">@(Network.Value.LoopbackOnly ? "On this computer" : "On the Cutlist server")</p>
-                    <h1 id="projects-heading">Your videos</h1>
-                </div>
-                <a class="btn @(imported is null ? "btn-primary" : null)" href="#add-video">Add another video</a>
+        <div class="dash-start">
+            <header class="dash-start-head">
+                <h1 id="add-heading">Start a new edit</h1>
+                <p>Add a talking-head recording. Cutlist finds repeated takes, long pauses and extra footage, and you decide what goes.</p>
+            </header>
+            <section class="dash-upload" aria-labelledby="add-heading">
+                <partial name="~/Views/Projects/_Upload.cshtml" model="Model" />
+            </section>
+            <a class="dash-sample" href="/demo?fresh=true">
+                <img src="/media/sample/sample.jpg" alt="" width="128" height="72" loading="lazy">
+                <span><b>No recording handy?</b> Open the sample project, a 1:10 interview with one retake and one long pause.</span>
+                <svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#arrow-right"></use></svg>
+            </a>
+        </div>
+    }
+    else
+    {
+        <header class="page-head">
+            <div>
+                <h1 id="projects-heading">Your projects</h1>
+                <p>Pick up where you left off. <span class="faint">@Model.Projects.Count @(Model.Projects.Count == 1 ? "video" : "videos")@(Count("review") > 0 ? $" · {Count("review")} waiting for your review" : "")</span></p>
             </div>
-            @if (imported is not null)
-            {
-                <p class="notice notice-success" role="status"><strong>@imported was added to the demo.</strong> Your file was not saved or processed. Choose <strong>Review sample</strong> to try the next step.</p>
-            }
-            <ol id="project-list" class="d5p-rows project-list">
-                @for (var i = 0; i < Model.Projects.Count; i++)
+            <a class="btn btn-primary btn-pill" href="@newHref"><svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#plus"></use></svg>New project</a>
+        </header>
+
+        @if (imported is not null)
+        {
+            <p class="notice notice-success" role="status"><svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#check-circle"></use></svg><span><strong>@imported was added to the sample.</strong> Your file was not saved or processed.</span></p>
+        }
+
+        <section class="dash-library" aria-labelledby="projects-heading" data-poll-projects="@string.Join(',', processing)">
+            <div class="dash-tools">
+                <div class="seg" role="toolbar" aria-label="Show projects" data-pj-tabs>
+                    @foreach (var tab in tabs.Where(t => t.Key == "all" || t.N > 0))
+                    {
+                        <button type="button" data-pj-filter="@tab.Key" aria-pressed="@(tab.Key == "all" ? "true" : "false")">@tab.Label <span class="count">@tab.N</span></button>
+                    }
+                </div>
+                <label class="dash-search">
+                    <svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#search"></use></svg>
+                    <span class="visually-hidden">Search projects</span>
+                    <input class="input" type="search" placeholder="Search projects" autocomplete="off" data-pj-search>
+                </label>
+            </div>
+
+            <ol id="project-list" class="dash-grid project-list">
+                @foreach (var project in Model.Projects)
                 {
-                    var project = Model.Projects[i];
-                    var isNew = i == 0 && project.Title == imported;
-                    var demo = project.ReviewUrl == "/preview/source?fresh=true";
-                    var state = project.State.ToString().ToLowerInvariant();
-                    <li class="project-row d5p-row">
-                        <div class="d5p-row-body">
-                            <h2>@project.Title</h2>
-                            <p class="meta d5p-meta">
-                                <span class="state" data-state="@state">@project.State</span>
-                                @if (project.Media is { } media)
-                                {
-                                    <span class="d5p-dur">@Timeline.Format((int)media.Duration.TotalMilliseconds)</span>
-                                }
-                                <time datetime="@project.ImportedAt.ToString("O")">@project.ImportedAt.ToLocalTime().ToString("d MMM, HH:mm")</time>
-                            </p>
-                            @if (project.RejectionReason is { } reason)
+                    var (label, tone) = Badge(project);
+                    var status = project.Status;
+                    var current = project.Progress?.Current;
+                    var stepIndex = project.Progress is { } pr && current is not null ? pr.Steps.ToList().IndexOf(current) + 1 : 0;
+                    var thumbVideo = project.State == SourceState.Ready && project.Id != Guid.Empty;
+                    var thumbImage = !thumbVideo && sample && project.Media is not null;
+                    <li class="pc project-row" data-status="@status" data-title="@project.Title.ToLowerInvariant()" data-project="@(project.Id == Guid.Empty ? null : project.Id)">
+                        <a class="pc-thumb" href="@project.Href" tabindex="-1" aria-hidden="true">
+                            @if (thumbVideo)
                             {
-                                <p class="error-text">@reason</p>
-                                <p><a href="#video-format">See which recordings work</a>.</p>
+                                <video src="/Projects/@project.Id/source#t=2" muted playsinline preload="metadata"></video>
                             }
-                            @if (project.State == SourceState.Preparing && project.Preparing is { } prep)
+                            else if (thumbImage)
                             {
-                                @if (prep.Error is not null)
+                                <img src="/media/sample/sample.jpg" alt="" width="320" height="180" loading="lazy">
+                            }
+                            else
+                            {
+                                <span class="pc-thumb-icon"><svg class="icon"><use href="/icons/icons.svg#@(status == "problem" ? "warning-circle" : "film")"></use></svg></span>
+                            }
+                            @if (project.Media is { } media)
+                            {
+                                <span class="pc-dur num">@Timeline.Format((int)media.Duration.TotalMilliseconds)</span>
+                            }
+                            @if (status == "processing")
+                            {
+                                <span class="pc-progress" aria-hidden="true"><span class="bar" data-indeterminate="@(current?.Fraction is null ? "true" : "false")"><i style="inline-size:@(((current?.Fraction ?? 0) * 100).ToString("0", System.Globalization.CultureInfo.InvariantCulture))%"></i></span></span>
+                            }
+                        </a>
+                        <div class="pc-body">
+                            <h2><a href="@project.Href">@project.Title</a></h2>
+                            <p class="pc-status">
+                                <span class="badge" data-tone="@tone">@label</span>
+                                @if (status == "processing" && stepIndex > 0)
                                 {
-                                    <p class="error-text">@prep.Error</p>
-                                    @if (prep.CanRetry && project.Id != Guid.Empty)
-                                    {
-                                        <form method="post" action="/Projects/@project.Id/RetryNormalize" asp-antiforgery="true">
-                                            <button type="submit" class="btn">Retry preparation</button>
-                                        </form>
-                                    }
+                                    <span class="faint">Step @stepIndex of 5</span>
                                 }
                                 else
                                 {
-                                    <p class="hint">
-                                        @prep.Stage
-                                        @if (prep.ProcessedMs is { } done && prep.DurationMs > 0)
-                                        {
-                                            <span> · @Timeline.Format((int)done) / @Timeline.Format((int)prep.DurationMs)</span>
-                                        }
-                                    </p>
+                                    <time class="faint" datetime="@project.ImportedAt.ToString("O")">@project.ImportedAt.ToLocalTime().ToString("d MMM, HH:mm")</time>
                                 }
-                            }
-                            @if (project.Media is { } details)
+                            </p>
+                            @if (project.RejectionReason is { } reason)
                             {
-                                <details class="disclosure">
-                                    <summary>Recording details</summary>
-                                    <p>@details.Width × @details.Height, @details.FramesPerSecond frames per second. @details.VideoCodec video, @details.AudioCodec audio.</p>
-                                </details>
+                                <p class="pc-error">@reason <a href="/Projects/New#video-format">Which videos work?</a></p>
                             }
-                            @if (project.Pending is > 0)
+                            else if (project.Preparing?.Error is { } prepError && project.State == SourceState.Preparing)
                             {
-                                <p class="hint">@project.Pending @(project.Pending == 1 ? "suggestion needs" : "suggestions need") a decision.</p>
+                                <p class="pc-error">@prepError</p>
                             }
-                            else if (project.Pending == 0)
+                            else if (status == "problem" && project.Progress?.Error is { } analysisError)
                             {
-                                <p class="hint">Ready to check your cut.</p>
+                                <p class="pc-error">@analysisError</p>
                             }
-                            @if (project.Id != Guid.Empty)
+                            else if (project.Media is { } m)
                             {
-                                <details class="disclosure">
-                                    <summary>Delete this project</summary>
-                                    <form method="post" action="/Projects/@project.Id/Delete" asp-antiforgery="true">
-                                        <label class="check"><input type="checkbox" name="confirm" value="true" required> I understand this removes the recording and its files.</label>
-                                        <button type="submit" class="btn">Delete project</button>
-                                    </form>
+                                <p class="pc-meta">@(m.Height >= 2160 ? "4K" : m.Height >= 1080 ? "1080p" : m.Height >= 720 ? "720p" : $"{m.Height}p") · @m.FramesPerSecond fps · @m.VideoCodec</p>
+                            }
+                        </div>
+                        <div class="pc-actions">
+                            @if (project.State == SourceState.Preparing && project.Preparing is { CanRetry: true, Error: not null } && project.Id != Guid.Empty)
+                            {
+                                <form method="post" action="/Projects/@project.Id/RetryNormalize" asp-antiforgery="true">
+                                    <button type="submit" class="btn btn-sm">Retry preparation</button>
+                                </form>
+                            }
+                            else if (status == "review")
+                            {
+                                <a class="btn btn-sm btn-primary" href="@project.Href">Review</a>
+                            }
+                            else if (status == "ready")
+                            {
+                                <a class="btn btn-sm" href="@project.Href">Open</a>
+                            }
+                            @if (project.Id != Guid.Empty || project.Media is not null)
+                            {
+                                <details class="menu pc-more">
+                                    <summary class="btn btn-ghost btn-sm btn-icon" aria-label="More for @project.Title"><svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#dots"></use></svg></summary>
+                                    <div class="menu-panel">
+                                        @if (project.Media is { } facts)
+                                        {
+                                            <p class="menu-note">@facts.Width × @facts.Height · @facts.FramesPerSecond fps · @facts.VideoCodec / @facts.AudioCodec</p>
+                                        }
+                                        @if (project.State == SourceState.Ready && project.Id != Guid.Empty)
+                                        {
+                                            <a class="menu-item" href="/Projects/@project.Id/Export"><svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#download-simple"></use></svg>Export</a>
+                                        }
+                                        @if (project.Id != Guid.Empty)
+                                        {
+                                            <div class="menu-sep"></div>
+                                            <form class="pc-delete" method="post" action="/Projects/@project.Id/Delete" asp-antiforgery="true">
+                                                <label class="check"><input type="checkbox" name="confirm" value="true" required> Delete the video, transcript and exports</label>
+                                                <button type="submit" class="menu-item danger"><svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#trash"></use></svg>Delete project</button>
+                                            </form>
+                                        }
+                                    </div>
                                 </details>
                             }
                         </div>
-                        @if (project.ReviewUrl is { } review)
-                        {
-                            <a class="btn @(isNew ? "btn-primary" : null)" href="@review">@(demo ? "Review sample" : project.Pending == 0 ? "Check your cut" : "Open review") <svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#arrow-right"></use></svg></a>
-                        }
                     </li>
                 }
             </ol>
-            <p class="d5p-footnote">@(Network.Value.LoopbackOnly ? "Projects, source files and exports stay on this computer." : "Projects, source files and exports are stored on the Cutlist server.")</p>
-        </section>
-    }
-
-    @if (empty)
-    {
-        <section class="d5p-intro" aria-labelledby="add-heading">
-            <p class="d5p-label">For one talking-head recording at a time</p>
-            <h1 id="add-heading" class="d5p-display">See every cut<br class="wide-only"> before it happens.</h1>
-            <p class="lede">Find repeated takes and long pauses in one video. You choose what stays. Your original file never changes.</p>
-        </section>
-    }
-
-    <section id="add-video" class="d5p-plate d5p-import" aria-labelledby="@(empty ? "import-heading" : "add-heading")">
-        <div class="d5p-import-head">
-            <p class="d5p-label">@(empty ? "Import" : "Add a video")</p>
-            <h2 id="@(empty ? "import-heading" : "add-heading")">@(empty ? "Import a recording" : "Add another recording")</h2>
-        </div>
-
-        <form class="import-form d5p-form" method="post" action="/Projects/Import" enctype="multipart/form-data" asp-antiforgery="true"
-              data-import-form data-start-open="@refused.ToString().ToLowerInvariant()">
-            @if (formAlert is not null)
-            {
-                <p class="notice notice-error" role="alert">@formAlert</p>
-            }
-            <div class="file-action">
-                <label class="btn file-picker @(imported is null ? "btn-primary" : null)">
-                    <svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#upload-simple"></use></svg>
-                    <span data-file-label>Choose a video</span>
-                    <input id="Recording" name="Recording" type="file" accept=".mp4,.mov,video/mp4,video/quicktime" required
-                           aria-describedby="video-limits recording-error" aria-invalid="@Invalid("Recording")">
-                </label>
-                @if (empty && !refused)
-                {
-                    <span class="hand hint-add" data-first-hint="add" hidden aria-hidden="true">
-                        <svg viewBox="0 0 36 20" fill="none" aria-hidden="true"><path d="M33 3C27 14 16 17 3 12m0 0 6-4m-6 4 3 6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                        Start here
-                    </span>
-                }
-            </div>
-            <p data-file-name class="picked-file d5p-picked" role="status" hidden></p>
-            <div id="recording-error" class="field-error d5p-field-error">@Html.ValidationMessage("Recording")</div>
-            @if (formatRefused)
-            {
-                <p class="hint">Keep your original. Make a separate copy using the settings below, then choose that copy.</p>
-            }
-            <p id="video-limits" class="hint d5p-hint">One MP4 or MOV, up to 10 minutes. @(Network.Value.LoopbackOnly ? "Stays on this computer." : "It is uploaded to the Cutlist server for processing.")</p>
-            <details id="video-format" class="disclosure format-help d5p-details" open="@formatRefused">
-                <summary>Will my video work?</summary>
-                <div>
-                    <p>Cutlist accepts MP4 and MOV recordings up to 1 GiB and 10 minutes with H.264 or HEVC 8-bit SDR video, AAC audio, 23 to 61 frames per second (constant or variable), and up to 4K (3840×2160) in landscape or portrait. Your original file is kept untouched; when needed, Cutlist prepares a private 30 fps H.264 working copy in the background.</p>
-                    <p>HDR video (10-bit, PQ or HLG) is not supported yet. Turn off HDR video in your camera settings, then record again.</p>
-                </div>
-            </details>
-            <div class="import-fields d5p-fields" data-import-fields>
-                <div class="field d5p-field">
-                    <label asp-for="Title">Video title</label>
-                    <input asp-for="Title" type="text" required autocomplete="off" aria-describedby="title-error" aria-invalid="@Invalid("Title")">
-                    <span asp-validation-for="Title" id="title-error" class="field-error"></span>
-                </div>
-                <div class="field d5p-field d5p-consent">
-                    <label class="check"><input asp-for="Consent" required aria-describedby="consent-error" aria-invalid="@Invalid("Consent")"> I have permission to process this recording.</label>
-                    <span asp-validation-for="Consent" id="consent-error" class="field-error"></span>
-                </div>
-                <button type="submit" class="btn">Add video <svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#arrow-right"></use></svg></button>
-                <p class="d5p-footnote">Cutlist keeps its own copy and never changes your original.</p>
-            </div>
-        </form>
-    </section>
-
-    @if (empty)
-    {
-        <section class="practice d5p-plate d5p-practice" data-practice aria-labelledby="practice-heading">
-            <div class="practice-header d5p-practice-head">
-                <div>
-                    <p class="d5p-label">Practice</p>
-                    <h2 id="practice-heading">Try a sample</h2>
-                </div>
-                <span class="tag d5p-chip">Practice only</span>
-            </div>
-            <p>These takes say different things. What would you keep?</p>
-            <div class="practice-takes d5p-takes">
-                <div class="practice-take d5p-take" data-practice-take="1">
-                    <p class="take-label">Take 1</p>
-                    <p class="speech">“I stayed for <mark class="diff">three</mark> years.”</p>
-                    <button class="btn" type="button" data-practice-choice="1" aria-pressed="false">Keep take 1</button>
-                </div>
-                <div class="practice-take d5p-take" data-practice-take="2">
-                    <p class="take-label">Take 2</p>
-                    <p class="speech">“I stayed for <mark class="diff">four</mark> years.”</p>
-                    <button class="btn" type="button" data-practice-choice="2" aria-pressed="false">Keep take 2</button>
-                </div>
-            </div>
-            <button class="btn" type="button" data-practice-choice="both" aria-pressed="false">Keep both</button>
-            <div class="practice-result d5p-readout" role="status">
-                <div class="practice-track" aria-hidden="true"><span></span><span data-practice-piece="1"></span><span data-practice-piece="2"></span><span></span></div>
-                <div class="practice-time"><span>Planned video length</span><strong data-practice-time>09:12.0</strong></div>
-                <p class="hint" data-practice-result>Nothing comes out until you choose and approve it.</p>
-            </div>
+            <p class="empty dash-none" data-pj-none hidden><svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#search"></use></svg><span>No projects match.</span></p>
         </section>
     }
 </main>

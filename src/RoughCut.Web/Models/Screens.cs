@@ -37,6 +37,10 @@ public sealed record ReviewScreen
     public Guid? ApprovalId { get; init; }
     public IReadOnlyList<TimeRange> ManualRemoved { get; init; } = [];
     public bool HasHiddenRemovals { get; init; }
+    public bool CanUndo { get; init; }
+    public bool CanRedo { get; init; }
+    public bool Analyzed { get; init; }                               // at least one analysis has finished
+    public IReadOnlyList<string> AnalysisNotes { get; init; } = [];   // what the latest analysis could not do
 
     // Live Review Source only: phrases the transcript has more than once (F-003), for the owner to confirm as takes.
     // Confirmable once the latest analysis used ProposalRevision; until then Find suggestions comes first.
@@ -55,6 +59,8 @@ public sealed record ReviewScreen
     public string PlanHref { get; init; } = "";
     public string ExportHref { get; init; } = "";
     public string? VideoUrl { get; init; }
+    public string? PosterUrl { get; init; }   // sample and demo screens: the still shown before the video plays
+    public string? PeaksUrl { get; init; }    // sample and demo screens: the waveform (live screens use /Projects/{id}/peaks)
 
     public int Pending => Suggestions.Count(s => s.Decision == Decision.Pending);
     public IReadOnlyList<TimeRange> Removed =>
@@ -69,7 +75,7 @@ public sealed record ReviewScreen
     public IReadOnlyList<StripPiece> Pieces()
     {
         var suggestionMarks = Suggestions
-            .SelectMany(s => s.Kind == SuggestionKind.QuietSection
+            .SelectMany(s => s.IsRange
                 ? [new StripPiece(s.Range, s, null, Word(s.Decision))]
                 : s.Takes.Select(t => new StripPiece(t.Range, s, t.Number,
                     s.Decision == Decision.Removed ? (t.Number == s.UsedTake ? "kept" : "removed") : Word(s.Decision))));
@@ -133,6 +139,14 @@ public sealed record ExportScreen
     public string? VideoDownloadUrl { get; init; }
     public string? PackageDownloadUrl { get; init; }
     public string? Error { get; init; }
+
+    // Export settings: the source frame, the output heights it can be made at (null: its own size), and the height of
+    // the export shown. Started: a render was asked for the current approval.
+    public int SourceWidth { get; init; }
+    public int SourceHeight { get; init; }
+    public IReadOnlyList<int?> Sizes { get; init; } = [null];
+    public int? Height { get; init; }
+    public bool Started { get; init; }
 }
 
 public enum ToolState { Ready, Missing, Unsupported }

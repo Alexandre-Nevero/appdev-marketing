@@ -5,63 +5,53 @@
 }
 @* Shown by Hosting/DatabaseGate while the cloud database sleeps or wakes, so it must never touch the database. *@
 <!DOCTYPE html>
-<html lang="en" data-theme="light">
+<html lang="en" data-theme="dark">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#111113">
     @if (Model.ReloadSeconds is { } seconds)
     {
         <meta http-equiv="refresh" content="@seconds">
     }
     <meta name="robots" content="noindex">
     <title>@title · Cutlist</title>
-    <script>
-        try {
-            var t = localStorage.getItem('dim-theme');
-            if (t === 'dark') document.documentElement.setAttribute('data-theme', 'dark');
-            else if (t === 'system') document.documentElement.removeAttribute('data-theme');
-            else document.documentElement.setAttribute('data-theme', 'light');
-        } catch (e) { /* private mode: stay light */ }
-    </script>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg">
-    <link rel="preload" href="/fonts/dimension/poppins-latin-500-normal.woff2" as="font" type="font/woff2" crossorigin>
-    <link rel="preload" href="/fonts/dimension/geist-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
-    <link rel="stylesheet" href="~/css/dimension-site.css" asp-append-version="true">
-    <link rel="stylesheet" href="~/css/header.css" asp-append-version="true">
-    <link rel="stylesheet" href="~/css/sign-in.css" asp-append-version="true">
+    <link rel="stylesheet" href="~/css/cl.css" asp-append-version="true">
+    <link rel="stylesheet" href="~/css/cl-pages.css" asp-append-version="true">
 </head>
-<body class="dim-page motion-v2 auth-page">
-    <a class="dim-skip" href="#main">Skip to content</a>
+<body class="auth-page">
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="site-top">
+        <a class="brand" href="/" aria-label="Cutlist, home"><img src="/favicon.svg" width="28" height="28" alt=""><span>Cutlist</span></a>
+    </header>
 
-    <partial name="_SiteHeader" />
-
-    <main id="main" class="auth-main">
-        <section class="auth-shell" aria-labelledby="waking-heading">
-            <header class="auth-head">
-                <p class="auth-kicker">@(Model.Unavailable ? "Server notice" : "One moment")</p>
-                <h1 class="auth-title" id="waking-heading">@title</h1>
-                <p class="auth-sub">
-                    @if (Model.Unavailable)
-                    {
-                        <text>Cutlist can't reach its database. The sample still works. Try again in a few minutes.</text>
-                    }
-                    else if (Model.ReloadSeconds is null)
-                    {
-                        <text>Cutlist was asleep, so your last step didn't go through. It's waking up now. Go back and try again in a minute.</text>
-                    }
-                    else
-                    {
-                        <text>Cutlist sleeps when nobody is using it. Waking up takes about a minute, and this page reloads by itself.</text>
-                    }
-                </p>
-            </header>
+    <main id="main" class="auth">
+        <section class="auth-card panel" aria-labelledby="waking-heading">
+            @if (!Model.Unavailable && Model.ReloadSeconds is not null)
+            {
+                <div class="bar auth-bar" data-indeterminate="true" aria-hidden="true"><i></i></div>
+            }
+            <h1 id="waking-heading">@title</h1>
+            <p class="auth-sub">
+                @if (Model.Unavailable)
+                {
+                    <text>Cutlist can't reach its database. The sample still works. Try again in a few minutes.</text>
+                }
+                else if (Model.ReloadSeconds is null)
+                {
+                    <text>Cutlist was asleep, so your last step didn't go through. It's waking up now. Go back and try again in a minute.</text>
+                }
+                else
+                {
+                    <text>Cutlist sleeps when nobody is using it. Waking up takes about a minute, and this page reloads by itself.</text>
+                }
+            </p>
             <div class="auth-actions">
-                <a class="auth-submit" href="/demo">Try the sample while you wait</a>
-                <a class="auth-btn auth-btn--ghost" href="@Model.RetryHref">@(Model.ReloadSeconds is null ? "Go back" : "Try again now")</a>
+                <a class="btn btn-primary" href="/demo">Try the sample while you wait</a>
+                <a class="btn" href="@Model.RetryHref">@(Model.ReloadSeconds is null ? "Go back" : "Try again now")</a>
             </div>
         </section>
     </main>
-
-    <script src="~/js/dimension-site.js" asp-append-version="true" defer></script>
 </body>
 </html>

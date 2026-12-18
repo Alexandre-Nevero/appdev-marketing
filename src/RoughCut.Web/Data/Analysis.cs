@@ -39,7 +39,9 @@ public sealed class AnalysisRun
     public List<Candidate> Candidates { get; set; } = [];
 }
 
-public enum CandidateKind { Quiet, Repeat }
+// Quiet: a long low-volume span. Repeat: two takes of one passage. Trim: footage before the first or after the last
+// spoken word (setting up, reaching for the camera), proposed as extra footage.
+public enum CandidateKind { Quiet, Repeat, Trim }
 
 // A pending suggestion. It never removes anything by itself (BR-001).
 public sealed class Candidate
@@ -71,7 +73,8 @@ public sealed class Candidate
 }
 
 // How the owner decided one candidate (F-004). Keep keeps everything; the removes name exactly what goes.
-public enum DecisionChoice { Keep, Remove, RemoveEarlierTake, RemoveLaterTake }
+// Later marks a suggestion to come back to: it removes nothing and still counts as undecided.
+public enum DecisionChoice { Keep, Remove, RemoveEarlierTake, RemoveLaterTake, Later }
 
 // A decision saved with a plan revision, so every revision says exactly what was decided.
 public sealed class PlanDecision

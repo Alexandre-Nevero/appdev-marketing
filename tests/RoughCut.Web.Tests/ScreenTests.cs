@@ -29,7 +29,7 @@ public sealed class ScreenTests
         var card = Expect.Single(page.QuerySelectorAll("article[data-detail]:not([hidden])"));
         Assert.That(card.TextContent, Does.Contain("Take 2 leaves out the name Artemis II"));
         Assert.That(card.TextContent, Does.Contain("Play take 1"));
-        Assert.That(card.TextContent, Does.Contain("Use take 2"));
+        Assert.That(card.TextContent, Does.Contain("Keep take 2"));
         Assert.That(card.TextContent, Does.Contain("Keep both"));
         Assert.That(page.QuerySelectorAll("nav[aria-label='Editing steps'] a[href^='/preview/export']"), Is.Empty);
     }
@@ -38,49 +38,37 @@ public sealed class ScreenTests
     public async Task Review_timeline_names_each_cue_and_shows_both_endpoints()
     {
         var page = await Load("/demo/source?d1=pending&d2=removed");
-        var cues = page.QuerySelectorAll(".strip-wrap button[data-cue]");
+        var cues = page.QuerySelectorAll(".ed-tl button.ed-mark[data-cue]");
         Assert.That(cues.Length, Is.EqualTo(3));
         Expect.Each(cues, c => Assert.That(c.GetAttribute("type"), Is.EqualTo("button")));
-        Assert.That(cues[0].TextContent, Does.Contain("Take 1").IgnoreCase);
-        Assert.That(cues[1].TextContent, Does.Contain("Take 2").IgnoreCase);
-        Assert.That(cues[2].TextContent, Does.Contain("Quiet section").IgnoreCase);
-        Assert.That(cues[0].TextContent, Does.Contain("To decide").IgnoreCase);
-        Assert.That(cues[1].TextContent, Does.Contain("To decide").IgnoreCase);
-        Assert.That(cues[2].TextContent, Does.Contain("Removed").IgnoreCase);
-        Assert.That(cues[0].GetAttribute("data-take"), Is.EqualTo("1"));
-        Assert.That(cues[1].GetAttribute("data-take"), Is.EqualTo("2"));
-        Assert.That(cues[0].GetAttribute("data-s"), Is.EqualTo("1"));
-        Assert.That(cues[1].GetAttribute("data-s"), Is.EqualTo("1"));
-        Assert.That(cues[2].GetAttribute("data-s"), Is.EqualTo("2"));
-        var ruler = page.QuerySelectorAll(".strip-wrap .ruler span");
-        Assert.That(ruler[0].TextContent.Trim(), Is.EqualTo("00:00"));
-        Assert.That(ruler[ruler.Length - 1].TextContent.Trim(), Is.EqualTo("01:09.8"));
+        Assert.That(cues.Select(c => c.QuerySelector(".ed-mark-label")!.TextContent), Is.EqualTo(["Take 1", "Take 2", "Quiet section"]));
+        Assert.That(cues.Select(c => c.GetAttribute("data-state")), Is.EqualTo(["pending", "pending", "removed"]));
+        Assert.That(cues.Select(c => c.GetAttribute("data-cue")), Is.EqualTo(["1", "1", "2"]));
+        Assert.That(cues[0].TextContent, Does.Contain("To decide"));
+        Assert.That(cues[2].TextContent, Does.Contain("Removed"));
+        Assert.That(page.QuerySelector("[data-total]")!.TextContent.Trim(), Is.EqualTo("01:09.8"));
     }
 
     [Test]
     public async Task Suggestions_pair_each_icon_with_its_type_decision_and_recording_time()
     {
         var page = await Load("/demo/source?d1=pending&d2=removed");
-        var rows = page.QuerySelectorAll("#suggestions button");
+        var rows = page.QuerySelectorAll("#suggestions .ed-item");
         Assert.That(rows.Length, Is.EqualTo(2));
-        Assert.That(rows[0].QuerySelector(".d5r-item-kind")?.TextContent, Is.EqualTo("Retake"));
-        Assert.That(rows[0].QuerySelector("[data-word]")?.TextContent, Is.EqualTo("To decide"));
-        Assert.That(rows[1].QuerySelector(".d5r-item-kind")?.TextContent, Is.EqualTo("Quiet section"));
-        Assert.That(rows[1].QuerySelector("[data-word]")?.TextContent, Is.EqualTo("Removed"));
+        Assert.That(rows[0].QuerySelector(".ed-item-kind")?.TextContent, Is.EqualTo("Repeated take"));
+        Assert.That(rows[0].QuerySelector("[data-word]")?.TextContent, Is.EqualTo("To review"));
+        Assert.That(rows[1].QuerySelector(".ed-item-kind")?.TextContent, Is.EqualTo("Long pause"));
+        Assert.That(rows[1].QuerySelector("[data-word]")?.TextContent, Is.EqualTo("Cut"));
         foreach (var row in rows)
         {
             Assert.That(row.QuerySelector("svg[aria-hidden=true] use"), Is.Not.Null);
-            var detail = page.QuerySelector($"[data-detail='{row.GetAttribute("data-select")}'] .d5r-more-time");
-            Assert.That(detail!.TextContent, Does.Contain(row.QuerySelector(".d5r-item-tc")!.TextContent));
+            var detail = page.QuerySelector($"[data-detail='{row.GetAttribute("data-select")}'] [data-seek]");
+            Assert.That(detail!.TextContent, Does.Contain(row.QuerySelector(".ed-item-tc")!.TextContent));
         }
         Assert.That(page.QuerySelector("[data-keep-rest]")?.TextContent.Trim(), Is.EqualTo("Keep remaining (1)"));
-        var tools = page.QuerySelectorAll(".d5r-drawer > summary");
-        Assert.That(tools.Select(t => t.TextContent.Trim()), Is.EqualTo(["Timeline", "Transcript"]));
-        Expect.Each(tools, t => Assert.That(t.QuerySelector("svg[aria-hidden=true]"), Is.Not.Null));
-        // One drawer open at a time, and the transcript scrolls in its own labelled box a keyboard can reach.
-        Expect.Each(page.QuerySelectorAll(".d5r-drawer"), d => Assert.That(d.GetAttribute("name"), Is.EqualTo("review-drawers")));
-        var transcript = page.QuerySelector(".d5r-drawer ol.transcript");
-        Assert.That(transcript?.GetAttribute("tabindex"), Is.EqualTo("0"));
+        var tabs = page.QuerySelectorAll("[role=tablist] [role=tab]");
+        Assert.That(tabs.Select(t => t.GetAttribute("data-tab")), Is.EqualTo(["suggestions", "transcript"]));
+        var transcript = page.QuerySelector("#panel-transcript ol.transcript");
         Assert.That(string.IsNullOrWhiteSpace(transcript?.GetAttribute("aria-label")), Is.False);
     }
 
@@ -115,29 +103,31 @@ public sealed class ScreenTests
     [Test]
     public async Task Cut_plan_refuses_approval_while_suggestions_are_pending()
     {
-        var page = await Load("/preview/plan");
+        var page = await Load("/preview/plan");   // the plan is checked on the final-cut page
 
-        Assert.That(page.Body!.TextContent, Does.Contain("Keep or review remaining suggestions before approving."));
-        Assert.That(page.QuerySelector("[data-approve]")!.HasAttribute("disabled"), Is.True);
+        Assert.That(page.QuerySelector("main h1")!.TextContent.Trim(), Is.EqualTo("Final cut"));
+        Assert.That(page.Body!.TextContent, Does.Contain("Suggestions still open"));
+        Assert.That(page.QuerySelector("a[href*='state=ready']"), Is.Null);   // no Export until they are decided or kept
+        Assert.That(page.QuerySelector(".fc-step a[href*='d1=kept']")!.TextContent.Trim(), Is.EqualTo("Keep them as they are"));
     }
 
     [Test]
     public async Task Cut_plan_shows_the_planned_runtime_once_every_suggestion_is_decided()
     {
-        var page = await Load("/preview/plan?d1=t2&d2=removed");
+        var page = await Load("/preview/export?d1=t2&d2=removed");
 
-        Assert.That(page.QuerySelector(".runtime")!.TextContent, Does.Contain("01:09.8"));
-        Assert.That(page.QuerySelector(".runtime")!.TextContent, Does.Contain("00:59.5"));
-        Assert.That(page.QuerySelectorAll("#cuts > li").Length, Is.EqualTo(2));
-        Assert.That(page.QuerySelector("[data-approve]")!.HasAttribute("disabled"), Is.False);
+        Assert.That(page.QuerySelector(".fc-numbers")!.TextContent, Does.Contain("01:09.8"));
+        Assert.That(page.QuerySelector(".fc-numbers")!.TextContent, Does.Contain("00:59.5"));
+        Assert.That(page.QuerySelectorAll(".fc-cut-list > li").Length, Is.EqualTo(2));
+        Assert.That(page.QuerySelector("a[href*='state=ready']")!.TextContent.Trim(), Is.EqualTo("Export video"));
     }
 
     [Test]
     public async Task A_revoked_approval_is_shown_as_revoked_with_its_reason()
     {
-        var page = await Load("/preview/plan?state=stale");
+        var page = await Load("/preview/export?state=stale");
 
-        Assert.That(page.QuerySelector(".plan-tag")!.TextContent, Does.Contain("revoked"));
+        Assert.That(page.Body!.TextContent, Does.Contain("This project changed. Review the current version."));
         Assert.That(page.Body!.TextContent, Does.Contain("Suggestion 2 changed after plan 7 was approved."));
     }
 
@@ -168,43 +158,20 @@ public sealed class ScreenTests
         var page = await Load("/preview/export");
 
         Assert.That(page.QuerySelector("a[download]"), Is.Null);
-        Assert.That(page.Body!.TextContent, Does.Contain("Approve your cut"));
+        Assert.That(page.Body!.TextContent, Does.Contain("Suggestions still open"));
     }
 
-    [TestCase(null)]
-    [TestCase("1")]
-    public async Task Approval_requires_the_flagged_removal_acknowledgement_and_preserves_the_reviewed_cut(string? acknowledged)
+    // The sample keeps its choices in the URL: Export on the final-cut page leads to the matching pre-made cut.
+    [Test]
+    public async Task Sample_export_preserves_the_reviewed_cut()
     {
-        var client = dev.Client;
-        const string choices = "d1=t1&d2=kept";
-        var draft = new HtmlParser().ParseDocument(await client.GetStringAsync($"/preview/plan?{choices}"));
-        var form = draft.QuerySelector("form[data-approve-form]")!;
-        Assert.That(form.GetAttribute("method")!.ToLowerInvariant(), Is.EqualTo("post"));
-        var payload = new List<KeyValuePair<string, string>>
-        {
-            new("__RequestVerificationToken", form.QuerySelector("input[name=__RequestVerificationToken]")!.GetAttribute("value")!),
-            new("reviewed", "true"),
-        };
-        if (acknowledged is not null) payload.Add(new("acknowledged", acknowledged));
+        var draft = await Load("/preview/export?d1=t1&d2=kept");
+        Assert.That(draft.QuerySelectorAll(".fc-cut-list > li"), Has.Exactly(1).Items);
+        Assert.That(draft.QuerySelector(".fc-numbers")!.TextContent, Does.Contain("01:06.3"));
 
-        var response = await client.PostAsync(form.GetAttribute("action"), new FormUrlEncodedContent(payload));
-        response.EnsureSuccessStatusCode();
-        var result = new HtmlParser().ParseDocument(await response.Content.ReadAsStringAsync());
-        Assert.That(result.QuerySelectorAll("#cuts > li"), Has.Exactly(1).Items);
-        Assert.That(result.QuerySelector(".runtime")!.TextContent, Does.Contain("01:06.3"));
-        var makeVideo = result.QuerySelector("a#make-video");
-        if (acknowledged is null)
-        {
-            Assert.That(result.Body!.TextContent, Does.Contain("Keep or review remaining suggestions before approving."));
-            Assert.That(makeVideo, Is.Null);
-        }
-        else
-        {
-            Assert.That(makeVideo, Is.Not.Null);
-            var export = new HtmlParser().ParseDocument(await client.GetStringAsync(makeVideo.GetAttribute("href")));
-            Assert.That(export.QuerySelector(".runtime")!.TextContent, Does.Contain("01:06.3"));
-            Assert.That(export.QuerySelector("a[download]"), Is.Not.Null);
-        }
+        var export = await Load(draft.QuerySelector("a[href*='state=ready']")!.GetAttribute("href")!);
+        Assert.That(export.QuerySelector(".fc-done-stats .fc-good")!.TextContent, Does.Contain("01:06.3"));
+        Assert.That(export.QuerySelector("a[download]")!.GetAttribute("href"), Is.EqualTo("/media/sample/cuts/cut-d1t1-d2kept.mp4"));
     }
 
     [Test]
@@ -227,7 +194,6 @@ public sealed class ScreenTests
     }
 
     [TestCase("/preview/source")]
-    [TestCase("/preview/plan")]
     [TestCase("/preview/export")]
     [TestCase("/preview/setup")]
     public async Task Previews_are_not_served_outside_development(string path)
@@ -261,7 +227,7 @@ public sealed class ScreenTests
         using var app = new TestApp(environment: "Development");
         var client = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
 
-        var response = await client.GetAsync("/css/site.css");
+        var response = await client.GetAsync("/css/cl-pages.css");
 
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
     }

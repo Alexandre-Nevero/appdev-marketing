@@ -51,7 +51,8 @@ public sealed class ExportController(RoughCutDb db, UserManager<IdentityUser> us
         var latestRender = plan.Approval == ApprovalState.Approved
             ? await db.Jobs.AsNoTracking()
                 .Where(j => j.ProjectId == id && j.OwnerId == owner && j.Type == JobType.Render
-                    && j.RequestKey == ExportService.RequestKey(plan.Digest))
+                    && (j.RequestKey == ExportService.RequestKey(plan.Digest)
+                        || j.RequestKey.StartsWith(ExportService.RequestKey(plan.Digest) + ":")))
                 .OrderByDescending(j => j.CreatedAtUtc)
                 .FirstOrDefaultAsync(cancellation)
             : null;
@@ -60,8 +61,9 @@ public sealed class ExportController(RoughCutDb db, UserManager<IdentityUser> us
         var activeJob = latestRender is { State: JobState.Queued or JobState.Running or JobState.CancelRequested }
             ? latestRender : null;
         var state = plan.Approval == ApprovalState.Revoked && exportList.Count > 0 ? "stale" : null;
-        var renderState = currentExport is not null ? JobState.Succeeded
-            : latestRender?.State ?? JobState.Queued;
+        // A render in progress (another size, say) is shown before an export already made.
+        var renderState = activeJob?.State
+            ?? (currentExport is not null ? JobState.Succeeded : latestRender?.State ?? JobState.Queued);
 
         IReadOnlyList<ExportFile> files = [];
         string? videoUrl = null, packageUrl = null;
@@ -95,14 +97,71 @@ public sealed class ExportController(RoughCutDb db, UserManager<IdentityUser> us
             VideoDownloadUrl = videoUrl,
             PackageDownloadUrl = packageUrl,
             Error = TempData["ExportError"] as string,
+            SourceWidth = source.Width,
+            SourceHeight = source.Height,
+            Sizes = ExportService.SizesFor(source.Height),
+            Height = activeJob is not null ? ExportService.ParseKey(activeJob.RequestKey)?.Height : currentExport?.Height,
+            Started = latestRender is not null || currentExport is not null,
         });
+    }
+
+    // What the export page polls while a render runs: the page reloads when the state word changes, and moves its
+    // progress bar from processedMs in between.
+    [HttpGet("/Projects/{id:guid}/Export/Status")]
+    public async Task<IActionResult> Status(Guid id, CancellationToken cancellation)
+    {
+        var owner = Owner;
+        var plan = await plans.CurrentAsync(owner, id, cancellation);
+        if (plan is null) return NotFound();
+        var key = plan.Approval == ApprovalState.Approved ? ExportService.RequestKey(plan.Digest) : null;
+        var job = key is null ? null : await db.Jobs.AsNoTracking()
+            .Where(j => j.ProjectId == id && j.OwnerId == owner && j.Type == JobType.Render
+                && (j.RequestKey == key || j.RequestKey.StartsWith(key + ":")))
+            .OrderByDescending(j => j.CreatedAtUtc)
+            .Select(j => new { j.State, j.ProcessedMs, j.Stage })
+            .FirstOrDefaultAsync(cancellation);
+        var state = job is null ? "none" : job.State == JobState.CancelRequested ? "cancel_requested" : job.State.ToString().ToLowerInvariant();
+        return Json(new
+        {
+            state,
+            done = job is null || job.State is not (JobState.Queued or JobState.Running or JobState.CancelRequested),
+            processedMs = job?.ProcessedMs ?? 0,
+            stage = job?.Stage,
+        });
+    }
+
+    // Export from the final-cut page: pressing Export approves exactly the cut the page showed (the plan revision and
+    // snapshot digest must both still be current), then asks for a render at the chosen size. Nothing undecided is
+    // approved: open suggestions must be kept or decided first.
+    [HttpPost("/Projects/{id:guid}/Export/Start")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Start(Guid id, [Microsoft.AspNetCore.Mvc.ModelBinding.BindRequired] int expectedRevision,
+        string? digest, int? height, CancellationToken cancellation)
+    {
+        var back = $"/Projects/{id}/Export";
+        if (!ModelState.IsValid)
+        {
+            TempData["ExportError"] = "Check the highlighted fields or time ranges.";
+            return Redirect(back);
+        }
+        var approval = await plans.ApproveAsync(Owner, id, expectedRevision, digest ?? "", reviewed: true, cancellation);
+        if (approval.Error == NotYours) return NotFound();
+        if (approval.Error is not null || approval.ApprovalId is not { } approvalId)
+        {
+            TempData["ExportError"] = approval.Error;
+            return Redirect(back);
+        }
+        var result = await exports.RequestAsync(Owner, id, approvalId, cancellation, height);
+        if (result.Error == NotYours) return NotFound();
+        if (result.Error is not null) TempData["ExportError"] = result.Error;
+        return Redirect(back);
     }
 
     [HttpPost("/Projects/{id:guid}/Export/Render")]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Render(Guid id, Guid approvalId, CancellationToken cancellation)
+    public async Task<IActionResult> Render(Guid id, Guid approvalId, int? height, CancellationToken cancellation)
     {
-        var result = await exports.RequestAsync(Owner, id, approvalId, cancellation);
+        var result = await exports.RequestAsync(Owner, id, approvalId, cancellation, height);
         if (result.Error == NotYours) return NotFound();
         if (result.Error is not null) TempData["ExportError"] = result.Error;
         return Redirect($"/Projects/{id}/Export");

@@ -12,7 +12,8 @@ public static class RenderPlan
 {
     // Re-encode matching audio and video intervals, reset timestamps and concatenate them in source order.
     // Audio and video use the same boundaries. Only numbers from the snapshot go into the graph.
-    public static string Filter(IReadOnlyList<PlanRange> kept)
+    // height: scale the joined video down to this frame height (width keeps the aspect ratio, rounded to even).
+    public static string Filter(IReadOnlyList<PlanRange> kept, int? height = null)
     {
         var parts = new List<string>();
         for (var i = 0; i < kept.Count; i++)
@@ -22,7 +23,13 @@ public static class RenderPlan
             parts.Add($"[0:a]atrim=start={start}:end={end},asetpts=PTS-STARTPTS[a{i}]");
         }
         var inputs = string.Concat(Enumerable.Range(0, kept.Count).Select(i => $"[v{i}][a{i}]"));
-        parts.Add($"{inputs}concat=n={kept.Count}:v=1:a=1[v][a]");
+        if (height is { } h)
+        {
+            parts.Add($"{inputs}concat=n={kept.Count}:v=1:a=1[joined][a]");
+            parts.Add($"[joined]scale=-2:{h.ToString(CultureInfo.InvariantCulture)}:flags=lanczos[v]");
+        }
+        else
+            parts.Add($"{inputs}concat=n={kept.Count}:v=1:a=1[v][a]");
         return string.Join(';', parts);
     }
 

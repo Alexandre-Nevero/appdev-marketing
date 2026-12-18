@@ -15,7 +15,8 @@ namespace RoughCut.Web.Controllers;
 // deleting project is a plain 404 (ERR-004), so the screens never reveal whether it exists.
 [Authorize]
 public sealed class ReviewController(PlanService plans, TranscriptService transcripts, SectionService sections,
-    AnalysisService analysis, RoughCutDb db, UserManager<IdentityUser> users) : Controller
+    AnalysisService analysis, RoughCutDb db, UserManager<IdentityUser> users, IConfiguration configuration,
+    RoughCut.Web.Jobs.ProgressService progress) : Controller
 {
     const string NotYours = "Sign in or open a project you own.";              // ERR-004
     const string CheckFields = "Check the highlighted fields or time ranges."; // ERR-001
@@ -23,7 +24,7 @@ public sealed class ReviewController(PlanService plans, TranscriptService transc
     string Owner => users.GetUserId(User)!;
 
     string SourcePath(Guid id) => $"/Projects/{id}/Review";
-    string PlanPath(Guid id) => $"/Projects/{id}/Plan";
+    string PlanPath(Guid id) => $"/Projects/{id}/Export";   // the final cut: check, approve and export
 
     // A value that is missing or cannot be read binds as 0 (or null) and only marks the model state invalid.
     // Edits never go ahead on such a value: "abc" as a start time must not become 0 (ERR-001).
@@ -36,10 +37,17 @@ public sealed class ReviewController(PlanService plans, TranscriptService transc
     // edit: a proposal key, whose takes "Edit before confirming" puts in the manual section form. at: show the
     // suggestion that starts at this source millisecond first (the one a proposal confirmation just made).
     [HttpGet("/Projects/{id:guid}/Review")]
-    public async Task<IActionResult> Source(Guid id, string? edit, int? at, CancellationToken cancellation)
+    public async Task<IActionResult> Source(Guid id, string? edit, int? at, bool open, CancellationToken cancellation)
     {
         var screen = await ScreenAsync(Owner, id, cancellation, proposals: true, edit, at);
-        return screen is null ? NotFound() : View("~/Views/Review/Source.cshtml", screen);
+        if (screen is null) return NotFound();
+
+        // While the first automatic analysis is still running, the project's processing screen comes first.
+        // open=true is the owner choosing to open the editor anyway.
+        if (!open && !screen.Analyzed && configuration.GetValue("Jobs:AutoAnalyze", true)
+            && await progress.ForProjectAsync(Owner, id, cancellation) is { Ready: false, Error: null })
+            return Redirect($"/Projects/{id}");
+        return View("~/Views/Review/Source.cshtml", screen);
     }
 
     [HttpPost("/Projects/{id:guid}/Source/Transcribe")]
@@ -140,44 +148,73 @@ public sealed class ReviewController(PlanService plans, TranscriptService transc
 
     [HttpPost("/Projects/{id:guid}/Plan/KeepPending")]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> KeepPending(Guid id, [BindRequired] int expectedRevision, CancellationToken cancellation)
+    public async Task<IActionResult> KeepPending(Guid id, [BindRequired] int expectedRevision, string? returnUrl,
+        CancellationToken cancellation)
     {
         if (!ModelState.IsValid) return Unreadable("ReviewError", SourcePath(id));
         var result = await plans.KeepPendingAsync(Owner, id, expectedRevision, cancellation);
         if (result.Error == NotYours) return NotFound();
-        if (result.Error is not null) TempData["ReviewError"] = result.Error;
-        return Redirect(SourcePath(id));
+        var back = returnUrl is not null && Url.IsLocalUrl(returnUrl) ? returnUrl : SourcePath(id);
+        if (result.Error is not null) TempData[back == PlanPath(id) ? "ExportError" : "ReviewError"] = result.Error;
+        return Redirect(back);
     }
 
+    // Undo and redo step through the owner's own plan edits (PlanService.UndoAsync). Each is a new plan revision.
+    [HttpPost("/Projects/{id:guid}/Plan/Undo")]
+    [ValidateAntiForgeryToken]
+    public Task<IActionResult> Undo(Guid id, [BindRequired] int expectedRevision, string? returnUrl, CancellationToken cancellation) =>
+        StepAsync(id, expectedRevision, returnUrl, redo: false, cancellation);
+
+    [HttpPost("/Projects/{id:guid}/Plan/Redo")]
+    [ValidateAntiForgeryToken]
+    public Task<IActionResult> Redo(Guid id, [BindRequired] int expectedRevision, string? returnUrl, CancellationToken cancellation) =>
+        StepAsync(id, expectedRevision, returnUrl, redo: true, cancellation);
+
+    async Task<IActionResult> StepAsync(Guid id, int expectedRevision, string? returnUrl, bool redo, CancellationToken cancellation)
+    {
+        if (!ModelState.IsValid) return Unreadable("ReviewError", SourcePath(id));
+        var result = redo
+            ? await plans.RedoAsync(Owner, id, expectedRevision, cancellation)
+            : await plans.UndoAsync(Owner, id, expectedRevision, cancellation);
+        if (result.Error == NotYours) return NotFound();
+        if (result.Error is not null) TempData["ReviewError"] = result.Error;
+        return Redirect(returnUrl is not null && Url.IsLocalUrl(returnUrl) ? returnUrl : SourcePath(id));
+    }
+
+    // The cut plan is checked and approved on the final-cut (export) page.
     [HttpGet("/Projects/{id:guid}/Plan")]
     public async Task<IActionResult> Plan(Guid id, CancellationToken cancellation)
     {
         var screen = await ScreenAsync(Owner, id, cancellation);
-        return screen is null ? NotFound() : View("~/Views/Review/Plan.cshtml", screen);
+        return screen is null ? NotFound() : Redirect(PlanPath(id));
     }
 
     [HttpPost("/Projects/{id:guid}/Plan/Remove")]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Remove(Guid id, [BindRequired] int expectedRevision, [BindRequired] long startMs,
-        [BindRequired] long endMs, CancellationToken cancellation)
+        [BindRequired] long endMs, string? returnUrl, CancellationToken cancellation)
     {
-        if (!ModelState.IsValid) return Unreadable("ApprovalError", PlanPath(id));
+        var back = returnUrl is not null && Url.IsLocalUrl(returnUrl) ? returnUrl : PlanPath(id);
+        var errorKey = back == PlanPath(id) ? "ExportError" : "ReviewError";
+        if (!ModelState.IsValid) return Unreadable(errorKey, back);
         var result = await plans.RemoveAsync(Owner, id, expectedRevision, startMs, endMs, cancellation);
         if (result.Error == NotYours) return NotFound();
-        if (result.Error is not null) TempData["ApprovalError"] = result.Error;
-        return Redirect(PlanPath(id));
+        if (result.Error is not null) TempData[errorKey] = result.Error;
+        return Redirect(back);
     }
 
     [HttpPost("/Projects/{id:guid}/Plan/Restore")]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Restore(Guid id, [BindRequired] int expectedRevision, [BindRequired] long startMs,
-        [BindRequired] long endMs, CancellationToken cancellation)
+        [BindRequired] long endMs, string? returnUrl, CancellationToken cancellation)
     {
-        if (!ModelState.IsValid) return Unreadable("ApprovalError", PlanPath(id));
+        var back = returnUrl is not null && Url.IsLocalUrl(returnUrl) ? returnUrl : PlanPath(id);
+        var errorKey = back == PlanPath(id) ? "ExportError" : "ReviewError";
+        if (!ModelState.IsValid) return Unreadable(errorKey, back);
         var result = await plans.RestoreAsync(Owner, id, expectedRevision, startMs, endMs, cancellation);
         if (result.Error == NotYours) return NotFound();
-        if (result.Error is not null) TempData["ApprovalError"] = result.Error;
-        return Redirect(PlanPath(id));
+        if (result.Error is not null) TempData[errorKey] = result.Error;
+        return Redirect(back);
     }
 
     [HttpPost("/Projects/{id:guid}/Plan")]
@@ -185,16 +222,10 @@ public sealed class ReviewController(PlanService plans, TranscriptService transc
     public async Task<IActionResult> Approve(Guid id, [BindRequired] int expectedRevision, string? digest, bool reviewed,
         CancellationToken cancellation)
     {
-        if (!ModelState.IsValid) return Unreadable("ApprovalError", PlanPath(id));
+        if (!ModelState.IsValid) return Unreadable("ExportError", PlanPath(id));
         var result = await plans.ApproveAsync(Owner, id, expectedRevision, digest ?? "", reviewed, cancellation);
         if (result.Error == NotYours) return NotFound();
-        if (result.Error is not null)
-        {
-            var screen = await ScreenAsync(Owner, id, cancellation);
-            if (screen is null) return NotFound();
-            ViewData["ApprovalError"] = result.Error;
-            return View("~/Views/Review/Plan.cshtml", screen);
-        }
+        if (result.Error is not null) TempData["ExportError"] = result.Error;
         return Redirect(PlanPath(id));
     }
 

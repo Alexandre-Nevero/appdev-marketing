@@ -115,7 +115,7 @@ public sealed class EndToEndWorkflowTests
         var imported = await client.PostAsync("/Projects/Import", form);
 
         Assert.That(imported.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
-        Assert.That(imported.Headers.Location?.OriginalString, Is.EqualTo("/Projects"));
+        Assert.That(imported.Headers.Location?.OriginalString, Does.Match("^/Projects/[0-9a-f-]{36}$"));
 
         var page = await Page("/Projects");
         var href = page.QuerySelectorAll("a[href]").Select(a => a.GetAttribute("href")!)
@@ -130,7 +130,7 @@ public sealed class EndToEndWorkflowTests
     async Task Step4_ReviewPlaysTheOriginal()
     {
         var review = await client.GetStringAsync($"/Projects/{project}/Review");
-        Assert.That(review, Does.Contain($"<video class=\"d5r-video\" src=\"/Projects/{project}/source\""));
+        Assert.That(review, Does.Contain($"<video data-video src=\"/Projects/{project}/source\""));
 
         var media = await client.GetAsync($"/Projects/{project}/source");
 
@@ -154,25 +154,28 @@ public sealed class EndToEndWorkflowTests
 
         var page = await Page($"/Projects/{project}/Review");
         Assert.That(page.Body!.TextContent, Does.Contain("This part is quiet."));
-        Expect.Some(page.QuerySelectorAll("#suggestions > li"), row => row.TextContent.Contains("Quiet section"));
+        Expect.Some(page.QuerySelectorAll("#suggestions > li"), row => row.TextContent.Contains("Long pause"));
     }
 
+    // Approval now happens on the final-cut page: Export approves the exact revision and digest it showed.
     async Task Step6_ApprovalIsRefusedWhileASuggestionIsPending()
     {
-        var plan = await Page($"/Projects/{project}/Plan");
-        var response = await Approve(plan, Revision(plan), Digest(plan));
+        var export = await Page($"/Projects/{project}/Export");
+        Assert.That(export.QuerySelector("form[action$='/Export/Start']"), Is.Null);   // open suggestions come first
+        Assert.That(export.Body!.TextContent, Does.Contain("Suggestions still open"));
 
-        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        Assert.That(await response.Content.ReadAsStringAsync(), Does.Contain(ReviewFirst));
+        var review = await Page($"/Projects/{project}/Review");
+        var refused = await Approve(export, Revision(review), Digest(review));
+
+        Assert.That(refused.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
+        Assert.That((await Page($"/Projects/{project}/Export")).Body!.TextContent, Does.Contain(ReviewFirst));
     }
 
     async Task Step7_DecidingInvalidatesTheOldApproval()
     {
-        var before = await Page($"/Projects/{project}/Plan");
-        var revision = Revision(before);
-        var oldDigest = Digest(before);
-
         var review = await Page($"/Projects/{project}/Review");
+        var revision = Revision(review);
+        var oldDigest = Digest(review);
         var decide = Expect.Single(review.QuerySelectorAll("form[action$='/Plan/Decide']"));
 
         var decided = await client.PostAsync($"/Projects/{project}/Plan/Decide",
@@ -187,40 +190,31 @@ public sealed class EndToEndWorkflowTests
 
         Assert.That(decided.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
 
-        var plan = await Page($"/Projects/{project}/Plan");
-        var stale = await Approve(plan, revision, oldDigest);
+        var export = await Page($"/Projects/{project}/Export");
+        var stale = await Approve(export, revision, oldDigest);
 
-        Assert.That(stale.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        Assert.That(await stale.Content.ReadAsStringAsync(), Does.Contain(Changed));
+        Assert.That(stale.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
+        Assert.That((await Page($"/Projects/{project}/Export")).Body!.TextContent, Does.Contain(Changed));
+        app.WithDb(db => Assert.That(db.Approvals.Count(a => a.ProjectId == project), Is.Zero));
     }
 
     async Task Step8_ApprovalWithCurrentRevisionSucceeds()
     {
-        var plan = await Page($"/Projects/{project}/Plan");
+        var export = await Page($"/Projects/{project}/Export");
+        var start = Expect.Single(export.QuerySelectorAll($"form[action='/Projects/{project}/Export/Start']"));
 
-        var approved = await Approve(plan, Revision(plan), Digest(plan));
+        var approved = await Approve(export, start.QuerySelector("input[name=expectedRevision]")!.GetAttribute("value")!,
+            start.QuerySelector("input[name=digest]")!.GetAttribute("value")!);
 
         Assert.That(approved.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
-        Assert.That(approved.Headers.Location?.OriginalString, Is.EqualTo($"/Projects/{project}/Plan"));
-
-        var page = await Page($"/Projects/{project}/Plan");
-        Assert.That(page.QuerySelector(".plan-tag")!.TextContent.Trim(), Is.EqualTo("Approved"));
-        Assert.That(page.QuerySelector($"a[href='/Projects/{project}/Export']"), Is.Not.Null);
+        Assert.That(approved.Headers.Location?.OriginalString, Is.EqualTo($"/Projects/{project}/Export"));
+        app.WithDb(db => Assert.That(db.Approvals.Count(a => a.ProjectId == project && a.RevokedAtUtc == null), Is.EqualTo(1)));
+        app.WithDb(db => Assert.That(db.Jobs.Count(j => j.ProjectId == project && j.Type == JobType.Render), Is.EqualTo(1)));
     }
 
     async Task<Guid> Step9_RenderProducesDownloads()
     {
-        var export = await Page($"/Projects/{project}/Export");
-        var render = Expect.Single(export.QuerySelectorAll($"form[action='/Projects/{project}/Export/Render']"));
-
-        var submitted = await client.PostAsync($"/Projects/{project}/Export/Render",
-            new FormUrlEncodedContent(new Dictionary<string, string>
-            {
-                ["__RequestVerificationToken"] = Token(export, "/Export/Render")!,
-                ["approvalId"] = render.QuerySelector("input[name=approvalId]")!.GetAttribute("value")!,
-            }));
-
-        Assert.That(submitted.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
+        // Step 8's Export already asked for the render.
         var job = await UntilFinished(JobType.Render);
         Assert.That(job.State == JobState.Succeeded, Is.True, $"{job.State}: {job.Error}\n{job.Log}");
 
@@ -284,20 +278,19 @@ public sealed class EndToEndWorkflowTests
         Assert.That((await client.GetAsync($"/Projects/{project}/Review")).StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
     }
 
-    async Task<HttpResponseMessage> Approve(IDocument plan, string revision, string digest) =>
-        await client.PostAsync($"/Projects/{project}/Plan", new FormUrlEncodedContent(new Dictionary<string, string>
+    async Task<HttpResponseMessage> Approve(IDocument page, string revision, string digest) =>
+        await client.PostAsync($"/Projects/{project}/Export/Start", new FormUrlEncodedContent(new Dictionary<string, string>
         {
-            ["__RequestVerificationToken"] = Token(plan, $"/Projects/{project}/Plan")!,
+            ["__RequestVerificationToken"] = page.QuerySelector("input[name=__RequestVerificationToken]")!.GetAttribute("value")!,
             ["expectedRevision"] = revision,
             ["digest"] = digest,
-            ["reviewed"] = "true",
+            ["height"] = "",
         }));
 
-    static string Revision(IDocument page) =>
-        page.QuerySelector("form[data-approve-form] input[name=expectedRevision]")!.GetAttribute("value")!;
+    // The editor carries the plan revision and snapshot digest it shows.
+    static string Revision(IDocument review) => review.QuerySelector("[data-editor]")!.GetAttribute("data-revision")!;
 
-    static string Digest(IDocument page) =>
-        page.QuerySelector("form[data-approve-form] input[name=digest]")!.GetAttribute("value")!;
+    static string Digest(IDocument review) => review.QuerySelector("[data-editor]")!.GetAttribute("data-digest")!;
 
     static string? Token(IDocument page, string actionFragment)
     {

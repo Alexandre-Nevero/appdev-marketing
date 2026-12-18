@@ -102,7 +102,7 @@ public sealed class DatabaseGateTests
         using var app = App(root.Path, sleeper.Readiness);
         using var client = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
 
-        foreach (var path in new[] { "/", "/demo", "/demo/source", "/healthz", "/Account/SignIn", "/css/dimension-site.css", "/media/sample/clips/01-take-1.jpg" })
+        foreach (var path in new[] { "/", "/demo", "/demo/source", "/healthz", "/Account/SignIn", "/css/cl.css", "/media/sample/sample.jpg" })
             Assert.That((await client.GetAsync(path)).StatusCode, Is.EqualTo(HttpStatusCode.OK), path);
 
         // An owner page asks a stranger to sign in, which needs no database either: crawlers never wake it.

@@ -6,7 +6,8 @@ public readonly record struct TimeRange(int Start, int End)
     public int Length => End - Start;
 }
 
-public enum SuggestionKind { RepeatedTake, QuietSection }
+// ExtraFootage: footage before the first or after the last spoken word.
+public enum SuggestionKind { RepeatedTake, QuietSection, ExtraFootage }
 
 // FRD F-004 candidate actions. A repeated take that is Removed keeps UsedTake and removes the other takes.
 public enum Decision { Pending, Kept, Removed }
@@ -22,12 +23,23 @@ public sealed record Suggestion(int Number, SuggestionKind Kind, TimeRange Range
     public Guid? CandidateId { get; init; }
     public bool FlagsAcknowledged { get; init; }
 
+    // Marked to come back to: still pending, nothing removed.
+    public bool Later { get; init; }
+
+    // Takes are a repeated take's; a pause or extra footage is one range.
+    public bool IsRange => Kind != SuggestionKind.RepeatedTake;
+
+    // What applying this suggestion takes out: the shorter takes for a repeat (all but the last), or the range.
+    public int SavesMs => Kind == SuggestionKind.RepeatedTake
+        ? Takes.Count > 1 ? Takes.Take(Takes.Count - 1).Sum(t => t.Range.Length) : 0
+        : Range.Length;
+
     // FRD F-003 hint such as "Numbers differ: three, four". A hint, never a verdict.
     public string? Flag { get; init; }
 
     public IEnumerable<TimeRange> RemovedRanges() =>
         Decision != Decision.Removed ? []
-        : Kind == SuggestionKind.QuietSection ? [Range]
+        : IsRange ? [Range]
         : Takes.Where(t => t.Number != UsedTake).Select(t => t.Range);
 }
 

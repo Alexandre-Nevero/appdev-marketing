@@ -60,7 +60,7 @@ public sealed partial class RenderHandler(
             var video = Path.Combine(staged, ExportService.VideoName);
             var rendered = await ToolProcess.RunAsync(options.FfmpegPath!,
                 ["-nostdin", "-hide_banner", "-loglevel", "error", "-y", "-i", input.SourcePath,
-                 "-filter_complex", RenderPlan.Filter(facts.Kept), "-map", "[v]", "-map", "[a]",
+                 "-filter_complex", RenderPlan.Filter(facts.Kept, input.Height), "-map", "[v]", "-map", "[a]",
                  "-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p",
                  "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", video],
                 run.Log, cancellation, watch: run.Tools);
@@ -88,7 +88,7 @@ public sealed partial class RenderHandler(
             // Named after the job, so deletion can find it even if a crash interrupted publication (F-008).
             var final = Path.Combine(storage.Root, "exports", run.JobId.ToString("N"));
             return JobOutcome.Success(
-                publish: db => PublishAsync(db, run, input.Approval, exportId, expectedMs, staged, final),
+                publish: db => PublishAsync(db, run, input.Approval, exportId, expectedMs, staged, final, input.Height),
                 discard: () => { Delete(staged); Delete(final); return Task.CompletedTask; });
         }
         finally
@@ -100,7 +100,7 @@ public sealed partial class RenderHandler(
 
     // Runs inside the runner's success transaction: the approval must still be current at this moment.
     static async Task PublishAsync(RoughCutDb db, JobRun run, Approval approval, Guid exportId, long outputMs,
-        string staged, string final)
+        string staged, string final, int? height)
     {
         var current = await new PlanService(db).ApprovedSnapshotAsync(run.ProjectId);
         if (current?.Id != approval.Id) throw new PublishRefusedException(Changed);
@@ -115,12 +115,13 @@ public sealed partial class RenderHandler(
             PlanRevision = approval.PlanRevision,
             Digest = approval.Digest,
             OutputMs = outputMs,
+            Height = height,
             Folder = final,
         });
     }
 
     sealed record RenderInput(Approval Approval, string? SourcePath, string? OriginalSha256, string? OriginalSummary,
-        bool NormalizedWorkingCopy, string Title, TranscriptRevision? Transcript);
+        bool NormalizedWorkingCopy, string Title, TranscriptRevision? Transcript, int? Height = null);
 
     // The job names the approved digest; it must still be the project's current valid approval.
     async Task<RenderInput?> InputAsync(JobRun run, CancellationToken cancellation)
@@ -129,7 +130,7 @@ public sealed partial class RenderHandler(
         var db = scope.ServiceProvider.GetRequiredService<RoughCutDb>();
         var key = await db.Jobs.AsNoTracking().Where(j => j.Id == run.JobId).Select(j => j.RequestKey).SingleAsync(cancellation);
         var approval = await scope.ServiceProvider.GetRequiredService<PlanService>().ApprovedSnapshotAsync(run.ProjectId, cancellation);
-        if (approval is null || ExportService.RequestKey(approval.Digest) != key) return null;
+        if (approval is null || ExportService.ParseKey(key) is not { } named || named.Digest != approval.Digest) return null;
 
         var source = await db.Sources.AsNoTracking().Where(s => s.ProjectId == run.ProjectId)
             .Select(s => new { s.StoredPath, s.OriginalPath, s.OriginalSha256, s.OriginalSummary })
@@ -141,7 +142,8 @@ public sealed partial class RenderHandler(
             : null;
         var normalized = source.OriginalPath is not null && source.StoredPath is not null
             && !string.Equals(source.OriginalPath, source.StoredPath, StringComparison.OrdinalIgnoreCase);
-        return new(approval, source.StoredPath, source.OriginalSha256, source.OriginalSummary, normalized, title, transcript);
+        return new(approval, source.StoredPath, source.OriginalSha256, source.OriginalSummary, normalized, title, transcript,
+            named.Height);
     }
 
     async Task<bool> ValidAsync(string video, long expectedMs, string ffmpeg, CappedLog log, ToolWatch? watch,

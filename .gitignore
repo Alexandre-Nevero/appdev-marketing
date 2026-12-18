@@ -41,3 +41,6 @@ models/
 *.db-wal
 *.sqlite
 *.sqlite3
+
+# Test run output
+**/TestResults/

@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using RoughCut.Web.Jobs;
 using RoughCut.Web.Models;
 
@@ -79,7 +79,7 @@ public sealed class ProjectList(RoughCutDb db)
         {
             var revisionIds = owners.Keys.ToList();
             var decisions = await db.Set<PlanDecision>().AsNoTracking()
-                .Where(d => revisionIds.Contains(d.RevisionId))
+                .Where(d => revisionIds.Contains(d.RevisionId) && d.Choice != DecisionChoice.Later)   // later: still to decide
                 .Select(d => ValueTuple.Create(d.RevisionId, d.CandidateId))
                 .ToListAsync(cancellation);
             foreach (var (revisionId, candidateId) in decisions)

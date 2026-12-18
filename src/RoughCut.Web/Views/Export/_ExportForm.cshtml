@@ -1,0 +1,26 @@
+@model ExportScreen
+@{
+    var plan = Model.Plan;
+    var failed = Model.Started && Model.Render is JobState.Failed or JobState.Cancelled;
+    var done = Model.Render == JobState.Succeeded && Model.VideoDownloadUrl is not null;
+    var original = Network.Value.LoopbackOnly ? "Your original stays on this computer and is never changed." : "Your original stays on the Cutlist server and is never changed.";
+    string SizeLabel(int? h) => h is { } height
+        ? $"{height}p · {(int)Math.Round(Model.SourceWidth * (double)height / Math.Max(1, Model.SourceHeight) / 2) * 2}×{height}"
+        : Model.SourceHeight > 0 ? $"Original · {Model.SourceWidth}×{Model.SourceHeight}" : "Original size";
+    var chosen = done ? Model.Sizes.FirstOrDefault(s => s != Model.Height) : Model.Height;
+}
+@* Export approves the exact cut this page shows (revision and digest), then renders it at the chosen size. *@
+<form class="fc-form" method="post" action="/Projects/@Model.ProjectId/Export/Start" asp-antiforgery="true">
+    <input type="hidden" name="expectedRevision" value="@plan.Plan" />
+    <input type="hidden" name="digest" value="@plan.Digest" />
+    <fieldset class="fc-sizes">
+        <legend class="label">Resolution</legend>
+        @foreach (var size in Model.Sizes)
+        {
+            <label class="fc-size"><input type="radio" name="height" value="@(size?.ToString() ?? "")" checked="@(size == chosen)" /><span>@SizeLabel(size)</span></label>
+        }
+    </fieldset>
+    <p class="fc-format"><span class="label">Format</span><span>MP4 · H.264 video, AAC audio</span></p>
+    <button class="btn btn-primary btn-lg" type="submit">@(failed ? "Retry render" : done ? "Export this size" : "Export video")</button>
+    <p class="hint">Exporting approves this exact cut. @original</p>
+</form>

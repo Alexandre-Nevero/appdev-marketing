@@ -1,0 +1,248 @@
+{
+  "sourceMs": 94550,
+  "width": 960,
+  "height": 540,
+  "transcript": [
+    {
+      "startMs": 0,
+      "endMs": 5940,
+      "text": "The privilege of bad experience, I\u0027m so taken by that phrase, you know, that bad",
+      "uncertain": false
+    },
+    {
+      "startMs": 5940,
+      "endMs": 10440,
+      "text": "experiences, though they are awful in the moment, I think anyone who\u0027s been",
+      "uncertain": false
+    },
+    {
+      "startMs": 10440,
+      "endMs": 13820,
+      "text": "shaped by them looks back and say, \u0022I hate it every moment of that, but I\u0027m glad it",
+      "uncertain": false
+    },
+    {
+      "startMs": 13820,
+      "endMs": 16320,
+      "text": "happened.\u0022",
+      "uncertain": false
+    },
+    {
+      "startMs": 18400,
+      "endMs": 24180,
+      "text": "Yeah, you know, I think it requires a lot of context because off the face of",
+      "uncertain": false
+    },
+    {
+      "startMs": 24180,
+      "endMs": 27660,
+      "text": "it, if you heard the privilege of bad experience, you\u0027d be like, \u0022What are you",
+      "uncertain": false
+    },
+    {
+      "startMs": 27660,
+      "endMs": 32840,
+      "text": "talking about? That\u0027s terrible.\u0022 And I don\u0027t mean to diminish the kind of hurt",
+      "uncertain": false
+    },
+    {
+      "startMs": 32840,
+      "endMs": 38940,
+      "text": "people have from having bad experiences. I\u0027m just talking about if you happen",
+      "uncertain": false
+    },
+    {
+      "startMs": 38940,
+      "endMs": 44580,
+      "text": "to be one of the lucky ones that can come out of a bad experience for whatever",
+      "uncertain": false
+    },
+    {
+      "startMs": 44580,
+      "endMs": 48460,
+      "text": "reason, maybe because you had the right mentor in your life or you had the right",
+      "uncertain": false
+    },
+    {
+      "startMs": 48460,
+      "endMs": 53180,
+      "text": "intrinsic perspective to reshape that for good, whatever it is,",
+      "uncertain": false
+    },
+    {
+      "startMs": 53180,
+      "endMs": 57980,
+      "text": "sublimation, but it is indeed a privilege if you can come out of a bad experience",
+      "uncertain": false
+    },
+    {
+      "startMs": 57980,
+      "endMs": 64340,
+      "text": "with a new set of eyes to do good. And I think those are stories really, really",
+      "uncertain": false
+    },
+    {
+      "startMs": 64340,
+      "endMs": 69940,
+      "text": "worth sharing. What was the specific story when I asked you of something that you",
+      "uncertain": false
+    },
+    {
+      "startMs": 69940,
+      "endMs": 74700,
+      "text": "look back and you say that really molded me or contributed to molding me to",
+      "uncertain": false
+    },
+    {
+      "startMs": 74700,
+      "endMs": 77260,
+      "text": "who the person I am today? What was the specific story that you were gonna tell",
+      "uncertain": false
+    },
+    {
+      "startMs": 77260,
+      "endMs": 86260,
+      "text": "that you said was slightly to the side?",
+      "uncertain": false
+    },
+    {
+      "startMs": 86260,
+      "endMs": 93260,
+      "text": "I\u0027m not gonna let you off the hook. You\u0027re tough, you\u0027re a tough one.",
+      "uncertain": false
+    }
+  ],
+  "sections": [
+    {
+      "name": "Section 1",
+      "startMs": 5,
+      "endMs": 26135
+    },
+    {
+      "name": "Section 2",
+      "startMs": 41065,
+      "endMs": 58025
+    },
+    {
+      "name": "Section 3",
+      "startMs": 65875,
+      "endMs": 76425
+    }
+  ],
+  "suggestions": [
+    {
+      "kind": "RepeatedTake",
+      "startMs": 5,
+      "endMs": 26135,
+      "reason": "100% of the words are shared. Similar wording does not mean they say the same thing.",
+      "flag": null,
+      "takes": [
+        {
+          "number": 1,
+          "startMs": 5,
+          "endMs": 2275,
+          "words": "The privilege of bad experience,"
+        },
+        {
+          "number": 2,
+          "startMs": 24785,
+          "endMs": 26135,
+          "words": "the privilege of bad experience,"
+        }
+      ]
+    },
+    {
+      "kind": "QuietSection",
+      "startMs": 14380,
+      "endMs": 17730,
+      "reason": "3.4 s below -40 dBFS. Measured 00:14.1 to 00:18.0; 300 ms stays on each side.",
+      "flag": null,
+      "takes": []
+    },
+    {
+      "kind": "RepeatedTake",
+      "startMs": 41065,
+      "endMs": 58025,
+      "reason": "100% of the words are shared. Similar wording does not mean they say the same thing.",
+      "flag": null,
+      "takes": [
+        {
+          "number": 1,
+          "startMs": 41065,
+          "endMs": 42905,
+          "words": "can come out of a bad experience"
+        },
+        {
+          "number": 2,
+          "startMs": 56145,
+          "endMs": 58025,
+          "words": "can come out of a bad experience"
+        }
+      ]
+    },
+    {
+      "kind": "QuietSection",
+      "startMs": 65430,
+      "endMs": 66450,
+      "reason": "1.0 s below -40 dBFS. Measured 01:05.1 to 01:06.8; 300 ms stays on each side.",
+      "flag": null,
+      "takes": []
+    },
+    {
+      "kind": "RepeatedTake",
+      "startMs": 65875,
+      "endMs": 76425,
+      "reason": "100% of the words are shared. Similar wording does not mean they say the same thing.",
+      "flag": null,
+      "takes": [
+        {
+          "number": 1,
+          "startMs": 65875,
+          "endMs": 67965,
+          "words": "What was the specific story"
+        },
+        {
+          "number": 2,
+          "startMs": 75545,
+          "endMs": 76425,
+          "words": "What was the specific story"
+        }
+      ]
+    },
+    {
+      "kind": "QuietSection",
+      "startMs": 79060,
+      "endMs": 82090,
+      "reason": "3.0 s below -40 dBFS. Measured 01:18.8 to 01:22.4; 300 ms stays on each side.",
+      "flag": null,
+      "takes": []
+    },
+    {
+      "kind": "QuietSection",
+      "startMs": 83970,
+      "endMs": 84990,
+      "reason": "1.0 s below -40 dBFS. Measured 01:23.7 to 01:25.3; 300 ms stays on each side.",
+      "flag": null,
+      "takes": []
+    },
+    {
+      "kind": "ExtraFootage",
+      "startMs": 93205,
+      "endMs": 94550,
+      "reason": "Nothing is said in the last 1.3 s. Often this is you reaching to stop the recording.",
+      "flag": null,
+      "takes": []
+    }
+  ],
+  "analysis": {
+    "transcriber": "whisper.cpp",
+    "transcriberVersion": "1.9.5",
+    "model": "ggml-base.bin",
+    "modelSha256": "60ed5bc3dd14eea856493d334349b405782ddcaf0028d4b5df4088345fba2efe",
+    "thresholdDbfs": -40,
+    "minimumMs": 1500,
+    "handleMs": 300,
+    "notes": [],
+    "builtAtUtc": "2026-12-18T07:44:20.8335144Z"
+  }
+}

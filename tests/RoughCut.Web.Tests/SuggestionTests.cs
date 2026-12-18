@@ -134,6 +134,31 @@ public sealed class SuggestionTests
 
     // ---- decisions -----------------------------------------------------------------------------
 
+    // "Review later" parks a suggestion: nothing is removed, and it still blocks approval until decided or kept.
+    [Test]
+    public async Task Review_later_removes_nothing_and_still_counts_as_open()
+    {
+        var result = await Decide(0, QuietId, DecisionChoice.Later);
+
+        Assert.That(result.Error, Is.Null);
+        Assert.That(result.Plan!.Candidates.Single(c => c.Id == QuietId).Decision, Is.EqualTo(DecisionChoice.Later));
+        Assert.That(result.Plan.Removed, Is.Empty);
+        await Decide(1, RepeatId, DecisionChoice.Keep);
+        Assert.That((await Approve()).Error, Is.EqualTo(ReviewFirst));
+    }
+
+    [Test]
+    public async Task Keep_remaining_also_keeps_the_ones_left_for_later()
+    {
+        await Decide(0, QuietId, DecisionChoice.Later);
+
+        var result = await Plans(p => p.KeepPendingAsync(owner, project, 1));
+
+        Expect.Each(result.Plan!.Candidates, c => Assert.That(c.Decision, Is.EqualTo(DecisionChoice.Keep)));
+        Assert.That((await Approve()).Error, Is.Null);
+    }
+
+
     [Test]
     public async Task Removing_a_quiet_suggestion_removes_only_its_proposed_interior()
     {

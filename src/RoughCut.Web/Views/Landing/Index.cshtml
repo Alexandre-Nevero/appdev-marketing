@@ -1,195 +1,345 @@
+@using RoughCut.Web.Controllers
+@inject DemoLibrary Demos
 @{
-    Layout = null;
-    ViewData["Masthead"] = "overlay";
+    var demos = Demos.Cards();
+    // The hero reel: portrait frames from the same recordings (wwwroot/media/landing/reel), each with its card's findings.
+    static string Key(DemoCard c) => c.Href.StartsWith("/demo/") ? c.Href["/demo/".Length..] : "sample";
+    var reel = new[] { "sample", "podcast", "lesson", "product", "sample", "podcast", "lesson", "product" }
+        .Select((key, i) => (Img: $"/media/landing/reel/{i + 1}-{key}.webp", Card: demos.FirstOrDefault(c => Key(c) == key)))
+        .Where(r => r.Card is not null)
+        .Select(r => (r.Img, Card: r.Card!))
+        .ToList();
+    // The first thing a card's chip says: what Cutlist found most of the kind people re-record for.
+    static (int N, string Label) Lead(DemoCard c) =>
+        c.Repeats > 0 ? (c.Repeats, c.Repeats == 1 ? "repeated take" : "repeated takes")
+        : c.Pauses > 0 ? (c.Pauses, c.Pauses == 1 ? "long pause" : "long pauses")
+        : (c.Extras, c.Extras == 1 ? "stretch of extra footage" : "stretches of extra footage");
+    static string Count(int n) => n switch { 1 => "One", 2 => "Two", 3 => "Three", 4 => "Four", 5 => "Five", _ => n.ToString() };
+    static string Pct(int ms, int total) => (total <= 0 ? 0 : Math.Clamp(ms * 100.0 / total, 0, 100)).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+    ViewData["Title"] = "Cut the retakes, keep the take";
+    ViewData["Place"] = "home";
+    var signedIn = User.Identity?.IsAuthenticated == true;
+    var local = Network.Value.LoopbackOnly;
+    var start = signedIn ? "/Projects/New" : "/Account/SignIn";
+
+    // Screen recordings of the real app (wwwroot/media/landing/README.md). Each comes in a local and a hosted take, so
+    // the clip says the same thing about where your video goes as the page around it.
+    var mode = local ? "" : "-hosted";
+    var features = new[]
+    {
+        (Slug: "retakes", Icon: "repeat", Title: "Repeated takes", Text: "Play both takes side by side, then choose the one that stays.",
+            Alt: "Recording of the Cutlist editor: both takes of a repeated line play, then take 2 is chosen and take 1 is marked as cut on the timeline."),
+        (Slug: "pauses", Icon: "pause-gap", Title: "Long pauses", Text: "Hear the join before you trim a silence.",
+            Alt: "Recording of the Cutlist editor: a long pause is previewed with the cut applied, then trimmed."),
+        (Slug: "extra", Icon: "trim", Title: "Extra footage", Text: "Trim the seconds before you start and after you stop talking.",
+            Alt: "Recording of the Cutlist editor: the silent end of a recording is played, then trimmed."),
+        (Slug: "finalcut", Icon: "film", Title: "Final cut preview", Text: "Watch your cut, joins and all, before anything is exported.",
+            Alt: "Recording of the Cutlist final cut page: the preview plays the original recording and skips the parts that were cut."),
+    };
+    var steps = new[]
+    {
+        (Slug: "upload", Title: "Upload", Text: "Add one MP4 or MOV where you talk to the camera, up to 10 minutes.",
+            Alt: "Recording of the Cutlist upload page: a video is chosen, the project is named and permission is confirmed."),
+        (Slug: "review", Title: "Review", Text: "Retakes, long pauses and extra footage appear as suggestions on the timeline, each with the reason.",
+            Alt: "Recording of the Cutlist editor: a suggestion is opened, its place on the timeline is played, and the transcript is shown."),
+        (Slug: "approve", Title: "Approve", Text: "Keep, cut or come back later. Undo anything. You approve the exact cut you heard.",
+            Alt: "Recording of the Cutlist editor: a take is chosen, the choice is undone, and the suggestion is kept for later."),
+        (Slug: "export", Title: "Export", Text: "Cutlist makes a new MP4. Your original file is never changed.",
+            Alt: "Recording of the Cutlist final cut page: the cut is exported and the finished video is ready to download."),
+    };
+
+    // The demo is the sample's real repeated take: the same two takes the editor shows.
+    var sample = PreviewSamples.Plan(new Microsoft.AspNetCore.Http.QueryCollection(), null);
+    var retake = sample.Suggestions.First(s => s.Kind == SuggestionKind.RepeatedTake);
+    var takes = retake.Takes;
+    static string Bare(string w) => new string(w.Where(char.IsLetterOrDigit).ToArray()).ToLowerInvariant();
+    string Diff(string words, string other)
+    {
+        var theirs = other.Split(' ').Select(Bare).ToHashSet();
+        return string.Join(" ", words.Split(' ').Select(w =>
+        {
+            var safe = System.Net.WebUtility.HtmlEncode(w);
+            return theirs.Contains(Bare(w)) ? safe : $"<mark class=\"diff\">{safe}</mark>";
+        }));
+    }
 }
-<!DOCTYPE html>
-<html lang="en" data-theme="light">
-<head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Cutlist — Your video, without the retakes</title>
-    <meta name="description" content="Cutlist finds the retakes and long pauses in videos where you talk to the camera. Nothing is removed until you approve. Runs on your computer.">
-    <script>
-        try {
-            var t = localStorage.getItem('dim-theme');
-            if (t === 'dark') document.documentElement.setAttribute('data-theme', 'dark');
-            else if (t === 'system') document.documentElement.removeAttribute('data-theme');
-            else document.documentElement.setAttribute('data-theme', 'light');
-        } catch (e) { /* private mode: stay light */ }
-    </script>
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg">
-    <link rel="preload" href="/fonts/dimension/poppins-latin-500-normal.woff2" as="font" type="font/woff2" crossorigin>
-    <link rel="preload" href="/fonts/dimension/geist-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
-    <link rel="stylesheet" href="~/css/dimension-site.css" asp-append-version="true">
-    <link rel="stylesheet" href="~/css/dimension.css" asp-append-version="true">
-    <link rel="stylesheet" href="~/css/header.css" asp-append-version="true">
-</head>
-<body class="dim-page motion-v2">
-    <a class="dim-skip" href="#main">Skip to content</a>
 
-    <partial name="_SiteHeader" />
+@section Styles {
+    <link rel="stylesheet" href="~/css/landing.css" asp-append-version="true">
+}
+@section Scripts {
+    <script src="~/js/landing.js" asp-append-version="true" defer></script>
+}
 
-    <main id="main">
-        <partial name="_Dimension" />
-
-        <section id="steps" class="v2-section--tight dim-collect dim-steps" aria-labelledby="steps-heading">
-            <div class="v2-container">
-                <div class="dim-collect-head">
-                    <div>
-                        <h2 class="v2-h2" id="steps-heading">How it works</h2>
-                    </div>
-                    <a class="v2-btn v2-btn--ghost dim-collect-cta" data-sample-link href="/demo?fresh=true"><span data-sample-label>Try the sample</span></a>
-                </div>
-                <ul class="v2-grid">
-                    <li class="v2-reveal" data-inview="false">
-                        <a class="v2-card" id="step-add" data-sample-link href="/demo?fresh=true">
-                            <span class="v2-card-frame">
-                                <span class="v2-card-media">
-                                    <img src="/media/sample/sample.jpg" alt="" width="960" height="540" loading="lazy">
-                                </span>
-                            </span>
-                            <span class="v2-card-meta">
-                                <span class="v2-card-titles">
-                                    <span class="v2-card-name">Add video</span>
-                                    <span class="v2-card-cat">Pick a video where you talk to the camera. Your original file stays where it is.</span>
-                                </span>
-                            </span>
-                        </a>
-                    </li>
-                    <li class="v2-reveal" data-inview="false" style="transition-delay:70ms">
-                        <a class="v2-card" id="step-review" data-sample-link href="/demo?fresh=true">
-                            <span class="v2-card-frame">
-                                <span class="v2-card-media">
-                                    <img src="/media/sample/clips/01-take-1.jpg" alt="" width="960" height="540" loading="lazy">
-                                </span>
-                            </span>
-                            <span class="v2-card-meta">
-                                <span class="v2-card-titles">
-                                    <span class="v2-card-name">Review</span>
-                                    <span class="v2-card-cat">Cutlist suggests the retakes and long pauses. Each one waits for your yes or no.</span>
-                                </span>
-                            </span>
-                        </a>
-                    </li>
-                    <li class="v2-reveal" data-inview="false" style="transition-delay:140ms">
-                        <a class="v2-card" id="step-cut" data-sample-link href="/demo?fresh=true">
-                            <span class="v2-card-frame">
-                                <span class="v2-card-media">
-                                    <img src="/media/sample/clips/06-take-2.jpg" alt="" width="960" height="540" loading="lazy">
-                                </span>
-                            </span>
-                            <span class="v2-card-meta">
-                                <span class="v2-card-titles">
-                                    <span class="v2-card-name">Your cut</span>
-                                    <span class="v2-card-cat">Choose what stays. Nothing is removed until you approve this cut.</span>
-                                </span>
-                            </span>
-                        </a>
-                    </li>
-                    <li class="v2-reveal" data-inview="false" style="transition-delay:210ms">
-                        <a class="v2-card" id="step-download" data-sample-link href="/demo?fresh=true">
-                            <span class="v2-card-frame">
-                                <span class="v2-card-media">
-                                    <img src="/media/sample/clips/09-crew-science.jpg" alt="" width="960" height="540" loading="lazy">
-                                </span>
-                            </span>
-                            <span class="v2-card-meta">
-                                <span class="v2-card-titles">
-                                    <span class="v2-card-name">Download</span>
-                                    <span class="v2-card-cat">@(Network.Value.LoopbackOnly ? "Made on this computer." : "Made on the Cutlist server.") You get a new, shorter video; your original is never changed.</span>
-                                </span>
-                            </span>
-                        </a>
-                    </li>
-                </ul>
+<main id="main" class="lp">
+    <section class="hx" aria-labelledby="hero-heading">
+        <div class="lp-wrap hx-copy">
+            <p class="hx-badge"><span class="hx-badge-dot" aria-hidden="true"></span>@(local ? "Free · runs on your computer" : "Free to try · demos open without an account")</p>
+            <h1 id="hero-heading"><span class="lp-h-soft">Clean up your</span> talking videos. <em>Without editing every second.</em></h1>
+            <p class="lp-lede">Cutlist finds repeated takes, long pauses and extra footage in your recording, so you can focus on what you meant to say. Nothing is removed until you approve it.</p>
+            <div class="lp-ctas">
+                <a class="btn btn-primary btn-lg btn-pill" href="@start">Upload a video<svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#arrow-right"></use></svg></a>
+                <a class="btn btn-lg btn-pill lp-ghost" href="#demos">Try a demo project</a>
             </div>
-        </section>
-    </main>
+        </div>
 
-    <div class="dim-cardwrap" data-dim-card data-min="true">
-        <div class="invert-theme">
-            <div class="dim-cardbody">
-                <div class="dim-cardtop">
-                    <div class="dim-cardhead">
-                        <div>
-                            <p class="dim-cardtitle">Cutlist</p>
-                            <p class="dim-cardsub">Finds retakes and long pauses. Nothing is removed until you approve.</p>
+        @* The reel: the demo recordings slide past a phone that shows each one as your cut, with what Cutlist found in it.
+           Two copies of one track loop seamlessly; the phone's screen holds a second, synchronised track (landing.css). *@
+        @if (reel.Count > 0)
+        {
+            var first = reel[0].Card;
+            <div class="hx-reel" data-hx aria-hidden="true" style="--n:@reel.Count">
+                <div class="hx-track">
+                    @for (var copy = 0; copy < 2; copy++)
+                    {
+                        foreach (var (img, card) in reel)
+                        {
+                            <figure class="hx-card" data-hx-card data-a="@Lead(card).N" data-a-label="@Lead(card).Label" data-b="@Timeline.Seconds(card.SavableMs)">
+                                <img src="@img" width="180" height="288" decoding="async" alt="">
+                                <figcaption>@card.Scenario</figcaption>
+                            </figure>
+                        }
+                    }
+                </div>
+                <div class="hx-phone">
+                    <div class="hx-screen">
+                        <div class="hx-track hx-track--cut">
+                            @for (var copy = 0; copy < 2; copy++)
+                            {
+                                foreach (var (img, card) in reel)
+                                {
+                                    <div class="hx-panel">
+                                        <img src="@img" width="180" height="288" decoding="async" alt="">
+                                        <div class="hx-panel-ui">
+                                            <p class="hx-panel-top"><span class="hx-pill">Cutlist</span><span class="num">@Timeline.Format(card.SourceMs)</span></p>
+                                            @if (card.RepeatedLine is { Length: > 0 } line)
+                                            {
+                                                <p class="hx-line">“@line”<span>Said twice. Pick the take that stays.</span></p>
+                                            }
+                                            <div class="hx-bar">
+                                                @foreach (var mark in card.Marks)
+                                                {
+                                                    <i data-kind="@mark.Kind" style="inset-inline-start:@Pct(mark.StartMs, card.SourceMs)%;inline-size:@Pct(mark.EndMs - mark.StartMs, card.SourceMs)%"></i>
+                                                }
+                                            </div>
+                                        </div>
+                                    </div>
+                                }
+                            }
                         </div>
-                        <button class="dim-cardmin" type="button" data-dim-min aria-label="Hide card">
-                            <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><line x1="3" y1="7" x2="11" y2="7"></line></svg>
-                        </button>
-                    </div>
-                    <div class="dim-cardrow">
-                        <button type="button" data-dim-replay>
-                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="1 4 1 10 7 10"></polyline><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path></svg>Replay
-                        </button>
-                        <button type="button" data-dim-share>
-                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg><span data-dim-share-label aria-live="polite">Share</span>
-                        </button>
+                        <span class="hx-island"></span>
                     </div>
                 </div>
-                <div class="dim-cardfoot">
-                    <a class="dim-cardcta" data-sample-link href="/demo?fresh=true">
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="6 3 20 12 6 21 6 3"></polygon></svg><span data-sample-label>Try the sample</span>
-                    </a>
-                    <a class="dim-cardsave" href="/Account/SignIn">Sign in to use your own video</a>
-                </div>
+                <p class="hx-chip hx-chip--a"><strong data-hx-a>@Lead(first).N</strong><span data-hx-a-label>@Lead(first).Label</span></p>
+                <p class="hx-chip hx-chip--b"><span class="hx-chip-pre">up to</span><strong data-hx-b>@Timeline.Seconds(first.SavableMs)</strong><span>could come out</span></p>
             </div>
-        </div>
-        @* Shown once the reel is playing (dimension-site.css); the label names what the card holds. *@
-        <button class="dim-cardfab invert-theme" type="button" data-dim-max>
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>Replay or share
-        </button>
-    </div>
+        }
 
-    <footer class="dim-footer">
-        <div class="v2-container">
-            <div class="dim-footgrid">
-                <div class="dim-footbrand">
-                    <a class="dim-wordmark" href="/" aria-label="Cutlist — home"><img src="/favicon.svg" alt="" width="22" height="22">Cutlist</a>
-                    <p class="dim-footblurb">Cutlist finds the retakes and long pauses in videos where you talk to the camera. Nothing is removed until you approve.</p>
-                </div>
-                <div class="dim-footgroup">
-                    <p class="v2-eyebrow">Product</p>
-                    <ul class="dim-footlist">
-                        <li><a data-sample-link href="/demo?fresh=true">Sample</a></li>
-                        <li><a href="/Account/SignIn">Sign in</a></li>
-                        <li><a href="/Setup">Setup</a></li>
-                    </ul>
-                </div>
-                <div class="dim-footgroup">
-                    <p class="v2-eyebrow">Steps</p>
-                    <ul class="dim-footlist">
-                        <li><a href="#step-add">Add video</a></li>
-                        <li><a href="#step-review">Review</a></li>
-                        <li><a href="#step-cut">Your cut</a></li>
-                        <li><a href="#step-download">Download</a></li>
-                    </ul>
-                </div>
-                <div class="dim-footlocal">
-                    <p class="v2-eyebrow">Where it runs</p>
-                    <ul class="dim-footlist dim-footlist--inline">
-                        <li><span>@(Network.Value.LoopbackOnly ? "Runs on your computer. No upload." : "Your video is uploaded to the Cutlist server for processing.")</span></li>
-                    </ul>
-                </div>
-                <div class="dim-footctacol">
-                    <div class="dim-footcta">
-                        <p>Try the sample. It is a real recording with&nbsp;sound.</p>
-                        <a class="v2-btn v2-btn--primary" data-sample-link href="/demo?fresh=true"><span data-sample-label>Try the sample</span></a>
-                        <small>No account needed for the sample.</small>
-                    </div>
-                </div>
-            </div>
-            <div class="dim-footbase">
+        <div class="lp-wrap hx-built">
+            <p class="lp-trust"><svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#lock-simple"></use></svg>@(local ? "Runs on your computer. No upload." : "Your video is uploaded to the Cutlist server for processing.")</p>
+            <p class="hx-built-label">Built on</p>
+            <ul class="hx-built-list">
+                <li>FFmpeg</li><li>whisper.cpp</li><li>.NET</li><li>SQL Server</li>
+            </ul>
+        </div>
+    </section>
+
+    <section class="lp-section lp-demos" id="demos" aria-labelledby="demos-heading">
+        <div class="lp-wrap">
+            <header class="lp-head lp-head--row">
                 <div>
-                    <p>© 2026 Cutlist.</p>
-                    <p>Sample video: NASA. Dr. Kelsey Young on Artemis II, SVS 14934 (svs.gsfc.nasa.gov/14934). NASA does not endorse Cutlist.</p>
+                    <h2 id="demos-heading">See what Cutlist <span class="lp-hl">can do.</span></h2>
+                    <p>@Count(demos.Count) real recordings, each opened in the full editor with the suggestions Cutlist found in it. Play the takes, keep or cut each one, and check the final cut. No sign-in, nothing saved.</p>
+                </div>
+                <p class="dm-legend" aria-label="Marker colours">
+                    <span data-kind="repeat">Repeated take</span><span data-kind="pause">Long pause</span><span data-kind="extra">Extra footage</span>
+                </p>
+            </header>
+            <ul class="dm-grid">
+                @foreach (var (card, index) in demos.Select((c, i) => (c, i)))
+                {
+                    var found = new List<string>();
+                    if (card.Repeats > 0) found.Add(card.Repeats == 1 ? "1 repeated take" : $"{card.Repeats} repeated takes");
+                    if (card.Pauses > 0) found.Add(card.Pauses == 1 ? "1 long pause" : $"{card.Pauses} long pauses");
+                    if (card.Extras > 0) found.Add("extra footage");
+                    var titleId = $"dm-title-{index + 1}";
+                    <li class="dm-card" data-dm>
+                        <a class="dm-thumb" href="@card.Href" tabindex="-1" aria-hidden="true" data-dm-thumb>
+                            <img src="@card.PosterUrl" width="960" height="540" loading="lazy" decoding="async" alt="">
+                            <video muted loop playsinline preload="none" data-src="@card.VideoUrl"></video>
+                            <span class="dm-scenario">@card.Scenario</span>
+                            <span class="dm-length num">@Timeline.Format(card.SourceMs)</span>
+                        </a>
+                        <div class="dm-marks" role="img" aria-label="Where Cutlist found suggestions in this @Timeline.Format(card.SourceMs) recording">
+                            @foreach (var mark in card.Marks)
+                            {
+                                <i data-kind="@mark.Kind" style="inset-inline-start:@Pct(mark.StartMs, card.SourceMs)%;inline-size:@Pct(mark.EndMs - mark.StartMs, card.SourceMs)%"></i>
+                            }
+                        </div>
+                        <div class="dm-body">
+                            <h3 id="@titleId"><a href="@card.Href">@card.Title</a></h3>
+                            <p class="dm-speaker">@card.Speaker</p>
+                            <p class="dm-summary">@card.Summary</p>
+                            <p class="dm-found">@string.Join(" · ", found)</p>
+                            <a class="btn btn-sm btn-primary dm-try" href="@card.Href" aria-describedby="@titleId">Try demo<svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#arrow-right"></use></svg></a>
+                        </div>
+                    </li>
+                }
+            </ul>
+            <p class="dm-note faint">Every suggestion comes from Cutlist’s own transcription and detection on these exact clips. The podcast, lesson and product transcripts are shown as Cutlist wrote them, mistakes included; the intro’s was checked by ear. Footage: NASA, used for education; NASA does not endorse Cutlist.</p>
+        </div>
+    </section>
+
+    @* Feature showcase: one framed screen recording per feature, stacked in the same place. Hover, click or arrow keys
+       pick a tab; the clips cross-fade and only the chosen one loads and plays (landing.js). *@
+    <section class="lp-section sc" id="features" aria-labelledby="features-heading">
+        <div class="lp-wrap">
+            <header class="lp-head lp-head--center">
+                <h2 id="features-heading">An editor built around <span class="lp-hl">your decisions</span></h2>
+                <p>Every suggestion sits on the timeline with the reason it was found. Keep it, cut it, or come back later.</p>
+            </header>
+            <div class="sc-box" data-sc>
+                <div class="sc-stage">
+                    <div class="sc-slides">
+                        @foreach (var (f, i) in features.Select((f, i) => (f, i)))
+                        {
+                            <div class="sc-slide" id="sc-panel-@f.Slug" role="tabpanel" aria-labelledby="sc-tab-@f.Slug" data-active="@(i == 0 ? "true" : "false")" aria-hidden="@(i == 0 ? null : "true")" inert="@(i != 0)">
+                                <video muted loop playsinline preload="none" width="1280" height="800" poster="/media/landing/features/@(f.Slug)@(mode).webp" data-src="/media/landing/features/@(f.Slug)@(mode).mp4" aria-label="@f.Alt"></video>
+                            </div>
+                        }
+                    </div>
+                </div>
+                <div class="sc-tabs" role="tablist" aria-label="What Cutlist finds">
+                    @foreach (var (f, i) in features.Select((f, i) => (f, i)))
+                    {
+                        <button class="sc-tab" type="button" role="tab" id="sc-tab-@f.Slug" aria-controls="sc-panel-@f.Slug" aria-selected="@(i == 0 ? "true" : "false")" tabindex="@(i == 0 ? 0 : -1)" data-active="@(i == 0 ? "true" : "false")">
+                            <span class="sc-tab-icon" aria-hidden="true"><svg class="icon"><use href="/icons/icons.svg#@f.Icon"></use></svg></span>
+                            <span class="sc-tab-title">@f.Title</span>
+                            <span class="sc-tab-text">@f.Text</span>
+                        </button>
+                    }
+                </div>
+                <div class="sc-foot">
+                    <a class="btn btn-primary btn-pill" href="/demo/podcast">Open this demo<svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#arrow-right"></use></svg></a>
+                    <p class="faint">Recorded in Cutlist on the podcast demo project.</p>
                 </div>
             </div>
         </div>
-    </footer>
+    </section>
 
-    <script src="~/js/dimension-site.js" asp-append-version="true" defer></script>
-    <script src="~/js/dimension.js" asp-append-version="true" defer></script>
-</body>
-</html>
+    <section class="lp-section" id="demo" aria-labelledby="demo-heading">
+        <div class="lp-wrap">
+            <header class="lp-head">
+                <h2 id="demo-heading">One decision, the way Cutlist asks it</h2>
+                <p>In this sample, Dr. Kelsey Young starts the same line twice. Listen to both takes, then choose which one stays.</p>
+            </header>
+            <div class="lp-demo panel" data-lp-demo data-source-ms="@sample.SourceMs">
+                <div class="lp-demo-player">
+                    <video src="/media/sample/sample.mp4" poster="/media/sample/sample.jpg" preload="metadata" playsinline aria-label="Sample recording" data-lp-video></video>
+                </div>
+                <div class="lp-demo-side">
+                    <p class="lp-demo-kind"><svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#repeat"></use></svg>Repeated take<span class="badge" data-tone="warn" data-lp-word>To review</span></p>
+                    <ol class="lp-takes">
+                        @foreach (var take in takes)
+                        {
+                            var other = takes.First(t => t != take);
+                            <li class="lp-take" data-take="@take.Number" data-fate="open">
+                                <div class="lp-take-head">
+                                    <button class="btn btn-sm" type="button" data-lp-play="@take.Range.Start,@take.Range.End" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#play"></use></svg>Play take @take.Number</button>
+                                    <span class="num faint">@Timeline.Seconds(take.Range.Length)</span>
+                                    <span class="lp-fate" data-lp-fate></span>
+                                </div>
+                                <p class="lp-take-words">@Html.Raw(Diff(take.Words ?? "", other.Words ?? ""))</p>
+                            </li>
+                        }
+                    </ol>
+                    <div class="lp-choices" role="group" aria-label="Choose which take stays">
+                        @foreach (var take in takes)
+                        {
+                            <button class="btn" type="button" data-lp-choose="@take.Number" data-cut="@string.Join(';', takes.Where(t => t != take).Select(t => $"{t.Range.Start},{t.Range.End}"))" aria-pressed="false">Use take @take.Number</button>
+                        }
+                        <button class="btn" type="button" data-lp-choose="both" data-cut="" aria-pressed="false">Keep both</button>
+                    </div>
+                    <div class="lp-result">
+                        <p class="lp-outcome" data-lp-outcome aria-live="polite">Nothing is cut until you choose.</p>
+                        <p class="lp-runtime"><span class="faint">Length</span> <span class="num" data-lp-runtime>@Timeline.Format(sample.SourceMs)</span> <span class="num lp-saved" data-lp-saved></span></p>
+                    </div>
+                    <a class="lp-more" href="/demo?fresh=true">Open the whole sample in the editor<svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#arrow-right"></use></svg></a>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section class="lp-section" id="steps" aria-labelledby="steps-heading">
+        <div class="lp-wrap">
+            <header class="lp-head lp-head--center">
+                <h2 id="steps-heading">How it <span class="lp-hl">works</span></h2>
+            </header>
+            @* Side list: the steps on the left, each one's screen recording on the right. Hover or click a step to show it. *@
+            <div class="sl" data-sl>
+                <ol class="sl-list">
+                    @foreach (var (s, i) in steps.Select((s, i) => (s, i)))
+                    {
+                        <li class="sl-item" data-sl-item="@s.Slug" data-active="@(i == 0 ? "true" : "false")">
+                            <h3><span class="num faint">@(i + 1)</span> <button class="sl-btn" type="button" aria-controls="sl-media" aria-pressed="@(i == 0 ? "true" : "false")">@s.Title</button></h3>
+                            <p>@s.Text</p>
+                        </li>
+                    }
+                </ol>
+                <div class="sl-media" id="sl-media">
+                    @foreach (var (s, i) in steps.Select((s, i) => (s, i)))
+                    {
+                        <div class="sl-slide" data-sl-slide="@s.Slug" data-active="@(i == 0 ? "true" : "false")" aria-hidden="@(i == 0 ? null : "true")">
+                            <video muted loop playsinline preload="none" width="1280" height="800" poster="/media/landing/steps/@(s.Slug)@(mode).webp" data-src="/media/landing/steps/@(s.Slug)@(mode).mp4" aria-label="@s.Alt"></video>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section class="lp-section" id="privacy" aria-labelledby="privacy-heading">
+        <div class="lp-wrap lp-privacy">
+            <header class="lp-head">
+                <h2 id="privacy-heading">Your recording stays yours</h2>
+            </header>
+            <ul class="lp-facts">
+                <li>
+                    <svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#@(local ? "monitor" : "shield")"></use></svg>
+                    <h3>@(local ? "Processed on your computer" : "Processed on a private server")</h3>
+                    <p>@(local ? "Transcription and analysis run locally with FFmpeg and whisper.cpp. Your video is never uploaded." : "Your video is uploaded to the Cutlist server for processing and only you can open it.")</p>
+                </li>
+                <li>
+                    <svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#file-video"></use></svg>
+                    <h3>The original is never touched</h3>
+                    <p>Every export is a new file. Delete a project and its copies go with it.</p>
+                </li>
+                <li>
+                    <svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#eye"></use></svg>
+                    <h3>Nothing is cut silently</h3>
+                    <p>Suggestions stay suggestions until you choose. Similar words are never treated as proof.</p>
+                </li>
+            </ul>
+        </div>
+    </section>
+
+    <section class="lp-section lp-final" aria-labelledby="final-heading">
+        <div class="lp-wrap lp-final-inner">
+            <div>
+                <h2 id="final-heading">See it on a real recording</h2>
+                <p>The sample opens in the full editor. No sign-in, nothing saved.</p>
+            </div>
+            <div class="lp-ctas">
+                <a class="btn btn-primary btn-lg" href="/demo?fresh=true">Try the sample</a>
+                <a class="btn btn-lg" href="@start">@(signedIn ? "Start editing" : "Sign in to use your own video")</a>
+            </div>
+        </div>
+    </section>
+</main>
+
+<footer class="lp-footer">
+    <div class="lp-wrap lp-footer-inner">
+        <p><img src="/favicon.svg" width="18" height="18" alt=""> Cutlist · a rough-cut assistant</p>
+        <p class="faint">Demo videos: NASA. Dr. Kelsey Young on Artemis II (SVS 14934); ISS downlinks with Jonny Kim (17 July 2025) and Loral O’Hara (3 January 2024); Introducing Artemis Generation Spacesuits (15 October 2019). NASA does not endorse Cutlist.</p>
+    </div>
+</footer>

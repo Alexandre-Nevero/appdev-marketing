@@ -1,396 +1,426 @@
 @model ExportScreen
+@using System.Globalization
+@using Microsoft.AspNetCore.WebUtilities
 @{
-    ViewData["Title"] = "Download";
-    string Time(int ms) => Timeline.Format(ms);
     var plan = Model.Plan;
     var sample = ViewData["Sample"] is true;
-    var stale = Model.State == "stale";
-    var cleanup = Model.State == "cleanup";
-    var blocked = cleanup || Model.State == "deleted";
-    ViewData["Project"] = blocked ? null : plan.Context(Step.Export);
-    var approved = plan.Approval == ApprovalState.Approved;
-    var failed = Model.Render is JobState.Failed or JobState.Cancelled;
-    var done = approved && Model.Render == JobState.Succeeded && !blocked && (sample || Model.VideoDownloadUrl is not null);
-    var running = approved && Model.Render == JobState.Running;
     var live = !sample && Model.ProjectId is not null;
     var projectId = Model.ProjectId ?? Guid.Empty;
-    var counted = Model.Render == JobState.Running && Model.ProcessedMs > 0;
-    var jobHeading = Model.Render switch
-    {
-        JobState.Queued => "Waiting to start",
-        JobState.CancelRequested => "Cancelling the render",
-        _ => Model.Stage ?? "Making your video",
-    };
-    var sampleCut = sample ? RoughCut.Web.Controllers.PreviewSamples.CutUrl(plan) : null;
-    var preview = sample ? sampleCut : Model.VideoDownloadUrl;
-    var downloadName = sample ? "sample-cut.mp4" : plan.ExportName;
-    var file = Model.Files.FirstOrDefault(f => f.Kind == "video");
-    var cuts = plan.Removed.Count;
-    var cutWords = cuts == 1 ? "1 cut" : $"{cuts} cuts";
-    string Fixture(string state) => Microsoft.AspNetCore.WebUtilities.QueryHelpers.AddQueryString(plan.ExportHref, "state", state);
+    var local = Network.Value.LoopbackOnly;
+    ViewData["Title"] = $"Final cut · {plan.Title}";
+    ViewData["Place"] = "projects";
+
+    string Time(int ms) => Timeline.Format(ms);
+    string Pct(int ms) => (plan.SourceMs <= 0 ? 0 : ms * 100.0 / plan.SourceMs).ToString("0.###", CultureInfo.InvariantCulture);
     static string Word(JobState state) => state == JobState.CancelRequested ? "cancel_requested" : state.ToString().ToLowerInvariant();
+    string Fixture(string state) => QueryHelpers.AddQueryString(plan.ExportHref, "state", state);
+    string SizeLabel(int? h) => h is { } height
+        ? $"{height}p · {(int)Math.Round(Model.SourceWidth * (double)height / Math.Max(1, Model.SourceHeight) / 2) * 2}×{height}"
+        : Model.SourceHeight > 0 ? $"Original · {Model.SourceWidth}×{Model.SourceHeight}" : "Original size";
+
+    var cleanup = Model.State == "cleanup";
+    var deleted = Model.State == "deleted";
+    var blocked = cleanup || deleted;
+    var stale = Model.State == "stale";
+    var approved = plan.Approval == ApprovalState.Approved;
+    var open = plan.Pending > 0 || plan.HasHiddenRemovals;
+    var failed = approved && Model.Started && Model.Render is JobState.Failed or JobState.Cancelled;
+    var running = approved && Model.Started && Model.Render is JobState.Queued or JobState.Running or JobState.CancelRequested
+                  && (sample ? Model.Render == JobState.Running : Model.ActiveJobId is not null);
+    // A demo project (/demo/{slug}) has no pre-rendered cuts: its final cut is previewed from the original and never exported.
+    var demo = ViewData["DemoProject"] is true;
+    var sampleCut = sample && !demo ? RoughCut.Web.Controllers.PreviewSamples.CutUrl(plan) : null;
+    var done = approved && !blocked && Model.Render == JobState.Succeeded && (sample || Model.VideoDownloadUrl is not null);
     var sampleNoCut = sample && done && sampleCut is null;
+    var file = Model.Files.FirstOrDefault(f => f.Kind == "video");
+    var downloadName = sample ? "sample-cut.mp4" : plan.ExportName ?? "rough-cut.mp4";
+    var savedMs = plan.SourceMs - plan.RuntimeMs;
+    var savedPct = plan.SourceMs > 0 ? (int)Math.Round(savedMs * 100.0 / plan.SourceMs) : 0;
+    var original = local ? "Your original stays on this computer and is never changed." : "Your original stays on the Cutlist server and is never changed.";
+
     var heading = sampleNoCut ? "Nothing comes out"
         : done ? (sample ? "Your sample cut is ready" : "Your video is ready")
         : running ? "Making your video"
         : cleanup ? "Cleanup did not finish"
-        : Model.State == "deleted" ? "This project was deleted"
+        : deleted ? "This project was deleted"
         : stale ? "Review the current version"
         : failed ? "Your video was not made"
-        : "Download your video";
-    var lede = done
-        ? (sample
-            ? (sampleCut is null
-                ? "Every suggestion is kept, so there is no shorter video."
-                : "Made from the sample recording with the choices you just made. " + (Network.Value.LoopbackOnly ? "Your own videos are made on this computer after you approve." : "Your own videos are made on the Cutlist server after you approve."))
-            : "Cutlist made a new file. " + (Network.Value.LoopbackOnly ? "Your original stays on this computer and is never changed." : "Your original stays on the Cutlist server and is never changed."))
-        : running ? (sample ? "Preview the render stage for this approved sample plan." : "Cutlist is rendering exactly the plan you approved. The render keeps going if you leave this page.")
+        : "Final cut";
+    var lede = done ? (sampleNoCut ? "Every suggestion is kept, so there is no shorter video." : $"Cutlist made a new file. {original}")
+        : running ? "Cutlist is rendering exactly the cut you approved. It keeps going if you leave this page."
         : cleanup ? "Nothing from this project can be played or downloaded until cleanup finishes."
-        : Model.State == "deleted" ? "Deleting removed the media for this project."
-        : stale ? "The previous export is superseded. Approve the new cut before making another video."
+        : deleted ? "Deleting removed the media for this project."
+        : stale ? "The previous export is superseded. Export the current cut to make a new video."
         : failed ? "The approved cut is still here. Nothing new was published, so there is nothing to download."
-        : approved ? "A new file is made from the plan you approved."
-        : "Check what comes out and approve the cut before making a video.";
-    var stateWord = running ? Word(Model.Render)
-        : done ? Word(Model.Render)
-        : stale ? "stale"
-        : Model.State is "cleanup" or "deleted" ? Model.State
-        : failed ? Word(Model.Render)
-        : null;
-    var stateTone = done ? "ready" : running || stale ? "uploading" : stateWord is null ? null : "rejected";
+        : open ? "Some suggestions are still open. Decide them, or keep them as they are, before you export."
+        : demo ? "Check what comes out. The preview plays your cut from the original recording."
+        : "Check what comes out, then export. Exporting approves this exact cut.";
+
+    // Every cut in the final video, in source order: suggestion cuts and the owner's own.
+    var cuts = plan.Suggestions.Where(s => s.Decision == Decision.Removed)
+        .SelectMany(s => s.RemovedRanges().Select(r => (Range: r, Label: s.Kind switch
+        {
+            SuggestionKind.RepeatedTake => $"Earlier take of a repeated line",
+            SuggestionKind.ExtraFootage => r.Start == 0 ? "Before you start talking" : "After you stop talking",
+            _ => "Long pause",
+        }, Icon: s.Kind switch { SuggestionKind.RepeatedTake => "repeat", SuggestionKind.ExtraFootage => "trim", _ => "pause-gap" })))
+        .Concat(plan.ManualRemoved.Select(r => (Range: r, Label: "Your own cut", Icon: "scissors")))
+        .OrderBy(c => c.Range.Start).ToList();
+    if (sample && sampleCut is not null && plan.Suggestions.FirstOrDefault(s => s is { Kind: SuggestionKind.RepeatedTake, Decision: Decision.Removed }) is { } used)
+    {
+        cuts = [.. cuts.Select(c => c.Icon == "repeat" && used.Takes.FirstOrDefault(t => t.Range == c.Range) is { } t ? c with { Label = $"Take {t.Number} of a repeated line" } : c)];
+    }
+    var keptOnPurpose = plan.Suggestions.Where(s => s.Decision == Decision.Kept).ToList();
+    var openOnes = plan.Suggestions.Where(s => s.Decision == Decision.Pending).ToList();
+
+    string KeepRestHref()
+    {
+        var href = plan.ExportHref;
+        foreach (var s in openOnes)
+        {
+            var q = href.IndexOf('?');
+            var query = QueryHelpers.ParseQuery(q < 0 ? "" : href[q..]).ToDictionary(p => p.Key, p => p.Value.ToString());
+            query[$"d{s.Number}"] = "kept";
+            href = QueryHelpers.AddQueryString(q < 0 ? href : href[..q], query!);
+        }
+        return href;
+    }
+    var preview = done ? (sample ? sampleCut : Model.VideoDownloadUrl) : null;
+    var skips = System.Text.Json.JsonSerializer.Serialize(plan.Removed.Select(r => new[] { r.Start, r.End }));
 }
 
-<main id="main" class="workspace d5-export">
-    <header class="d5-exp-head">
-        <div class="d5-exp-title">
-            <p class="d5-kicker">Export</p>
+@section Styles {
+    <link rel="stylesheet" href="~/css/cl-pages.css" asp-append-version="true">
+}
+@section Scripts {
+    <script src="~/js/export.js" asp-append-version="true" defer></script>
+}
+
+<main id="main" class="page fc" data-poll="@(live && running ? $"/Projects/{projectId}/Export/Status" : null)" data-poll-state="@(running ? Word(Model.Render) : null)" data-poll-every="1500">
+    <nav class="crumbs" aria-label="Breadcrumb">
+        <a href="@(sample ? "/" : "/Projects")">@(sample ? "Cutlist" : "Projects")</a>
+        <svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#caret-right"></use></svg>
+        <a href="@plan.SourceHref">@plan.Title</a>
+        <svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#caret-right"></use></svg>
+        <span aria-current="page">Final cut</span>
+    </nav>
+    <header class="page-head">
+        <div>
             <h1>@heading</h1>
-            <p class="d5-lede">@lede</p>
+            <p>@lede</p>
         </div>
-        @if (stateWord is not null)
+        @if (!blocked)
         {
-            <span class="state d5-state" data-state="@stateTone">@stateWord</span>
+            <a class="btn" href="@plan.SourceHref"><svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#caret-left"></use></svg>Back to editor</a>
         }
     </header>
 
     @if (live && Model.Error is { } exportError)
     {
-        <div class="notice notice-error" role="alert"><strong>@exportError</strong></div>
+        <div class="notice notice-error fc-alert" role="alert"><svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#warning-circle"></use></svg><div><strong>@exportError</strong></div></div>
     }
 
-    @if (cleanup)
+    @if (blocked)
     {
-        <section class="card standalone d5-panel">
-            <div class="notice notice-error" role="alert"><strong>Access is blocked, but cleanup is not finished. Retry cleanup.</strong><p>Nothing from this project can be played or downloaded.</p></div>
-            @if (sample) { <a class="btn" href="@Fixture("deleted")">Retry sample cleanup</a> }
-        </section>
-    }
-    else if (blocked)
-    {
-        <section class="card standalone d5-panel">
-            <p>This sample project was deleted. There is no video to download.</p>
-            <a class="btn" href="/Projects">Go to Projects</a>
-        </section>
-    }
-    else if (stale)
-    {
-        <section class="card standalone d5-panel">
-            <div class="notice notice-warm" role="status"><strong>This project changed. Review the current version.</strong><p>The previous export is superseded. Approve the new cut before making another video.</p></div>
-            <a class="btn btn-primary" href="@(live ? plan.PlanHref : Microsoft.AspNetCore.WebUtilities.QueryHelpers.AddQueryString(plan.PlanHref, "state", "stale"))">Check your cut</a>
-        </section>
-    }
-    else if (!approved)
-    {
-        <section class="card standalone d5-panel">
-            <h2>Approve your cut first</h2>
-            <p>Check what comes out and approve the cut before making a video.</p>
-            <a class="btn btn-primary" href="@plan.PlanHref">Check your cut</a>
-        </section>
-    }
-    else if (Model.Render is JobState.Failed or JobState.Cancelled)
-    {
-        <section class="card standalone d5-panel">
-            @if (Model.Render == JobState.Failed)
+        <section class="panel panel-body fc-blocked">
+            @if (cleanup)
             {
-                <div class="notice notice-error" role="alert">
-                    <strong>Processing did not finish. No new completed export is available.</strong>
-                    <p>@(Model.State == "interrupted" ? "Cutlist stopped before finishing the video." : "Cutlist could not verify that the new video matches the cuts you approved.")</p>
-                </div>
-                <p>Your approved cut is unchanged. Retry makes a new attempt; nothing partial is published.</p>
+                <div class="notice notice-error" role="alert"><svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#warning-circle"></use></svg><div><strong>Access is blocked, but cleanup is not finished. Retry cleanup.</strong><p>Nothing from this project can be played or downloaded.</p></div></div>
+                @if (sample) { <a class="btn" href="@Fixture("deleted")">Retry sample cleanup</a> }
             }
             else
             {
-                <p>Making the video was cancelled. No new video is available.</p>
-                <p>Your approved cut is unchanged. Cancelling removed the partial files.</p>
-            }
-            @if (sample) { <a class="btn" href="@Fixture("running")">Retry sample render</a> }
-            @if (live && Model.ActiveJobId is null)
-            {
-                <form method="post" action="/Projects/@projectId/Export/Render" asp-antiforgery="true">
-                    <input type="hidden" name="approvalId" value="@Model.ApprovalId" />
-                    <button class="btn btn-primary" type="submit">Retry render</button>
-                </form>
+                <p>This project was deleted. There is no video to download.</p>
+                <a class="btn" href="/Projects">Go to Projects</a>
             }
         </section>
     }
-    else if (live && approved && Model.ActiveJobId is { } activeJobId)
+    else
     {
-        <section class="card d5-job" aria-labelledby="job-heading">
-            <div class="d5-job-screen">
-                <p class="d5-lbl"><span class="d5-led" data-on="busy"></span>Render · plan @plan.Plan</p>
-                <h2 id="job-heading">@jobHeading</h2>
-                @if (counted)
-                {
-                    <label class="d5-job-label" for="render-progress"><span class="d5-dot">@Time(Model.ProcessedMs)</span><span> of @Time(plan.RuntimeMs) processed</span></label>
-                    <progress id="render-progress" max="@plan.RuntimeMs" value="@Math.Min(Model.ProcessedMs, plan.RuntimeMs)"></progress>
-                }
-                else
-                {
-                    <label class="d5-job-label" for="render-progress"><span>@Time(0)</span><span> of @Time(plan.RuntimeMs) processed</span></label>
-                    <progress id="render-progress" max="@plan.RuntimeMs" value="0"></progress>
-                }
-                <p class="d5-job-note">Only the stage and the duration observed so far are shown. Cutlist does not estimate a finish time.</p>
-            </div>
-            <form method="post" action="/Projects/@projectId/Jobs/@activeJobId/Cancel" asp-antiforgery="true">
-                <button class="btn" type="submit">Cancel render</button>
-            </form>
-        </section>
-    }
-    else if (running)
-    {
-        <section class="card d5-job" aria-labelledby="job-heading">
-            <div class="d5-job-screen">
-                <p class="d5-lbl"><span class="d5-led" data-on="busy"></span>Render · plan @plan.Plan</p>
-                <h2 id="job-heading">@jobHeading</h2>
-                @if (counted)
-                {
-                    <label class="d5-job-label" for="render-progress"><span class="d5-dot">@Time(Model.ProcessedMs)</span><span> of @Time(plan.RuntimeMs) processed</span></label>
-                    <progress id="render-progress" max="@plan.RuntimeMs" value="@Math.Min(Model.ProcessedMs, plan.RuntimeMs)"></progress>
-                }
-                else
-                {
-                    <label class="d5-job-label" for="render-progress"><span class="d5-dot">@Time(0)</span><span> of @Time(plan.RuntimeMs) processed</span></label>
-                    <progress id="render-progress" max="@plan.RuntimeMs" value="0"></progress>
-                }
-                <p class="d5-job-note">Only the stage and the duration observed so far are shown. Cutlist does not estimate a finish time.</p>
-            </div>
-            @if (sample)
-            {
-                <p class="d5-small">Sample progress. No processing is running on this computer.</p>
-                <a class="btn btn-primary" href="@Fixture("ready")">See sample result</a>
-                <a class="btn" href="@Fixture("cancelled")">Cancel sample render</a>
-            }
-        </section>
-    }
-    else if (live && approved && !done && Model.ActiveJobId is null)
-    {
-        <section class="card standalone d5-panel">
-            <h2>Make your video</h2>
-            <p>Cutlist makes a new file from the cut you approved. @(Network.Value.LoopbackOnly ? "Your original stays on this computer and is never changed." : "Your original stays on the Cutlist server and is never changed.")</p>
-            <form method="post" action="/Projects/@projectId/Export/Render" asp-antiforgery="true">
-                <input type="hidden" name="approvalId" value="@Model.ApprovalId" />
-                <button class="btn btn-primary" type="submit">@(Model.Render is JobState.Failed or JobState.Cancelled ? "Retry render" : "Make my video")</button>
-            </form>
-        </section>
-    }
-    else if (done && sampleNoCut)
-    {
-        <section class="card standalone d5-panel">
-            <h2>Nothing comes out</h2>
-            <p>All suggestions are kept, so your cut is the whole recording. There is no shorter video to play or download.</p>
-            <a class="btn btn-primary" href="@plan.PlanHref">Back to Review</a>
-        </section>
-    }
-    else if (done && preview is not null)
-    {
-        <div class="export-grid d5-exp-grid">
-            <section class="d5-bay" aria-label="Export preview">
-                <div class="review-player d5-monitor d5-screen" data-monitor-player data-duration-ms="@plan.RuntimeMs">
-                    <div class="d5-monitor-screen">
-                        <video class="video d5-video" src="@preview" poster="@(sample ? "/media/sample/sample.jpg" : null)" controls preload="metadata" playsinline data-cut-video data-player-video aria-label="@(sample ? "Your cut" : "Your finished video")">
+        <div class="fc-grid">
+            <section class="fc-preview" aria-label="Preview">
+                <div class="fc-player" data-fc-player data-skips="@skips">
+                    @if (plan.VideoUrl is not null || preview is not null)
+                    {
+                        <video data-fc-video src="@(preview ?? plan.VideoUrl)" data-original="@plan.VideoUrl" data-made="@preview" controls preload="metadata" playsinline poster="@(sample ? plan.PosterUrl : null)" aria-label="@(preview is null ? "Your cut, previewed from the original" : "Your exported video")">
                             Your browser cannot play this MP4 recording.
                         </video>
-                        <button class="d5-monitor-overlay" type="button" aria-label="Play video" data-player-overlay hidden>
-                            <span class="d5-monitor-reticle" aria-hidden="true">
-                                <svg class="icon" viewBox="0 0 256 256"><use href="/icons/icons.svg#play"></use></svg>
-                            </span>
-                        </button>
-                    </div>
-
-                    <div class="d5-monitor-deck" data-player-deck hidden>
-                        <div class="d5-monitor-scrub-wrap">
-                            <div class="d5-monitor-track" aria-hidden="true">
-                                <span class="d5-monitor-fill" data-player-fill></span>
-                            </div>
-                            <input class="d5-monitor-range" type="range" min="0" max="@plan.RuntimeMs" step="100" value="0" aria-label="Seek video" aria-valuetext="00:00.0 of @Time(plan.RuntimeMs)" data-player-seek>
-                        </div>
-
-                        <div class="d5-monitor-controls">
-                            <button class="d5-mon-key" type="button" aria-label="Play" aria-pressed="false" data-player-toggle>
-                                <svg class="icon" aria-hidden="true" data-icon-play><use href="/icons/icons.svg#play"></use></svg>
-                                <svg class="icon" aria-hidden="true" data-icon-pause hidden><use href="/icons/icons.svg#pause"></use></svg>
-                            </button>
-
-                            <div class="d5-monitor-readout" aria-live="off">
-                                <span class="d5-monitor-tc" data-player-current>00:00.0</span>
-                                <span class="d5-monitor-sep" aria-hidden="true">/</span>
-                                <span class="d5-monitor-tc d5-monitor-tc-total" data-player-total>@Time(plan.RuntimeMs)</span>
-                            </div>
-
-                            <div class="d5-monitor-util">
-                                <button class="d5-mon-key d5-mon-key-quiet" type="button" aria-label="Mute" aria-pressed="false" data-player-mute>
-                                    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon-vol>
-                                        <path d="M11 5L6 9H3v6h3l5 4V5z"/>
-                                        <path d="M15.5 8.5a5 5 0 0 1 0 7"/>
-                                        <path d="M18.5 6a8.5 8.5 0 0 1 0 12"/>
-                                    </svg>
-                                    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon-muted hidden>
-                                        <path d="M11 5L6 9H3v6h3l5 4V5z"/>
-                                        <path d="M22 9l-6 6"/>
-                                        <path d="M16 9l6 6"/>
-                                    </svg>
-                                </button>
-                                <button class="d5-mon-key d5-mon-key-quiet" type="button" aria-label="Fullscreen" data-player-fs>
-                                    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                                        <path d="M8 3H4v4"/>
-                                        <path d="M16 3h4v4"/>
-                                        <path d="M8 21H4v-4"/>
-                                        <path d="M16 21h4v-4"/>
-                                    </svg>
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="player-caption d5-monitor-foot">
-                        <span class="d5-monitor-status">
-                            <span class="led" data-on="green" data-player-led aria-hidden="true"></span>
-                            <strong data-cut-label>@(sample ? "Your cut" : "Rough cut")</strong>@if (!sample) { <text>&nbsp;plan @plan.Plan</text> }
-                        </span>
-                        <span class="d5-monitor-meta" data-player-fallback-time data-enhanced-label="@(sample ? "MP4" : "Your file, MP4")">@Time(plan.RuntimeMs)</span>
-                    </div>
-                </div>
-                @if (sample)
-                {
-                    <div class="d5-switch" role="group" aria-label="Choose which version plays">
-                        <button class="btn" type="button" data-cut-play="@plan.VideoUrl" data-cut-label="Original recording" data-cut-aria="Original recording" aria-pressed="false" disabled="@(plan.VideoUrl is null ? "disabled" : null)">Play the original</button>
-                        <button class="btn" type="button" data-cut-play="@sampleCut" data-cut-label="Your cut" data-cut-aria="Your cut" aria-pressed="true">Play your cut</button>
-                    </div>
-                }
-                else
-                {
-                    <p class="d5-bay-note">Play it here first. The download is the same file.</p>
-                }
-            </section>
-
-            <section class="card download-card d5-sign" aria-labelledby="download-heading">
-                <h2 id="download-heading">@(sample ? "Save the sample cut" : "Save your rough cut")</h2>
-                <div class="runtime d5-runtime">
-                    @if (sample)
-                    {
-                        <div><span>Before</span><strong>@Time(plan.SourceMs)</strong></div>
-                        <svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#arrow-right"></use></svg>
-                        <div><span>After</span><strong>@Time(plan.RuntimeMs)</strong></div>
                     }
                     else
                     {
-                        <div><span>Rough cut</span><strong>@Time(plan.RuntimeMs)</strong></div>
+                        <div class="ed-noplayer"><svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#film"></use></svg><p>The recording is not available to play.</p></div>
                     }
                 </div>
-                <p class="d5-out">@(sample ? $"{Timeline.Seconds(plan.SourceMs - plan.RuntimeMs)} shorter than the original." : $"Made from plan {plan.Plan}. Output decoded and matched the plan.")</p>
-                <a class="btn btn-primary" href="@preview" download="@downloadName" data-download>
-                    <svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#download-simple"></use></svg>Download MP4@(sample || file is null ? "" : $" · {file.Size}")
-                </a>
-                @if (live && Model.PackageDownloadUrl is { } packageUrl)
-                {
-                    <a class="btn" href="@packageUrl" download>Download export package (ZIP)</a>
-                }
-                @if (!sample)
-                {
-                    <p class="d5-small">Downloading does not publish or upload your video.</p>
-                }
-                <p class="notice notice-success" data-download-status hidden role="status">Check your browser’s downloads for <strong>@downloadName</strong>.</p>
-                <ul class="d5-facts">
-                    <li><span>New file</span><span>@downloadName</span></li>
-                    <li><span>Original</span><span>Unchanged. Cutlist never edits it.</span></li>
-                    <li><span>@(sample ? "Cut" : "Plan")</span><span>@cutWords, @Time(plan.RuntimeMs) long</span></li>
-                </ul>
-                @if (!sample)
-                {
-                    <details class="disclosure d5-pack">
-                        <summary>Everything in the export package</summary>
-                        <ul id="package" class="rows package-list">
-                            @foreach (var item in Model.Files)
-                            {
-                                <li><strong>@item.Name</strong><span class="hint">@item.Size · @item.Note</span></li>
-                            }
-                        </ul>
-                    </details>
-                }
+                <div class="fc-player-bar">
+                    <div class="seg" role="group" aria-label="Play">
+                        <button type="button" data-fc-mode="cut" aria-pressed="true">@(preview is null ? "Your cut" : "Exported video")</button>
+                        <button type="button" data-fc-mode="original" aria-pressed="false" disabled="@(plan.VideoUrl is null)">Original</button>
+                    </div>
+                    <p class="hint" data-fc-note>@(preview is null ? "Plays the original and skips every cut, so you hear each join before exporting." : "This is the file you download.")</p>
+                </div>
+                <div class="fc-strip" aria-label="Your cut across the recording: @plan.Removed.Count cuts">
+                    @foreach (var r in plan.Removed)
+                    {
+                        <span class="fc-strip-cut" style="inset-inline-start:@Pct(r.Start)%;inline-size:@Pct(r.Length)%" title="Cut @Time(r.Start)–@Time(r.End)"></span>
+                    }
+                </div>
+                <div class="fc-strip-scale num" aria-hidden="true"><span>00:00.0</span><span>@Time(plan.SourceMs)</span></div>
             </section>
-        </div>
-    }
-    @if (!sample && !blocked && (approved || stale) && Model.Jobs.Count > 0)
-    {
-        <details class="disclosure extras d5-history">
-            <summary>Processing history</summary>
-            <ul class="rows job-list">
-                @foreach (var job in Model.Jobs)
+
+            <aside class="fc-side">
+                @if (!done || sampleNoCut)
                 {
-                    <li><strong>@job.Name</strong> <span class="state">@Word(job.State)</span><p class="hint">@job.Detail</p></li>
+                    <dl class="panel fc-numbers">
+                        <div><dt>Original</dt><dd class="num">@Time(plan.SourceMs)</dd></div>
+                        <div><dt>Your cut</dt><dd class="num runtime">@Time(plan.RuntimeMs)</dd></div>
+                        <div class="fc-saved"><dt>Saved</dt><dd class="num">@Timeline.Seconds(savedMs)<span>@savedPct% shorter</span></dd></div>
+                    </dl>
                 }
-            </ul>
-        </details>
-    }
-    @if (sample && User.Identity?.IsAuthenticated != true)
-    {
-        <aside class="d5-exp-cta" aria-label="Use your own video">
-            <div>
-                <h2>Your own recording</h2>
-                <p>Sign in, import one MP4, and decide each cut before anything is removed.</p>
+
+                @if (open && !running)
+                {
+                    <section class="panel fc-step" aria-labelledby="open-heading">
+                        <h2 id="open-heading"><span class="badge" data-tone="warn">@openOnes.Count open</span> Suggestions still open</h2>
+                        @if (openOnes.Count > 0)
+                        {
+                            <ul class="fc-open">
+                                @foreach (var s in openOnes)
+                                {
+                                    <li>
+                                        <span>@(s.Kind switch { SuggestionKind.RepeatedTake => "Repeated take", SuggestionKind.ExtraFootage => "Extra footage", _ => "Long pause" })@(s.Later ? " · marked for later" : "")</span>
+                                        <span class="num faint">@Time(s.Range.Start)</span>
+                                    </li>
+                                }
+                            </ul>
+                        }
+                        @if (plan.HasHiddenRemovals)
+                        {
+                            <p class="hint">Some earlier cuts belong to suggestions that were found again. Keeping them as they are removes those cuts.</p>
+                        }
+                        <p class="hint">Nothing is cut unless you choose it. Keeping them leaves those parts in your video.</p>
+                        <div class="fc-actions">
+                            <a class="btn btn-primary" href="@plan.SourceHref">Review in editor</a>
+                            @if (live)
+                            {
+                                <form method="post" action="/Projects/@projectId/Plan/KeepPending" asp-antiforgery="true">
+                                    <input type="hidden" name="expectedRevision" value="@plan.Plan" />
+                                    <input type="hidden" name="returnUrl" value="@plan.ExportHref" />
+                                    <button class="btn" type="submit">Keep them as they are</button>
+                                </form>
+                            }
+                            else
+                            {
+                                <a class="btn" href="@KeepRestHref()">Keep them as they are</a>
+                            }
+                        </div>
+                    </section>
+                }
+                else if (running)
+                {
+                    <section class="panel fc-step" aria-labelledby="job-heading" data-fc-job data-runtime="@plan.RuntimeMs">
+                        <h2 id="job-heading"><svg class="icon spin" aria-hidden="true"><use href="/icons/icons.svg#circle-notch"></use></svg><span data-fc-stage>@(Model.Render switch { JobState.Queued => "Waiting to start", JobState.CancelRequested => "Cancelling the render", _ => Model.Stage ?? "Making your video" })</span></h2>
+                        <p class="fc-progress-label"><span class="num" data-fc-done>@Time(Math.Min(Model.ProcessedMs, plan.RuntimeMs))</span> of <span class="num">@Time(plan.RuntimeMs)</span> processed@(Model.Height is { } rh ? $" · {rh}p" : "")</p>
+                        <div class="bar" role="progressbar" aria-label="Render progress" aria-valuemin="0" aria-valuemax="@plan.RuntimeMs" aria-valuenow="@Math.Min(Model.ProcessedMs, plan.RuntimeMs)" data-fc-bar>
+                            <i style="inline-size:@((plan.RuntimeMs > 0 ? Math.Min(Model.ProcessedMs, plan.RuntimeMs) * 100.0 / plan.RuntimeMs : 0).ToString("0.#", CultureInfo.InvariantCulture))%"></i>
+                        </div>
+                        <p class="hint">Only the stage and the part processed so far are shown. Cutlist does not guess a finish time.</p>
+                        @if (live && Model.ActiveJobId is { } activeJobId)
+                        {
+                            <form method="post" action="/Projects/@projectId/Jobs/@activeJobId/Cancel" asp-antiforgery="true">
+                                <button class="btn btn-sm" type="submit">Cancel render</button>
+                            </form>
+                        }
+                        @if (sample)
+                        {
+                            <div class="fc-actions">
+                                <a class="btn btn-sm btn-primary" href="@Fixture("ready")">See sample result</a>
+                                <a class="btn btn-sm" href="@Fixture("cancelled")">Cancel sample render</a>
+                            </div>
+                        }
+                    </section>
+                }
+                else if (done && sampleNoCut)
+                {
+                    <section class="panel fc-step">
+                        <h2>Nothing comes out</h2>
+                        <p class="hint">All suggestions are kept, so your cut is the whole recording. There is no shorter video to download.</p>
+                        <a class="btn" href="@plan.SourceHref">Back to editor</a>
+                    </section>
+                }
+                else if (done)
+                {
+                    <section class="panel fc-step fc-done" aria-labelledby="download-heading">
+                        <div class="fc-done-mark" aria-hidden="true">
+                            <span class="fc-done-rays"></span>
+                            <svg class="icon"><use href="/icons/icons.svg#check"></use></svg>
+                        </div>
+                        <h2 id="download-heading">Your cut is ready!</h2>
+                        <p class="fc-done-sub">A cleaner, shorter version of your video.</p>
+                        <dl class="fc-done-stats">
+                            <div><dt>Original duration</dt><dd class="num">@Time(plan.SourceMs)</dd></div>
+                            <div><dt>Final cut</dt><dd class="num runtime fc-good">@Time(plan.RuntimeMs)</dd></div>
+                            <div><dt>Time removed</dt><dd class="num">@Timeline.Seconds(savedMs).Replace(" s", "s")</dd></div>
+                            <div><dt>@(sample ? "Cuts" : "Approved edits")</dt><dd class="num">@cuts.Count</dd></div>
+                        </dl>
+                        <a class="btn btn-primary btn-lg btn-block fc-download" href="@preview" download="@downloadName" data-download>
+                            <svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#download-simple"></use></svg>Download video@(sample || file is null ? "" : $" · {file.Size}")
+                        </a>
+                        <a class="btn btn-lg btn-block fc-open-project" href="@plan.SourceHref">Open project</a>
+                        @if (live && Model.PackageDownloadUrl is { } packageUrl)
+                        {
+                            <a class="fc-package-link" href="@packageUrl" download>Download export package (ZIP)</a>
+                        }
+                        <p class="notice notice-success" data-download-status hidden role="status">Check your browser’s downloads for <strong>@downloadName</strong>.</p>
+                        <p class="fc-unchanged"><svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#shield-check"></use></svg>Your original file is unchanged.</p>
+                        <ul class="fc-facts">
+                            <li><span>New file</span><span>@downloadName</span></li>
+                            <li><span>Size</span><span>@SizeLabel(Model.Height)</span></li>
+                            <li><span>Original</span><span>Unchanged. Cutlist never edits it.</span></li>
+                            <li><span>@(sample ? "Cut" : $"Plan {plan.Plan}")</span><span>@(cuts.Count == 1 ? "1 cut" : $"{cuts.Count} cuts"), @Time(plan.RuntimeMs) long</span></li>
+                        </ul>
+                        @if (live && Model.Sizes.Count > 1)
+                        {
+                            <details class="fc-more">
+                                <summary>Export another size</summary>
+                                @await Html.PartialAsync("~/Views/Export/_ExportForm.cshtml", Model)
+                            </details>
+                        }
+                        @if (!sample && Model.Files.Count > 0)
+                        {
+                            <details class="fc-more">
+                                <summary>Everything in the export package</summary>
+                                <ul id="package" class="fc-facts package-list">
+                                    @foreach (var item in Model.Files)
+                                    {
+                                        <li><span>@item.Name</span><span>@item.Size · @item.Note</span></li>
+                                    }
+                                </ul>
+                            </details>
+                        }
+                    </section>
+                }
+                else
+                {
+                    <section class="panel fc-step" aria-labelledby="export-heading">
+                        @if (stale)
+                        {
+                            <div class="notice notice-warn" role="status"><svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#info"></use></svg><div><strong>This project changed. Review the current version.</strong><p>@(plan.RevokedBecause ?? "The video you exported earlier no longer matches your cut.")</p></div></div>
+                        }
+                        @if (failed)
+                        {
+                            <div class="notice notice-error" role="alert">
+                                <svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#warning-circle"></use></svg>
+                                <div>
+                                    @if (Model.Render == JobState.Failed)
+                                    {
+                                        <strong>Processing did not finish. No new completed export is available.</strong>
+                                        <p>@(Model.State == "interrupted" ? "Cutlist stopped before finishing the video." : "Cutlist could not verify that the new video matches the cuts you approved.") Nothing partial is published.</p>
+                                    }
+                                    else
+                                    {
+                                        <strong>Making the video was cancelled. No new video is available.</strong>
+                                        <p>Cancelling removed the partial files. Your approved cut is unchanged.</p>
+                                    }
+                                </div>
+                            </div>
+                        }
+                        <h2 id="export-heading">Export</h2>
+                        @if (plan.Removed.Count == 0)
+                        {
+                            <p class="hint">Nothing is cut, so the export is a copy of the whole recording.</p>
+                        }
+                        @if (live)
+                        {
+                            @await Html.PartialAsync("~/Views/Export/_ExportForm.cshtml", Model)
+                        }
+                        else if (demo)
+                        {
+                            <div class="fc-form fc-demo-end">
+                                <p class="fc-format"><span class="badge" data-tone="info">Preview</span><span>Demo projects stop before export</span></p>
+                                <p class="hint">The player above is your real cut: it plays the original recording and skips every part you chose to remove. Cutlist only renders new MP4 files for your own projects, so the demo stops here.</p>
+                                <a class="btn btn-primary btn-lg" href="/Account/SignIn">Use my own video</a>
+                                <a class="btn" href="/#demos">Try another demo</a>
+                            </div>
+                        }
+                        else
+                        {
+                            <div class="fc-form">
+                                <fieldset class="fc-sizes">
+                                    <legend class="label">Resolution</legend>
+                                    @foreach (var size in Model.Sizes)
+                                    {
+                                        <label class="fc-size"><input type="radio" name="height" value="@(size?.ToString() ?? "")" checked="@(size is null)" /><span>@SizeLabel(size)</span></label>
+                                    }
+                                </fieldset>
+                                <p class="fc-format"><span class="label">Format</span><span>MP4 · H.264 video, AAC audio</span></p>
+                                <a class="btn btn-primary btn-lg" href="@Fixture("ready")">@(failed ? "Retry render" : "Export video")</a>
+                                <p class="hint">Exporting approves this exact cut. @original</p>
+                            </div>
+                        }
+                    </section>
+                }
+            </aside>
+        </div>
+
+        <section class="panel fc-cuts" aria-labelledby="cuts-heading">
+            <div class="panel-head">
+                <h2 id="cuts-heading">What comes out</h2>
+                <span class="faint">@(cuts.Count == 1 ? "1 cut" : $"{cuts.Count} cuts") · @Timeline.Seconds(savedMs)</span>
             </div>
-            <a class="btn" href="/Account/SignIn">Use my own video</a>
-        </aside>
+            @if (cuts.Count == 0)
+            {
+                <p class="panel-body hint">Nothing. Your cut is the whole recording.</p>
+            }
+            else
+            {
+                <ol class="fc-cut-list">
+                    @foreach (var cut in cuts)
+                    {
+                        <li>
+                            <span class="fc-cut-icon"><svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#@cut.Icon"></use></svg></span>
+                            <span class="fc-cut-what">@cut.Label</span>
+                            <button class="ed-link num" type="button" data-fc-seek="@cut.Range.Start">@Time(cut.Range.Start) – @Time(cut.Range.End)</button>
+                            <span class="num fc-cut-len">−@Timeline.Seconds(cut.Range.Length)</span>
+                            <span class="badge" data-tone="accent">@(approved ? "Approved" : "Your choice")</span>
+                        </li>
+                    }
+                </ol>
+            }
+            @if (keptOnPurpose.Count > 0)
+            {
+                <div class="fc-kept">
+                    <h3>Kept on purpose</h3>
+                    <ul>
+                        @foreach (var s in keptOnPurpose)
+                        {
+                            <li><span class="badge" data-tone="ok">Kept</span>@(s.Kind switch { SuggestionKind.RepeatedTake => "Both takes of a repeated line", SuggestionKind.ExtraFootage => "Extra footage", _ => "Long pause" }) <span class="num faint">@Time(s.Range.Start)</span></li>
+                        }
+                    </ul>
+                </div>
+            }
+        </section>
+
+        @if (!sample && (approved || stale) && Model.Jobs.Count > 0)
+        {
+            <details class="fc-more fc-history">
+                <summary>Processing history</summary>
+                <ul class="fc-facts job-list">
+                    @foreach (var job in Model.Jobs)
+                    {
+                        <li><span>@job.Name · @Word(job.State)</span><span>@job.Detail</span></li>
+                    }
+                </ul>
+            </details>
+        }
+        @if (sample && User.Identity?.IsAuthenticated != true)
+        {
+            <aside class="panel fc-own" aria-label="Use your own video">
+                <div>
+                    <h2>Your own recording</h2>
+                    <p>Sign in, add one video, and decide every cut before anything is removed.</p>
+                </div>
+                <a class="btn" href="/Account/SignIn">Use my own video</a>
+            </aside>
+        }
     }
 </main>
-
-@section Styles {
-    <link rel="stylesheet" href="~/css/d5-export.css" asp-append-version="true">
-}
-
-@section Scripts {
-    <script>
-        // One player, two versions: switch between the whole sample and the cut you chose.
-        document.addEventListener('DOMContentLoaded', () => {
-            const player = document.querySelector('[data-cut-video]');
-            if (!player) return;
-            const buttons = [...document.querySelectorAll('[data-cut-play]')];
-            for (const button of buttons) {
-                button.addEventListener('click', async () => {
-                    const src = button.dataset.cutPlay;
-                    if (!src) return;
-                    if (button.getAttribute('aria-pressed') === 'true') {
-                        if (player.paused) {
-                            try { await player.play(); } catch (err) {
-                                if (err?.name !== 'NotAllowedError' && err?.name !== 'AbortError') console.warn('[export] play failed:', player.currentSrc || src, err);
-                            }
-                        } else player.pause();
-                        return;
-                    }
-                    for (const other of buttons) other.setAttribute('aria-pressed', String(other === button));
-                    player.pause();
-                    player.removeAttribute('src');
-                    player.load();
-                    player.src = src;
-                    player.setAttribute('aria-label', button.dataset.cutAria);
-                    const label = player.closest('.d5-bay')?.querySelector('[data-cut-label]');
-                    if (label) label.textContent = button.dataset.cutLabel;
-                    player.load();
-                    try { await player.play(); } catch (err) {
-                        if (err?.name !== 'NotAllowedError' && err?.name !== 'AbortError') console.warn('[export] play failed:', player.currentSrc || src, err);
-                    }
-                });
-            }
-        });
-    </script>
-}

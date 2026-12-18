@@ -1,0 +1,128 @@
+{
+  "sourceMs": 77100,
+  "width": 960,
+  "height": 540,
+  "transcript": [
+    {
+      "startMs": 0,
+      "endMs": 9000,
+      "text": "So just so everybody knows, Christine\u0027s space suit is under pressure right now, and that usually makes it very difficult to mobilize.",
+      "uncertain": false
+    },
+    {
+      "startMs": 9000,
+      "endMs": 12000,
+      "text": "And yet, what is she doing? She\u0027s moving around.",
+      "uncertain": false
+    },
+    {
+      "startMs": 12000,
+      "endMs": 19000,
+      "text": "If we remember the Apollo generation, you remember Neil Armstrong and Buzz Aldrin, they bunny hopped on the surface of the moon.",
+      "uncertain": false
+    },
+    {
+      "startMs": 19000,
+      "endMs": 26000,
+      "text": "Well, now we\u0027re actually going to be able to walk on the surface of the moon, which is very different than our suits of the past.",
+      "uncertain": false
+    },
+    {
+      "startMs": 26000,
+      "endMs": 35000,
+      "text": "And if you would, Amy, tell us a little bit about the thermal environment on the moon and how this suit is going to be helpful in that environment.",
+      "uncertain": false
+    },
+    {
+      "startMs": 35000,
+      "endMs": 46000,
+      "text": "Yeah, we normally try to plan for a thermal environment that reaches ranges from 250 degrees Fahrenheit to minus 250 degrees Fahrenheit, with potentially colder spots in the South Pole of the moon.",
+      "uncertain": false
+    },
+    {
+      "startMs": 46000,
+      "endMs": 53000,
+      "text": "And so we are looking at the materials and the thermal protection for this suit to keep our astronauts comfortable while I perform their job.",
+      "uncertain": false
+    },
+    {
+      "startMs": 53000,
+      "endMs": 65000,
+      "text": "So you\u0027re saying that Christine and this suit would be able to be at plus 250 degrees Fahrenheit or at minus 250 degrees Fahrenheit in the exact same suit.",
+      "uncertain": false
+    },
+    {
+      "startMs": 65000,
+      "endMs": 77000,
+      "text": "Yes, we can. And so for the moon, we\u0027re using materials that allow us to do that. And when we go to Mars, we\u0027re going to need a new insulation because that has an atmosphere in Mars and our insulation depends on the vacuum of space right now.",
+      "uncertain": false
+    }
+  ],
+  "sections": [
+    {
+      "name": "Section 1",
+      "startMs": 17795,
+      "endMs": 21795
+    },
+    {
+      "name": "Section 2",
+      "startMs": 38715,
+      "endMs": 63155
+    }
+  ],
+  "suggestions": [
+    {
+      "kind": "RepeatedTake",
+      "startMs": 17795,
+      "endMs": 21795,
+      "reason": "83% of the words are shared. Similar wording does not mean they say the same thing.",
+      "flag": null,
+      "takes": [
+        {
+          "number": 1,
+          "startMs": 17795,
+          "endMs": 19025,
+          "words": "on the surface of the moon."
+        },
+        {
+          "number": 2,
+          "startMs": 20935,
+          "endMs": 21795,
+          "words": "on the surface of the moon,"
+        }
+      ]
+    },
+    {
+      "kind": "RepeatedTake",
+      "startMs": 38715,
+      "endMs": 63155,
+      "reason": "30% of the words are shared. Similar wording does not mean they say the same thing.",
+      "flag": "Numbers differ: 250; Units differ: degrees",
+      "takes": [
+        {
+          "number": 1,
+          "startMs": 38715,
+          "endMs": 43195,
+          "words": "250 degrees Fahrenheit to minus 250 degrees Fahrenheit, with potentially"
+        },
+        {
+          "number": 2,
+          "startMs": 60605,
+          "endMs": 63155,
+          "words": "minus 250 degrees Fahrenheit"
+        }
+      ]
+    }
+  ],
+  "analysis": {
+    "transcriber": "whisper.cpp",
+    "transcriberVersion": "1.9.5",
+    "model": "ggml-base.bin",
+    "modelSha256": "60ed5bc3dd14eea856493d334349b405782ddcaf0028d4b5df4088345fba2efe",
+    "thresholdDbfs": -40,
+    "minimumMs": 1500,
+    "handleMs": 300,
+    "notes": [],
+    "builtAtUtc": "2026-12-18T07:44:57.2396513Z"
+  }
+}

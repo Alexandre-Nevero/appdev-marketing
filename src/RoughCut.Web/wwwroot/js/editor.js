@@ -234,8 +234,6 @@
   function setMode(next) {
     mode = next;
     for (const b of $$("[data-mode]")) b.setAttribute("aria-pressed", b.dataset.mode === mode ? "true" : "false");
-    const tag = $("[data-player-tag]");
-    if (tag) { tag.textContent = mode === "cut" ? "Your cut" : "Original"; tag.dataset.mode = mode; }
     const total = $("[data-total]");
     if (total) total.textContent = fmt(mode === "cut" ? runtime() : data.sourceMs);
     paintClock();

@@ -57,11 +57,6 @@ body.is-editor { display: flex; flex-direction: column; block-size: 100dvh; over
 .ed-player:fullscreen .ed-screen { border-radius: 0; }
 .ed-noplayer { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 8px; color: var(--text-3); }
 .ed-noplayer .icon { inline-size: 28px; block-size: 28px; }
-.ed-player-tag {
-  position: absolute; inset-block-start: 12px; inset-inline-start: 12px; padding: 4px 9px; border-radius: 7px;
-  background: rgb(0 0 0 / .6); color: var(--text-2); font-size: 11.5px; font-weight: 600; pointer-events: none;
-}
-.ed-player-tag[data-mode="cut"] { color: var(--accent-hi); }
 .ed-skip-toast {
   position: absolute; inset-block-end: 26px; inset-inline-start: 50%; translate: -50% 0; padding: 5px 10px; border-radius: 7px;
   background: rgb(0 0 0 / .72); color: var(--text); font-size: 12px; pointer-events: none;

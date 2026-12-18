@@ -5,6 +5,8 @@
     var formAlert = ViewData.ModelState[""]?.Errors.FirstOrDefault()?.ErrorMessage;
     var formatRefused = ViewData.ModelState["Recording"]?.Errors.Any(e =>
         e.ErrorMessage.StartsWith("This recording is outside the supported format.", StringComparison.Ordinal)) == true;
+    // The format rules show only when they are needed: a refused file, or a link from a rejected project (?help=format).
+    var showFormat = formatRefused || Context.Request.Query["help"] == "format";
     string? Invalid(string key) => ViewData.ModelState[key]?.Errors.Count > 0 ? "true" : null;
 }
 @* One recording in, nothing else asked up front. The title and consent appear once a file is chosen (upload.js),
@@ -35,7 +37,7 @@
     </div>
     @if (formatRefused)
     {
-        <p class="hint">Keep your original. Export a copy with the settings under “Which videos work?”, then choose that copy.</p>
+        <p class="hint">Keep your original. Export a copy with the settings below, then choose that copy.</p>
     }
 
     <div class="up-fields import-fields" data-import-fields>
@@ -66,11 +68,11 @@
             {<strong>It is uploaded to the Cutlist server for processing.</strong> <span>Only you can open it, and your original file is never changed.</span>}</p>
     </div>
 
-    <details id="video-format" class="up-format" open="@formatRefused">
-        <summary>Which videos work?</summary>
-        <div>
-            <p>MP4 or MOV up to 1 GiB and 10 minutes: H.264 or HEVC 8-bit SDR video with AAC audio, 23 to 61 fps, up to 4K, landscape or portrait. When needed Cutlist makes a private 30 fps working copy; your original is never changed.</p>
+    @if (showFormat)
+    {
+        <div id="video-format" class="up-format">
+            <p><strong>Videos that work:</strong> MP4 or MOV up to 1 GiB and 10 minutes: H.264 or HEVC 8-bit SDR video with AAC audio, 23 to 61 fps, up to 4K, landscape or portrait. When needed Cutlist makes a private 30 fps working copy; your original is never changed.</p>
             <p>HDR video (10-bit, PQ or HLG) is not supported yet. Turn off HDR in your camera settings and record again.</p>
         </div>
-    </details>
+    }
 </form>

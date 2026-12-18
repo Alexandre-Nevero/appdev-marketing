@@ -156,7 +156,7 @@
                             </p>
                             @if (project.RejectionReason is { } reason)
                             {
-                                <p class="pc-error">@reason <a href="/Projects/New#video-format">Which videos work?</a></p>
+                                <p class="pc-error">@reason <a href="/Projects/New?help=format#video-format">Which videos work?</a></p>
                             }
                             else if (project.Preparing?.Error is { } prepError && project.State == SourceState.Preparing)
                             {

@@ -99,7 +99,7 @@
             @if (rejected)
             {
                 <a class="btn btn-primary" href="/Projects/New">Add a different video</a>
-                <a class="btn" href="/Projects/New#video-format">Which videos work?</a>
+                <a class="btn" href="/Projects/New?help=format#video-format">Which videos work?</a>
             }
             <a class="btn btn-ghost" href="/Projects">Back to projects</a>
             @if (Model.State == SourceState.Ready && !failed)

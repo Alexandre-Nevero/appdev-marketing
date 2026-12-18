@@ -39,13 +39,19 @@ body:has(.lp) { background:
 }
 .hx-track { position: absolute; inset-block-start: calc((var(--rh) - var(--h)) / 2); inset-inline-start: 0; display: flex; inline-size: max-content; animation: hx-slide var(--t) linear infinite; will-change: transform; }
 .hx-reel:hover .hx-track { animation-play-state: paused; }
-@keyframes hx-slide { to { transform: translateX(-50%); } }
+@keyframes hx-slide { to { transform: translateX(calc(-100% / 3)); } }
+/* With script (landing.js), page scroll, dragging and sideways swipes move the reel instead of the CSS loop. pan-y
+   leaves vertical scrolling to the browser, so only sideways gestures reach the reel. */
+.hx-reel.is-live { cursor: grab; touch-action: pan-y; -webkit-user-select: none; user-select: none; }
+.hx-reel.is-live .hx-track { animation: none; }
+.hx-reel.is-dragging { cursor: grabbing; }
+.hx-reel video { pointer-events: none; -webkit-user-drag: none; }
 .hx-card {
   position: relative; flex: none; inline-size: var(--w); block-size: var(--h); margin: 0 var(--g) 0 0;
   border: 1px solid rgb(255 255 255 / .1); border-radius: 20px; overflow: hidden; background: var(--surface);
 }
-.hx-card img, .hx-panel img { inline-size: 100%; block-size: 100%; object-fit: cover; }
-.hx-card img { filter: saturate(.85) brightness(.78); }
+.hx-card video, .hx-panel video { display: block; inline-size: 100%; block-size: 100%; object-fit: cover; }
+.hx-card video { filter: saturate(.85) brightness(.78); }
 .hx-card figcaption {
   position: absolute; inset-inline-start: 10px; inset-block-end: 10px; padding: 4px 10px; border-radius: 999px;
   background: rgb(17 17 19 / .72); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); color: var(--text); font-size: 12px; font-weight: 500;
@@ -66,7 +72,8 @@ body:has(.lp) { background:
 .hx-island { position: absolute; z-index: 3; inset-block-start: 10px; inset-inline-start: 50%; inline-size: 72px; block-size: 20px; translate: -50% 0; border-radius: 999px; background: #000; }
 /* Panel i covers card i and half a gap on each side, so the screen always shows exactly what lies under it. */
 .hx-track--cut { inset-block: 0; inset-inline-start: calc(var(--pw) / 2 - var(--bz) - 50cqw - var(--g) / 2); }
-.hx-panel { position: relative; flex: none; inline-size: calc(var(--w) + var(--g)); block-size: 100%; box-shadow: -1px 0 0 rgb(255 255 255 / .5); }
+/* The wipe: an orange scan line leads each recording into the screen. */
+.hx-panel { position: relative; flex: none; inline-size: calc(var(--w) + var(--g)); block-size: 100%; box-shadow: -2px 0 0 var(--accent-hi), -8px 0 18px -6px rgb(236 97 39 / .8); }
 .hx-panel-ui {
   position: absolute; inset: 0; display: flex; flex-direction: column; gap: 10px; padding: 40px 14px 16px;
   background: linear-gradient(rgb(0 0 0 / .55), transparent 22%, transparent 48%, rgb(0 0 0 / .85));
@@ -75,7 +82,8 @@ body:has(.lp) { background:
 .hx-panel-top { display: flex; justify-content: space-between; align-items: center; color: #fff; }
 .hx-pill { padding: 3px 9px; border-radius: 999px; background: var(--accent); color: #fff; font-weight: 600; font-size: 11px; }
 .hx-line { margin-block-start: auto; color: #fff; font-size: 14px; font-weight: 600; line-height: 1.3; text-wrap: balance; }
-.hx-line span { display: block; margin-block-start: 6px; color: #ff9da0; font-size: 11.5px; font-weight: 500; }
+.hx-quote { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.hx-said { display: block; margin-block-start: 6px; color: #ff9da0; font-size: 11.5px; font-weight: 500; }
 .hx-bar { position: relative; flex: none; block-size: 8px; border-radius: 4px; overflow: hidden; background: rgb(255 255 255 / .18); }
 .hx-line + .hx-bar { margin-block-start: 0; }
 .hx-panel-ui > .hx-bar:nth-child(2) { margin-block-start: auto; }

@@ -28,31 +28,30 @@ public class ProjectsController(ProjectList projects, ImportService import, User
     [ValidateAntiForgeryToken]
     [RequestSizeLimit(FormBytes)]
     [RequestFormLimits(MultipartBodyLengthLimit = FormBytes)]
-    public async Task<IActionResult> Import(string? title, bool consent, IFormFile? recording, CancellationToken cancellation)
+    public async Task<IActionResult> Import(ImportViewModel form, CancellationToken cancellation)
     {
-        IReadOnlyList<ImportError> errors;
-        if (recording is not { Length: > 0 })
+        // ImportViewModel's annotations have checked the fields. [Required] lets a named but empty file through;
+        // that is no recording either.
+        if (form.Recording is { Length: 0 }) ModelState.AddModelError(nameof(form.Recording), ImportService.RecordingRequired);
+
+        if (ModelState.IsValid)
         {
-            errors = [.. ImportService.CheckForm(title, consent), new("Recording", "Choose an MP4 recording.")];
-        }
-        else
-        {
-            await using var upload = recording.OpenReadStream();
-            var result = await import.ImportAsync(Owner, title, consent, recording.FileName, upload, cancellation);
+            // The service checks the form again, then the file itself: byte cap, probe and tested list.
+            await using var upload = form.Recording!.OpenReadStream();
+            var result = await import.ImportAsync(Owner, form.Title, form.Consent, form.Recording.FileName, upload, cancellation);
             if (result.ProjectId is not null) return Redirect("/Projects");   // Ready or Rejected: the new row explains which
-            errors = result.Errors;
+            foreach (var error in result.Errors) ModelState.AddModelError(error.Field, error.Message);
         }
 
-        foreach (var error in errors) ModelState.AddModelError(error.Field, error.Message);
-        if (errors.Any(e => e.Field != ""))
+        if (ModelState.Any(entry => entry.Key != "" && entry.Value is { Errors.Count: > 0 }))
             ModelState.AddModelError("", "Check the highlighted fields or time ranges.");   // ERR-001
 
         var model = new ProjectsViewModel
         {
             Projects = await projects.ForOwnerAsync(Owner, cancellation),
             UnfinishedDeletions = await deletion.UnfinishedAsync(Owner, cancellation),
-            Title = title,
-            Consent = consent,
+            Title = form.Title,
+            Consent = form.Consent,
         };
         return View(nameof(Index), model);
     }

@@ -161,7 +161,7 @@
                                     <h3>Manually removed</h3>
                                     <span class="hint d5p-tc">@Time(range.Start) to @Time(range.End)</span>
                                 </div>
-                                <form method="post" action="/Projects/@projectId/Plan/Restore" asp-antiforgery="true">
+                                <form method="post" asp-controller="Review" asp-action="Restore" asp-route-id="@projectId" asp-antiforgery="true">
                                     <input type="hidden" name="expectedRevision" value="@Model.Plan" />
                                     <input type="hidden" name="startMs" value="@range.Start" />
                                     <input type="hidden" name="endMs" value="@range.End" />
@@ -176,7 +176,7 @@
             {
                 <details class="disclosure d5p-why">
                     <summary>Add a manual cut</summary>
-                    <form class="actions" method="post" action="/Projects/@projectId/Plan/Remove" asp-antiforgery="true">
+                    <form class="actions" method="post" asp-controller="Review" asp-action="Remove" asp-route-id="@projectId" asp-antiforgery="true">
                         <input type="hidden" name="expectedRevision" value="@Model.Plan" />
                         <label class="hint">From (source ms) <input type="number" name="startMs" min="0" max="@Model.SourceMs" required /></label>
                         <label class="hint">To (source ms) <input type="number" name="endMs" min="0" max="@Model.SourceMs" required /></label>

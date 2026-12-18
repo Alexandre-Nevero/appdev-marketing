@@ -25,7 +25,10 @@
       fileLabel.textContent = file ? 'Choose a different video' : 'Choose a video';
       fileName.hidden = !file;
       fileName.textContent = file?.name ?? '';
-      if (file && !title.value.trim()) title.value = file.name.replace(/\.mp4$/i, '');
+      if (file && !title.value.trim()) {
+        const stem = file.name.replace(/\.mp4$/i, '');
+        title.value = title.maxLength > 0 ? stem.slice(0, title.maxLength) : stem;   // script values skip maxlength
+      }
     }
     syncFile();
     window.addEventListener('pageshow', syncFile);

@@ -20,8 +20,8 @@ git diff --check
 
 Also check relative links, F/US coverage against FRD mechanics/acceptance checks, and the absence of references to removed specs. Phase-plan checks do not apply until execution tracking is requested. The full CEF evaluator expects BUILD and phase records; its default blueprint score is not a certification for this intentionally lean profile. Do not generate extra docs merely to satisfy that default.
 
-The private factory is not needed to read or implement the shared specifications. Collaborators without it can inspect the same contracts manually; hooks report unavailable checkers rather than implying they ran.
+The private factory is not needed to read or implement the shared specifications. Collaborators without it can inspect the same contracts manually.
 
 ## 4. Delivery and Evidence
 
-Research, static checks, unit tests, actual media integration and browser behavior are different evidence. Planned tests are not passing tests. Keep private media, models, secrets and scratch out of Git. No automatic commit, push, invitation, hook installation or external synchronization. [Hook setup](../hooks/README.md) is optional per clone.
+Research, static checks, unit tests, actual media integration and browser behavior are different evidence. Planned tests are not passing tests. Keep private media, models, secrets and scratch out of Git. No automatic commit, push, invitation, hook installation or external synchronization.

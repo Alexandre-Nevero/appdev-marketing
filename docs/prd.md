@@ -1,7 +1,7 @@
 ---
 schema_version: 2.1.0
 status: draft
-last_updated: 2026-11-16
+last_updated: 2026-12-18
 doc: prd
 owns: problem, users, product scope, F features, US criteria, BR rules, flow, outcome metrics
 ---
@@ -23,7 +23,7 @@ A solo talking-head creator records several attempts at the same point. Before f
 
 Primary: one creator editing their own consented, English talking-head recording. They need a usable rough cut, not automatic cinematic finishing.
 
-Secondary: a student evaluator checking MVC separation, persisted workflow, validation, background processing, and reproducible tests. Actual marking weights and final assessment requirements are unknown; see §8.
+Secondary: a student evaluator checking MVC separation, persisted workflow, validation, background processing, and reproducible tests against the COMP 019 final project rubric; see §8.
 
 Not initial users: podcast teams, multi-camera editors, multilingual interviewers, agencies requiring shared live timelines, or autonomous publishing operations.
 
@@ -45,7 +45,7 @@ Performance, size, and timing budgets have one home: [FRD §5](frd.md#5-technica
 
 | ID | Feature | Priority | Scope / rationale |
 |---|---|---|---|
-| F-001 | Private project and original-media import | Must | One owner; preserve originals; inspect supported input; explicit consent and metadata |
+| F-001 | Private project and original-media import | Must | One owner; preserve originals; inspect supported input; explicit consent and metadata; rename a project |
 | F-002 | Local timestamped transcript | Must | Queued ASR, source-linked segments, editable text, uncertainty, manual-only fallback |
 | F-003 | Low-volume and possible-repeat suggestions | Must | Automatic detection/group suggestions; user-confirmed take/section boundaries; never automatic removal |
 | F-004 | Source-linked take comparison and cut-plan editing | Must | Play source/context, select complete takes, adjust ranges, restore removals, keep source order |
@@ -87,8 +87,8 @@ Performance, size, and timing budgets have one home: [FRD §5](frd.md#5-technica
 
 | Screen | Main job | Required non-happy states |
 |---|---|---|
-| Setup / sign-in | Verify local tools/model and owner access | Missing dependency, unsupported tool version, missing model, manual mode |
-| Projects / import | Create project, upload, consent, inspect | Empty list, unsupported input, cancelled upload, storage full |
+| Setup / sign-in | Verify local tools/model and owner access; sign out from the header | Missing dependency, unsupported tool version, missing model, manual mode |
+| Projects / import | Create project, upload, consent, inspect, rename | Empty list, unsupported input, cancelled upload, storage full |
 | Source review | Transcript, confirmed sections/takes, candidate list, source player | ASR failure, no suggestions, uncertain timing, edited transcript |
 | Cut-plan review | Compare original/proposed order, adjust boundaries, resolve warnings | All-kept plan, conflicting edits, no kept ranges, approval stale |
 | Jobs / export | Status, cancel, preview completed cut, download package | Failed validation, interrupted job, stale output, cleanup pending |
@@ -113,15 +113,15 @@ Local records only: import validated/rejected; analysis completed/failed; sugges
 
 The riskiest assumption: reviewing these suggestions takes materially less effort than manual selection while retaining context. Validate with real recordings before building advanced automation. If the workflow is only a silence cutter or users still replay everything, its differentiation is weak.
 
-Not a guarantee of intended meaning, truth verification, professional finishing, multi-track/VFR support, a creator marketplace, or a campaign optimizer. Reject unsupported inputs visibly; do not disguise format conversion or a mock as a tested capability.
+Not a guarantee of intended meaning, truth verification, professional finishing, multi-track support, a creator marketplace, or a campaign optimizer. Reject unsupported inputs visibly; do not disguise format conversion or a mock as a tested capability.
 
 ## 8. Dependencies & Open Questions
 
-- Required by the requester: C# and .NET MVC. [assumption] ASP.NET Core MVC is acceptable; do not substitute classic MVC 5 without reviewing compatibility. Proposed media envelope and local deployment require instructor/team confirmation.
-- The supplied COMP 019 midterm reviewer covers Scrum, C#, .NET, Git and MVC, including ASP.NET Core MVC as an example. It is not the final-project rubric or approval of this replacement proposal. Deadline, final scoring weights, deployment requirements, team roles and availability remain unknown.
+- Required by the course: C# and ASP.NET Core MVC. The COMP 019 final project guidelines allow localhost deployment. The media envelope (FRD §5.2) is a team decision recorded as DEC-004.
+- The COMP 019 [final project guidelines](references/COMP019-Final-Project-Guidelines.pdf) and [grading rubric](references/COMP019-Final-Project-Grading-Rubric.pdf) set the assessment: a booth-style showcase on Saturday 2026-12-19, run on localhost, scored 70% web application and 30% documentation. Team roles are recorded in the course documentation.
 - Need consented recordings with deliberately contrasting takes and independent annotations. English-only is an initial test scope, not a quality claim.
 - Free executables/models still require disk, electricity, setup, license compliance, and patching. Runtime and distribution terms differ; [research §8](../research/2026-11-16-rough-cut-local-automation.md).
-- .NET is not installed on the inspected host. No application, ASR pipeline, or evaluated product currently exists.
+- The app is built on .NET 10 in `src/RoughCut.Web`, with whisper.cpp transcription and an NUnit suite in `tests/RoughCut.Web.Tests`. The real-footage evaluation and usefulness study (FRD §7) have not been run.
 
 ## 9. Doc Integrity Check
 

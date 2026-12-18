@@ -2,6 +2,8 @@
 
 Date: 2026-11-16. Status: Proposed. Related decision: DEC-001.
 
+Status note (2026-12-18): implemented in `src/RoughCut.Web`. DEC-004 later widened input support to normalize phone footage.
+
 ## Context
 
 The selected workflow requires C#/MVC and prefers freely usable automation. Research identifies local transcription and rendering options but establishes neither editing usefulness nor semantic safety.

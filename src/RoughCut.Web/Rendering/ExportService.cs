@@ -8,8 +8,10 @@ namespace RoughCut.Web.Rendering;
 
 public enum ExportFileKind { Video, Package }
 
-// Current is false once a later edit or approval superseded the snapshot this export was made from.
-public sealed record ExportView(Guid Id, Guid JobId, int PlanRevision, long OutputMs, DateTime CreatedAtUtc, bool Current);
+// Current is false once a later edit or approval superseded the snapshot this export was made from. Folder is the
+// export's private folder, never a public address.
+public sealed record ExportView(Guid Id, Guid JobId, int PlanRevision, long OutputMs, DateTime CreatedAtUtc, bool Current,
+    string Folder);
 
 public sealed record ExportFileResult(string? Path, string? DownloadName, string? ContentType, string? Error);
 
@@ -49,7 +51,21 @@ public sealed class ExportService(RoughCutDb db, JobQueue queue, PlanService pla
         var current = (await plans.ApprovedSnapshotAsync(projectId, cancellation))?.Id;
         var exports = await db.Exports.AsNoTracking().Where(e => e.ProjectId == projectId).ToListAsync(cancellation);
         return [.. exports.OrderByDescending(e => e.CreatedAtUtc)
-            .Select(e => new ExportView(e.Id, e.JobId, e.PlanRevision, e.OutputMs, e.CreatedAtUtc, e.ApprovalId == current))];
+            .Select(e => new ExportView(e.Id, e.JobId, e.PlanRevision, e.OutputMs, e.CreatedAtUtc, e.ApprovalId == current,
+                e.Folder))];
+    }
+
+    // The newest render of the plan's current approval: the one the Download screen describes. Without a current approval
+    // there is none; an older approval's render is history.
+    public async Task<JobRecord?> LatestRenderAsync(string ownerId, Guid projectId, PlanView plan,
+        CancellationToken cancellation = default)
+    {
+        if (plan.Approval != ApprovalState.Approved) return null;
+        var key = RequestKey(plan.Digest);
+        return await db.Jobs.AsNoTracking()
+            .Where(j => j.ProjectId == projectId && j.OwnerId == ownerId && j.Type == JobType.Render && j.RequestKey == key)
+            .OrderByDescending(j => j.CreatedAtUtc)
+            .FirstOrDefaultAsync(cancellation);
     }
 
     // A superseded export is history: it is listed, but not offered as a current download.

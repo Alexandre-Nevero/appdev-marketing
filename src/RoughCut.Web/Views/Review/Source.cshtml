@@ -731,13 +731,9 @@
             {
                 var open = Model.Suggestions.Count - reviewed;
                 <footer class="ed-progress">
-                    <p><strong>Review progress</strong><span>@reviewed of @Model.Suggestions.Count @(Model.Suggestions.Count == 1 ? "decision" : "decisions") complete</span></p>
+                    <p><span class="num">@reviewed</span> of @Model.Suggestions.Count decided</p>
                     <div class="bar" role="progressbar" aria-label="Review progress" aria-valuemin="0" aria-valuemax="@Model.Suggestions.Count" aria-valuenow="@reviewed"><i style="inline-size:@((reviewed * 100.0 / Model.Suggestions.Count).ToString("0", CultureInfo.InvariantCulture))%"></i></div>
-                    @if (open > 0)
-                    {
-                        <span class="ed-remaining"><svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#bookmark"></use></svg>@open remaining</span>
-                    }
-                    else
+                    @if (open == 0)
                     {
                         <a class="ed-remaining ed-remaining--done" href="@Model.ExportHref"><svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#check"></use></svg>All decided · Export</a>
                     }

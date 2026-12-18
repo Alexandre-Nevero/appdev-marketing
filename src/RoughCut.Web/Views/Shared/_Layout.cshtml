@@ -8,9 +8,9 @@
     var sampleNote = ViewData["SampleNote"] as string ?? (place == "setup"
         ? "Design preview. These are example setup results."
         : "Sample project. Nothing you do here is saved, and your own videos are never used.");
-    // Signed-in app pages and the editor sit beside the sidebar rail; public pages get the top bar. The landing page is
-    // always a public page: signed in, its top bar leads back to your projects instead of to sign-in.
-    var rail = (signedIn && place != "home") || editor;
+    // Signed-in app pages and the editor sit beside the sidebar rail; public pages get the top bar. The landing and
+    // privacy pages are always public pages: signed in, their top bar leads back to your projects instead of to sign-in.
+    var rail = (signedIn && place is not ("home" or "privacy")) || editor;
 }
 <!DOCTYPE html>
 <html lang="en" data-theme="dark">

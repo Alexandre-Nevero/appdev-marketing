@@ -4,12 +4,15 @@ using RoughCut.Web.Hosting;
 
 namespace RoughCut.Web.Controllers;
 
-// Public landing page. The only anonymous page besides /demo, the sign-in form and static assets;
-// it shows the sample deck and the two ways in, and nothing about the owner's projects.
+// Public landing page and its privacy page. The only anonymous pages besides /demo, the sign-in form and static assets;
+// they show the sample deck, the two ways in and how Cutlist handles a video, and nothing about the owner's projects.
 [AllowAnonymous]
 [WithoutDatabase]
 public sealed class LandingController : Controller
 {
     [HttpGet("/")]
     public IActionResult Index() => View("~/Views/Landing/Index.cshtml");
+
+    [HttpGet("/privacy")]
+    public IActionResult Privacy() => View("~/Views/Landing/Privacy.cshtml");
 }

@@ -336,4 +336,42 @@ public sealed class DeletionTests
         Assert.That(deleted.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
         Assert.That(Tombstone().Lifecycle, Is.EqualTo(ProjectLifecycle.Deleted));
     }
+
+    // A confirmation that is not "true" is refused like a missing one, with the same plain message.
+    [TestCase("false")]
+    [TestCase("yes")]
+    [TestCase("")]
+    public async Task A_confirmation_that_is_not_true_deletes_nothing(string confirm)
+    {
+        var client = await app.SignedInClientAsync(Email, Password);
+        var page = new HtmlParser().ParseDocument(await client.GetStringAsync("/Projects"));
+        var token = page.QuerySelector("input[name=__RequestVerificationToken]")!.GetAttribute("value")!;
+
+        var response = await client.PostAsync($"/Projects/{project}/Delete",
+            new FormUrlEncodedContent(new Dictionary<string, string> { ["__RequestVerificationToken"] = token, ["confirm"] = confirm }));
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+        Assert.That(await response.Content.ReadAsStringAsync(), Is.EqualTo("Confirm that you want to delete this project."));
+        Assert.That(Tombstone().Lifecycle, Is.EqualTo(ProjectLifecycle.Active));
+    }
+
+    // Only the plain field counts: a "form."-prefixed copy can't override an explicit refusal.
+    [Test]
+    public async Task A_prefixed_confirmation_cannot_override_a_refusal()
+    {
+        // Arrange
+        var client = await app.SignedInClientAsync(Email, Password);
+        var page = new HtmlParser().ParseDocument(await client.GetStringAsync("/Projects"));
+        var token = page.QuerySelector("input[name=__RequestVerificationToken]")!.GetAttribute("value")!;
+
+        // Act
+        var response = await client.PostAsync($"/Projects/{project}/Delete", new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["__RequestVerificationToken"] = token, ["confirm"] = "false", ["form.Confirm"] = "true",
+        }));
+
+        // Assert
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+        Assert.That(Tombstone().Lifecycle, Is.EqualTo(ProjectLifecycle.Active));
+    }
 }

@@ -1,4 +1,5 @@
 @model ReviewScreen
+@using RoughCut.Web.Models.Forms
 @{
     ViewData["Title"] = "Review suggestions";
     ViewData["Project"] = Model.Context(Step.Source);
@@ -31,6 +32,14 @@
     var detector = RoughCut.Web.Analysis.DetectorSettings.Default;   // Source tools show these as each field's default
     // With nothing left to decide, the "Your cut" step opens from the tab bar too.
     ViewData["PlanStepReady"] = Model.Suggestions.Count == 0 || Model.Pending == 0;
+    // The form models these live forms post. asp-for reads each field's type and annotations; every input keeps the
+    // name and value it has always posted, and an id of its own, since several forms on the page share field names.
+    var decisionForm = new DecisionForm();
+    var revisionForm = new PlanRevisionForm();
+    var correctionForm = new CorrectionForm();
+    var proposalForm = new ProposalForm();
+    // A checkbox posts only when ticked, as the binders expect: no hidden "false" field beside it.
+    ViewContext.CheckBoxHiddenInputRenderMode = CheckBoxHiddenInputRenderMode.None;
 
     void ReviewNavigation()
     {
@@ -199,12 +208,12 @@
                             @if (live)
                             {
                                 <form class="actions d5r-decide" method="post" asp-controller="Review" asp-action="Decide" asp-route-id="@projectId" asp-antiforgery="true" role="group" aria-label="Choose which take to keep">
-                                    <input type="hidden" name="expectedRevision" value="@Model.Plan" />
-                                    <input type="hidden" name="candidateId" value="@s.CandidateId" />
-                                    <input type="hidden" name="returnUrl" value="@Model.SourceHref" />
+                                    <input type="hidden" asp-for="@decisionForm.ExpectedRevision" name="expectedRevision" value="@Model.Plan" id="decide-@(s.Number)-revision" />
+                                    <input type="hidden" asp-for="@decisionForm.CandidateId" name="candidateId" value="@s.CandidateId" id="decide-@(s.Number)-candidate" />
+                                    <input type="hidden" asp-for="@decisionForm.ReturnUrl" name="returnUrl" value="@Model.SourceHref" id="decide-@(s.Number)-return-url" />
                                     @if (s.Flag is not null)
                                     {
-                                        <label class="check"><input type="checkbox" name="acknowledgeFlags" value="true" @(s.FlagsAcknowledged ? "checked" : null)> I reviewed this join and the difference between the takes.</label>
+                                        <label class="check"><input type="checkbox" asp-for="@decisionForm.AcknowledgeFlags" name="acknowledgeFlags" value="true" checked="@(s.FlagsAcknowledged ? "" : null)" id="decide-@(s.Number)-acknowledge"> I reviewed this join and the difference between the takes.</label>
                                     }
                                     @if (firstTake is not null)
                                     {
@@ -237,12 +246,12 @@
                             @if (live)
                             {
                                 <form class="actions d5r-decide d5r-two" method="post" asp-controller="Review" asp-action="Decide" asp-route-id="@projectId" asp-antiforgery="true" role="group" aria-label="Decide whether to keep the pause">
-                                    <input type="hidden" name="expectedRevision" value="@Model.Plan" />
-                                    <input type="hidden" name="candidateId" value="@s.CandidateId" />
-                                    <input type="hidden" name="returnUrl" value="@Model.SourceHref" />
+                                    <input type="hidden" asp-for="@decisionForm.ExpectedRevision" name="expectedRevision" value="@Model.Plan" id="decide-@(s.Number)-revision" />
+                                    <input type="hidden" asp-for="@decisionForm.CandidateId" name="candidateId" value="@s.CandidateId" id="decide-@(s.Number)-candidate" />
+                                    <input type="hidden" asp-for="@decisionForm.ReturnUrl" name="returnUrl" value="@Model.SourceHref" id="decide-@(s.Number)-return-url" />
                                     @if (s.Flag is not null)
                                     {
-                                        <label class="check"><input type="checkbox" name="acknowledgeFlags" value="true" @(s.FlagsAcknowledged ? "checked" : null)> I reviewed this part before removing it.</label>
+                                        <label class="check"><input type="checkbox" asp-for="@decisionForm.AcknowledgeFlags" name="acknowledgeFlags" value="true" checked="@(s.FlagsAcknowledged ? "" : null)" id="decide-@(s.Number)-acknowledge"> I reviewed this part before removing it.</label>
                                     }
                                     <button class="btn" type="submit" name="choice" value="Keep" aria-pressed="@(value == "kept" ? "true" : "false")">Keep pause <kbd aria-hidden="true">K</kbd></button>
                                     <button class="btn" type="submit" name="choice" value="Remove" aria-pressed="@(value == "removed" ? "true" : "false")">Remove pause <kbd aria-hidden="true">R</kbd></button>
@@ -340,7 +349,7 @@
                 @if (live && (Model.Pending > 0 || Model.HasHiddenRemovals))
                 {
                     <form method="post" asp-controller="Review" asp-action="KeepPending" asp-route-id="@projectId" asp-antiforgery="true">
-                        <input type="hidden" name="expectedRevision" value="@Model.Plan" />
+                        <input type="hidden" asp-for="@revisionForm.ExpectedRevision" name="expectedRevision" value="@Model.Plan" id="keep-pending-revision" />
                         <button class="btn d5r-ghost" type="submit">@(Model.Pending > 0 ? $"Keep remaining ({Model.Pending})" : "Undo outdated cuts")</button>
                     </form>
                 }
@@ -378,10 +387,10 @@
                                     @if (live && segment.LineIndex is { } lineIndex)
                                     {
                                         <form class="actions" method="post" asp-controller="Review" asp-action="Correct" asp-route-id="@projectId" asp-antiforgery="true">
-                                            <input type="hidden" name="expectedRevision" value="@Model.TranscriptRevision" />
-                                            <input type="hidden" name="lineIndex" value="@lineIndex" />
+                                            <input type="hidden" asp-for="@correctionForm.ExpectedRevision" name="expectedRevision" value="@Model.TranscriptRevision" id="correct-@(lineIndex)-revision" />
+                                            <input type="hidden" asp-for="@correctionForm.LineIndex" name="lineIndex" value="@lineIndex" id="correct-@(lineIndex)-line" />
                                             <label class="hint">Correct line @(lineIndex + 1)
-                                                <input type="text" name="text" value="@segment.Words" required />
+                                                <input type="text" asp-for="@correctionForm.Text" name="text" value="@segment.Words" required id="correct-@(lineIndex)-text" />
                                             </label>
                                             <button class="btn" type="submit">Save words</button>
                                         </form>
@@ -410,8 +419,9 @@
                                 <video class="d5r-proposal-video" src="@proposalVideo" preload="none" playsinline controls data-proposal-video aria-label="Player for the possible retakes"></video>
                             }
                             <ol class="d5r-proposal-list">
-                                @foreach (var proposal in Model.Proposals)
+                                @for (var p = 0; p < Model.Proposals.Count; p++)
                                 {
+                                    var proposal = Model.Proposals[p];
                                     <li class="d5r-proposal">
                                         <ol class="d5r-proposal-takes" aria-label="@proposal.Takes.Count takes">
                                             @foreach (var take in proposal.Takes)
@@ -429,8 +439,8 @@
                                             @if (Model.ProposalsConfirmable)
                                             {
                                                 <form method="post" asp-controller="Review" asp-action="ConfirmProposal" asp-route-id="@projectId" asp-antiforgery="true">
-                                                    <input type="hidden" name="transcriptRevision" value="@Model.ProposalRevision" />
-                                                    <input type="hidden" name="key" value="@proposal.Key" />
+                                                    <input type="hidden" asp-for="@proposalForm.TranscriptRevision" name="transcriptRevision" value="@Model.ProposalRevision" id="proposal-@(p)-revision" />
+                                                    <input type="hidden" asp-for="@proposalForm.Key" name="key" value="@proposal.Key" id="proposal-@(p)-key" />
                                                     <button class="btn" type="submit">Confirm these takes</button>
                                                 </form>
                                             }
@@ -456,6 +466,7 @@
                                 <details class="disclosure d5r-settings">
                                     <summary>Settings</summary>
                                     <div class="actions">
+                                        @* No asp-for on number fields: for each type="number" input the tag helper adds a hidden "__Invariant" field to the form, which this form has never posted. *@
                                         <label class="hint">Quiet below (dB) <input type="number" name="thresholdDbfs" step="0.1" min="-60" max="-20" placeholder="@detector.ThresholdDbfs.ToString(System.Globalization.CultureInfo.InvariantCulture)" /></label>
                                         <label class="hint">Shortest quiet section (ms) <input type="number" name="minimumMs" min="500" max="5000" placeholder="@detector.MinimumMs" /></label>
                                         <label class="hint">Padding kept each side (ms) <input type="number" name="handleMs" min="100" max="1000" placeholder="@detector.HandleMs" /></label>
@@ -494,6 +505,7 @@
                             {
                                 <p class="hint d5r-edit-note" role="status">These are the proposed takes. Move their start and end if you need to, then confirm.</p>
                             }
+                            @* No asp-for on number fields: for each type="number" input the tag helper adds a hidden "__Invariant" field to the form, which this form has never posted. *@
                             @for (var t = 0; t < formTakes.Count; t++)
                             {
                                 <label class="hint">Take @(t + 1) start (ms) <input type="number" name="startMs" min="0" required value="@formTakes[t]?.Start" /></label>

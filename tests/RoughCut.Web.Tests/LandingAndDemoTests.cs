@@ -399,6 +399,45 @@ public sealed class LandingAndDemoTests
         Assert.That(export.QuerySelector("video[data-player-video]")?.GetAttribute("src"), Is.EqualTo(cut));
     }
 
+    // The review box and the acknowledgements count only from the posted form: the same names in the URL approve nothing.
+    [Test]
+    public async Task Sample_approval_reads_its_boxes_from_the_form_not_the_url()
+    {
+        using var app = new TestApp(environment: "Development");
+        var client = Anonymous(app);
+        var (url, token) = await DraftApproveForm(client, "d1=t2&d2=removed");
+
+        var response = await client.PostAsync($"{url}&reviewed=true&acknowledged=1",
+            new FormUrlEncodedContent(new Dictionary<string, string> { ["__RequestVerificationToken"] = token }));
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        var page = await Page(response);
+        Assert.That(page.Body!.TextContent, Does.Contain("Keep or review remaining suggestions before approving."));
+        Assert.That(page.QuerySelector("a#make-video"), Is.Null);
+    }
+
+    // Only the plain field names count: "form."-prefixed boxes approve nothing.
+    [Test]
+    public async Task Sample_approval_ignores_prefixed_boxes()
+    {
+        // Arrange
+        using var app = new TestApp(environment: "Development");
+        var client = Anonymous(app);
+        var (url, token) = await DraftApproveForm(client, "d1=t2&d2=removed");
+
+        // Act
+        var response = await client.PostAsync(url, new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["__RequestVerificationToken"] = token, ["form.Reviewed"] = "true", ["form.Acknowledged"] = "1",
+        }));
+
+        // Assert
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        var page = await Page(response);
+        Assert.That(page.Body!.TextContent, Does.Contain("Keep or review remaining suggestions before approving."));
+        Assert.That(page.QuerySelector("a#make-video"), Is.Null);
+    }
+
     [Test]
     public async Task Both_kept_sample_plan_and_export_leave_nothing_to_remove()
     {

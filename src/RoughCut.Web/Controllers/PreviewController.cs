@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
 using RoughCut.Web.Models;
+using RoughCut.Web.Models.Forms;
 
 namespace RoughCut.Web.Controllers;
 
@@ -37,14 +38,14 @@ public class PreviewController(IWebHostEnvironment env) : Controller
 
     [HttpPost("/preview/plan")]
     [ValidateAntiForgeryToken]
-    public IActionResult Approve([FromQuery] string? state, [FromForm] bool reviewed, [FromForm] int[] acknowledged)
+    public IActionResult Approve([FromQuery] string? state, [FromForm(Name = "")] SampleApprovalForm form)
     {
         if (!env.IsDevelopment()) return NotFound();
 
         var plan = PreviewSamples.Plan(Request.Query, state);
-        if (!ModelState.IsValid || !reviewed || plan.Pending != 0 || plan.Kept.Count == 0 ||
+        if (!ModelState.IsValid || plan.Pending != 0 || plan.Kept.Count == 0 ||
             plan.State is "conflict" or "no-kept" || plan.Suggestions.Any(s =>
-                s is { Flag: not null, Decision: Decision.Removed } && !acknowledged.Contains(s.Number)))
+                s is { Flag: not null, Decision: Decision.Removed } && !form.Acknowledged.Contains(s.Number)))
         {
             ViewData["ApprovalError"] = "Keep or review remaining suggestions before approving.";
             return Screen("~/Views/Review/Plan.cshtml", plan);

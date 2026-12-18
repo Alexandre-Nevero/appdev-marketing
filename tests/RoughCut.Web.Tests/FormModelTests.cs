@@ -158,4 +158,25 @@ public sealed class FormModelTests
         Assert.That(Valid(new RenderForm { ApprovalId = Guid.NewGuid() }), Is.True);
         Assert.That(Valid(new RenderForm()), Is.False);
     }
+
+    // Delete (FRD F-008): only a ticked confirmation passes, and the refusal names what is missing.
+    [Test]
+    public void Deleting_needs_the_confirmation_ticked()
+    {
+        var unticked = new DeleteProjectForm();
+        var errors = new List<ValidationResult>();
+
+        Assert.That(Valid(new DeleteProjectForm { Confirm = true }), Is.True);
+        Assert.That(Validator.TryValidateObject(unticked, new ValidationContext(unticked), errors, validateAllProperties: true), Is.False);
+        Assert.That(errors.Select(e => e.ErrorMessage), Is.EqualTo(new[] { "Confirm that you want to delete this project." }));
+    }
+
+    // The sample's approval: the review box must be ticked; acknowledging no flagged cut is a plan question, not a form one.
+    [Test]
+    public void A_sample_approval_needs_the_review_box_ticked()
+    {
+        Assert.That(Valid(new SampleApprovalForm { Reviewed = true }), Is.True);
+        Assert.That(new SampleApprovalForm().Acknowledged, Is.Empty);
+        Assert.That(Valid(new SampleApprovalForm { Acknowledged = [1] }), Is.False);
+    }
 }

@@ -4,7 +4,7 @@
 .up { display: grid; gap: 16px; }
 .up-drop {
   position: relative; display: grid; justify-items: center; gap: 8px; padding: 56px 28px 44px;
-  border: 1.5px dashed #3a3a41; border-radius: 18px; background: #141417; text-align: center; cursor: pointer;
+  border: 1.5px dashed rgb(255 255 255 / .18); border-radius: 18px; background: rgb(255 255 255 / .035); text-align: center; cursor: pointer;
   transition: border-color .15s, background-color .15s;
 }
 .up-drop:hover { border-color: #55555e; }
@@ -65,10 +65,10 @@
 
 .dash-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 18px; }
 .pc {
-  position: relative; display: grid; grid-template-rows: auto 1fr; border: 1px solid #232327; border-radius: 16px;
-  background: #17171a; transition: border-color .15s, background-color .15s, translate .15s var(--ease), box-shadow .15s;
+  position: relative; display: grid; grid-template-rows: auto 1fr; border: 1px solid var(--line); border-radius: 16px;
+  background: var(--surface); transition: border-color .15s, background-color .15s, translate .15s var(--ease), box-shadow .15s;
 }
-.pc:hover { border-color: var(--line-3); background: #1a1a1e; translate: 0 -2px; box-shadow: 0 18px 40px -24px rgb(0 0 0 / .9); }
+.pc:hover { border-color: var(--line-3); background: var(--surface-2); translate: 0 -2px; box-shadow: 0 18px 40px -24px rgb(0 0 0 / .9); }
 .pc[hidden] { display: none; }
 .pc-thumb {
   position: relative; display: grid; place-items: center; aspect-ratio: 16 / 9; overflow: hidden;
@@ -105,7 +105,7 @@
 .proc { padding-block-start: 36px; }
 .proc-card {
   display: grid; justify-items: center; padding: 44px 32px 0; overflow: hidden; border-radius: 20px; text-align: center;
-  background: radial-gradient(70% 60% at 50% 0%, rgb(236 97 39 / .10), transparent 70%), var(--surface);
+  background: radial-gradient(70% 60% at 50% 0%, rgb(236 97 39 / .12), transparent 70%), var(--glass-fill);
 }
 .proc-ring { position: relative; display: grid; place-items: center; inline-size: 148px; block-size: 148px; margin-block-end: 22px; }
 .proc-ring svg { position: absolute; inset: 0; rotate: -90deg; }
@@ -245,7 +245,7 @@
 .fc-done-sub { margin-block-start: -6px; color: var(--text-2); font-size: 13.5px; }
 .fc-done-stats {
   display: grid; grid-template-columns: 1fr 1fr; gap: 16px 12px; inline-size: 100%; margin: 6px 0 4px; padding: 16px 18px;
-  border-radius: 14px; background: #1d1d21; text-align: start;
+  border-radius: 14px; background: rgb(0 0 0 / .22); box-shadow: inset 0 0 0 1px var(--line); text-align: start;
 }
 .fc-done-stats dt { color: var(--text-2); font-size: 12.5px; }
 .fc-done-stats dd { margin-block-start: 2px; font: 600 20px/1.2 var(--font); font-variant-numeric: tabular-nums; letter-spacing: -.01em; }

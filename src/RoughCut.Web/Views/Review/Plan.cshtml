@@ -3,27 +3,13 @@
     ViewData["Title"] = "Check your cut";
     ViewData["Project"] = Model.Context(Step.Plan);
     string Time(int ms) => Timeline.Format(ms);
-    var removed = Model.Suggestions.SelectMany(s => s.RemovedRanges().Select(r => (Suggestion: s, Range: r)))
-        .OrderBy(c => c.Range.Start).ToList();
-    var kept = Model.Suggestions.Where(s => s.Decision == Decision.Kept).ToList();
-    var plannedMs = Model.RuntimeMs;
-    var removedMs = Model.SourceMs - plannedMs;
-    var totalCuts = Model.Removed.Count;
-    var cutWords = totalCuts == 1 ? "1 cut" : $"{totalCuts} cuts";
-    var blocked = Model.State switch
-    {
-        "conflict" => ("This project changed. Review the current version.", "Go back to Review to check the choices before approving."),
-        "no-kept" => ("Check the highlighted fields or time ranges.", "Keep at least part of the recording before you approve."),
-        _ => ((string, string)?)null,
-    };
-    var approved = Model.Approval == ApprovalState.Approved;
-    var revoked = Model.Approval == ApprovalState.Revoked;
-    var canApprove = Model.Pending == 0 && blocked is null && plannedMs > 0;
+    var removed = Model.RemovedCuts;
+    var kept = Model.KeptSuggestions;
+    var cutWords = Model.Removed.Count == 1 ? "1 cut" : $"{Model.Removed.Count} cuts";
     var reviewError = ViewData["ApprovalError"] as string ?? TempData["ApprovalError"] as string;
     // Live screens post to the backend; the preview keeps its decisions in the URL (plan.js).
-    var live = ViewData["Sample"] is not true && Model.ProjectId is not null;
+    var live = ViewData["Sample"] is not true && Model.IsLive;
     var projectId = Model.ProjectId ?? Guid.Empty;
-    HashSet<int>? acknowledgedSuggestions = null;
 }
 
 <main id="main" class="workspace d5-plan" data-plan data-source-ms="@Model.SourceMs" data-live="@(live ? "true" : null)">
@@ -33,15 +19,15 @@
             <h1>Check your cut</h1>
             <p class="lede">See what comes out and hear each cut. Your original video stays untouched.</p>
         </div>
-        <span class="state plan-tag" data-state="@(approved ? "ready" : revoked ? "rejected" : null)">@(approved ? "Approved" : revoked ? "Approval revoked" : "Not approved yet")</span>
+        <span class="state plan-tag" data-state="@(Model.IsApproved ? "ready" : Model.IsRevoked ? "rejected" : null)">@Model.ApprovalStatusLabel</span>
     </header>
-    @if (blocked is { } stop)
+    @if (Model.ApprovalBlocker is { } stop)
     {
         <div class="notice notice-error" role="alert">
-            <strong>@stop.Item1</strong><p>@stop.Item2</p>
+            <strong>@stop.Summary</strong><p>@stop.Detail</p>
         </div>
     }
-    @if (revoked)
+    @if (Model.IsRevoked)
     {
         <div class="notice notice-warm" role="status">
             <strong>Approval revoked</strong><p>@Model.RevokedBecause Check and approve this cut before making a new video.</p>
@@ -56,10 +42,10 @@
         <section class="cut-summary d5p-sum" aria-label="Video length">
             <div class="d5p-screen">
                 <div class="d5p-screen-top">
-                    <div class="runtime d5p-nums" aria-label="Original length @Time(Model.SourceMs); planned length @Time(plannedMs)">
+                    <div class="runtime d5p-nums" aria-label="Original length @Time(Model.SourceMs); planned length @Time(Model.RuntimeMs)">
                         <div class="d5p-was"><span>Original</span><strong>@Time(Model.SourceMs)</strong></div>
                         <svg class="icon d5p-arrow" aria-hidden="true"><use href="/icons/icons.svg#arrow-right"></use></svg>
-                        <div><span>Planned video</span><strong>@Time(plannedMs)</strong></div>
+                        <div><span>Planned video</span><strong>@Time(Model.RuntimeMs)</strong></div>
                     </div>
                     <div class="strip-controls d5p-switch" role="group" aria-label="Recording strip view">
                         <button class="btn" type="button" data-view-set="original" aria-pressed="true">Original</button>
@@ -67,13 +53,13 @@
                     </div>
                 </div>
                 <p class="d5p-line">
-                    @if (totalCuts == 0)
+                    @if (!Model.HasCuts)
                     {
                         <strong>The whole recording stays.</strong> <span>Nothing comes out, so the planned video is the full source.</span>
                     }
                     else
                     {
-                        <strong>@Timeline.Seconds(removedMs) comes out in @cutWords.</strong> <span>Everything else stays, in the order you recorded it.</span>
+                        <strong>@Timeline.Seconds(Model.RemovedMs) comes out in @cutWords.</strong> <span>Everything else stays, in the order you recorded it.</span>
                     }
                 </p>
                 <partial name="_Strip" model="Model" />
@@ -83,25 +69,26 @@
         <section class="card cut-list d5p-cuts" aria-labelledby="cuts-heading">
             <div class="d5p-cuts-head">
                 <div>
-                    <h2 id="cuts-heading">@(totalCuts > 0 ? "What comes out" : "No cuts")</h2>
+                    <h2 id="cuts-heading">@(Model.HasCuts ? "What comes out" : "No cuts")</h2>
                     <p class="hint">
-                        @(totalCuts > 0
+                        @(Model.HasCuts
                             ? "Hear a cut to check what comes out. Each range shows its time in the original."
                             : "Nothing is removed, so there is no cut to check.")
                     </p>
                 </div>
             </div>
-            @if (totalCuts == 0)
+            @if (!Model.HasCuts)
             {
                 <p class="d5p-nocuts">The plan keeps the whole recording. Approving it starts a video that matches the original length.</p>
             }
             <ol id="cuts" class="rows d5p-rows">
                 @for (var i = 0; i < removed.Count; i++)
                 {
-                    var (s, range) = removed[i];
-                    var take = s.Takes.FirstOrDefault(t => t.Range == range);
-                    var stays = s.Takes.FirstOrDefault(t => t.Number == s.UsedTake);
-                    var firstFlaggedRange = s.Flag is not null && (acknowledgedSuggestions ??= []).Add(s.Number);
+                    var cut = removed[i];
+                    var s = cut.Suggestion;
+                    var range = cut.Range;
+                    var take = cut.RemovedTake;
+                    var stays = cut.KeptTake;
                     <li class="cut-row d5p-cut">
                         <span class="d5p-index" aria-hidden="true">@((i + 1).ToString("00"))</span>
                         <div class="d5p-cut-main">
@@ -123,11 +110,11 @@
                                     <svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#warning"></use></svg>
                                     <div>
                                         <p><strong>@s.Flag</strong></p>
-                                        <p>@(approved ? "This cut was flagged when it was approved." : "Hear the cut before you approve.")</p>
+                                        <p>@Model.FlaggedCutGuidance</p>
                                     </div>
                                 </div>
                             }
-                            @if (firstFlaggedRange && !approved && canApprove && !live)
+                            @if (cut.FirstFlaggedRange && Model.CanApprove && !live)
                             {
                                 <label class="check d5p-ack">
                                     <input type="checkbox" name="acknowledged" value="@s.Number" form="approve-cut" required>
@@ -278,22 +265,22 @@
             }
             <section class="card approval d5p-sign" aria-labelledby="approve-heading">
                 <p class="d5p-eyebrow">Approval</p>
-                <h2 id="approve-heading">@(approved ? "Cut approved" : "Approve this cut")</h2>
-                @if (approved)
+                <h2 id="approve-heading">@Model.ApprovalHeading</h2>
+                @if (Model.ApprovalStage == PlanApprovalStage.Approved)
                 {
                     <p>Any new edit needs your approval again. Rendering uses exactly this plan.</p>
                     <a class="btn btn-primary" id="make-video" href="@(live ? Model.ExportHref : Microsoft.AspNetCore.WebUtilities.QueryHelpers.AddQueryString(Model.ExportHref, "state", "ready"))">Make my video <svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#arrow-right"></use></svg></a>
                 }
                 else
                 {
-                    @if (Model.Pending > 0)
+                    @if (Model.ApprovalStage == PlanApprovalStage.PendingSuggestions)
                     {
                         <p class="hint">Keep or review remaining suggestions before approving.</p>
                         <a class="btn btn-primary" href="@Model.SourceHref">@Model.Pending left to review</a>
                     }
-                    else if (!canApprove)
+                    else if (Model.ApprovalStage == PlanApprovalStage.Blocked)
                     {
-                        <p class="hint">@(blocked?.Item2 ?? "This plan cannot be approved yet.")</p>
+                        <p class="hint">@Model.ApprovalBlockedDetail</p>
                         <a class="btn btn-primary" href="@Model.SourceHref">Back to Review</a>
                     }
                     <form id="approve-cut" method="post" action="@Model.PlanHref" asp-antiforgery="true" data-approve-form>
@@ -302,12 +289,12 @@
                             <input type="hidden" name="expectedRevision" value="@Model.Plan" />
                             <input type="hidden" name="digest" value="@Model.Digest" />
                         }
-                        @if (canApprove)
+                        @if (Model.CanApprove)
                         {
                             <p class="hint">Approving locks this cut exactly as listed. Any later edit needs a new approval.</p>
-                            <label class="check"><input type="checkbox" name="reviewed" value="true" required> @(totalCuts > 0 ? "I reviewed the cuts in context and checked them." : "I checked that the whole recording stays.")</label>
+                            <label class="check"><input type="checkbox" name="reviewed" value="true" required> @Model.ReviewConfirmationLabel</label>
                         }
-                        <button class="btn btn-primary" type="submit" data-approve disabled="@(!canApprove)">Approve this cut <svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#lock-simple"></use></svg></button>
+                        <button class="btn btn-primary" type="submit" data-approve disabled="@(!Model.CanApprove)">Approve this cut <svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#lock-simple"></use></svg></button>
                     </form>
                 }
                 <details class="disclosure d5p-facts">
@@ -316,7 +303,7 @@
                         <dt>Plan</dt><dd>@Model.Plan</dd>
                         <dt>Transcript revision</dt><dd>@Model.TranscriptRevision</dd>
                         <dt>Source file</dt><dd>@Model.SourceHash</dd>
-                        @if (approved)
+                        @if (Model.IsApproved)
                         {
                             <dt>Approval</dt><dd>@Model.Digest</dd>
                             <dt>Approved at</dt><dd>@Model.ApprovedAt?.ToLocalTime().ToString("d MMM, HH:mm")</dd>

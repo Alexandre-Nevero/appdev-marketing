@@ -4,72 +4,30 @@
     string Time(int ms) => Timeline.Format(ms);
     var plan = Model.Plan;
     var sample = ViewData["Sample"] is true;
-    var stale = Model.State == "stale";
-    var cleanup = Model.State == "cleanup";
-    var blocked = cleanup || Model.State == "deleted";
-    ViewData["Project"] = blocked ? null : plan.Context(Step.Export);
-    var approved = plan.Approval == ApprovalState.Approved;
-    var failed = Model.Render is JobState.Failed or JobState.Cancelled;
-    var done = approved && Model.Render == JobState.Succeeded && !blocked && (sample || Model.VideoDownloadUrl is not null);
-    var running = approved && Model.Render == JobState.Running;
-    var live = !sample && Model.ProjectId is not null;
+    var live = !sample && Model.IsLive;
+    ViewData["Project"] = Model.ProjectBarContext;
     var projectId = Model.ProjectId ?? Guid.Empty;
-    var counted = Model.Render == JobState.Running && Model.ProcessedMs > 0;
-    var jobHeading = Model.Render switch
-    {
-        JobState.Queued => "Waiting to start",
-        JobState.CancelRequested => "Cancelling the render",
-        _ => Model.Stage ?? "Making your video",
-    };
+    // Sample cut URLs come from PreviewSamples (controller-owned fixtures); ExportScreen does not carry them.
     var sampleCut = sample ? RoughCut.Web.Controllers.PreviewSamples.CutUrl(plan) : null;
     var preview = sample ? sampleCut : Model.VideoDownloadUrl;
-    var downloadName = sample ? "sample-cut.mp4" : plan.ExportName;
-    var file = Model.Files.FirstOrDefault(f => f.Kind == "video");
-    var cuts = plan.Removed.Count;
-    var cutWords = cuts == 1 ? "1 cut" : $"{cuts} cuts";
+    var cutWords = plan.Removed.Count == 1 ? "1 cut" : $"{plan.Removed.Count} cuts";
     string Fixture(string state) => Microsoft.AspNetCore.WebUtilities.QueryHelpers.AddQueryString(plan.ExportHref, "state", state);
-    static string Word(JobState state) => state == JobState.CancelRequested ? "cancel_requested" : state.ToString().ToLowerInvariant();
-    var sampleNoCut = sample && done && sampleCut is null;
-    var heading = sampleNoCut ? "Nothing comes out"
-        : done ? (sample ? "Your sample cut is ready" : "Your video is ready")
-        : running ? "Making your video"
-        : cleanup ? "Cleanup did not finish"
-        : Model.State == "deleted" ? "This project was deleted"
-        : stale ? "Review the current version"
-        : failed ? "Your video was not made"
-        : "Download your video";
-    var lede = done
-        ? (sample
-            ? (sampleCut is null
-                ? "Every suggestion is kept, so there is no shorter video."
-                : "Made from the sample recording with the choices you just made. " + (Network.Value.LoopbackOnly ? "Your own videos are made on this computer after you approve." : "Your own videos are made on the Cutlist server after you approve."))
-            : "Cutlist made a new file. " + (Network.Value.LoopbackOnly ? "Your original stays on this computer and is never changed." : "Your original stays on the Cutlist server and is never changed."))
-        : running ? (sample ? "Preview the render stage for this approved sample plan." : "Cutlist is rendering exactly the plan you approved. The render keeps going if you leave this page.")
-        : cleanup ? "Nothing from this project can be played or downloaded until cleanup finishes."
-        : Model.State == "deleted" ? "Deleting removed the media for this project."
-        : stale ? "The previous export is superseded. Approve the new cut before making another video."
-        : failed ? "The approved cut is still here. Nothing new was published, so there is nothing to download."
-        : approved ? "A new file is made from the plan you approved."
-        : "Check what comes out and approve the cut before making a video.";
-    var stateWord = running ? Word(Model.Render)
-        : done ? Word(Model.Render)
-        : stale ? "stale"
-        : Model.State is "cleanup" or "deleted" ? Model.State
-        : failed ? Word(Model.Render)
-        : null;
-    var stateTone = done ? "ready" : running || stale ? "uploading" : stateWord is null ? null : "rejected";
+    var stateTone = Model.IsDone ? "ready"
+        : Model.IsRenderRunning || Model.IsStale ? "uploading"
+        : Model.StatusWord is null ? null
+        : "rejected";
 }
 
 <main id="main" class="workspace d5-export">
     <header class="d5-exp-head">
         <div class="d5-exp-title">
             <p class="d5-kicker">Export</p>
-            <h1>@heading</h1>
-            <p class="d5-lede">@lede</p>
+            <h1>@Model.Heading</h1>
+            <p class="d5-lede">@Model.Lede(Network.Value.LoopbackOnly)</p>
         </div>
-        @if (stateWord is not null)
+        @if (Model.StatusWord is not null)
         {
-            <span class="state d5-state" data-state="@stateTone">@stateWord</span>
+            <span class="state d5-state" data-state="@stateTone">@Model.StatusWord</span>
         }
     </header>
 
@@ -78,28 +36,28 @@
         <div class="notice notice-error" role="alert"><strong>@exportError</strong></div>
     }
 
-    @if (cleanup)
+    @if (Model.Panel == ExportPanel.CleanupIncomplete)
     {
         <section class="card standalone d5-panel">
             <div class="notice notice-error" role="alert"><strong>Access is blocked, but cleanup is not finished. Retry cleanup.</strong><p>Nothing from this project can be played or downloaded.</p></div>
             @if (sample) { <a class="btn" href="@Fixture("deleted")">Retry sample cleanup</a> }
         </section>
     }
-    else if (blocked)
+    else if (Model.Panel == ExportPanel.Deleted)
     {
         <section class="card standalone d5-panel">
             <p>This sample project was deleted. There is no video to download.</p>
             <a class="btn" href="/Projects">Go to Projects</a>
         </section>
     }
-    else if (stale)
+    else if (Model.Panel == ExportPanel.Stale)
     {
         <section class="card standalone d5-panel">
             <div class="notice notice-warm" role="status"><strong>This project changed. Review the current version.</strong><p>The previous export is superseded. Approve the new cut before making another video.</p></div>
             <a class="btn btn-primary" href="@(live ? plan.PlanHref : Microsoft.AspNetCore.WebUtilities.QueryHelpers.AddQueryString(plan.PlanHref, "state", "stale"))">Check your cut</a>
         </section>
     }
-    else if (!approved)
+    else if (Model.Panel == ExportPanel.NeedsApproval)
     {
         <section class="card standalone d5-panel">
             <h2>Approve your cut first</h2>
@@ -107,14 +65,14 @@
             <a class="btn btn-primary" href="@plan.PlanHref">Check your cut</a>
         </section>
     }
-    else if (Model.Render is JobState.Failed or JobState.Cancelled)
+    else if (Model.Panel is ExportPanel.Failed or ExportPanel.Cancelled)
     {
         <section class="card standalone d5-panel">
-            @if (Model.Render == JobState.Failed)
+            @if (Model.Panel == ExportPanel.Failed)
             {
                 <div class="notice notice-error" role="alert">
                     <strong>Processing did not finish. No new completed export is available.</strong>
-                    <p>@(Model.State == "interrupted" ? "Cutlist stopped before finishing the video." : "Cutlist could not verify that the new video matches the cuts you approved.")</p>
+                    <p>@Model.FailureDetail</p>
                 </div>
                 <p>Your approved cut is unchanged. Retry makes a new attempt; nothing partial is published.</p>
             }
@@ -124,25 +82,25 @@
                 <p>Your approved cut is unchanged. Cancelling removed the partial files.</p>
             }
             @if (sample) { <a class="btn" href="@Fixture("running")">Retry sample render</a> }
-            @if (live && Model.ActiveJobId is null)
+            @if (Model.CanRetryRender)
             {
                 <form method="post" asp-controller="Export" asp-action="Render" asp-route-id="@projectId" asp-antiforgery="true">
                     <input type="hidden" name="approvalId" value="@Model.ApprovalId" />
-                    <button class="btn btn-primary" type="submit">Retry render</button>
+                    <button class="btn btn-primary" type="submit">@Model.RenderActionLabel</button>
                 </form>
             }
         </section>
     }
-    else if (live && approved && Model.ActiveJobId is { } activeJobId)
+    else if (Model.Panel == ExportPanel.ActiveJob && Model.ActiveJobId is { } activeJobId)
     {
         <section class="card d5-job" aria-labelledby="job-heading">
             <div class="d5-job-screen">
                 <p class="d5-lbl"><span class="d5-led" data-on="busy"></span>Render · plan @plan.Plan</p>
-                <h2 id="job-heading">@jobHeading</h2>
-                @if (counted)
+                <h2 id="job-heading">@Model.JobHeading</h2>
+                @if (Model.HasProcessedDuration)
                 {
                     <label class="d5-job-label" for="render-progress"><span class="d5-dot">@Time(Model.ProcessedMs)</span><span> of @Time(plan.RuntimeMs) processed</span></label>
-                    <progress id="render-progress" max="@plan.RuntimeMs" value="@Math.Min(Model.ProcessedMs, plan.RuntimeMs)"></progress>
+                    <progress id="render-progress" max="@plan.RuntimeMs" value="@Model.ClampedProcessedMs"></progress>
                 }
                 else
                 {
@@ -156,16 +114,16 @@
             </form>
         </section>
     }
-    else if (running)
+    else if (Model.Panel == ExportPanel.SampleRunning)
     {
         <section class="card d5-job" aria-labelledby="job-heading">
             <div class="d5-job-screen">
                 <p class="d5-lbl"><span class="d5-led" data-on="busy"></span>Render · plan @plan.Plan</p>
-                <h2 id="job-heading">@jobHeading</h2>
-                @if (counted)
+                <h2 id="job-heading">@Model.JobHeading</h2>
+                @if (Model.HasProcessedDuration)
                 {
                     <label class="d5-job-label" for="render-progress"><span class="d5-dot">@Time(Model.ProcessedMs)</span><span> of @Time(plan.RuntimeMs) processed</span></label>
-                    <progress id="render-progress" max="@plan.RuntimeMs" value="@Math.Min(Model.ProcessedMs, plan.RuntimeMs)"></progress>
+                    <progress id="render-progress" max="@plan.RuntimeMs" value="@Model.ClampedProcessedMs"></progress>
                 }
                 else
                 {
@@ -182,18 +140,18 @@
             }
         </section>
     }
-    else if (live && approved && !done && Model.ActiveJobId is null)
+    else if (Model.Panel == ExportPanel.ReadyToRender)
     {
         <section class="card standalone d5-panel">
             <h2>Make your video</h2>
-            <p>Cutlist makes a new file from the cut you approved. @(Network.Value.LoopbackOnly ? "Your original stays on this computer and is never changed." : "Your original stays on the Cutlist server and is never changed.")</p>
+            <p>Cutlist makes a new file from the cut you approved. @Model.OriginalStorageNote(Network.Value.LoopbackOnly)</p>
             <form method="post" asp-controller="Export" asp-action="Render" asp-route-id="@projectId" asp-antiforgery="true">
                 <input type="hidden" name="approvalId" value="@Model.ApprovalId" />
-                <button class="btn btn-primary" type="submit">@(Model.Render is JobState.Failed or JobState.Cancelled ? "Retry render" : "Make my video")</button>
+                <button class="btn btn-primary" type="submit">@Model.RenderActionLabel</button>
             </form>
         </section>
     }
-    else if (done && sampleNoCut)
+    else if (Model.Panel == ExportPanel.SampleNoCut)
     {
         <section class="card standalone d5-panel">
             <h2>Nothing comes out</h2>
@@ -201,7 +159,7 @@
             <a class="btn btn-primary" href="@plan.PlanHref">Back to Review</a>
         </section>
     }
-    else if (done && preview is not null)
+    else if (Model.Panel == ExportPanel.Ready && preview is not null)
     {
         <div class="export-grid d5-exp-grid">
             <section class="d5-bay" aria-label="Export preview">
@@ -297,9 +255,9 @@
                         <div><span>Rough cut</span><strong>@Time(plan.RuntimeMs)</strong></div>
                     }
                 </div>
-                <p class="d5-out">@(sample ? $"{Timeline.Seconds(plan.SourceMs - plan.RuntimeMs)} shorter than the original." : $"Made from plan {plan.Plan}. Output decoded and matched the plan.")</p>
-                <a class="btn btn-primary" href="@preview" download="@downloadName" data-download>
-                    <svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#download-simple"></use></svg>Download MP4@(sample || file is null ? "" : $" · {file.Size}")
+                <p class="d5-out">@(sample ? $"{Timeline.Seconds(plan.RemovedMs)} shorter than the original." : $"Made from plan {plan.Plan}. Output decoded and matched the plan.")</p>
+                <a class="btn btn-primary" href="@preview" download="@Model.DownloadName" data-download>
+                    <svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#download-simple"></use></svg>@Model.DownloadButtonLabel
                 </a>
                 @if (live && Model.PackageDownloadUrl is { } packageUrl)
                 {
@@ -309,9 +267,9 @@
                 {
                     <p class="d5-small">Downloading does not publish or upload your video.</p>
                 }
-                <p class="notice notice-success" data-download-status hidden role="status">Check your browser’s downloads for <strong>@downloadName</strong>.</p>
+                <p class="notice notice-success" data-download-status hidden role="status">Check your browser’s downloads for <strong>@Model.DownloadName</strong>.</p>
                 <ul class="d5-facts">
-                    <li><span>New file</span><span>@downloadName</span></li>
+                    <li><span>New file</span><span>@Model.DownloadName</span></li>
                     <li><span>Original</span><span>Unchanged. Cutlist never edits it.</span></li>
                     <li><span>@(sample ? "Cut" : "Plan")</span><span>@cutWords, @Time(plan.RuntimeMs) long</span></li>
                 </ul>
@@ -330,14 +288,14 @@
             </section>
         </div>
     }
-    @if (!sample && !blocked && (approved || stale) && Model.Jobs.Count > 0)
+    @if (Model.ShowProcessingHistory)
     {
         <details class="disclosure extras d5-history">
             <summary>Processing history</summary>
             <ul class="rows job-list">
                 @foreach (var job in Model.Jobs)
                 {
-                    <li><strong>@job.Name</strong> <span class="state">@Word(job.State)</span><p class="hint">@job.Detail</p></li>
+                    <li><strong>@job.Name</strong> <span class="state">@job.StateWord</span><p class="hint">@job.Detail</p></li>
                 }
             </ul>
         </details>

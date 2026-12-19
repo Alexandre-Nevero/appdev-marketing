@@ -391,3 +391,20 @@ html:has(.site-top) { scroll-padding-block-start: 84px; }
    draws above its neighbours instead of under them. */
 .rail { z-index: 30; }
 :is(.panel, .pc, .ed-side, .ed-tl):has(details[open]) { position: relative; z-index: 15; }
+
+/* ---------- Signed-in app (sidebar rail): plain and flat ----------
+   The ambient light and frosted glass belong to the public pages. Inside the app the background is one flat dark
+   colour and surfaces are solid, so the video and the work stand out. */
+html:has(> body.has-rail) { background: var(--bg); }
+.has-rail {
+  --glass-fill: #19191c;
+  --glass-solid: #1d1d20;
+  --glass-blur: none;
+  --glass-hi: 0 0 #0000;
+  --glass-shadow: 0 1px 2px rgb(0 0 0 / .35);
+  --accent-glow: transparent;
+}
+.has-rail .rail { background: #141416; box-shadow: none; }
+.has-rail .btn { -webkit-backdrop-filter: none; backdrop-filter: none; }
+.has-rail :is(.proc-card, .fc-done) { background: var(--glass-fill); }
+.has-rail .pc:hover { background: #1f1f23; box-shadow: var(--glass-shadow); }

@@ -54,7 +54,7 @@ builder.Services.AddAuthorizationBuilder()
 builder.Services.AddScoped<RoughCut.Web.Data.OwnerBootstrap>();
 builder.Services.AddScoped<RoughCut.Web.Data.ProjectList>();
 builder.Services.AddScoped<RoughCut.Web.Media.SetupCheck>();
-builder.Services.AddSingleton<RoughCut.Web.Controllers.DemoLibrary>();   // public demo projects, read from wwwroot/media/demos
+builder.Services.AddSingleton<RoughCut.Web.Screens.DemoLibrary>();   // public demo projects, read from wwwroot/media/demos
 
 // F-007 background jobs: queue, runner and the single background worker.
 builder.Services.AddScoped<RoughCut.Web.Jobs.JobQueue>();

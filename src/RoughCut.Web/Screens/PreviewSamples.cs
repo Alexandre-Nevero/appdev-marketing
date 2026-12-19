@@ -1,6 +1,6 @@
 using RoughCut.Web.Models;
 
-namespace RoughCut.Web.Controllers;
+namespace RoughCut.Web.Screens;
 
 // Sample data for /preview/* (development only) and the public /demo screens. Every screen that
 // shows it says it is sample data.

@@ -31,7 +31,7 @@
                   && (sample ? Model.Render == JobState.Running : Model.ActiveJobId is not null);
     // A demo project (/demo/{slug}) has no pre-rendered cuts: its final cut is previewed from the original and never exported.
     var demo = ViewData["DemoProject"] is true;
-    var sampleCut = sample && !demo ? RoughCut.Web.Controllers.PreviewSamples.CutUrl(plan) : null;
+    var sampleCut = sample && !demo ? RoughCut.Web.Screens.PreviewSamples.CutUrl(plan) : null;
     var done = approved && !blocked && Model.Render == JobState.Succeeded && (sample || Model.VideoDownloadUrl is not null);
     var sampleNoCut = sample && done && sampleCut is null;
     var file = Model.Files.FirstOrDefault(f => f.Kind == "video");

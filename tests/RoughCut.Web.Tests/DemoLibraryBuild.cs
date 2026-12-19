@@ -6,6 +6,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using RoughCut.Web.Analysis;
 using RoughCut.Web.Controllers;
+using RoughCut.Web.Screens;
 using RoughCut.Web.Data;
 using RoughCut.Web.Jobs;
 using RoughCut.Web.Media;

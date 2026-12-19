@@ -110,7 +110,7 @@
                 <label class="dash-search">
                     <svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#search"></use></svg>
                     <span class="visually-hidden">Search projects</span>
-                    <input class="input" type="search" placeholder="Search projects" autocomplete="off" data-pj-search>
+                    <input class="input form-control" type="search" placeholder="Search projects" autocomplete="off" data-pj-search>
                 </label>
             </div>
 
@@ -207,7 +207,7 @@
                                                 <summary class="menu-item"><svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#text-align-left"></use></svg>Rename</summary>
                                                 <form class="pc-rename-form" method="post" asp-controller="Projects" asp-action="Edit" asp-route-id="@project.Id">
                                                     <label class="visually-hidden" for="rename-@project.Id">New title for @project.Title</label>
-                                                    <input class="input" asp-for="@renameForm.Title" name="Title" value="@project.Title" id="rename-@project.Id" required autocomplete="off" data-pj-rename>
+                                                    <input class="input form-control" asp-for="@renameForm.Title" name="Title" value="@project.Title" id="rename-@project.Id" required autocomplete="off" data-pj-rename>
                                                     <button type="submit" class="btn btn-sm btn-primary">Save</button>
                                                 </form>
                                             </details>

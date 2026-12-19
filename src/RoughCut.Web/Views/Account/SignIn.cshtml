@@ -10,7 +10,7 @@
 @* The form is the whole contract: action, field names (UserName, Password, ReturnUrl), the antiforgery
    token, and error text that comes from the server (ModelState). Restyle freely around it. *@
 <!DOCTYPE html>
-<html lang="en" data-theme="dark">
+<html lang="en" data-theme="dark" data-bs-theme="dark">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -20,6 +20,7 @@
     <link rel="icon" href="/favicon.png" type="image/png">
     <link rel="apple-touch-icon" href="/apple-touch-icon.png">
     <link rel="preload" href="/fonts/instrument-sans-latin-standard-normal.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="~/css/bootstrap-layer.css" asp-append-version="true">
     <link rel="stylesheet" href="~/css/cl.css" asp-append-version="true">
     <link rel="stylesheet" href="~/css/cl-pages.css" asp-append-version="true">
 </head>
@@ -34,16 +35,16 @@
         <section class="auth-card panel" aria-labelledby="sign-in-heading">
             <h1 id="sign-in-heading">Sign in to Cutlist</h1>
             <form class="auth-form" asp-controller="Account" asp-action="SignIn" method="post">
-                <div asp-validation-summary="ModelOnly" class="auth-error" role="alert"></div>
+                <div asp-validation-summary="ModelOnly" class="auth-error alert alert-danger" role="alert"></div>
                 <input type="hidden" asp-for="ReturnUrl">
                 <div class="field">
-                    <label asp-for="UserName"></label>
-                    <input asp-for="UserName" type="text" autocomplete="username" required
+                    <label asp-for="UserName" class="form-label"></label>
+                    <input asp-for="UserName" class="form-control" type="text" autocomplete="username" required
                            aria-invalid="@(invalid ? "true" : null)" autofocus>
                 </div>
                 <div class="field">
-                    <label asp-for="Password"></label>
-                    <input asp-for="Password" type="password" autocomplete="current-password" required
+                    <label asp-for="Password" class="form-label"></label>
+                    <input asp-for="Password" class="form-control" type="password" autocomplete="current-password" required
                            aria-invalid="@(invalid ? "true" : null)">
                 </div>
                 <button class="btn btn-primary btn-lg auth-submit" type="submit">Sign in</button>

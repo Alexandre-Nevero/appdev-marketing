@@ -21,14 +21,14 @@
 
     <section class="panel panel-body" aria-labelledby="rename-heading">
         <form class="up" method="post" asp-controller="Projects" asp-action="Edit" asp-route-id="@Model.Id">
-            <div asp-validation-summary="ModelOnly" class="notice notice-error" role="alert"></div>
+            <div asp-validation-summary="ModelOnly" class="notice notice-error alert alert-danger" role="alert"></div>
             <div class="field">
-                <label asp-for="Title"></label>
-                <input asp-for="Title" class="input" type="text" required autocomplete="off"
+                <label asp-for="Title" class="form-label"></label>
+                <input asp-for="Title" class="input form-control" type="text" required autocomplete="off"
                        aria-describedby="title-hint title-error" aria-invalid="@Invalid("Title")">
                 <span asp-validation-for="Title" id="title-error" class="field-error"></span>
             </div>
-            <p id="title-hint" class="hint">Only the title changes. Your recording, cuts and approval stay as they are.</p>
+            <p id="title-hint" class="hint form-text">Only the title changes. Your recording, cuts and approval stay as they are.</p>
             <div class="up-actions">
                 <button type="submit" class="btn btn-primary">Save title</button>
                 <a class="btn btn-ghost" asp-controller="Projects" asp-action="Index">Cancel</a>

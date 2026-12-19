@@ -6,7 +6,7 @@
 @* Contract: posts UserName, Password and ConfirmPassword with the antiforgery token to /Account/Register.
    Every message comes from the server (Data Annotations on RegisterViewModel, then ASP.NET Identity). *@
 <!DOCTYPE html>
-<html lang="en" data-theme="dark">
+<html lang="en" data-theme="dark" data-bs-theme="dark">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -15,6 +15,7 @@
     <link rel="icon" href="/favicon.png" type="image/png">
     <link rel="apple-touch-icon" href="/apple-touch-icon.png">
     <link rel="preload" href="/fonts/instrument-sans-latin-standard-normal.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="~/css/bootstrap-layer.css" asp-append-version="true">
     <link rel="stylesheet" href="~/css/cl.css" asp-append-version="true">
     <link rel="stylesheet" href="~/css/cl-pages.css" asp-append-version="true">
 </head>
@@ -29,25 +30,25 @@
         <section class="auth-card panel" aria-labelledby="register-heading">
             <h1 id="register-heading">Create your Cutlist account</h1>
             <form class="auth-form" asp-controller="Account" asp-action="Register" method="post" novalidate>
-                <div asp-validation-summary="ModelOnly" class="auth-error" role="alert"></div>
+                <div asp-validation-summary="ModelOnly" class="auth-error alert alert-danger" role="alert"></div>
                 <div class="field">
-                    <label asp-for="UserName"></label>
-                    <input asp-for="UserName" type="text" autocomplete="username" required autofocus
+                    <label asp-for="UserName" class="form-label"></label>
+                    <input asp-for="UserName" class="form-control" type="text" autocomplete="username" required autofocus
                            aria-describedby="username-error"
                            aria-invalid="@(ViewData.ModelState[nameof(Model.UserName)]?.Errors.Count > 0 ? "true" : null)">
                     <span asp-validation-for="UserName" id="username-error" class="field-error"></span>
                 </div>
                 <div class="field">
-                    <label asp-for="Password"></label>
-                    <input asp-for="Password" autocomplete="new-password" required
+                    <label asp-for="Password" class="form-label"></label>
+                    <input asp-for="Password" class="form-control" autocomplete="new-password" required
                            aria-describedby="password-hint password-error"
                            aria-invalid="@(ViewData.ModelState[nameof(Model.Password)]?.Errors.Count > 0 ? "true" : null)">
-                    <span id="password-hint" class="auth-hint">At least 8 characters, with an uppercase letter, a lowercase letter, a digit and a symbol.</span>
+                    <span id="password-hint" class="auth-hint form-text">At least 8 characters, with an uppercase letter, a lowercase letter, a digit and a symbol.</span>
                     <span asp-validation-for="Password" id="password-error" class="field-error"></span>
                 </div>
                 <div class="field">
-                    <label asp-for="ConfirmPassword"></label>
-                    <input asp-for="ConfirmPassword" autocomplete="new-password" required
+                    <label asp-for="ConfirmPassword" class="form-label"></label>
+                    <input asp-for="ConfirmPassword" class="form-control" autocomplete="new-password" required
                            aria-describedby="confirm-error"
                            aria-invalid="@(ViewData.ModelState[nameof(Model.ConfirmPassword)]?.Errors.Count > 0 ? "true" : null)">
                     <span asp-validation-for="ConfirmPassword" id="confirm-error" class="field-error"></span>

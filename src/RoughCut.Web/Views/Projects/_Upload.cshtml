@@ -42,8 +42,8 @@
 
     <div class="up-fields import-fields" data-import-fields>
         <div class="field">
-            <label asp-for="Title">Project name</label>
-            <input asp-for="Title" type="text" required autocomplete="off" aria-describedby="title-error" aria-invalid="@Invalid("Title")">
+            <label asp-for="Title" class="form-label">Project name</label>
+            <input asp-for="Title" class="form-control" type="text" required autocomplete="off" aria-describedby="title-error" aria-invalid="@Invalid("Title")">
             <span asp-validation-for="Title" id="title-error" class="field-error"></span>
         </div>
         <div class="field">

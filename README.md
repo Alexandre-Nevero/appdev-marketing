@@ -110,7 +110,7 @@ In `Development`, the `/preview/*` sample screens are also available for signed-
 ## Look and stack
 
 - **Interface:** one dark system ([DESIGN.md](DESIGN.md)): neutral greys, self-hosted `Instrument Sans`, monospace timecodes, orange `#ff5a1f` only for the primary action, the selected item and applied cuts, amber for suggestions still to decide, and no gradients, glow or glassmorphism. Shared styles in `cl.css`; the editor in `editor.css` / `editor.js`; the landing page in `landing.css` / `landing.js`.
-- **Frontend:** ASP.NET Core MVC on `.NET 10`, server-rendered Razor views, plain CSS, minimal vanilla JavaScript, Phosphor icons, and a waveform drawn on a canvas from FFmpeg peaks. No Bootstrap, jQuery, or SPA framework.
+- **Frontend:** ASP.NET Core MVC on `.NET 10`, server-rendered Razor views, Bootstrap 5.3 (reboot, grid, utilities and form, alert and button components on the signed-in app and account pages, in a lower cascade layer so Cutlist's own CSS sets the look), minimal vanilla JavaScript, Phosphor icons, and a waveform drawn on a canvas from FFmpeg peaks. No jQuery or SPA framework.
 - **Backend:** EF Core with Microsoft SQL Server (local SQL Server Express by default, Azure SQL when hosted), loopback-only ASP.NET Core Identity cookie sign-in, a durable database-backed local `JobWorker`, and separately installed `FFmpeg` and `whisper.cpp`. No mandatory cloud account, paid API, GPU, LLM, or Python service.
 
 ## Documentation

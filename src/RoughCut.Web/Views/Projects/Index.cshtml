@@ -195,12 +195,24 @@
                                         {
                                             <p class="menu-note">@facts.Width × @facts.Height · @facts.FramesPerSecond fps · @facts.VideoCodec / @facts.AudioCodec</p>
                                         }
-                                        @if (project.State == SourceState.Ready && project.Id != Guid.Empty)
-                                        {
-                                            <a class="menu-item" href="/Projects/@project.Id/Export"><svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#download-simple"></use></svg>Export</a>
-                                        }
                                         @if (project.Id != Guid.Empty)
                                         {
+                                            <a class="menu-item" href="@project.Href"><svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#arrow-right"></use></svg>Open</a>
+                                            <details class="pc-rename">
+                                                <summary class="menu-item"><svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#text-align-left"></use></svg>Rename</summary>
+                                                <form class="pc-rename-form" method="post" action="/Projects/@project.Id/Rename" asp-antiforgery="true">
+                                                    <label class="visually-hidden" for="rename-@project.Id">New title for @project.Title</label>
+                                                    <input class="input" id="rename-@project.Id" name="title" value="@project.Title" maxlength="@RoughCut.Web.Data.ProjectList.MaxTitleLength" required autocomplete="off" data-pj-rename>
+                                                    <button type="submit" class="btn btn-sm btn-primary">Save</button>
+                                                </form>
+                                            </details>
+                                            @if (project.State == SourceState.Ready)
+                                            {
+                                                <form method="post" action="/Projects/@project.Id/Duplicate" asp-antiforgery="true">
+                                                    <button type="submit" class="menu-item" title="Starts a new edit of the same recording"><svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#film"></use></svg>Duplicate</button>
+                                                </form>
+                                                <a class="menu-item" href="/Projects/@project.Id/Export"><svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#download-simple"></use></svg>Export</a>
+                                            }
                                             <div class="menu-sep"></div>
                                             <form class="pc-delete" method="post" action="/Projects/@project.Id/Delete" asp-antiforgery="true">
                                                 <label class="check"><input type="checkbox" name="confirm" value="true" required> Delete the video, transcript and exports</label>

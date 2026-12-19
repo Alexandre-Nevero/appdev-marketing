@@ -24,6 +24,16 @@
     apply();
   });
   search?.addEventListener('input', apply);
+
+  // Rename in a card's menu: opening it puts the cursor in the title, ready to type over.
+  for (const rename of document.querySelectorAll('.pc-rename')) {
+    rename.addEventListener('toggle', () => {
+      if (!rename.open) return;
+      const input = rename.querySelector('[data-pj-rename]');
+      input?.focus();
+      input?.select();
+    });
+  }
   document.addEventListener('keydown', (e) => {
     if (e.key === '/' && search && document.activeElement?.tagName !== 'INPUT') { e.preventDefault(); search.focus(); }
   });

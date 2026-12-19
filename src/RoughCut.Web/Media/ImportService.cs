@@ -214,6 +214,31 @@ public sealed class ImportService(RoughCutDb db, PrivateStorage storage, MediaPr
         return result.Error;
     }
 
+    // A new project from a ready project's untouched original, as if it were uploaded again: its own copy of the file,
+    // its own fresh transcript and suggestions. Nothing of the first project's decisions or exports is carried over.
+    public async Task<ImportResult> DuplicateAsync(string ownerId, Guid projectId, string title, CancellationToken cancellation = default)
+    {
+        var row = await (
+            from p in db.Projects.AsNoTracking()
+            where p.Id == projectId && p.OwnerId == ownerId && p.State == SourceState.Ready && p.Lifecycle == ProjectLifecycle.Active
+            join s in db.Sources.AsNoTracking() on p.Id equals s.ProjectId
+            select new { s.DisplayName, s.OriginalPath }
+        ).SingleOrDefaultAsync(cancellation);
+        if (row?.OriginalPath is null || !File.Exists(row.OriginalPath))
+            return Refused([new("", "Sign in or open a project you own.")]);   // ERR-004
+
+        try
+        {
+            await using var original = new FileStream(row.OriginalPath, FileMode.Open, FileAccess.Read, FileShare.Read, 81920, useAsync: true);
+            // The owner already confirmed permission for this exact recording when they uploaded it.
+            return await ImportAsync(ownerId, title, consent: true, row.DisplayName, original, cancellation);
+        }
+        catch (IOException)
+        {
+            return Refused([StorageUnavailable]);
+        }
+    }
+
     // The title and consent rules on their own, so the page can report them even when no file was chosen.
     public static List<ImportError> CheckForm(string? title, bool consent)
     {

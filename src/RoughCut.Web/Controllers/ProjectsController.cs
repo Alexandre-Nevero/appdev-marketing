@@ -100,6 +100,30 @@ public class ProjectsController(ProjectList projects, ImportService import, User
         return Redirect($"/Projects/{id}");
     }
 
+    [HttpPost("/Projects/{id:guid}/Rename")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Rename(Guid id, string? title, CancellationToken cancellation)
+    {
+        var name = title?.Trim() ?? "";
+        if (name.Length == 0) return BadRequest("Enter a title.");
+        if (name.Length > ProjectList.MaxTitleLength) name = name[..ProjectList.MaxTitleLength].TrimEnd();
+        if (!await projects.RenameAsync(Owner, id, name, cancellation)) return NotFound();   // ERR-004
+        return Redirect("/Projects");
+    }
+
+    // A second project from the same original, analysed afresh; opens on its processing page.
+    [HttpPost("/Projects/{id:guid}/Duplicate")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Duplicate(Guid id, CancellationToken cancellation)
+    {
+        var title = (await projects.ForOwnerAsync(Owner, cancellation)).FirstOrDefault(p => p.Id == id)?.Title;
+        if (title is null) return NotFound();
+        var result = await import.DuplicateAsync(Owner, id, await projects.CopyTitleAsync(Owner, title, cancellation), cancellation);
+        if (result.ProjectId is { } created) return Redirect($"/Projects/{created}");
+        if (result.Errors.Any(e => e.Message == "Sign in or open a project you own.")) return NotFound();
+        return Problem(result.Errors.FirstOrDefault()?.Message, statusCode: StatusCodes.Status503ServiceUnavailable);
+    }
+
     // F-008: deliberate, confirmed, antiforgery-checked. Deleting again retries an unfinished cleanup.
     [HttpPost("/Projects/{id:guid}/Delete")]
     [ValidateAntiForgeryToken]

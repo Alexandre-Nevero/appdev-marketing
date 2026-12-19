@@ -28,6 +28,45 @@ public sealed class ProjectList(RoughCutDb db)
             preparing.TryGetValue(r.project.Id, out var status) ? status : null))];
     }
 
+    public const int MaxTitleLength = 120;
+
+    // Renames one of the owner's active projects. False when it is not theirs, or no longer active.
+    public async Task<bool> RenameAsync(string ownerId, Guid projectId, string title, CancellationToken cancellation = default)
+    {
+        for (var attempt = 0; attempt < 3; attempt++)
+        {
+            db.ChangeTracker.Clear();
+            var project = await db.Projects.SingleOrDefaultAsync(p => p.Id == projectId && p.OwnerId == ownerId
+                && p.Lifecycle == ProjectLifecycle.Active, cancellation);
+            if (project is null) return false;
+            project.Title = title;
+            try
+            {
+                return await db.SaveIfActiveAsync(projectId, cancellation);
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                // A job moved the project on at the same moment; read it again and rename again.
+            }
+        }
+        return false;
+    }
+
+    // "Artemis interview" → "Artemis interview (copy)", "… (copy 2)", … never longer than a title may be.
+    public async Task<string> CopyTitleAsync(string ownerId, string title, CancellationToken cancellation = default)
+    {
+        var taken = (await db.Projects.AsNoTracking()
+            .Where(p => p.OwnerId == ownerId && p.Lifecycle == ProjectLifecycle.Active)
+            .Select(p => p.Title).ToListAsync(cancellation)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        title = System.Text.RegularExpressions.Regex.Replace(title, @"\s\(copy(?: \d+)?\)$", "");   // a copy of a copy is "(copy 2)"
+        for (var n = 1; ; n++)
+        {
+            var suffix = n == 1 ? " (copy)" : $" (copy {n})";
+            var name = title.Length + suffix.Length > MaxTitleLength ? title[..(MaxTitleLength - suffix.Length)].TrimEnd() + suffix : title + suffix;
+            if (!taken.Contains(name)) return name;
+        }
+    }
+
     async Task<Dictionary<Guid, PreparingStatus>> PreparingAsync(
         IReadOnlyList<Guid> projectIds, Dictionary<Guid, long> durations, CancellationToken cancellation)
     {

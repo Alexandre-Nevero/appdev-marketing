@@ -74,7 +74,7 @@
                                 <p class="menu-note">Signed in as <strong>@name</strong></p>
                                 <a class="menu-item" href="/Setup"><svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#gear-six"></use></svg>Setup</a>
                                 <div class="menu-sep"></div>
-                                <form method="post" action="/Account/SignOut" asp-antiforgery="true">
+                                <form method="post" asp-controller="Account" asp-action="Leave" asp-antiforgery="true">
                                     <button class="menu-item" type="submit"><svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#sign-out"></use></svg>Sign out</button>
                                 </form>
                             </div>

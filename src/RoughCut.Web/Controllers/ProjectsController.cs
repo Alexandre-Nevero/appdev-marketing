@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using RoughCut.Web.Data;
 using RoughCut.Web.Media;
 using RoughCut.Web.Models;
+using RoughCut.Web.Models.Forms;
 
 namespace RoughCut.Web.Controllers;
 
@@ -67,28 +68,27 @@ public class ProjectsController(ProjectList projects, ImportService import, User
     [ValidateAntiForgeryToken]
     [RequestSizeLimit(FormBytes)]
     [RequestFormLimits(MultipartBodyLengthLimit = FormBytes)]
-    public async Task<IActionResult> Import(string? title, bool consent, IFormFile? recording, CancellationToken cancellation)
+    public async Task<IActionResult> Import(ImportViewModel form, CancellationToken cancellation)
     {
-        IReadOnlyList<ImportError> errors;
-        if (recording is not { Length: > 0 })
+        // ImportViewModel's annotations have checked the fields. [Required] lets a named but empty file through;
+        // that is no recording either.
+        if (form.Recording is { Length: 0 }) ModelState.AddModelError(nameof(form.Recording), ImportService.RecordingRequired);
+
+        if (ModelState.IsValid)
         {
-            errors = [.. ImportService.CheckForm(title, consent), new("Recording", "Choose an MP4 recording.")];
-        }
-        else
-        {
-            await using var upload = recording.OpenReadStream();
-            var result = await import.ImportAsync(Owner, title, consent, recording.FileName, upload, cancellation);
+            // The service checks the form again, then the file itself: byte cap, probe and tested list.
+            await using var upload = form.Recording!.OpenReadStream();
+            var result = await import.ImportAsync(Owner, form.Title, form.Consent, form.Recording.FileName, upload, cancellation);
             // Ready or Rejected: the project's own page shows its processing, or why it cannot be used.
-            if (result.ProjectId is { } created) return Redirect($"/Projects/{created}");
-            errors = result.Errors;
+            if (result.ProjectId is { } created) return RedirectToAction(nameof(Open), new { id = created });
+            foreach (var error in result.Errors) ModelState.AddModelError(error.Field, error.Message);
         }
 
-        foreach (var error in errors) ModelState.AddModelError(error.Field, error.Message);
-        if (errors.Any(e => e.Field != ""))
+        if (ModelState.Any(entry => entry.Key != "" && entry.Value is { Errors.Count: > 0 }))
             ModelState.AddModelError("", "Check the highlighted fields or time ranges.");   // ERR-001
 
         // The upload page again, with the typed title kept and each refused field marked.
-        return View(nameof(New), new ProjectsViewModel { Uploading = true, Title = title, Consent = consent });
+        return View(nameof(New), new ProjectsViewModel { Uploading = true, Title = form.Title, Consent = form.Consent });
     }
 
     [HttpPost("/Projects/{id:guid}/RetryNormalize")]
@@ -97,18 +97,34 @@ public class ProjectsController(ProjectList projects, ImportService import, User
     {
         var error = await import.RetryNormalizeAsync(Owner, id, cancellation);
         if (error == "Sign in or open a project you own.") return NotFound();
-        return Redirect($"/Projects/{id}");
+        return RedirectToAction(nameof(Open), new { id });
     }
 
-    [HttpPost("/Projects/{id:guid}/Rename")]
+    // F-001 rename. Another owner's, missing or deleting project is a plain 404 (ERR-004).
+    [HttpGet("/Projects/{id:guid}/Edit")]
+    public async Task<IActionResult> Edit(Guid id, CancellationToken cancellation) =>
+        await projects.TitleAsync(Owner, id, cancellation) is { } title
+            ? View(new EditProjectViewModel { Id = id, CurrentTitle = title, Title = title })
+            : NotFound();
+
+    // Post, then redirect to the list, then get: a saved rename never re-posts on refresh.
+    [HttpPost("/Projects/{id:guid}/Edit")]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Rename(Guid id, string? title, CancellationToken cancellation)
+    public async Task<IActionResult> Edit([FromRoute] Guid id, EditProjectViewModel form, CancellationToken cancellation)
     {
-        var name = title?.Trim() ?? "";
-        if (name.Length == 0) return BadRequest("Enter a title.");
-        if (name.Length > ProjectList.MaxTitleLength) name = name[..ProjectList.MaxTitleLength].TrimEnd();
-        if (!await projects.RenameAsync(Owner, id, name, cancellation)) return NotFound();   // ERR-004
-        return Redirect("/Projects");
+        form.Id = id;   // the route names the project; a posted "id" field binds to nothing
+        if (ModelState.IsValid)
+        {
+            var outcome = await projects.RenameAsync(Owner, id, form.Title!, cancellation);
+            if (outcome == RenameOutcome.Renamed) return RedirectToAction(nameof(Index));
+            if (outcome == RenameOutcome.Changed)
+                ModelState.AddModelError("", "This project changed. Review the current version.");   // ERR-005
+        }
+
+        // ERR-001 or ERR-005: the form comes back with the typed title. A project that is not the owner's
+        // Active project is a 404 whatever was typed.
+        form.CurrentTitle = await projects.TitleAsync(Owner, id, cancellation);
+        return form.CurrentTitle is null ? NotFound() : View(form);
     }
 
     // A second project from the same original, analysed afresh; opens on its processing page.
@@ -119,7 +135,7 @@ public class ProjectsController(ProjectList projects, ImportService import, User
         var title = (await projects.ForOwnerAsync(Owner, cancellation)).FirstOrDefault(p => p.Id == id)?.Title;
         if (title is null) return NotFound();
         var result = await import.DuplicateAsync(Owner, id, await projects.CopyTitleAsync(Owner, title, cancellation), cancellation);
-        if (result.ProjectId is { } created) return Redirect($"/Projects/{created}");
+        if (result.ProjectId is { } created) return RedirectToAction(nameof(Open), new { id = created });
         if (result.Errors.Any(e => e.Message == "Sign in or open a project you own.")) return NotFound();
         return Problem(result.Errors.FirstOrDefault()?.Message, statusCode: StatusCodes.Status503ServiceUnavailable);
     }
@@ -127,9 +143,9 @@ public class ProjectsController(ProjectList projects, ImportService import, User
     // F-008: deliberate, confirmed, antiforgery-checked. Deleting again retries an unfinished cleanup.
     [HttpPost("/Projects/{id:guid}/Delete")]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Delete(Guid id, bool confirm, CancellationToken cancellation)
+    public async Task<IActionResult> Delete([FromRoute] Guid id, [Bind(Prefix = "")] DeleteProjectForm form, CancellationToken cancellation)
     {
-        if (!confirm) return BadRequest("Confirm that you want to delete this project.");
+        if (!ModelState.IsValid) return BadRequest(DeleteProjectForm.ConfirmRequired);   // confirm missing, false or unreadable
         var result = await deletion.DeleteAsync(Owner, id, cancellation);
         if (result.State is null) return NotFound();                           // ERR-004, nothing disclosed
         if (result.State == ProjectLifecycle.CleanupFailed)
@@ -142,6 +158,6 @@ public class ProjectsController(ProjectList projects, ImportService import, User
                 UnfinishedDeletions = await deletion.UnfinishedAsync(Owner, cancellation),
             });
         }
-        return Redirect("/Projects");
+        return RedirectToAction(nameof(Index));
     }
 }

@@ -1,0 +1,38 @@
+@model EditProjectViewModel
+@{
+    ViewData["Title"] = "Rename project";
+    ViewData["Place"] = "projects";
+    string? Invalid(string key) => ViewData.ModelState[key]?.Errors.Count > 0 ? "true" : null;
+}
+@* F-001 rename. The project card's menu renames in place; this page is where a refused rename lands (ERR-001, ERR-005)
+   with the typed title kept, and the plain-link fallback. *@
+@section Styles {
+    <link rel="stylesheet" href="~/css/cl-pages.css" asp-append-version="true">
+}
+
+<main id="main" class="page page--narrow">
+    <nav class="crumbs" aria-label="Breadcrumb"><a asp-controller="Projects" asp-action="Index">Projects</a><svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#caret-right"></use></svg><span>Rename</span></nav>
+    <header class="page-head">
+        <div>
+            <h1 id="rename-heading">Rename project</h1>
+            <p>Current title: <strong id="current-title">@Model.CurrentTitle</strong></p>
+        </div>
+    </header>
+
+    <section class="panel panel-body" aria-labelledby="rename-heading">
+        <form class="up" method="post" asp-controller="Projects" asp-action="Edit" asp-route-id="@Model.Id">
+            <div asp-validation-summary="ModelOnly" class="notice notice-error" role="alert"></div>
+            <div class="field">
+                <label asp-for="Title"></label>
+                <input asp-for="Title" class="input" type="text" required autocomplete="off"
+                       aria-describedby="title-hint title-error" aria-invalid="@Invalid("Title")">
+                <span asp-validation-for="Title" id="title-error" class="field-error"></span>
+            </div>
+            <p id="title-hint" class="hint">Only the title changes. Your recording, cuts and approval stay as they are.</p>
+            <div class="up-actions">
+                <button type="submit" class="btn btn-primary">Save title</button>
+                <a class="btn btn-ghost" asp-controller="Projects" asp-action="Index">Cancel</a>
+            </div>
+        </form>
+    </section>
+</main>

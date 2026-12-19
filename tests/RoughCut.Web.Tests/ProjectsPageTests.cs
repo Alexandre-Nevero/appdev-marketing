@@ -89,6 +89,43 @@ public sealed class ProjectsPageTests : IDisposable
     }
 
     [Test]
+    public async Task Each_project_form_posts_to_its_own_route_with_one_antiforgery_token()
+    {
+        var ready = Guid.NewGuid();
+        var preparing = Guid.NewGuid();
+        var unfinished = Guid.NewGuid();
+        var model = new ProjectsViewModel
+        {
+            Projects =
+            [
+                new("Lesson 4", SourceState.Ready, Imported, Id: ready),
+                new("Intro retake", SourceState.Preparing, Imported, Id: preparing,
+                    Preparing: new PreparingStatus(JobState.Failed, "Preparing", null, 6000, "Processing did not finish.", CanRetry: true)),
+            ],
+            UnfinishedDeletions = [new(unfinished, RoughCut.Web.Data.ProjectLifecycle.CleanupFailed, null)],
+        };
+
+        var page = await Load(Probe(c => c.View(ProjectsView, model)), ProbePath);
+
+        var actions = page.QuerySelectorAll("main form").Select(f => f.GetAttribute("action")).ToArray();
+        Assert.That(actions, Is.EquivalentTo(new[]
+        {
+            $"/Projects/{unfinished}/Delete",
+            $"/Projects/{ready}/Edit",
+            $"/Projects/{ready}/Duplicate",
+            $"/Projects/{ready}/Delete",
+            $"/Projects/{preparing}/RetryNormalize",
+            $"/Projects/{preparing}/Edit",
+            $"/Projects/{preparing}/Delete",
+        }));   // the upload form has its own page, /Projects/New
+        foreach (var form in page.QuerySelectorAll("main form"))
+        {
+            Assert.That(form.GetAttribute("method"), Is.EqualTo("post"));
+            Assert.That(form.QuerySelectorAll("input[name=__RequestVerificationToken]"), Has.Length.EqualTo(1), form.GetAttribute("action"));
+        }
+    }
+
+    [Test]
     public async Task Sample_preview_is_not_served_outside_development()
     {
         using var app = new TestApp(environment: "Production");

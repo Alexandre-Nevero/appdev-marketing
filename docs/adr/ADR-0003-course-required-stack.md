@@ -2,6 +2,8 @@
 
 Date: 2026-12-12. Status: Accepted. Related decision: DEC-003.
 
+Status note (2026-12-18): `InitialCreate` remains the first SQL Server migration; three later migrations build on it (`TranscriptWords`, `SectionFromProposal`, `SourceOriginalColumns`, all 2026-12-13).
+
 ## Context
 
 The AppDev course sets the stack for this project: MVC only, with C# and .NET, and these tools for Windows students: Visual Studio 2026, **Microsoft SQL Server** with SQL Server Management Studio, and **NUnit & Moq** for testing and mocking. The app was built on SQLite and xUnit ([FRD §5.1](../frd.md#51-minimal-architecture-and-free-dependencies) said "EF Core with SQLite"), which does not meet that list. An earlier attempt at this switch (Dec 6–8) was set aside unfinished. A TypeScript Render Workflows experiment added to the repository on 2026-12-12 also broke "MVC only, no other languages".

@@ -1,6 +1,7 @@
 @model ExportScreen
 @using System.Globalization
 @using Microsoft.AspNetCore.WebUtilities
+@using RoughCut.Web.Models.Forms
 @{
     var plan = Model.Plan;
     var sample = ViewData["Sample"] is true;
@@ -8,6 +9,8 @@
     var projectId = Model.ProjectId ?? Guid.Empty;
     ViewData["Title"] = $"Final cut · {plan.Title}";
     ViewData["Place"] = "projects";
+    // The form model "Keep them as they are" posts; asp-for reads its annotations and keeps the posted names.
+    var revisionForm = new PlanRevisionForm();
 
     string Time(int ms) => Timeline.Format(ms);
     string Pct(int ms) => (plan.SourceMs <= 0 ? 0 : ms * 100.0 / plan.SourceMs).ToString("0.###", CultureInfo.InvariantCulture);
@@ -204,9 +207,9 @@
                             <a class="btn btn-primary" href="@plan.SourceHref">Review in editor</a>
                             @if (live)
                             {
-                                <form method="post" action="/Projects/@projectId/Plan/KeepPending" asp-antiforgery="true">
-                                    <input type="hidden" name="expectedRevision" value="@plan.Plan" />
-                                    <input type="hidden" name="returnUrl" value="@plan.ExportHref" />
+                                <form method="post" asp-controller="Review" asp-action="KeepPending" asp-route-id="@projectId" asp-antiforgery="true">
+                                    <input type="hidden" asp-for="@revisionForm.ExpectedRevision" name="expectedRevision" value="@plan.Plan" id="keep-pending-revision" />
+                                    <input type="hidden" asp-for="@revisionForm.ReturnUrl" name="returnUrl" value="@plan.ExportHref" id="keep-pending-return-url" />
                                     <button class="btn" type="submit">Keep them as they are</button>
                                 </form>
                             }
@@ -228,7 +231,7 @@
                         <p class="hint">Only the stage and the part processed so far are shown. Cutlist does not guess a finish time.</p>
                         @if (live && Model.ActiveJobId is { } activeJobId)
                         {
-                            <form method="post" action="/Projects/@projectId/Jobs/@activeJobId/Cancel" asp-antiforgery="true">
+                            <form method="post" asp-controller="Export" asp-action="Cancel" asp-route-id="@projectId" asp-route-jobId="@activeJobId" asp-antiforgery="true">
                                 <button class="btn btn-sm" type="submit">Cancel render</button>
                             </form>
                         }

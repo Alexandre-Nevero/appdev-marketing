@@ -26,7 +26,7 @@ Keep the connection string and the owner password in App Service settings only. 
 
 > **What survives a restart:** the database is Azure SQL, so accounts, projects and plans survive. Uploaded and exported files sit on `/tmp/cutlist-data`, which resets when the app restarts. `/demo` keeps working because its sample media is static in `wwwroot`.
 
-> **Forwarded headers:** `Network__ForwardLimit` defaults to `1`. Forwarded headers are trusted only from loopback and from the proxies in `Network__KnownProxies`/`Network__KnownNetworks`. When both are unset, the platform proxy is not trusted: requests keep the proxy's address and plain `http` scheme, and the app logs a warning at startup. Set the platform's proxy addresses for correct `https` redirects and client addresses. (This replaces the dynamic platform proxy fallback described in [ADR-0002](adr/ADR-0002-opt-in-cloud-hosting.md); a superseding decision record is pending.)
+> **Forwarded headers:** `Network__ForwardLimit` defaults to `1`. Forwarded headers are trusted only from loopback and from the proxies in `Network__KnownProxies`/`Network__KnownNetworks`. When both are unset, the platform proxy is not trusted: requests keep the proxy's address and plain `http` scheme, and the app logs a warning at startup. Set the platform's proxy addresses for correct `https` redirects and client addresses. (This replaces the dynamic platform proxy fallback described in [ADR-0002](adr/ADR-0002-opt-in-cloud-hosting.md); see its 2026-12-18 status note.)
 
 ## 1. Create the database (Azure SQL Database)
 

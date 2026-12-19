@@ -17,8 +17,10 @@ public sealed class AccountController(SignInManager<IdentityUser> signIn) : Cont
     public IActionResult SignIn(string? returnUrl) => View(new SignInViewModel { ReturnUrl = returnUrl });
 
     // The sign-in page calls this when someone starts filling in the form: a paused cloud database takes about a
-    // minute to wake, so starting now usually has it ready by the time they submit. It answers at once.
+    // minute to wake, so starting now usually has it ready by the time they submit. It answers at once. The token stops
+    // another site from waking it, which would spend the database's monthly allowance.
     [HttpPost("/Account/Wake")]
+    [ValidateAntiForgeryToken]
     [WithoutDatabase]
     public IActionResult Wake([FromServices] DatabaseReadiness readiness)
     {
@@ -30,16 +32,17 @@ public sealed class AccountController(SignInManager<IdentityUser> signIn) : Cont
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> SignIn(SignInViewModel model)
     {
-        if (!string.IsNullOrWhiteSpace(model.UserName) && !string.IsNullOrEmpty(model.Password))
+        if (ModelState.IsValid)
         {
-            var result = await signIn.PasswordSignInAsync(model.UserName.Trim(), model.Password,
+            var result = await signIn.PasswordSignInAsync(model.UserName!.Trim(), model.Password!,
                 isPersistent: false, lockoutOnFailure: true);
             if (result.Succeeded)
                 return LocalRedirect(Url.IsLocalUrl(model.ReturnUrl) ? model.ReturnUrl! : "/Projects");
             if (result.IsLockedOut)
                 return Refuse(model, "Too many attempts. Try again in a few minutes.");
         }
-        // Same message for a wrong password and an unknown user name, so the page never reveals which accounts exist.
+        // Same message for a wrong password, an unknown user name and an empty field, so the page never reveals which
+        // accounts exist.
         return Refuse(model, "Username or password is incorrect.");
     }
 
@@ -50,13 +53,14 @@ public sealed class AccountController(SignInManager<IdentityUser> signIn) : Cont
     public async Task<IActionResult> Leave()
     {
         await signIn.SignOutAsync();
-        return LocalRedirect("/Account/SignIn");
+        return RedirectToAction(nameof(SignIn));
     }
 
     ViewResult Refuse(SignInViewModel model, string message)
     {
         model.Password = null;
-        ModelState.Remove(nameof(SignInViewModel.Password));
+        // Drop the per-field errors: the page shows this one message and nothing that says which field was wrong.
+        ModelState.Clear();
         ModelState.AddModelError("", message);
         return View(model);
     }

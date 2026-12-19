@@ -56,6 +56,7 @@ public sealed class SetupCheckTests : IDisposable
     }
 
     [Test]
+    [Category("RealMedia")]
     public async Task FFmpeg_found_on_PATH_says_where_it_was_found()
     {
         var screen = await Check(new LocalToolsOptions

@@ -87,6 +87,18 @@ public sealed class JobQueue(RoughCutDb db)
         throw new InvalidOperationException("The job kept changing; try again.");
     }
 
+    // Cancel from a project's screen: the job must also belong to that project, which must be the owner's and Active.
+    // Another project's job is not found either (ERR-004).
+    public async Task<JobRecord?> CancelInProjectAsync(string ownerId, Guid projectId, Guid jobId,
+        CancellationToken cancellation = default)
+    {
+        var inProject = await db.Jobs.AsNoTracking()
+            .Join(db.Projects.AsNoTracking(), j => j.ProjectId, p => p.Id, (j, p) => new { j, p })
+            .AnyAsync(x => x.j.Id == jobId && x.j.ProjectId == projectId && x.j.OwnerId == ownerId
+                           && x.p.OwnerId == ownerId && x.p.Lifecycle == ProjectLifecycle.Active, cancellation);
+        return inProject ? await CancelAsync(ownerId, jobId, cancellation) : null;
+    }
+
     // Rows for the frontend's Jobs/export screen (Models.Job), newest first, owner only.
     public async Task<IReadOnlyList<Job>> ForProjectAsync(string ownerId, Guid projectId, CancellationToken cancellation = default)
     {

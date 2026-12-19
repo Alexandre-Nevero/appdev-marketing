@@ -11,7 +11,7 @@
 }
 @* One recording in, nothing else asked up front. The title and consent appear once a file is chosen (upload.js),
    or straight away when an import was refused so the typed title and each error stay visible. *@
-<form class="import-form up" method="post" action="/Projects/Import" enctype="multipart/form-data" asp-antiforgery="true"
+<form class="import-form up" method="post" asp-controller="Projects" asp-action="Import" enctype="multipart/form-data" asp-antiforgery="true"
       data-import-form data-start-open="@refused.ToString().ToLowerInvariant()">
     @if (formAlert is not null)
     {
@@ -28,12 +28,12 @@
             <li>up to 1 GiB</li>
         </ul>
         <p class="up-or" aria-hidden="true"><span>or</span></p>
-        <label class="btn file-picker">
+        <label asp-for="Recording" class="btn file-picker">
             <span data-file-label>Choose file</span>
-            <input id="Recording" name="Recording" type="file" accept=".mp4,.mov,video/mp4,video/quicktime" required
+            <input asp-for="Recording" type="file" accept=".mp4,.mov,video/mp4,video/quicktime" required
                    aria-describedby="video-limits recording-error" aria-invalid="@Invalid("Recording")">
         </label>
-        <div id="recording-error" class="field-error">@Html.ValidationMessage("Recording")</div>
+        <div id="recording-error" class="field-error"><span asp-validation-for="Recording"></span></div>
     </div>
     @if (formatRefused)
     {
@@ -47,7 +47,7 @@
             <span asp-validation-for="Title" id="title-error" class="field-error"></span>
         </div>
         <div class="field">
-            <label class="check"><input asp-for="Consent" required aria-describedby="consent-error" aria-invalid="@Invalid("Consent")"> I have permission to edit this recording.</label>
+            <label asp-for="Consent" class="check"><input asp-for="Consent" required aria-describedby="consent-error" aria-invalid="@Invalid("Consent")"> I have permission to edit this recording.</label>
             <span asp-validation-for="Consent" id="consent-error" class="field-error"></span>
         </div>
         <div class="up-progress" data-upload-progress hidden>

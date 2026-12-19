@@ -161,11 +161,34 @@ public sealed class DatabaseGateTests
         using var client = app.CreateClient();
 
         var signIn = await client.GetStringAsync("/Account/SignIn");
-        using var wake = await client.PostAsync("/Account/Wake", null);
+        using var wakeRequest = new HttpRequestMessage(HttpMethod.Post, "/Account/Wake");
+        wakeRequest.Headers.Add("RequestVerificationToken", new HtmlParser().ParseDocument(signIn).QuerySelector("form input[name=__RequestVerificationToken]")!.GetAttribute("value")!);
+        using var wake = await client.SendAsync(wakeRequest);
 
         Assert.That(signIn, Does.Contain("fetch('/Account/Wake'"));
+        Assert.That(signIn, Does.Contain("'RequestVerificationToken'"));
         Assert.That(wake.StatusCode, Is.EqualTo(HttpStatusCode.NoContent));
         Assert.That(sleeper.Calls, Is.EqualTo(1));
+    }
+
+    // Another site can post to the sign-in endpoints, but without the page's token it cannot wake the database.
+    [TestCase("/Account/Wake")]
+    [TestCase("/Account/SignIn")]
+    public async Task A_cross_site_post_without_a_token_does_not_wake_the_database(string path)
+    {
+        var sleeper = new Sleeper();
+        using var root = new Root();
+        using var app = App(root.Path, sleeper.Readiness);
+        using var client = app.CreateClient();
+
+        using var response = await client.PostAsync(path, new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["UserName"] = "owner",
+            ["Password"] = "Correct-horse-9",
+        }));
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+        Assert.That(sleeper.Calls, Is.EqualTo(0));
     }
 
     [Test]

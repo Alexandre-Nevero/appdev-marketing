@@ -81,11 +81,14 @@ public sealed class ProjectListTests : IDisposable
     [Test]
     public async Task Only_the_owners_own_projects_are_listed()
     {
+        // Arrange
         Add("owner-1", "Mine", SourceState.Ready, Utc(20, 9));
         Add("owner-2", "Someone else's", SourceState.Ready, Utc(21, 9));
 
+        // Act
         var rows = await List("owner-1");
 
+        // Assert
         Assert.That(Expect.Single(rows).Title, Is.EqualTo("Mine"));
     }
 
@@ -204,8 +207,8 @@ public sealed class ProjectListTests : IDisposable
 
         using (var db = NewDb())
         {
-            Assert.That(await new ProjectList(db).RenameAsync("owner-1", mine, "Lesson 4 final"), Is.True);
-            Assert.That(await new ProjectList(db).RenameAsync("owner-1", theirs, "Taken over"), Is.False);
+            Assert.That(await new ProjectList(db).RenameAsync("owner-1", mine, "Lesson 4 final"), Is.EqualTo(RenameOutcome.Renamed));
+            Assert.That(await new ProjectList(db).RenameAsync("owner-1", theirs, "Taken over"), Is.EqualTo(RenameOutcome.NotFound));
         }
 
         Assert.That(Expect.Single(await List("owner-1")).Title, Is.EqualTo("Lesson 4 final"));
@@ -223,7 +226,7 @@ public sealed class ProjectListTests : IDisposable
         var list = new ProjectList(db);
         Assert.That(await list.CopyTitleAsync("owner-1", "Lesson 4"), Is.EqualTo("Lesson 4 (copy 2)"));
         Assert.That(await list.CopyTitleAsync("owner-1", "Lesson 4 (copy)"), Is.EqualTo("Lesson 4 (copy 2)"));
-        Assert.That((await list.CopyTitleAsync("owner-1", new string('a', 200))).Length, Is.EqualTo(ProjectList.MaxTitleLength));
+        Assert.That((await list.CopyTitleAsync("owner-1", new string('a', 250))).Length, Is.EqualTo(RoughCut.Web.Media.ImportService.TitleMaxLength));
     }
 
     [Test]

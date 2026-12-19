@@ -1,6 +1,7 @@
 @model ReviewScreen
 @using System.Globalization
 @using Microsoft.AspNetCore.WebUtilities
+@using RoughCut.Web.Models.Forms
 @{
     ViewData["Title"] = Model.Title;
     ViewData["Editor"] = true;
@@ -10,6 +11,15 @@
     var detector = RoughCut.Web.Analysis.DetectorSettings.Default;
     var setupHref = ViewData["SampleSetupHref"] as string ?? (sample ? "/preview/setup" : "/Setup");
     var analyzed = sample || Model.Analyzed || Model.Suggestions.Count > 0;
+    // The form models these live forms post. asp-for reads each field's type and annotations; every input keeps the
+    // name it has always posted, and an id of its own, since several forms on the page share field names.
+    var decisionForm = new DecisionForm();
+    var revisionForm = new PlanRevisionForm();
+    var rangeForm = new PlanRangeForm();
+    var correctionForm = new CorrectionForm();
+    var proposalForm = new ProposalForm();
+    // A checkbox posts only when ticked, as the binders expect: no hidden "false" field beside it.
+    ViewContext.CheckBoxHiddenInputRenderMode = CheckBoxHiddenInputRenderMode.None;
 
     string Time(int ms) => Timeline.Format(ms);
     string Pct(int ms) => (Model.SourceMs <= 0 ? 0 : ms * 100.0 / Model.SourceMs).ToString("0.###", CultureInfo.InvariantCulture);
@@ -137,14 +147,14 @@
         <div class="ed-history" role="group" aria-label="History">
             @if (live)
             {
-                <form method="post" action="/Projects/@projectId/Plan/Undo" asp-antiforgery="true" data-ed-action>
-                    <input type="hidden" name="expectedRevision" value="@Model.Plan">
-                    <input type="hidden" name="returnUrl" value="@Model.SourceHref">
+                <form method="post" asp-controller="Review" asp-action="Undo" asp-route-id="@projectId" asp-antiforgery="true" data-ed-action>
+                    <input type="hidden" asp-for="@revisionForm.ExpectedRevision" name="expectedRevision" value="@Model.Plan" id="undo-expectedRevision">
+                    <input type="hidden" asp-for="@revisionForm.ReturnUrl" name="returnUrl" value="@Model.SourceHref" id="undo-returnUrl">
                     <button class="btn btn-ghost btn-icon" type="submit" disabled="@(!Model.CanUndo)" aria-label="Undo" title="Undo (Ctrl+Z)" data-undo><svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#undo"></use></svg></button>
                 </form>
-                <form method="post" action="/Projects/@projectId/Plan/Redo" asp-antiforgery="true" data-ed-action>
-                    <input type="hidden" name="expectedRevision" value="@Model.Plan">
-                    <input type="hidden" name="returnUrl" value="@Model.SourceHref">
+                <form method="post" asp-controller="Review" asp-action="Redo" asp-route-id="@projectId" asp-antiforgery="true" data-ed-action>
+                    <input type="hidden" asp-for="@revisionForm.ExpectedRevision" name="expectedRevision" value="@Model.Plan" id="redo-expectedRevision">
+                    <input type="hidden" asp-for="@revisionForm.ReturnUrl" name="returnUrl" value="@Model.SourceHref" id="redo-returnUrl">
                     <button class="btn btn-ghost btn-icon" type="submit" disabled="@(!Model.CanRedo)" aria-label="Redo" title="Redo (Ctrl+Shift+Z)" data-redo><svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#redo"></use></svg></button>
                 </form>
             }
@@ -179,14 +189,14 @@
                     <summary class="btn btn-ghost btn-icon" aria-label="Detection settings" title="Detection settings"><svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#sliders"></use></svg></summary>
                     <div class="menu-panel ed-tools">
                         <p class="menu-note">Run detection again with different settings. Your decisions on suggestions that stay the same are kept; anything new starts as “To review”.</p>
-                        <form class="ed-tools-form" method="post" action="/Projects/@projectId/Source/Analyze" asp-antiforgery="true">
+                        <form class="ed-tools-form" method="post" asp-controller="Review" asp-action="Analyze" asp-route-id="@projectId" asp-antiforgery="true">
                             <label class="field"><span class="label">Quiet below (dB)</span><input type="number" name="thresholdDbfs" step="0.1" min="-60" max="-20" placeholder="@detector.ThresholdDbfs.ToString(CultureInfo.InvariantCulture)"></label>
                             <label class="field"><span class="label">Shortest pause (ms)</span><input type="number" name="minimumMs" min="500" max="5000" placeholder="@detector.MinimumMs"></label>
                             <label class="field"><span class="label">Padding kept each side (ms)</span><input type="number" name="handleMs" min="100" max="1000" placeholder="@detector.HandleMs"></label>
                             <button class="btn btn-sm" type="submit">Find suggestions again</button>
                         </form>
                         <div class="menu-sep"></div>
-                        <form method="post" action="/Projects/@projectId/Source/Transcribe" asp-antiforgery="true">
+                        <form method="post" asp-controller="Review" asp-action="Transcribe" asp-route-id="@projectId" asp-antiforgery="true">
                             <button class="menu-item" type="submit"><svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#text-align-left"></use></svg>Transcribe again</button>
                         </form>
                         <details class="ed-sections" open="@(Model.EditTakes.Count > 0)">
@@ -200,7 +210,7 @@
                                             <span>@part.Name · <span class="num">@Time(part.Range.Start)–@Time(part.Range.End)</span></span>
                                             @if (part.Id is { } sectionId)
                                             {
-                                                <form method="post" action="/Projects/@projectId/Source/Sections/@sectionId/Remove" asp-antiforgery="true">
+                                                <form method="post" asp-controller="Review" asp-action="RemoveSection" asp-route-id="@projectId" asp-route-sectionId="@sectionId" asp-antiforgery="true">
                                                     <button class="btn btn-ghost btn-sm" type="submit">Remove section</button>
                                                 </form>
                                             }
@@ -211,7 +221,7 @@
                             @{
                                 IReadOnlyList<TimeRange?> formTakes = Model.EditTakes.Count > 0 ? [.. Model.EditTakes.Select(t => (TimeRange?)t)] : [null, null];
                             }
-                            <form class="ed-tools-form" method="post" action="/Projects/@projectId/Source/Sections" asp-antiforgery="true">
+                            <form class="ed-tools-form" method="post" asp-controller="Review" asp-action="ConfirmSections" asp-route-id="@projectId" asp-antiforgery="true">
                                 @if (Model.EditTakes.Count > 0)
                                 {
                                     <p class="hint" role="status">These are the proposed takes. Move their start and end if you need to, then confirm.</p>
@@ -311,9 +321,9 @@
                         <div class="ed-find-actions">
                             @if (Model.Transcript == TranscriptState.Unavailable)
                             {
-                                <form method="post" action="/Projects/@projectId/Source/Transcribe" asp-antiforgery="true"><button class="btn btn-sm" type="submit">Transcribe</button></form>
+                                <form method="post" asp-controller="Review" asp-action="Transcribe" asp-route-id="@projectId" asp-antiforgery="true"><button class="btn btn-sm" type="submit">Transcribe</button></form>
                             }
-                            <form method="post" action="/Projects/@projectId/Source/Analyze" asp-antiforgery="true"><button class="btn btn-sm btn-primary" type="submit">Find suggestions</button></form>
+                            <form method="post" asp-controller="Review" asp-action="Analyze" asp-route-id="@projectId" asp-antiforgery="true"><button class="btn btn-sm btn-primary" type="submit">Find suggestions</button></form>
                         </div>
                     </div>
                 }
@@ -421,12 +431,12 @@
                                     <form class="ed-decide" method="@(live ? "post" : "get")" action="@(live ? $"/Projects/{projectId}/Plan/Decide" : null)" asp-antiforgery="@live" data-ed-action role="group" aria-label="Choose which take stays">
                                         @if (live)
                                         {
-                                            <input type="hidden" name="expectedRevision" value="@Model.Plan" />
-                                            <input type="hidden" name="candidateId" value="@s.CandidateId" />
-                                            <input type="hidden" name="returnUrl" value="@Model.SourceHref" />
+                                            <input type="hidden" asp-for="@decisionForm.ExpectedRevision" name="expectedRevision" value="@Model.Plan" id="decide-@(s.Number)-expectedRevision" />
+                                            <input type="hidden" asp-for="@decisionForm.CandidateId" name="candidateId" value="@s.CandidateId" id="decide-@(s.Number)-candidateId" />
+                                            <input type="hidden" asp-for="@decisionForm.ReturnUrl" name="returnUrl" value="@Model.SourceHref" id="decide-@(s.Number)-returnUrl" />
                                             @if (s.Flag is not null)
                                             {
-                                                <label class="check ed-ack"><input type="checkbox" name="acknowledgeFlags" value="true" @(s.FlagsAcknowledged ? "checked" : null)> I listened to both takes and checked the difference.</label>
+                                                <label class="check ed-ack"><input type="checkbox" asp-for="@decisionForm.AcknowledgeFlags" name="acknowledgeFlags" value="true" id="decide-@(s.Number)-acknowledgeFlags" checked="@(s.FlagsAcknowledged ? "" : null)"> I listened to both takes and checked the difference.</label>
                                             }
                                         }
                                         <div class="ed-choices">
@@ -476,12 +486,12 @@
                                     <form class="ed-decide" method="@(live ? "post" : "get")" action="@(live ? $"/Projects/{projectId}/Plan/Decide" : null)" asp-antiforgery="@live" data-ed-action role="group" aria-label="Decide whether to cut this part">
                                         @if (live)
                                         {
-                                            <input type="hidden" name="expectedRevision" value="@Model.Plan" />
-                                            <input type="hidden" name="candidateId" value="@s.CandidateId" />
-                                            <input type="hidden" name="returnUrl" value="@Model.SourceHref" />
+                                            <input type="hidden" asp-for="@decisionForm.ExpectedRevision" name="expectedRevision" value="@Model.Plan" id="decide-@(s.Number)-expectedRevision" />
+                                            <input type="hidden" asp-for="@decisionForm.CandidateId" name="candidateId" value="@s.CandidateId" id="decide-@(s.Number)-candidateId" />
+                                            <input type="hidden" asp-for="@decisionForm.ReturnUrl" name="returnUrl" value="@Model.SourceHref" id="decide-@(s.Number)-returnUrl" />
                                             @if (s.Flag is not null)
                                             {
-                                                <label class="check ed-ack"><input type="checkbox" name="acknowledgeFlags" value="true" @(s.FlagsAcknowledged ? "checked" : null)> I listened to this part before cutting it.</label>
+                                                <label class="check ed-ack"><input type="checkbox" asp-for="@decisionForm.AcknowledgeFlags" name="acknowledgeFlags" value="true" id="decide-@(s.Number)-acknowledgeFlags" checked="@(s.FlagsAcknowledged ? "" : null)"> I listened to this part before cutting it.</label>
                                             }
                                         }
                                         <div class="ed-choices">
@@ -541,9 +551,9 @@
                     <div class="ed-bulk">
                         @if (live)
                         {
-                            <form method="post" action="/Projects/@projectId/Plan/KeepPending" asp-antiforgery="true" data-ed-action>
-                                <input type="hidden" name="expectedRevision" value="@Model.Plan" />
-                                <input type="hidden" name="returnUrl" value="@Model.SourceHref" />
+                            <form method="post" asp-controller="Review" asp-action="KeepPending" asp-route-id="@projectId" asp-antiforgery="true" data-ed-action>
+                                <input type="hidden" asp-for="@revisionForm.ExpectedRevision" name="expectedRevision" value="@Model.Plan" id="keep-pending-expectedRevision" />
+                                <input type="hidden" asp-for="@revisionForm.ReturnUrl" name="returnUrl" value="@Model.SourceHref" id="keep-pending-returnUrl" />
                                 <button class="btn btn-sm btn-block" type="submit" data-keep-rest><svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#check"></use></svg>@(Model.Pending > 0 ? $"Keep remaining ({Model.Pending})" : "Undo outdated cuts")</button>
                             </form>
                         }
@@ -562,14 +572,15 @@
                         <p class="hint">The transcript has these words more than once. Confirm a group to compare its takes. Matching words do not mean the takes say the same thing, and nothing is cut unless you choose it.</p>
                         @if (!Model.ProposalsConfirmable)
                         {
-                            <form class="ed-proposals-first" method="post" action="/Projects/@projectId/Source/Analyze" asp-antiforgery="true">
+                            <form class="ed-proposals-first" method="post" asp-controller="Review" asp-action="Analyze" asp-route-id="@projectId" asp-antiforgery="true">
                                 <p>Find suggestions first. Then you can confirm these takes.</p>
                                 <button class="btn btn-sm" type="submit">Find suggestions</button>
                             </form>
                         }
                         <ol class="ed-proposal-list">
-                            @foreach (var proposal in Model.Proposals)
+                            @for (var p = 0; p < Model.Proposals.Count; p++)
                             {
+                                var proposal = Model.Proposals[p];
                                 <li class="ed-proposal">
                                     <ol aria-label="@proposal.Takes.Count takes">
                                         @foreach (var take in proposal.Takes)
@@ -584,9 +595,9 @@
                                     <div class="ed-proposal-actions">
                                         @if (Model.ProposalsConfirmable)
                                         {
-                                            <form method="post" action="/Projects/@projectId/Source/Proposals" asp-antiforgery="true">
-                                                <input type="hidden" name="transcriptRevision" value="@Model.ProposalRevision" />
-                                                <input type="hidden" name="key" value="@proposal.Key" />
+                                            <form method="post" asp-controller="Review" asp-action="ConfirmProposal" asp-route-id="@projectId" asp-antiforgery="true">
+                                                <input type="hidden" asp-for="@proposalForm.TranscriptRevision" name="transcriptRevision" value="@Model.ProposalRevision" id="proposal-@(p)-transcriptRevision" />
+                                                <input type="hidden" asp-for="@proposalForm.Key" name="key" value="@proposal.Key" id="proposal-@(p)-key" />
                                                 <button class="btn btn-sm" type="submit">Confirm these takes</button>
                                             </form>
                                         }
@@ -623,11 +634,11 @@
                                 {
                                     <details class="ed-line-edit">
                                         <summary class="btn btn-ghost btn-sm">Correct</summary>
-                                        <form method="post" action="/Projects/@projectId/Source/Transcript/Correct" asp-antiforgery="true">
-                                            <input type="hidden" name="expectedRevision" value="@Model.TranscriptRevision" />
-                                            <input type="hidden" name="lineIndex" value="@lineIndex" />
+                                        <form method="post" asp-controller="Review" asp-action="Correct" asp-route-id="@projectId" asp-antiforgery="true">
+                                            <input type="hidden" asp-for="@correctionForm.ExpectedRevision" name="expectedRevision" value="@Model.TranscriptRevision" id="correct-@(lineIndex)-expectedRevision" />
+                                            <input type="hidden" asp-for="@correctionForm.LineIndex" name="lineIndex" value="@lineIndex" id="correct-@(lineIndex)-lineIndex" />
                                             <label class="field"><span class="label">Correct line @(lineIndex + 1)</span>
-                                                <input type="text" name="text" value="@segment.Words" required />
+                                                <input type="text" asp-for="@correctionForm.Text" name="text" value="@segment.Words" id="correct-@(lineIndex)-text" required />
                                             </label>
                                             <button class="btn btn-sm" type="submit">Save words</button>
                                         </form>
@@ -651,18 +662,18 @@
                 <div class="ed-tl-tools">
                     @if (live)
                     {
-                        <form method="post" action="/Projects/@projectId/Plan/Remove" asp-antiforgery="true" data-ed-action data-cut-form>
-                            <input type="hidden" name="expectedRevision" value="@Model.Plan" />
-                            <input type="hidden" name="startMs" value="" data-cut-start />
-                            <input type="hidden" name="endMs" value="" data-cut-end />
-                            <input type="hidden" name="returnUrl" value="@Model.SourceHref" />
+                        <form method="post" asp-controller="Review" asp-action="Remove" asp-route-id="@projectId" asp-antiforgery="true" data-ed-action data-cut-form>
+                            <input type="hidden" asp-for="@rangeForm.ExpectedRevision" name="expectedRevision" value="@Model.Plan" id="cut-expectedRevision" />
+                            <input type="hidden" asp-for="@rangeForm.StartMs" name="startMs" value="" id="cut-startMs" data-cut-start />
+                            <input type="hidden" asp-for="@rangeForm.EndMs" name="endMs" value="" id="cut-endMs" data-cut-end />
+                            <input type="hidden" asp-for="@rangeForm.ReturnUrl" name="returnUrl" value="@Model.SourceHref" id="cut-returnUrl" />
                             <button class="btn btn-sm" type="submit" disabled data-cut-selection title="Cut the selected part (X)"><svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#scissors"></use></svg>Cut selection</button>
                         </form>
-                        <form method="post" action="/Projects/@projectId/Plan/Restore" asp-antiforgery="true" data-ed-action data-restore-form hidden>
-                            <input type="hidden" name="expectedRevision" value="@Model.Plan" />
-                            <input type="hidden" name="startMs" value="" data-restore-start />
-                            <input type="hidden" name="endMs" value="" data-restore-end />
-                            <input type="hidden" name="returnUrl" value="@Model.SourceHref" />
+                        <form method="post" asp-controller="Review" asp-action="Restore" asp-route-id="@projectId" asp-antiforgery="true" data-ed-action data-restore-form hidden>
+                            <input type="hidden" asp-for="@rangeForm.ExpectedRevision" name="expectedRevision" value="@Model.Plan" id="restore-expectedRevision" />
+                            <input type="hidden" asp-for="@rangeForm.StartMs" name="startMs" value="" id="restore-startMs" data-restore-start />
+                            <input type="hidden" asp-for="@rangeForm.EndMs" name="endMs" value="" id="restore-endMs" data-restore-end />
+                            <input type="hidden" asp-for="@rangeForm.ReturnUrl" name="returnUrl" value="@Model.SourceHref" id="restore-returnUrl" />
                             <button class="btn btn-sm" type="submit"><svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#arrow-counter-clockwise"></use></svg>Restore this cut</button>
                         </form>
                         <span class="hint ed-tl-hint" data-tl-hint>Drag across the waveform to select a part to cut.</span>

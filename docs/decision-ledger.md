@@ -1,13 +1,13 @@
 # Decision Ledger — Raw-Takes Rough-Cut Assistant
 
-Updated 2026-12-13. Append-only decision history; requirements remain draft. [Index](index.md) owns document routing.
+Updated 2026-12-18. Append-only decision history; requirements remain draft. [Index](index.md) owns document routing.
 
 ## 1. Names and Immutable Identifiers
 
 | Name / ID | Kind | Rule |
 |---|---|---|
 | Raw-Takes Rough-Cut Assistant | Working product title | Not a registered or uniqueness-checked brand |
-| Alexandre-Nevero/appdev-marketing | Existing private repository | Do not rename or change visibility without request |
+| Alexandre-Nevero/appdev-marketing | Public GitHub repository | Do not rename or change visibility without request |
 | F / US / BR / TC identifiers | Requirement traceability | Preserve existing meanings; retire explicitly rather than renumber |
 
 ## 2. Evidence and Assumptions
@@ -24,6 +24,7 @@ User-selected: rough-cut workflow, free-tool preference, C#/MVC, and PRD/FRD-onl
 - **Change:** use local media/transcription tools and exact human approval rather than mandatory hosted services or autonomous take deletion.
 - **Why:** [ADR-0001](adr/ADR-0001-local-review-first.md).
 - **Invalidated:** none; acceptance and implementation remain pending.
+- **Status note (2026-12-18):** implemented in `src/RoughCut.Web`; still Proposed, as no acceptance is recorded.
 
 ### 2026-12-09 — Opt-in Cloud Hosting
 
@@ -33,6 +34,9 @@ User-selected: rough-cut workflow, free-tool preference, C#/MVC, and PRD/FRD-onl
 - **Change:** allow explicit opt-in cloud hosting (`Network:LoopbackOnly=false`, `Storage:AutoMigrate=true`, `/healthz`, optional `Owner:SeedUsername`/`Owner:SeedPassword` on Render Free Docker and Azure for Students App Service Linux F1), forwarded-header trust via `Network:ForwardLimit=1` with optional `Network:KnownProxies`/`Network:KnownNetworks` allowlists and dynamic platform proxy fallback, and a Debian container `ffmpeg` package (FFmpeg >= 6.0, GPLv2+/GPLv3+ depending on Debian build flags) inventoried in place of an assumed LGPL-only binary.
 - **Why:** [ADR-0002](adr/ADR-0002-opt-in-cloud-hosting.md).
 - **Invalidated:** none; FRD §5.3 default preserved outside explicit opt-in.
+- **Status note (2026-12-18):** DEC-003 withdrew the Render Free target. The code has no dynamic platform proxy fallback: forwarded headers are trusted only from loopback and `Network:KnownProxies`/`Network:KnownNetworks` ([deploy](deploy.md)).
+
+### 2026-12-12 — Course-Required Stack
 
 - **ID:** DEC-003
 - **Type:** architecture
@@ -54,4 +58,4 @@ Next decision ID: DEC-005. Next ADR ID: ADR-0004. No task, phase or GitHub proje
 
 ## 4. Open Items
 
-Framework mandate, rubric, deadline, team capacity, dependency setup, consented footage and target-machine measurements remain unresolved. Record decisions here; keep product behavior in PRD/FRD. No extra spec is needed to hold an unknown.
+Consented footage and target-machine measurements remain unresolved. The framework, rubric and showcase date are set by the COMP 019 final project documents in [`references/`](references/); team roles are recorded in the course documentation. Record decisions here; keep product behavior in PRD/FRD. No extra spec is needed to hold an unknown.

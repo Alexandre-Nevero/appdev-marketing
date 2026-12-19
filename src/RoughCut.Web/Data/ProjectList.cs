@@ -28,33 +28,45 @@ public sealed class ProjectList(RoughCutDb db)
             preparing.TryGetValue(r.project.Id, out var status) ? status : null))];
     }
 
-    public const int MaxTitleLength = 120;
+    // The title of one of the owner's Active projects, or null: another owner's, missing or deleting project
+    // reads the same as no project (ERR-004).
+    public Task<string?> TitleAsync(string ownerId, Guid projectId, CancellationToken cancellation = default) =>
+        db.Projects.AsNoTracking()
+            .Where(p => p.Id == projectId && p.OwnerId == ownerId && p.Lifecycle == ProjectLifecycle.Active)
+            .Select(p => p.Title)
+            .SingleOrDefaultAsync(cancellation);
 
-    // Renames one of the owner's active projects. False when it is not theirs, or no longer active.
-    public async Task<bool> RenameAsync(string ownerId, Guid projectId, string title, CancellationToken cancellation = default)
+    // Renames one of the owner's Active projects. The title is not part of the approval snapshot (FRD §6.2), so
+    // renaming never revokes an approval (BR-004); a later render reads the new title for its edit summary.
+    // The transaction takes the write lock before the read (WriteLock), so a deletion either finishes first
+    // (NotFound) or waits until the rename is saved.
+    public async Task<RenameOutcome> RenameAsync(string ownerId, Guid projectId, string title,
+        CancellationToken cancellation = default)
     {
-        for (var attempt = 0; attempt < 3; attempt++)
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellation);
+        var project = await db.Projects.SingleOrDefaultAsync(
+            p => p.Id == projectId && p.OwnerId == ownerId && p.Lifecycle == ProjectLifecycle.Active, cancellation);
+        if (project is null) return RenameOutcome.NotFound;
+
+        project.Title = title.Trim();
+        try
         {
-            db.ChangeTracker.Clear();
-            var project = await db.Projects.SingleOrDefaultAsync(p => p.Id == projectId && p.OwnerId == ownerId
-                && p.Lifecycle == ProjectLifecycle.Active, cancellation);
-            if (project is null) return false;
-            project.Title = title;
-            try
-            {
-                return await db.SaveIfActiveAsync(projectId, cancellation);
-            }
-            catch (DbUpdateConcurrencyException)
-            {
-                // A job moved the project on at the same moment; read it again and rename again.
-            }
+            await db.SaveChangesAsync(cancellation);
+            await transaction.CommitAsync(cancellation);
+            return RenameOutcome.Renamed;
         }
-        return false;
+        catch (DbUpdateConcurrencyException)
+        {
+            // Another write changed the project after it was read: nothing is saved, the owner tries again (ERR-005).
+            db.ChangeTracker.Clear();
+            return RenameOutcome.Changed;
+        }
     }
 
     // "Artemis interview" → "Artemis interview (copy)", "… (copy 2)", … never longer than a title may be.
     public async Task<string> CopyTitleAsync(string ownerId, string title, CancellationToken cancellation = default)
     {
+        const int max = RoughCut.Web.Media.ImportService.TitleMaxLength;
         var taken = (await db.Projects.AsNoTracking()
             .Where(p => p.OwnerId == ownerId && p.Lifecycle == ProjectLifecycle.Active)
             .Select(p => p.Title).ToListAsync(cancellation)).ToHashSet(StringComparer.OrdinalIgnoreCase);
@@ -62,7 +74,7 @@ public sealed class ProjectList(RoughCutDb db)
         for (var n = 1; ; n++)
         {
             var suffix = n == 1 ? " (copy)" : $" (copy {n})";
-            var name = title.Length + suffix.Length > MaxTitleLength ? title[..(MaxTitleLength - suffix.Length)].TrimEnd() + suffix : title + suffix;
+            var name = title.Length + suffix.Length > max ? title[..(max - suffix.Length)].TrimEnd() + suffix : title + suffix;
             if (!taken.Contains(name)) return name;
         }
     }
@@ -149,3 +161,7 @@ public sealed class ProjectList(RoughCutDb db)
         Id: project.Id,
         Preparing: preparing);
 }
+
+// What a rename did: saved, refused because the project is not the owner's Active project (ERR-004), or refused
+// because the project changed while it was being saved (ERR-005).
+public enum RenameOutcome { Renamed, NotFound, Changed }

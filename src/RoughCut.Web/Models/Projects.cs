@@ -35,15 +35,14 @@ public sealed record ProjectSummary(
         : Status is "review" or "ready" ? $"/Projects/{Id}/Review" : $"/Projects/{Id}";
 }
 
-public sealed class ProjectsViewModel
+// The import form's fields (Title, Consent, Recording) come from ImportViewModel, so the page's tag helpers read its
+// annotations and render the same field names the Import action binds. The backend sets Title and Consent again
+// when it refuses an import, so typed text survives.
+public sealed class ProjectsViewModel : ImportViewModel
 {
     public IReadOnlyList<ProjectSummary> Projects { get; init; } = [];
     public bool Uploading { get; init; }   // the dedicated upload page (Projects/New), not the dashboard
 
     // F-008 deletions that stopped before cleanup finished; each offers a retry.
     public IReadOnlyList<RoughCut.Web.Data.UnfinishedDeletion> UnfinishedDeletions { get; init; } = [];
-
-    // Import form fields; the backend sets them again when it refuses an import so typed text survives.
-    public string? Title { get; set; }
-    public bool Consent { get; set; }
 }

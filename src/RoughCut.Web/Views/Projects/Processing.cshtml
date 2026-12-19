@@ -86,13 +86,13 @@
         <footer class="proc-foot">
             @if (Model.Retry == "normalize")
             {
-                <form method="post" action="/Projects/@Model.Id/RetryNormalize" asp-antiforgery="true">
+                <form method="post" asp-controller="Projects" asp-action="RetryNormalize" asp-route-id="@Model.Id" asp-antiforgery="true">
                     <button type="submit" class="btn btn-primary">Try again</button>
                 </form>
             }
             else if (Model.Retry == "analyze")
             {
-                <form method="post" action="/Projects/@Model.Id/Source/Analyze" asp-antiforgery="true">
+                <form method="post" asp-controller="Review" asp-action="Analyze" asp-route-id="@Model.Id" asp-antiforgery="true">
                     <button type="submit" class="btn btn-primary">Try again</button>
                 </form>
             }

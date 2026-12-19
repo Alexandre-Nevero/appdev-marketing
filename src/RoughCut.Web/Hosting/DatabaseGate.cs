@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Abstractions;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
@@ -42,6 +43,17 @@ public static class DatabaseGate
             if (context.GetEndpoint() is { } endpoint && endpoint.Metadata.GetMetadata<WithoutDatabaseAttribute>() is null)
             {
                 var readiness = context.RequestServices.GetRequiredService<DatabaseReadiness>();
+                // An anonymous form post (sign-in) without a valid antiforgery token is a cross-site request: it must
+                // not wake the database. MVC refuses it with 400 before the action runs. Signed-in requests skip this:
+                // the owner's cookie never travels on a cross-site post, and their uploads are not read here.
+                if (!readiness.IsReady
+                    && context.User.Identity?.IsAuthenticated != true
+                    && endpoint.Metadata.GetMetadata<ValidateAntiForgeryTokenAttribute>() is not null
+                    && !await context.RequestServices.GetRequiredService<IAntiforgery>().IsRequestValidAsync(context))
+                {
+                    await next(context);
+                    return;
+                }
                 if (!readiness.IsReady && !await readiness.WaitReadyAsync(QuickWait, context.RequestAborted))
                 {
                     await WriteWakingPageAsync(context, readiness.State);

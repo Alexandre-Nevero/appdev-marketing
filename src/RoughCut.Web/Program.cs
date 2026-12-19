@@ -85,6 +85,8 @@ builder.Services.AddScoped<RoughCut.Web.Transcription.TranscriptService>();
 
 // F-004 plan editing and F-005 approval.
 builder.Services.AddScoped<RoughCut.Web.Plans.PlanService>();
+// The review and Download screens' project: owned, Ready and Active, with its plan, transcript and sections.
+builder.Services.AddScoped<RoughCut.Web.Plans.ProjectReviews>();
 
 // F-006 render and export.
 builder.Services.AddSingleton<RoughCut.Web.Jobs.IJobHandler, RoughCut.Web.Rendering.RenderHandler>();

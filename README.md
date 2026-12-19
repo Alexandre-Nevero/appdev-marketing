@@ -28,7 +28,7 @@
 
 Local transcription and candidate detection surface repeated takes and quiet pauses one suggestion at a time. Original speech and human approval stay in control: nothing comes out until you inspect the context and explicitly approve one exact plan revision.
 
-> **Project status:** draft specifications (`PRD` + `FRD`) and an ASP.NET Core MVC app (`.NET 10`) in `src/RoughCut.Web` with an NUnit and Moq test suite (`WebApplicationFactory`). Microsoft SQL Server persistence (EF Core), loopback-only Identity cookie sign-in, the durable local job worker, and FFmpeg/`whisper.cpp` execution are implemented. The public `/demo` workflow uses labelled NASA Artemis II sample media (`sample.mp4` plus pre-rendered cuts) and does not probe, process, or export uploaded files. Real-footage ASR evaluation, user study results, and instructor sign-off are not available yet.
+> **Project status:** draft specifications (`PRD` + `FRD`) and an ASP.NET Core MVC app (`.NET 10`) in `src/RoughCut.Web` with an NUnit and Moq test suite (`WebApplicationFactory`). Microsoft SQL Server persistence (EF Core), Identity cookie sign-in (loopback-only unless hosting is opt-in), the durable local job worker, and FFmpeg/`whisper.cpp` execution are implemented. The public `/demo` workflow uses labelled NASA Artemis II sample media (`sample.mp4` plus pre-rendered cuts) and does not probe, process, or export uploaded files. Real-footage ASR evaluation, user study results, and instructor sign-off are not available yet.
 
 ## Preview
 
@@ -70,8 +70,8 @@ The public landing page and the sample project, using labelled NASA Artemis II s
   → 3. Review in the editor → 4. Final cut: approve this exact cut and export
 ```
 
-- **Landing (`/`) & Sign in (`/Account/SignIn`)** — a short dark landing page with one live take decision on the sample; owner sign-in unlocks `/Projects` and `/Setup`.
-- **Projects (`/Projects`, `/Projects/New`)** — a dashboard of videos with status, length and one next action each; upload takes one MP4 or MOV with a permission check and a visible format refusal instead of silent conversion.
+- **Landing (`/`) & Sign in (`/Account/SignIn`)** — a short dark landing page with one live take decision on the sample; owner sign-in unlocks `/Projects` and `/Setup`, and **Sign out** in the account menu (`POST /Account/SignOut`) ends the session.
+- **Projects (`/Projects`, `/Projects/New`)** — a dashboard of videos with status, length and one next action each, plus Rename (`/Projects/{id}/Edit`) and Duplicate in each card's menu; upload takes one MP4 or MOV with a permission check and a visible format refusal instead of silent conversion.
 - **Processing (`/Projects/{id}`)** — the real stages (checking the file, transcribing, finding suggestions) with processed-duration progress; no invented percentages. Analysis starts on its own after import.
 - **Editor (`/Projects/{id}/Review`, `/demo`)** — the player, a suggestions panel (repeated takes, long pauses, extra footage before and after speech) with what, where, why, time saved and before/after previews, a transcript, and a zoomable timeline with waveform, word track and markers for proposed, kept and cut parts. Choices: Keep original, Apply cut, Use take 1 / 2, Keep both, Review later; drag on the waveform to cut a selection by hand. Every change is saved as a new plan revision and can be undone or redone.
 - **Final cut (`/Projects/{id}/Export`, `/demo/export`)** — original and cut durations, time saved, a preview that skips the cuts, the list of what comes out (approved vs. your choice), open suggestions to keep or review first, and the export size (original, or 1080p / 720p when smaller than the recording). Export approves exactly the plan revision and snapshot shown, then renders; honest job states (`queued`, `running`, `cancel_requested`, `cancelled`, `succeeded`, `failed`) and a private MP4 plus manifest, transcript and edit summary package.
@@ -92,11 +92,13 @@ dotnet run --project src/RoughCut.Web
 dotnet run --project src/RoughCut.Web -- create-owner <username>
 ```
 
+On a computer without FFmpeg or whisper.cpp, skip the tests that need them with `dotnet test RoughCut.slnx --filter "TestCategory!=RealMedia"`. The remaining tests still need SQL Server Express.
+
 The public sample opens the editor at `/demo` (no sign-in or upload required) and continues to the final cut at `/demo/export` in every environment. Choices live in the address (`?d1=t2&d2=removed`), so nothing is saved.
 
 The landing page section "See what Cutlist can do." (`/#demos`) also opens three more NASA recordings the same way: `/demo/podcast`, `/demo/lesson` and `/demo/product`. Their transcripts and suggestions come from Cutlist's own pipeline run on those exact clips (`DemoLibraryBuild`). Their final cut at `/demo/{slug}/export` is a labelled preview that does not render a file. Sources, windows, encode settings and licence notes are in [`wwwroot/media/demos/README.md`](src/RoughCut.Web/wwwroot/media/demos/README.md).
 
-In `Development`, the `/preview/*` sample screens are also available for signed-in owners (outside `Development`, `/preview/*` and demo-import routes return `404`):
+In `Development`, the `/preview/*` sample screens are also available for signed-in owners (outside `Development`, `/preview/*` returns `404`):
 
 | Route | Screen | Example states (`?state=...`) |
 |---|---|---|
@@ -150,7 +152,7 @@ Product specifications are intentionally limited to PRD and FRD (lean CEF profil
 - Microsoft SQL Server Express (instance `.\SQLEXPRESS`, Windows sign-in) for the app and the tests; SQL Server Management Studio to inspect the database (`roughcut_<hash>`).
 - Separately installed `FFmpeg` (`6.0+`) and `ffprobe` for local probing and rendering.
 - Optional `whisper.cpp` and an explicitly downloaded local Whisper model for automatic transcription (manual review works without them).
-- Initial recording envelope (`Q:input`, proposed in [FRD §5.2](docs/frd.md#52-numeric-policy)): one MP4 up to `1 GiB` (`10` minutes), H.264 video, AAC audio, constant `30 fps`, up to `1920×1080`, zero rotation, and zero starting timestamps.
+- Recording envelope (`Q:input`, [FRD §5.2](docs/frd.md#52-numeric-policy)): one MP4 or MOV up to `1 GiB` (`10` minutes), H.264 or HEVC 8-bit SDR video, AAC audio, `23`–`61 fps` average, up to `3840×2160`; rotation and non-zero start times are allowed. A recording that is not already constant `30 fps` H.264 up to `1920×1080` is converted to a private working copy; the original is kept unchanged.
 
 ### Dependency inventory
 
@@ -174,4 +176,4 @@ The app only starts FFmpeg and whisper.cpp as separate programs at paths the own
 
 ## Open questions
 
-Instructor approval of this replacement direction, final COMP 019 rubric and deadline, deployment constraints, team roles and availability, target-machine performance budgets, dependency distribution licenses, and consented multi-speaker footage evaluation remain unresolved. See [`docs/prd.md` §8](docs/prd.md#8-dependencies--open-questions).
+Instructor approval of this replacement direction, target-machine performance budgets, dependency distribution licenses, and consented multi-speaker footage evaluation remain unresolved. The COMP 019 final project guidelines and rubric are in [`docs/references/`](docs/references/). See [`docs/prd.md` §8](docs/prd.md#8-dependencies--open-questions).

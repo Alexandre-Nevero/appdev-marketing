@@ -31,18 +31,17 @@
     <main id="main" class="auth">
         <section class="auth-card panel" aria-labelledby="sign-in-heading">
             <h1 id="sign-in-heading">Sign in to Cutlist</h1>
-            <form class="auth-form" method="post" action="/Account/SignIn">
-                @Html.AntiForgeryToken()
+            <form class="auth-form" asp-controller="Account" asp-action="SignIn" method="post">
                 <div asp-validation-summary="ModelOnly" class="auth-error" role="alert"></div>
-                <input type="hidden" name="ReturnUrl" value="@Model.ReturnUrl">
+                <input type="hidden" asp-for="ReturnUrl">
                 <div class="field">
-                    <label for="UserName">Username</label>
-                    <input id="UserName" name="UserName" type="text" autocomplete="username" required value="@Model.UserName"
+                    <label asp-for="UserName"></label>
+                    <input asp-for="UserName" type="text" autocomplete="username" required
                            aria-invalid="@(invalid ? "true" : null)" autofocus>
                 </div>
                 <div class="field">
-                    <label for="Password">Password</label>
-                    <input id="Password" name="Password" type="password" autocomplete="current-password" required
+                    <label asp-for="Password"></label>
+                    <input asp-for="Password" type="password" autocomplete="current-password" required
                            aria-invalid="@(invalid ? "true" : null)">
                 </div>
                 <button class="btn btn-primary btn-lg auth-submit" type="submit">Sign in</button>
@@ -55,9 +54,10 @@
         // (a person, not a crawler), so it is usually awake by the time they press the button.
         (function () {
             var form = document.querySelector('.auth-form');
-            if (!form || !window.fetch) return;
+            var token = form && form.querySelector('input[name="__RequestVerificationToken"]');
+            if (!token || !window.fetch) return;
             function wake() {
-                fetch('/Account/Wake', { method: 'POST', credentials: 'same-origin' }).catch(function () { });
+                fetch('/Account/Wake', { method: 'POST', credentials: 'same-origin', headers: { 'RequestVerificationToken': token.value } }).catch(function () { });
             }
             form.addEventListener('focusin', wake, { once: true });
             // The username field autofocuses, so the first focus can land before this listener exists.

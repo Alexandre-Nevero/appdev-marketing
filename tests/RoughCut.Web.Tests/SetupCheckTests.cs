@@ -75,16 +75,20 @@ public sealed class SetupCheckTests : IDisposable
     [TestCase("ffmpeg version n6.1.1 Copyright (c) 2000-2023", "ffprobe version n6.1.1", "Version 6.1, with FFprobe 6.1.")]
     public void FFmpeg_6_or_later_is_ready(string ffmpeg, string ffprobe, string detail)
     {
+        // Act
         var row = SetupCheck.FfmpegRow(ffmpeg, ffprobe);
 
+        // Assert
         Assert.That((row.Name, row.State, row.Detail), Is.EqualTo(("FFmpeg", ToolState.Ready, detail)));
     }
 
     [Test]
     public void An_older_FFmpeg_is_unsupported()
     {
+        // Act
         var row = SetupCheck.FfmpegRow("ffmpeg version 4.4.2-0ubuntu0.22.04.1", "ffprobe version 4.4.2-0ubuntu0.22.04.1");
 
+        // Assert
         Assert.That(row.State, Is.EqualTo(ToolState.Unsupported));
         Assert.That(row.Detail, Is.EqualTo("Version 4.4 found. Cutlist needs FFmpeg 6.0 or later."));
     }
@@ -92,8 +96,10 @@ public sealed class SetupCheckTests : IDisposable
     [Test]
     public void An_FFmpeg_whose_version_cannot_be_read_is_unsupported()
     {
+        // Act
         var row = SetupCheck.FfmpegRow("ffmpeg version 2024-11-25-git-04ce01df0b-full_build", "ffprobe version 2024-11-25-git");
 
+        // Assert
         Assert.That(row.State, Is.EqualTo(ToolState.Unsupported));
         Assert.That(row.Detail, Does.Contain("could not be read"));
     }
@@ -110,16 +116,20 @@ public sealed class SetupCheckTests : IDisposable
     [Test]
     public void Whisper_reports_its_version_when_ready()
     {
+        // Act
         var row = SetupCheck.WhisperRow("whisper.cpp version: 1.9.5");
 
+        // Assert
         Assert.That((row.Name, row.State, row.Detail), Is.EqualTo(("whisper.cpp", ToolState.Ready, "Version 1.9.5.")));
     }
 
     [Test]
     public void Missing_whisper_says_manual_review_still_works()
     {
+        // Act
         var row = SetupCheck.WhisperRow(null);
 
+        // Assert
         Assert.That(row.State, Is.EqualTo(ToolState.Missing));
         Assert.That(row.Detail, Does.Contain("manual review still works"));
     }
@@ -158,16 +168,20 @@ public sealed class SetupCheckTests : IDisposable
     [Test]
     public async Task A_model_without_a_recorded_checksum_cannot_be_verified()
     {
+        // Act
         var screen = await Check(new() { WhisperModelPath = Model("model bytes") });
 
+        // Assert
         Assert.That(Row(screen, "Speech model").State, Is.EqualTo(ToolState.Unsupported));
     }
 
     [Test]
     public async Task A_missing_model_is_missing()
     {
+        // Act
         var screen = await Check(new() { WhisperModelPath = Path.Combine(folder, "nowhere.bin"), WhisperModelSha256 = Sha256Of("x") });
 
+        // Assert
         Assert.That(Row(screen, "Speech model").State, Is.EqualTo(ToolState.Missing));
     }
 
@@ -176,8 +190,10 @@ public sealed class SetupCheckTests : IDisposable
     [Test]
     public async Task With_nothing_configured_everything_is_missing_and_there_is_no_manual_mode()
     {
+        // Act
         var screen = await Check(new());
 
+        // Assert
         Expect.Each(screen.Tools, t => Assert.That(t.State, Is.EqualTo(ToolState.Missing)));
         Assert.That(screen.Tools.Select(t => t.Name), Is.EqualTo(["FFmpeg", "whisper.cpp", "Speech model"]));
         Assert.That(screen.ManualMode, Is.False);   // without FFmpeg nothing can be imported at all
@@ -212,10 +228,13 @@ public sealed class SetupCheckTests : IDisposable
     [Test]
     public void The_shared_settings_record_the_official_base_model_checksum()
     {
+        // Arrange
         using var app = new TestApp();
 
+        // Act
         var configured = app.Services.GetRequiredService<IConfiguration>()["LocalTools:WhisperModelSha256"];
 
+        // Assert
         // SHA-256 of ggml-base.bin from huggingface.co/ggerganov/whisper.cpp, as downloaded in setup.
         Assert.That(configured, Is.EqualTo("60ed5bc3dd14eea856493d334349b405782ddcaf0028d4b5df4088345fba2efe"));
     }

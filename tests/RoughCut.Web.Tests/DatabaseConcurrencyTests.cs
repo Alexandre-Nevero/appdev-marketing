@@ -101,12 +101,15 @@ public sealed class DatabaseConcurrencyTests
     [Test]
     public async Task A_bulk_update_outside_a_transaction_is_refused_rather_than_skipping_the_lock()
     {
+        // Arrange
         using var bed = new JobTestBed(new TestHandler());
         var job = (await bed.Submit()).Job!;
 
+        // Act
         var refused = Assert.ThrowsAsync<InvalidOperationException>(() => bed.UseAsync(s =>
             s.GetRequiredService<ApplicationDbContext>().Jobs.Where(j => j.Id == job.Id).ExecuteUpdateAsync(set => set.SetProperty(j => j.Stage, "x"))));
 
+        // Assert
         Assert.That(refused!.Message, Does.Contain("outside a transaction"));
         Assert.That(bed.Load(job.Id).Stage, Is.Not.EqualTo("x"));
     }
@@ -114,15 +117,18 @@ public sealed class DatabaseConcurrencyTests
     [Test]
     public async Task Every_app_connection_waits_up_to_five_seconds_for_a_locked_row()
     {
+        // Arrange
         using var app = new TestApp();
         using var scope = app.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         await db.Database.EnsureCreatedAsync();
 
+        // Act
         await db.Database.OpenConnectionAsync();
         await using var setting = db.Database.GetDbConnection().CreateCommand();
         setting.CommandText = "SELECT @@LOCK_TIMEOUT";
 
+        // Assert
         Assert.That((int)(await setting.ExecuteScalarAsync())!, Is.EqualTo(LockTimeout.Milliseconds));
     }
 }

@@ -69,58 +69,72 @@ public sealed class FormBindingTests
     [TestCase("1000", "5e3")]
     public async Task An_unreadable_removal_range_removes_nothing(string start, string end)
     {
+        // Act
         await PostAsync("Plan/Remove", ("expectedRevision", "0"), ("startMs", start), ("endMs", end));
 
+        // Assert
         Assert.That(Count(db => db.PlanRevisions.Count()), Is.EqualTo(0));
     }
 
     [Test]
     public async Task A_removal_without_a_start_removes_nothing()
     {
+        // Act
         await PostAsync("Plan/Remove", ("expectedRevision", "0"), ("endMs", "5000"));
 
+        // Assert
         Assert.That(Count(db => db.PlanRevisions.Count()), Is.EqualTo(0));
     }
 
     [Test]
     public async Task A_removal_without_an_expected_revision_removes_nothing()
     {
+        // Act
         await PostAsync("Plan/Remove", ("startMs", "1000"), ("endMs", "2000"));
 
+        // Assert
         Assert.That(Count(db => db.PlanRevisions.Count()), Is.EqualTo(0));
     }
 
     [Test]
     public async Task A_correction_of_an_unreadable_line_changes_nothing()
     {
+        // Act
         await PostAsync("Source/Transcript/Correct", ("expectedRevision", "1"), ("lineIndex", "first"), ("text", "Changed."));
 
+        // Assert
         Assert.That(Count(db => db.TranscriptRevisions.Count()), Is.EqualTo(1));
     }
 
     [Test]
     public async Task Take_lists_of_different_lengths_confirm_no_section()
     {
+        // Act
         // Three starts, two ends: pairing them up would silently drop a take.
         await PostAsync("Source/Sections", ("startMs", "0"), ("startMs", "2000"), ("startMs", "4000"),
             ("endMs", "1000"), ("endMs", "3000"));
 
+        // Assert
         Assert.That(Count(db => db.Sections.Count()), Is.EqualTo(0));
     }
 
     [Test]
     public async Task An_unreadable_take_confirms_no_section()
     {
+        // Act
         await PostAsync("Source/Sections", ("startMs", "0"), ("startMs", "two"), ("endMs", "1000"), ("endMs", "3000"));
 
+        // Assert
         Assert.That(Count(db => db.Sections.Count()), Is.EqualTo(0));
     }
 
     [Test]
     public async Task Unreadable_detector_settings_are_refused_not_replaced_by_defaults()
     {
+        // Act
         await PostAsync("Source/Analyze", ("thresholdDbfs", "loud"), ("minimumMs", "1500"), ("handleMs", "300"));
 
+        // Assert
         Assert.That(Count(db => db.Jobs.Count()), Is.EqualTo(0));
     }
 
@@ -130,8 +144,10 @@ public sealed class FormBindingTests
     [TestCase("1", "not-a-key")]
     public async Task An_unreadable_proposal_confirmation_confirms_no_section(string revision, string key)
     {
+        // Act
         await PostAsync("Source/Proposals", ("transcriptRevision", revision), ("key", key));
 
+        // Assert
         Assert.That(Count(db => db.Sections.Count()), Is.EqualTo(0));
         Assert.That(Count(db => db.Candidates.Count()), Is.EqualTo(0));
     }

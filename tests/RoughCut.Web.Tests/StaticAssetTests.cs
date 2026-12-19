@@ -107,14 +107,17 @@ public sealed class StaticAssetTests
     [TestCase("Production")]
     public async Task Media_traversal_never_serves_files_outside_the_web_root(string environment)
     {
+        // Arrange
         using var app = new TestApp(environment: environment);
         using var client = SignedOutClient(app);
 
+        // Act
         // HttpClient/TestHost normalize a literal "/media/../Program.cs" (or an exact encoded
         // ".." segment) to "/Program.cs" before the app sees it, so the traversal is sent as one
         // encoded segment ("%2e%2e%2f" = "../"), which decodes server-side to the same path.
         using var response = await client.GetAsync("/media/%2e%2e%2fProgram.cs");
 
+        // Assert
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
         Assert.That(response.StatusCode, Is.Not.EqualTo(HttpStatusCode.OK));
     }

@@ -115,11 +115,14 @@ public sealed class RenderTests
     [Test]
     public async Task The_rough_cut_has_the_approved_length_one_H264_and_one_AAC_stream()
     {
+        // Arrange
         var (_, export) = await RenderAsync();
         var video = await FileAsync(export.Id, ExportFileKind.Video);
 
+        // Act
         var report = await Use(s => s.GetRequiredService<MediaProbe>().ProbeAsync(video));
 
+        // Assert
         Assert.That(report, Is.Not.Null);
         Assert.That(report.DurationMs, Is.InRange(4000 - 34, 4000 + 34));   // within one frame at 30 fps
         Assert.That(report.Streams.Where(s => s.Type == "video").Select(s => s.Codec), Is.EqualTo(["h264"]));
@@ -132,12 +135,15 @@ public sealed class RenderTests
     [Test]
     public async Task Flashes_and_beeps_stay_together_within_50_ms_at_their_mapped_times()
     {
+        // Arrange
         var (_, export) = await RenderAsync();
         var video = await FileAsync(export.Id, ExportFileKind.Video);
 
+        // Act
         var flashes = await FlashOnsetsAsync(video);
         var beeps = await BeepOnsetsAsync(video);
 
+        // Assert
         // Kept [0,1500) and [3500,6000): source markers 0, 1, 4, 5 s land at 0, 1, 2, 3 s.
         Assert.That(flashes.Count, Is.EqualTo(4));
         Assert.That(beeps.Count, Is.EqualTo(4));
@@ -248,8 +254,10 @@ public sealed class RenderTests
     [Test]
     public async Task Nothing_is_left_in_the_private_work_or_staging_folders()
     {
+        // Act
         var (job, _) = await RenderAsync();
 
+        // Assert
         Assert.That(Directory.Exists(Path.Combine(root, "jobs")) ? Directory.GetFileSystemEntries(Path.Combine(root, "jobs")) : [], Is.Empty);
         // The published folder is named after its job, so deletion can find it even after a crash (F-008).
         Assert.That(Directory.GetDirectories(Path.Combine(root, "exports")).Select(Path.GetFileName).Where(n => n != ".staging"), Is.EqualTo([job.Id.ToString("N")]));
@@ -262,11 +270,14 @@ public sealed class RenderTests
     [Test]
     public async Task A_render_request_for_an_approval_that_is_no_longer_current_is_refused()
     {
+        // Arrange
         var approval = await ApproveFixtureCutAsync();
         await Plans(p => p.RestoreAsync(owner, project, 1, 2000, 2500));
 
+        // Act
         var result = await Exports(e => e.RequestAsync(owner, project, approval));
 
+        // Assert
         Assert.That(result.Error, Is.EqualTo(Changed));
         app.WithDb(db => Assert.That(db.Jobs.Where(j => j.Type == JobType.Render), Is.Empty));
     }
@@ -274,12 +285,15 @@ public sealed class RenderTests
     [Test]
     public async Task An_approval_revoked_while_the_render_waits_or_runs_publishes_nothing()
     {
+        // Arrange
         var approval = await ApproveFixtureCutAsync();
         var job = (await Exports(e => e.RequestAsync(owner, project, approval))).Job!;
         await Plans(p => p.RestoreAsync(owner, project, 1, 2000, 2500));
 
+        // Act
         var finished = await UntilFinished(job.Id);
 
+        // Assert
         Assert.That(finished.State, Is.EqualTo(JobState.Failed));
         Assert.That(finished.Error, Is.EqualTo(Changed));
         Assert.That(await Exports(e => e.ListAsync(owner, project)), Is.Empty);
@@ -292,13 +306,16 @@ public sealed class RenderTests
     [Test]
     public async Task Asking_again_for_the_same_approval_returns_the_same_job()
     {
+        // Arrange
         var approval = await ApproveFixtureCutAsync();
 
+        // Act
         var first = await Exports(e => e.RequestAsync(owner, project, approval));
         var second = await Exports(e => e.RequestAsync(owner, project, approval));
         await UntilFinished(first.Job!.Id);
         var afterwards = await Exports(e => e.RequestAsync(owner, project, approval));
 
+        // Assert
         Assert.That(second.Job!.Id, Is.EqualTo(first.Job!.Id));
         Assert.That(afterwards.Job!.Id, Is.EqualTo(first.Job.Id));
         Assert.That(await Exports(e => e.ListAsync(owner, project)), Has.Exactly(1).Items);
@@ -337,14 +354,17 @@ public sealed class RenderTests
     [Test]
     public async Task The_owner_downloads_over_HTTP_privately_and_others_get_nothing()
     {
+        // Arrange
         var (_, export) = await RenderAsync();
         var client = await app.SignedInClientAsync(Email, Password);
 
+        // Act
         var video = await client.GetAsync($"/Exports/{export.Id}/video");
         var package = await client.GetAsync($"/Exports/{export.Id}/package");
         var unknown = await client.GetAsync($"/Exports/{Guid.NewGuid()}/video");
         var anonymous = await app.CreateClient(new() { AllowAutoRedirect = false }).GetAsync($"/Exports/{export.Id}/video");
 
+        // Assert
         Assert.That(video.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         Assert.That(video.Content.Headers.ContentType!.MediaType, Is.EqualTo("video/mp4"));
         Assert.That(video.Headers.CacheControl!.ToString(), Is.EqualTo("no-store"));
@@ -358,13 +378,16 @@ public sealed class RenderTests
     [Test]
     public async Task Without_FFmpeg_the_render_fails_with_the_setup_message()
     {
+        // Arrange
         app.Dispose();
         await StartAsync(WithTools(ffmpeg: false));
         var approval = await ApproveFixtureCutAsync();
 
+        // Act
         var job = (await Exports(e => e.RequestAsync(owner, project, approval))).Job!;
         var finished = await UntilFinished(job.Id);
 
+        // Assert
         Assert.That(finished.State, Is.EqualTo(JobState.Failed));
         Assert.That(finished.Error, Is.EqualTo(Unavailable));
         Assert.That(await Exports(e => e.ListAsync(owner, project)), Is.Empty);
@@ -373,6 +396,7 @@ public sealed class RenderTests
     [Test]
     public async Task An_approval_revoked_during_the_render_is_refused_at_publication_and_its_files_removed()
     {
+        // Arrange
         // No background worker here: the test runs the handler itself, so it can edit mid-render.
         app.Dispose();
         await StartAsync(new TestApp(services =>
@@ -393,8 +417,10 @@ public sealed class RenderTests
             if (stage == "Packaging") await Plans(p => p.RestoreAsync(owner, project, 1, 2000, 2500));
         });
 
+        // Act
         var outcome = await handler.RunAsync(run, CancellationToken.None);
 
+        // Assert
         Assert.That(outcome.Succeeded, Is.True);   // the render itself was fine; the approval changed meanwhile
         using (var scope = app.Services.CreateScope())
         {
@@ -413,6 +439,7 @@ public sealed class RenderTests
     [Test]
     public async Task Every_tool_the_render_starts_is_recorded_until_its_exit_is_seen()
     {
+        // Arrange
         app.Dispose();
         await StartAsync(new TestApp(services =>
         {
@@ -433,8 +460,10 @@ public sealed class RenderTests
             pid => { lock (exited) exited.Add(pid); return Task.CompletedTask; });
         var run = new JobRun(job.Id, project, 1, new CappedLog(), (_, _) => Task.CompletedTask) { Tools = watch };
 
+        // Act
         var outcome = await handler.RunAsync(run, CancellationToken.None);
 
+        // Assert
         Assert.That(outcome.Succeeded, Is.True, run.Log.ToString());
         // FFmpeg's version, the render, the ffprobe output check and the full decode: four tools, each released.
         Assert.That(started.Count, Is.EqualTo(4));
@@ -445,6 +474,7 @@ public sealed class RenderTests
     [Test]
     public async Task A_damaged_saved_snapshot_with_out_of_order_ranges_starts_no_render()
     {
+        // Arrange
         var approval = await ApproveFixtureCutAsync();
         app.WithDb(db =>
         {
@@ -453,9 +483,11 @@ public sealed class RenderTests
             db.SaveChanges();
         });
 
+        // Act
         var job = (await Exports(e => e.RequestAsync(owner, project, approval))).Job!;
         var finished = await UntilFinished(job.Id);
 
+        // Assert
         Assert.That(finished.State, Is.EqualTo(JobState.Failed));
         Assert.That(finished.Error, Is.EqualTo("Check the highlighted fields or time ranges."));
         Assert.That(await Exports(e => e.ListAsync(owner, project)), Is.Empty);
@@ -464,14 +496,17 @@ public sealed class RenderTests
     [Test]
     public async Task A_changed_original_is_not_rendered()
     {
+        // Arrange
         var approval = await ApproveFixtureCutAsync();
         string path = "";
         app.WithDb(db => path = db.Sources.Single(s => s.ProjectId == project).StoredPath!);
         await File.AppendAllTextAsync(path, "x");   // no longer the approved bytes
 
+        // Act
         var job = (await Exports(e => e.RequestAsync(owner, project, approval))).Job!;
         var finished = await UntilFinished(job.Id);
 
+        // Assert
         Assert.That(finished.State, Is.EqualTo(JobState.Failed));
         Assert.That(finished.Error, Is.EqualTo(Changed));
         Assert.That(await Exports(e => e.ListAsync(owner, project)), Is.Empty);
@@ -480,13 +515,16 @@ public sealed class RenderTests
     [Test]
     public async Task A_render_that_cannot_be_checked_is_not_published()
     {
+        // Arrange
         // The checker cannot read the output (here: it is pointed at the wrong program), so nothing counts.
         app.Services.GetRequiredService<Microsoft.Extensions.Options.IOptions<LocalToolsOptions>>().Value.FfprobePath = TestTools.Ffmpeg();
         var approval = await ApproveFixtureCutAsync();
 
+        // Act
         var job = (await Exports(e => e.RequestAsync(owner, project, approval))).Job!;
         var finished = await UntilFinished(job.Id);
 
+        // Assert
         Assert.That(finished.State, Is.EqualTo(JobState.Failed));
         Assert.That(finished.Error, Is.EqualTo("Processing did not finish. No new completed export is available."));
         Assert.That(await Exports(e => e.ListAsync(owner, project)), Is.Empty);

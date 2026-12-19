@@ -114,8 +114,10 @@ public sealed class AccountTests
     [TestCase(" ", " ")]
     public async Task Empty_or_whitespace_credentials_get_one_generic_error_and_no_cookie(string userName, string password)
     {
+        // Act
         var response = await SignIn(Client(), userName, password);
 
+        // Assert
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         Assert.That(HasSignInCookie(response), Is.False);
         var page = await Page(response);
@@ -159,8 +161,10 @@ public sealed class AccountTests
     [Test]
     public async Task Wake_without_an_antiforgery_token_is_refused()
     {
+        // Act
         var response = await Client().PostAsync("/Account/Wake", new StringContent(string.Empty));
 
+        // Assert
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
     }
 
@@ -187,22 +191,27 @@ public sealed class AccountTests
     [TestCase("//evil.example", "/Projects")]
     public async Task After_sign_in_only_local_return_addresses_are_followed(string returnUrl, string expected)
     {
+        // Act
         var response = await SignIn(Client(), OwnerName, Password, returnUrl);
 
+        // Assert
         Assert.That(response.Headers.Location?.OriginalString, Is.EqualTo(expected));
     }
 
     [Test]
     public async Task Signing_out_clears_the_cookie()
     {
+        // Arrange
         var client = Client();
         await SignIn(client, OwnerName, Password);
         var page = await Page(await client.GetAsync("/Account/SignIn"));
         var token = page.QuerySelector("form input[name=__RequestVerificationToken]")!.GetAttribute("value")!;
 
+        // Act
         var response = await client.PostAsync("/Account/SignOut",
             new FormUrlEncodedContent(new Dictionary<string, string> { ["__RequestVerificationToken"] = token }));
 
+        // Assert
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
         var cleared = response.Headers.GetValues("Set-Cookie").First(c => c.StartsWith(".AspNetCore.Identity.Application="));
         Assert.That(cleared, Does.Contain("expires=Thu, 01 Jan 1970"));

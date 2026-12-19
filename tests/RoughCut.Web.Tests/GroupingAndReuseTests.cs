@@ -129,19 +129,24 @@ public sealed class GroupingAndReuseTests
     [Test]
     public async Task Asking_again_for_the_current_analysis_returns_its_job()
     {
+        // Arrange
         var a = FinishedAnalysis(A, 1);
 
+        // Act and assert
         Assert.That((await Analyze(A)).Job!.Id, Is.EqualTo(a));
     }
 
     [Test]
     public async Task Going_back_to_earlier_settings_analyses_again_instead_of_returning_the_replaced_run()
     {
+        // Arrange
         FinishedAnalysis(A, 1);
         FinishedAnalysis(B, 2);   // B replaced A's suggestions
 
+        // Act
         var again = (await Analyze(A)).Job!;
 
+        // Assert
         Assert.That(again.State, Is.EqualTo(JobState.Queued));   // a new run, so A's suggestions become current again
         app.WithDb(db => Assert.That(db.Jobs.Count(), Is.EqualTo(3)));
     }

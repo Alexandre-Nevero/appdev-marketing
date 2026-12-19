@@ -17,8 +17,10 @@ public sealed class FormModelTests
     [Test]
     public void A_correction_needs_its_revision_line_and_words()
     {
+        // Act
         CorrectionForm Form() => new() { ExpectedRevision = 1, LineIndex = 0, Text = "Fixed." };
 
+        // Assert
         Assert.That(Valid(Form()), Is.True);
         Assert.That(Valid(new CorrectionForm { LineIndex = 0, Text = "Fixed." }), Is.False);
         Assert.That(Valid(new CorrectionForm { ExpectedRevision = 1, Text = "Fixed." }), Is.False);
@@ -30,8 +32,10 @@ public sealed class FormModelTests
     [Test]
     public void A_section_pairs_each_start_with_its_end()
     {
+        // Act
         var form = new SectionForm { StartMs = [0, 4000], EndMs = [1000, 5000] };
 
+        // Assert
         Assert.That(Valid(form), Is.True);
         Assert.That(form.Takes(), Is.EqualTo(new[] { new PlanRange(0, 1000), new PlanRange(4000, 5000) }));
     }
@@ -50,8 +54,10 @@ public sealed class FormModelTests
     [Test]
     public void A_proposal_key_names_its_takes_and_where_the_first_starts()
     {
+        // Act
         var form = new ProposalForm { TranscriptRevision = 1, Key = "1000-2000|3000-4000" };
 
+        // Assert
         Assert.That(Valid(form), Is.True);
         Assert.That(form.FirstStartMs(), Is.EqualTo(1000));
         Assert.That(Valid(new ProposalForm { Key = "1000-2000|3000-4000" }), Is.False);
@@ -88,8 +94,10 @@ public sealed class FormModelTests
     [TestCase(null, null, 1001L, false)]
     public void Detector_settings_are_refused_outside_their_limits(double? threshold, long? minimum, long? handle, bool valid)
     {
+        // Act
         var form = new DetectorForm { ThresholdDbfs = threshold, MinimumMs = minimum, HandleMs = handle };
 
+        // Assert
         Assert.That(Valid(form), Is.EqualTo(valid));
         Assert.That(form.Settings().Problems(), valid ? Is.Empty : Is.Not.Empty);
     }
@@ -97,8 +105,10 @@ public sealed class FormModelTests
     [Test]
     public void Empty_detector_settings_take_the_defaults()
     {
+        // Act
         var form = new DetectorForm();
 
+        // Assert
         Assert.That(Valid(form), Is.True);
         Assert.That(form.Settings(), Is.EqualTo(DetectorSettings.Default));
     }
@@ -107,8 +117,10 @@ public sealed class FormModelTests
     [Test]
     public void A_decision_needs_its_revision_suggestion_and_a_defined_choice()
     {
+        // Act
         var candidate = Guid.NewGuid();
 
+        // Assert
         Assert.That(Valid(new DecisionForm { ExpectedRevision = 0, CandidateId = candidate, Choice = DecisionChoice.Keep }),
             Is.True);
         Assert.That(Valid(new DecisionForm { CandidateId = candidate, Choice = DecisionChoice.Keep }), Is.False);

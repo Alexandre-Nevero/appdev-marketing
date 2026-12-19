@@ -169,10 +169,13 @@ public sealed class DeletionTests
     [Test]
     public async Task A_deleted_project_is_no_longer_listed()
     {
+        // Arrange
         await Delete();
 
+        // Act
         var projects = await Use(s => s.GetRequiredService<ProjectList>().ForOwnerAsync(owner));
 
+        // Assert
         Assert.That(projects, Is.Empty);
     }
 
@@ -194,14 +197,17 @@ public sealed class DeletionTests
     [Test]
     public async Task Another_owner_cannot_delete_or_learn_anything()
     {
+        // Arrange
         app.WithDb(db =>
         {
             db.Users.Add(new IdentityUser { Id = "someone-else", UserName = "other", NormalizedUserName = "OTHER" });
             db.SaveChanges();
         });
 
+        // Act
         var result = await Delete(who: "someone-else");
 
+        // Assert
         Assert.That(result.Error, Is.EqualTo(NotYours));
         Assert.That(result.State, Is.Null);
         Assert.That(Row().Lifecycle, Is.EqualTo(ProjectLifecycle.Active));
@@ -252,6 +258,7 @@ public sealed class DeletionTests
     [Test]
     public async Task A_queued_job_is_cancelled()
     {
+        // Arrange
         app.Dispose();
         app = new TestApp(services =>
         {
@@ -265,6 +272,7 @@ public sealed class DeletionTests
         var queued = (await Use(s => s.GetRequiredService<JobQueue>().SubmitAsync(owner, project, JobType.Transcribe, "t"))).Job!;
         JobState? seen = null;
 
+        // Act
         var result = await Use(async s =>
         {
             var deletion = s.GetRequiredService<ProjectDeletion>();
@@ -272,6 +280,7 @@ public sealed class DeletionTests
             return await deletion.DeleteAsync(owner, project);
         });
 
+        // Assert
         Assert.That(seen, Is.EqualTo(JobState.Cancelled));   // cancelled before any file was touched
         Assert.That(result.State, Is.EqualTo(ProjectLifecycle.Deleted));
     }
@@ -279,6 +288,7 @@ public sealed class DeletionTests
     [Test]
     public async Task A_running_job_is_stopped_before_files_are_removed()
     {
+        // Arrange
         handler.Behaviour = async (run, cancellation) =>
         {
             await Task.Delay(Timeout.Infinite, cancellation);   // a tool that stops when cancelled
@@ -287,8 +297,10 @@ public sealed class DeletionTests
         var job = (await Use(s => s.GetRequiredService<JobQueue>().SubmitAsync(owner, project, JobType.Transcribe, "t"))).Job!;
         await handler.Started.Task.WaitAsync(TimeSpan.FromSeconds(10));
 
+        // Act
         var result = await Delete();
 
+        // Assert
         Assert.That(result.State, Is.EqualTo(ProjectLifecycle.Deleted));
         Assert.That(app.Services.GetRequiredService<ActiveRuns>().ForProject(project), Is.Empty);
     }
@@ -356,13 +368,16 @@ public sealed class DeletionTests
     [TestCase("")]
     public async Task A_confirmation_that_is_not_true_deletes_nothing(string confirm)
     {
+        // Arrange
         var client = await app.SignedInClientAsync(Email, Password);
         var page = new HtmlParser().ParseDocument(await client.GetStringAsync("/Projects"));
         var token = page.QuerySelector("input[name=__RequestVerificationToken]")!.GetAttribute("value")!;
 
+        // Act
         var response = await client.PostAsync($"/Projects/{project}/Delete",
             new FormUrlEncodedContent(new Dictionary<string, string> { ["__RequestVerificationToken"] = token, ["confirm"] = confirm }));
 
+        // Assert
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
         Assert.That(await response.Content.ReadAsStringAsync(), Is.EqualTo("Confirm that you want to delete this project."));
         Assert.That(Row().Lifecycle, Is.EqualTo(ProjectLifecycle.Active));

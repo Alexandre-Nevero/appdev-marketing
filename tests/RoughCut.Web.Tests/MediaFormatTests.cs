@@ -51,8 +51,10 @@ public sealed class MediaFormatTests
 
     static void AssertRejected(ProbeReport probe, string mentions)
     {
+        // Act
         var result = MediaFormat.Check(probe);
 
+        // Assert
         Assert.That(result.Supported, Is.False);
         Assert.That(result.Facts, Is.Null);
         Assert.That(result.Rejection, Does.StartWith("This recording is outside the supported format."));
@@ -62,8 +64,10 @@ public sealed class MediaFormatTests
     [Test]
     public void A_supported_recording_is_accepted_and_described()
     {
+        // Act
         var result = MediaFormat.Check(Valid());
 
+        // Assert
         Assert.That(result.Supported, Is.True);
         Assert.That(result.Rejection, Is.Null);
         Assert.That(result.Facts, Is.EqualTo(new MediaFacts(TimeSpan.FromSeconds(2), "H.264", "AAC", 30, 320, 180)));
@@ -139,8 +143,10 @@ public sealed class MediaFormatTests
     [TestCase(1280, 720)]
     public void Pictures_up_to_1920_by_1080_in_either_orientation_are_accepted(int width, int height)
     {
+        // Act
         var probe = Valid() with { Streams = [new("video", "h264") { Width = width, Height = height }, new("audio", "aac")] };
 
+        // Assert
         Assert.That(MediaFormat.Check(probe).Supported, Is.True);
     }
 
@@ -185,10 +191,13 @@ public sealed class MediaFormatTests
     [Test]
     public void A_subtitle_stream_is_accepted_and_reported_as_not_kept()
     {
+        // Arrange
         var probe = Valid() with { Streams = [.. Valid().Streams, new("subtitle", "mov_text")] };
 
+        // Act
         var result = MediaFormat.Check(probe);
 
+        // Assert
         Assert.That(result.Supported, Is.True);
         Assert.That(Expect.Single(result.Notes), Does.Contain("subtitle"));
     }
@@ -209,9 +218,11 @@ public sealed class MediaFormatTests
     [Test]
     public void Frames_listed_out_of_order_are_still_judged_by_their_times()
     {
+        // Act
         // ffprobe lists frames in decoding order, which differs from display order when B-frames are used.
         var shuffled = Frames(60, gap: 512).Reverse().ToArray();
 
+        // Assert
         Assert.That(MediaFormat.Check(Valid() with { VideoFramePts = shuffled }).Supported, Is.True);
     }
 

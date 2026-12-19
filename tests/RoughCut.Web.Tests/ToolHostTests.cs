@@ -161,8 +161,10 @@ public sealed class ToolHostTests
     [Test]
     public void A_fresh_database_stores_the_computer_of_a_tool()
     {
+        // Act
         var job = AddJob(JobState.Failed, OtherHost, 7, DateTime.UtcNow);
 
+        // Assert
         Assert.That(Load(job).StuckProcessHost, Is.EqualTo(OtherHost));
     }
 
@@ -215,12 +217,15 @@ public sealed class ToolHostTests
     [Test]
     public async Task This_computers_exited_tool_is_released_by_the_worker()
     {
+        // Arrange
         var (pid, started) = Exited();
         var job = AddJob(JobState.Failed, ThisHost, pid, started);
 
+        // Act
         using (var scope = app.Services.CreateScope())
             await scope.ServiceProvider.GetRequiredService<JobRunner>().RunNextAsync(CancellationToken.None);
 
+        // Assert
         Assert.That(Load(job).StuckProcessId, Is.Null);
         Assert.That(Load(job).StuckProcessHost, Is.Null);
         Assert.That((await DeleteAsync(OtherHost)).State, Is.EqualTo(ProjectLifecycle.Deleted));   // another computer goes on
@@ -258,13 +263,16 @@ public sealed class ToolHostTests
     [TestCase(false, true)]
     public async Task An_older_record_whose_computer_is_unknown_is_held_in_either_network_mode(bool loopbackOnly, bool colliding)
     {
+        // Arrange
         await StartInNetworkModeAsync(loopbackOnly);
         var (pid, started) = colliding ? Here() : (NoSuchProcess, DateTime.UtcNow.AddMinutes(-5));
         var job = AddJob(JobState.Running, null, pid, started);
 
+        // Act
         await RecoverAndCleanAsync();
         await RunNextAsync();
 
+        // Assert
         Assert.That((Load(job).StuckProcessHost, Load(job).StuckProcessId), Is.EqualTo(((string?)null, pid)));   // not adopted, not released
         Assert.That(app.Services.GetRequiredService<ActiveRuns>().Busy(job), Is.False);
         Assert.That(Directory.Exists(work), Is.True);
@@ -284,13 +292,16 @@ public sealed class ToolHostTests
     [TestCase(false, true)]
     public async Task Another_named_computers_tool_is_held_in_either_network_mode(bool loopbackOnly, bool colliding)
     {
+        // Arrange
         await StartInNetworkModeAsync(loopbackOnly);
         var (pid, started) = colliding ? Here() : (NoSuchProcess, DateTime.UtcNow.AddMinutes(-5));
         var job = AddJob(JobState.Running, OtherHost, pid, started);
 
+        // Act
         await RecoverAndCleanAsync();
         await RunNextAsync();
 
+        // Assert
         Assert.That((Load(job).StuckProcessHost, Load(job).StuckProcessId), Is.EqualTo((OtherHost, pid)));
         Assert.That(app.Services.GetRequiredService<ActiveRuns>().Busy(job), Is.False);
         Assert.That(Directory.Exists(work), Is.True);                          // host-a's tool may still be writing there
@@ -306,11 +317,14 @@ public sealed class ToolHostTests
     [TestCase(false)]
     public async Task This_computers_exited_tool_is_released_in_either_network_mode(bool loopbackOnly)
     {
+        // Arrange
         await StartInNetworkModeAsync(loopbackOnly);
         var job = AddJob(JobState.Failed, Environment.MachineName, NoSuchProcess, DateTime.UtcNow.AddMinutes(-5));
 
+        // Act
         await RunNextAsync();
 
+        // Assert
         Assert.That(Load(job).StuckProcessId, Is.Null);
         Assert.That(Load(job).StuckProcessHost, Is.Null);
         Assert.That((await DeleteAsync()).State, Is.EqualTo(ProjectLifecycle.Deleted));
@@ -319,8 +333,10 @@ public sealed class ToolHostTests
     [Test]
     public async Task Jobs_without_a_tool_are_unaffected()
     {
+        // Arrange
         var job = AddJob(JobState.Queued, null, null, null);
 
+        // Act and assert
         Assert.That((await ClaimAsync())!.JobId, Is.EqualTo(job));
     }
 

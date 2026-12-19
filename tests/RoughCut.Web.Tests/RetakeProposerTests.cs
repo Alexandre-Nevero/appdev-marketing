@@ -23,8 +23,10 @@ public sealed class RetakeProposerTests
     [Test]
     public void A_restart_inside_one_line_is_proposed_with_the_fumble_in_the_first_take()
     {
+        // Act
         var proposal = Expect.Single(Propose(Line(0, 1_000, "we launched in sorry we launched in March")));
 
+        // Assert
         Assert.That(proposal.Takes.Select(t => t.Text), Is.EqualTo(["we launched in sorry", "we launched in March"]));
         // Back to back, so removing the first take leaves exactly "we launched in March".
         Assert.That(proposal.Takes[0].EndMs, Is.EqualTo(proposal.Takes[1].StartMs));
@@ -58,8 +60,10 @@ public sealed class RetakeProposerTests
     [Test]
     public void Hesitation_sounds_do_not_hide_a_restart()
     {
+        // Act
         var proposal = Expect.Single(Propose(Line(0, 0, "um we launched uh we launched in March")));
 
+        // Assert
         // The "uh" goes with the first take, so removing it leaves no stray hesitation.
         Assert.That(proposal.Takes.Select(t => t.Text), Is.EqualTo(["we launched uh", "we launched"]));
         Assert.That(proposal.Takes[0].EndMs, Is.EqualTo(proposal.Takes[1].StartMs));
@@ -76,8 +80,10 @@ public sealed class RetakeProposerTests
     [Test]
     public void Lines_without_usable_word_times_and_confirmed_takes_are_left_out()
     {
+        // Act
         var restart = Line(0, 0, "we launched in we launched in March");
 
+        // Assert
         Assert.That(Propose(restart with { Available = false }), Is.Empty);
         Assert.That(Propose(restart with { Words = null }), Is.Empty);
         Assert.That(RetakeProposer.Propose([restart], [(0, 2_000)]), Is.Empty, "already inside a confirmed section");

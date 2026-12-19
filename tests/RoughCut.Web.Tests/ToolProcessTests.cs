@@ -12,10 +12,13 @@ public sealed class ToolProcessTests
     [Test]
     public async Task A_finished_tool_returns_its_exit_code_and_its_output_goes_to_the_log()
     {
+        // Arrange
         var log = new CappedLog();
 
+        // Act
         var exit = await ToolProcess.RunAsync(TestTools.Ffmpeg(), ["-hide_banner", "-version"], log, CancellationToken.None);
 
+        // Assert
         Assert.That(exit, Is.EqualTo(0));
         Assert.That(log.ToString(), Does.Contain("ffmpeg version"));
     }
@@ -23,8 +26,10 @@ public sealed class ToolProcessTests
     [Test]
     public async Task A_failing_tool_returns_its_non_zero_exit_code()
     {
+        // Act
         var exit = await ToolProcess.RunAsync(TestTools.Ffmpeg(), ["-no-such-option"], new CappedLog(), CancellationToken.None);
 
+        // Assert
         Assert.That(exit, Is.Not.EqualTo(0));
     }
 
@@ -51,10 +56,13 @@ public sealed class ToolProcessTests
     [Test]
     public async Task A_huge_amount_of_output_is_capped()
     {
+        // Arrange
         var log = new CappedLog(maxBytes: 2_000);
 
+        // Act
         await ToolProcess.RunAsync(TestTools.Ffmpeg(), ["-hide_banner", "-codecs"], log, CancellationToken.None);
 
+        // Assert
         Assert.That(log.Truncated, Is.True);
     }
 

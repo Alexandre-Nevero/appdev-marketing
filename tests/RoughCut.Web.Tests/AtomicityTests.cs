@@ -93,6 +93,7 @@ public sealed class AtomicityTests
     [Test]
     public async Task Two_submits_racing_for_the_last_queue_place_cannot_both_get_it()
     {
+        // Arrange
         app.WithDb(db =>
         {
             for (var i = 0; i < JobQueue.MaxQueuedPerOwner - 1; i++)
@@ -103,10 +104,12 @@ public sealed class AtomicityTests
         var rival = new RivalAfterRead("COUNT", async () =>
             second = await Use(s => s.GetRequiredService<JobQueue>().SubmitAsync(owner, project, JobType.Analyze, "second")));
 
+        // Act
         SubmitResult first;
         await using (var db = Paused(rival)) first = await new JobQueue(db).SubmitAsync(owner, project, JobType.Analyze, "first");
         await rival.Rival!;
 
+        // Assert
         app.WithDb(db => Assert.That(db.Jobs.Count(j => j.State == JobState.Queued), Is.EqualTo(JobQueue.MaxQueuedPerOwner)));
         Assert.That(first.Error, Is.Null);
         Assert.That(second!.Error, Is.EqualTo(QueueFull));
@@ -136,6 +139,7 @@ public sealed class AtomicityTests
     [Test]
     public async Task A_correction_racing_a_decision_never_leaves_a_cut_from_a_hidden_suggestion()
     {
+        // Arrange
         var repeat = Guid.NewGuid();
         app.WithDb(db =>
         {
@@ -163,11 +167,13 @@ public sealed class AtomicityTests
         var rival = new RivalAfterRead("[Candidates]", async () => correction = await Use(s => s.GetRequiredService<TranscriptService>()
             .CorrectAsync(owner, project, 1, 0, "Take one, corrected.")));
 
+        // Act
         PlanResult decision;
         await using (var db = Paused(rival))
             decision = await new PlanService(db).DecideAsync(owner, project, 0, repeat, DecisionChoice.RemoveEarlierTake, false);
         await rival.Rival!;
 
+        // Assert
         Assert.That(correction!.Error, Is.Null);   // both requests are fine on their own; one waits for the other
         app.WithDb(db =>
         {

@@ -46,8 +46,10 @@ public sealed class OwnerBootstrapTests : IDisposable
     [Test]
     public async Task The_first_owner_is_created_and_can_sign_in_with_their_password()
     {
+        // Act
         var result = await Create("  owner  ", "Correct-horse-9");
 
+        // Assert
         Assert.That(result.Succeeded, Is.True, string.Join(" ", result.Errors));
         using var scope = services.CreateScope();
         var users = scope.ServiceProvider.GetRequiredService<UserManager<IdentityUser>>();
@@ -60,10 +62,13 @@ public sealed class OwnerBootstrapTests : IDisposable
     [Test]
     public async Task A_second_owner_is_refused()
     {
+        // Arrange
         await Create("owner@example.com", "Correct-horse-9");
 
+        // Act
         var second = await Create("someone@example.com", "Another-horse-9");
 
+        // Assert
         Assert.That(second.Succeeded, Is.False);
         Assert.That(Expect.Single(second.Errors), Does.Contain("already exists"));
         Assert.That(Accounts(), Is.EqualTo(1));
@@ -73,8 +78,10 @@ public sealed class OwnerBootstrapTests : IDisposable
     [TestCase("alllowercase-only")]  // no capital letter, no digit
     public async Task A_weak_password_is_refused_and_nothing_is_created(string password)
     {
+        // Act
         var result = await Create("owner@example.com", password);
 
+        // Assert
         Assert.That(result.Succeeded, Is.False);
         Assert.That(result.Errors, Is.Not.Empty);
         Assert.That(Accounts(), Is.EqualTo(0));
@@ -84,8 +91,10 @@ public sealed class OwnerBootstrapTests : IDisposable
     [TestCase("   ")]
     public async Task A_blank_owner_name_is_refused(string userName)
     {
+        // Act
         var result = await Create(userName, "Correct-horse-9");
 
+        // Assert
         Assert.That(result.Succeeded, Is.False);
         Assert.That(Expect.Single(result.Errors), Does.Contain("owner name"));
         Assert.That(Accounts(), Is.EqualTo(0));

@@ -24,8 +24,10 @@ public sealed class MediaProbeTests
     [Test]
     public async Task The_valid_fixture_is_read_exactly()
     {
+        // Act
         var report = await Run("valid.mp4");
 
+        // Assert
         Assert.That(report, Is.Not.Null);
         Assert.That(report.Bytes, Is.EqualTo(80_962));
         Assert.That(report.DurationMs, Is.EqualTo(2_000));
@@ -40,8 +42,10 @@ public sealed class MediaProbeTests
     [TestCase("render-6s.mp4")]
     public async Task Supported_fixtures_pass_the_format_check(string file)
     {
+        // Act
         var result = MediaFormat.Check((await Run(file))!);
 
+        // Assert
         Assert.That(result.Supported, Is.True, result.Rejection);
         Assert.That(result.Notes, Is.Empty);
     }
@@ -49,8 +53,10 @@ public sealed class MediaProbeTests
     [Test]
     public async Task The_subtitle_fixture_is_supported_with_a_note()
     {
+        // Act
         var result = MediaFormat.Check((await Run("with-subtitles.mp4"))!);
 
+        // Assert
         Assert.That(result.Supported, Is.True, result.Rejection);
         Assert.That(Expect.Single(result.Notes), Does.Contain("subtitle"));
     }
@@ -67,8 +73,10 @@ public sealed class MediaProbeTests
     [TestCase("over-10-minutes.mp4", "10 minutes")]
     public async Task Each_unsupported_fixture_is_rejected_for_its_own_reason(string file, string reason)
     {
+        // Act
         var result = MediaFormat.Check((await Run(file))!);
 
+        // Assert
         Assert.That(result.Supported, Is.False);
         Assert.That(result.Rejection, Does.Contain(reason));
     }
@@ -84,8 +92,10 @@ public sealed class MediaProbeTests
     [TestCase(@"C:\nowhere\ffprobe.exe")]
     public async Task A_missing_or_unset_ffprobe_is_reported_as_unavailable(string? path)
     {
+        // Act
         var probe = new MediaProbe(Options.Create(new LocalToolsOptions { FfprobePath = path }));
 
+        // Assert
         Assert.ThrowsAsync<ToolUnavailableException>(() => probe.ProbeAsync(Path.Combine(Fixtures, "valid.mp4")));
     }
 }

@@ -128,23 +128,29 @@ public sealed class ProjectsPageTests : IDisposable
     [Test]
     public async Task Sample_preview_is_not_served_outside_development()
     {
+        // Arrange
         using var app = new TestApp(environment: "Production");
         await app.CreateOwnerAsync("owner@example.com", "Correct-horse-9");
         var client = await app.SignedInClientAsync("owner@example.com", "Correct-horse-9");
 
+        // Act
         var response = await client.GetAsync("/preview/projects");
 
+        // Assert
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
     }
 
     [Test]
     public async Task Sample_preview_needs_sign_in_even_in_development()
     {
+        // Arrange
         using var app = new TestApp(environment: "Development");
         var client = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
 
+        // Act
         var response = await client.GetAsync("/preview/projects");
 
+        // Assert
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
         var location = response.Headers.Location!;
         Assert.That(location.IsAbsoluteUri ? location.PathAndQuery : location.OriginalString, Does.StartWith("/Account/SignIn"));

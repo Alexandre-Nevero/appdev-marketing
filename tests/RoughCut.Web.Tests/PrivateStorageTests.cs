@@ -16,8 +16,10 @@ public sealed class PrivateStorageTests : IDisposable
     [Test]
     public void A_relative_root_is_resolved_against_the_content_root()
     {
+        // Act
         var storage = new PrivateStorage("App_Data", contentRoot: app, webRoot: WebRoot);
 
+        // Assert
         Assert.That(storage.Root, Is.EqualTo(Path.Combine(app, "App_Data")));
     }
 
@@ -37,9 +39,11 @@ public sealed class PrivateStorageTests : IDisposable
     [TestCase("   ")]
     public void A_missing_web_root_is_refused_with_content_root_guidance(string? webRoot)
     {
+        // Act
         var ex = Assert.Throws<InvalidOperationException>(
             () => new PrivateStorage("App_Data", contentRoot: app, webRoot: webRoot!));
 
+        // Assert
         Assert.That(ex.Message, Does.Contain("web root").IgnoreCase);
         Assert.That(ex.Message, Does.Contain("content root").IgnoreCase);
     }
@@ -47,20 +51,25 @@ public sealed class PrivateStorageTests : IDisposable
     [Test]
     public void A_folder_that_only_starts_with_the_web_root_name_is_allowed()
     {
+        // Act
         var storage = new PrivateStorage("wwwroot-private", contentRoot: app, webRoot: WebRoot);
 
+        // Assert
         Assert.That(storage.Root, Is.EqualTo(Path.Combine(app, "wwwroot-private")));
     }
 
     [Test]
     public void Staging_files_get_unique_generated_names_inside_the_staging_folder()
     {
+        // Arrange
         var storage = new PrivateStorage("App_Data", contentRoot: app, webRoot: WebRoot);
         var staging = Path.Combine(app, "App_Data", "staging");
 
+        // Act
         var first = storage.NewStagingFile();
         var second = storage.NewStagingFile();
 
+        // Assert
         Assert.That(second, Is.Not.EqualTo(first));
         Assert.That(Path.GetDirectoryName(first), Is.EqualTo(staging));
         Assert.That(Directory.Exists(staging), Is.True);
@@ -70,13 +79,16 @@ public sealed class PrivateStorageTests : IDisposable
     [Test]
     public void The_app_uses_App_Data_under_its_content_root_by_default()
     {
+        // Arrange
         using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(b => b.UseEnvironment("Test")
             // The real default root: no job worker, so nothing runs against App_Data or its database.
             .ConfigureServices(s => s.Remove(s.Single(d => d.ImplementationType == typeof(RoughCut.Web.Jobs.JobWorker)))));
 
+        // Act
         var storage = factory.Services.GetRequiredService<PrivateStorage>();
         var env = factory.Services.GetRequiredService<IWebHostEnvironment>();
 
+        // Assert
         Assert.That(storage.Root, Is.EqualTo(Path.Combine(env.ContentRootPath, "App_Data")));
     }
 }

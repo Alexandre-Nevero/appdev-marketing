@@ -60,12 +60,15 @@ public sealed class SandboxTests
     [TestCase("/_design-sandbox/d2/review")]
     public async Task Sandbox_is_not_served_outside_development(string path)
     {
+        // Arrange
         using var app = new TestApp(environment: "Production");
         await app.CreateOwnerAsync(SignedInApp.Email, SignedInApp.Password);
         var client = await app.SignedInClientAsync(SignedInApp.Email, SignedInApp.Password);
 
+        // Act
         var response = await client.GetAsync(path);
 
+        // Assert
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
     }
 }

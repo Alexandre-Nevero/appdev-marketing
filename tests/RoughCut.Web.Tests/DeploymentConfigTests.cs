@@ -23,11 +23,14 @@ public sealed class DeploymentConfigTests
     [Test]
     public async Task Healthz_returns_ok_without_sign_in()
     {
+        // Arrange
         using var app = new TestApp();
         using var client = app.CreateClient();
 
+        // Act
         var response = await client.GetAsync("/healthz");
 
+        // Assert
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         Assert.That(await response.Content.ReadAsStringAsync(), Does.Contain("\"ok\""));
     }
@@ -73,16 +76,19 @@ public sealed class DeploymentConfigTests
     [Test]
     public async Task Cloud_mode_without_known_proxies_ignores_forwarded_headers_from_an_unknown_caller()
     {
+        // Arrange
         using var root = new TempRoot();
         using var app = CloudApp(root.Path, remoteIp: "203.0.113.7");
         using var client = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
 
+        // Act
         using var request = new HttpRequestMessage(HttpMethod.Get, "/Projects");
         request.Headers.Host = "cutlist.azurewebsites.net";
         request.Headers.Add("X-Forwarded-Proto", "https");
         request.Headers.Add("X-Forwarded-For", "198.51.100.1");
         using var response = await client.SendAsync(request);
 
+        // Assert
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
         Assert.That(response.Headers.Contains("Strict-Transport-Security"), Is.False);   // still plain http: no HSTS
     }
@@ -122,17 +128,20 @@ public sealed class DeploymentConfigTests
     [Test]
     public async Task Cloud_mode_uses_the_forwarded_https_scheme_from_a_known_proxy_network()
     {
+        // Arrange
         using var root = new TempRoot();
         using var app = CloudApp(root.Path, remoteIp: "10.1.2.3",
             settings: new Dictionary<string, string?> { ["Network:KnownNetworks"] = "10.0.0.0/8" });
         using var client = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
 
+        // Act
         using var request = new HttpRequestMessage(HttpMethod.Get, "/Projects");
         request.Headers.Host = "cutlist.azurewebsites.net";
         request.Headers.Add("X-Forwarded-Proto", "https");
         request.Headers.Add("X-Forwarded-For", "203.0.113.7");
         using var response = await client.SendAsync(request);
 
+        // Assert
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
         Assert.That(response.Headers.Contains("Strict-Transport-Security"), Is.True);   // read as https: HSTS is sent
     }
@@ -140,16 +149,19 @@ public sealed class DeploymentConfigTests
     [Test]
     public async Task Cloud_mode_persists_data_protection_keys_under_storage_root()
     {
+        // Arrange
         using var root = new TempRoot();
         using var app = CloudApp(root.Path);
         using var client = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
 
+        // Act
         // The sign-in page's antiforgery token needs Data Protection, which creates a key file.
         using var request = new HttpRequestMessage(HttpMethod.Get, "/Account/SignIn");
         request.Headers.Host = "cutlist.azurewebsites.net";
         request.Headers.Add("X-Forwarded-Proto", "https");
         using var response = await client.SendAsync(request);
 
+        // Assert
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         var keysDir = Path.Combine(root.Path, "keys");
         Assert.That(Directory.Exists(keysDir), Is.True, $"Data Protection keys directory missing: {keysDir}");
@@ -325,11 +337,14 @@ public sealed class DeploymentConfigTests
     [Test]
     public async Task A_local_app_keeps_its_on_this_computer_promise()
     {
+        // Arrange
         using var app = new TestApp();
         using var client = app.CreateClient();
 
+        // Act
         var landing = await client.GetStringAsync("/");
 
+        // Assert
         Assert.That(landing, Does.Contain("Your video is never uploaded."));
         Assert.That(landing, Does.Not.Contain("Cutlist server"));
     }

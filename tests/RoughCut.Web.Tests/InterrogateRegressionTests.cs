@@ -228,11 +228,14 @@ public sealed class InterrogateRegressionTests
     [Test]
     public async Task Rendering_an_owned_rejected_project_is_not_found()
     {
+        // Arrange
         var project = SeedProject(owner, SourceState.Rejected).Id;
 
+        // Act
         var response = await client.PostAsync($"/Projects/{project}/Export/Render",
             Form(Token(await Page("/Projects")), approvalId: Guid.NewGuid().ToString()));
 
+        // Assert
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
         app.WithDb(db => Assert.That(db.Jobs.Where(j => j.Type == JobType.Render), Is.Empty));
     }
@@ -241,11 +244,14 @@ public sealed class InterrogateRegressionTests
     [Test]
     public async Task Setup_shows_the_signed_in_users_email()
     {
+        // Arrange
         await AddUserAsync(SecondEmail);
         using var second = await app.SignedInClientAsync(SecondEmail, Password);
 
+        // Act
         var html = await second.GetStringAsync("/Setup");
 
+        // Assert
         Assert.That(html, Does.Contain($"Signed in as <strong>{SecondEmail}</strong>"));
         Assert.That(html, Does.Not.Contain(Email));
     }
@@ -254,6 +260,7 @@ public sealed class InterrogateRegressionTests
     [Test]
     public async Task Untimed_transcript_lines_keep_their_words_without_a_fake_timestamp()
     {
+        // Arrange
         var project = SeedProject(owner).Id;
         app.WithDb(db =>
         {
@@ -278,8 +285,10 @@ public sealed class InterrogateRegressionTests
             db.SaveChanges();
         });
 
+        // Act
         var html = await client.GetStringAsync($"/Projects/{project}/Review");
 
+        // Assert
         Assert.That(html, Does.Contain("Hmm, lost the place."));
         Assert.That(html, Does.Contain("Timing unavailable"));
         Assert.That(html, Does.Contain("Timing uncertain"));

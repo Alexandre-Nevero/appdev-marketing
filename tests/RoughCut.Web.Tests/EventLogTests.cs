@@ -72,17 +72,21 @@ public sealed class EventLogTests : IDisposable
     [Test]
     public async Task A_refused_form_records_nothing()
     {
+        // Act
         await Import("valid.mp4", consent: false);
 
+        // Assert
         Assert.That(Events(), Is.Empty);
     }
 
     [Test]
     public void An_event_cannot_carry_text_beyond_the_owner_id()
     {
+        // Act
         // The record itself makes leaking a title, file name or transcript impossible.
         var textFields = typeof(AppEvent).GetProperties().Where(p => p.PropertyType == typeof(string)).Select(p => p.Name);
 
+        // Assert
         Assert.That(textFields, Is.EqualTo(["OwnerId"]));
     }
 

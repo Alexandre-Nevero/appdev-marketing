@@ -33,6 +33,7 @@ public sealed class JobWorkerTests
     [Test]
     public async Task The_running_app_picks_up_a_submitted_job_and_finishes_it()
     {
+        // Arrange
         var handler = new TestHandler();
         using var app = new TestApp(services => services.AddSingleton<IJobHandler>(handler));
         await app.CreateOwnerAsync("owner@example.com", "Correct-horse-9");
@@ -47,6 +48,7 @@ public sealed class JobWorkerTests
                 .SubmitAsync(project.OwnerId, project.Id, JobType.Transcribe, "k").GetAwaiter().GetResult().Job!.Id;
         });
 
+        // Act
         var state = JobState.Queued;
         for (var i = 0; i < 300 && state != JobState.Succeeded; i++)   // up to 30 s: the whole suite runs many apps at once
         {
@@ -54,6 +56,7 @@ public sealed class JobWorkerTests
             app.WithDb(db => state = db.Jobs.Single(j => j.Id == jobId).State);
         }
 
+        // Assert
         Assert.That(state, Is.EqualTo(JobState.Succeeded));
         Assert.That(handler.Runs, Is.EqualTo(1));
     }

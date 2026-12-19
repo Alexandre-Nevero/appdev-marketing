@@ -137,8 +137,10 @@ public sealed class AuditRegressionTests
     [Test]
     public async Task A_correction_racing_deletion_never_restores_the_transcript()
     {
+        // Act
         var (result, deletion) = await CorrectWhileDeletingAsync("[Projects]");
 
+        // Assert
         Assert.That(deletion.State, Is.EqualTo(ProjectLifecycle.Deleted));
         Assert.That(result.Error, Is.Not.Null);
         app.WithDb(db =>
@@ -153,8 +155,10 @@ public sealed class AuditRegressionTests
     [Test]
     public async Task A_deletion_arriving_during_a_correction_waits_and_still_removes_every_revision()
     {
+        // Act
         var (_, deletion) = await CorrectWhileDeletingAsync("TranscriptRevisions");
 
+        // Assert
         Assert.That(deletion.State, Is.EqualTo(ProjectLifecycle.Deleted));
         app.WithDb(db =>
         {
@@ -255,6 +259,7 @@ public sealed class AuditRegressionTests
     [Test]
     public async Task A_plan_saved_with_conflicting_choices_cannot_be_approved()
     {
+        // Arrange
         SeedThreeTakes();
         app.WithDb(db =>
         {
@@ -271,8 +276,10 @@ public sealed class AuditRegressionTests
         });
         var plan = await Current();
 
+        // Act
         var result = await Plans(p => p.ApproveAsync(owner, project, plan.Revision, plan.Digest, true));
 
+        // Assert
         Assert.That(result.Error, Is.EqualTo(TakeConflict));
         app.WithDb(db => Assert.That(db.Approvals, Is.Empty));
     }
@@ -280,6 +287,7 @@ public sealed class AuditRegressionTests
     [Test]
     public async Task A_saved_conflict_can_be_resolved_one_choice_at_a_time()
     {
+        // Arrange
         SeedThreeTakes();
         app.WithDb(db =>
         {
@@ -295,8 +303,10 @@ public sealed class AuditRegressionTests
             db.SaveChanges();
         });
 
+        // Act
         var resolved = await Plans(p => p.DecideAsync(owner, project, 1, SecondPair, DecisionChoice.Keep, false));
 
+        // Assert
         Assert.That(resolved.Error, Is.Null);
         Assert.That((await Plans(async p => await p.ApproveAsync(owner, project, 2, (await Current()).Digest, true))).Error, Is.Null);
     }

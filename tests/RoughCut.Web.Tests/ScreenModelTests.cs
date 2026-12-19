@@ -75,8 +75,10 @@ public sealed class ScreenModelTests
     [Test]
     public void Draft_plan_with_no_pending_items_or_blockers_can_be_approved()
     {
+        // Act
         var plan = BasePlan(suggestions: [Quiet(1, 2_000, 4_000, Decision.Removed)], projectId: LiveProjectId);
 
+        // Assert
         Assert.That(plan.IsLive, Is.True);
         Assert.That(plan.IsApproved, Is.False);
         Assert.That(plan.IsRevoked, Is.False);
@@ -94,8 +96,10 @@ public sealed class ScreenModelTests
     [Test]
     public void All_kept_draft_plan_can_be_approved_with_whole_recording_confirmation_copy()
     {
+        // Act
         var plan = BasePlan(suggestions: [Quiet(1, 2_000, 4_000, Decision.Kept)]);
 
+        // Assert
         Assert.That(plan.IsLive, Is.False);
         Assert.That(plan.HasCuts, Is.False);
         Assert.That(plan.RemovedMs, Is.EqualTo(0));
@@ -109,8 +113,10 @@ public sealed class ScreenModelTests
     [Test]
     public void Pending_suggestions_refuse_approval_even_when_other_ranges_are_kept()
     {
+        // Act
         var plan = BasePlan(suggestions: [Quiet(1, 1_000, 2_000, Decision.Pending), Quiet(2, 3_000, 4_000, Decision.Removed)]);
 
+        // Assert
         Assert.That(plan.CanApprove, Is.False);
         Assert.That(plan.ApprovalStage, Is.EqualTo(PlanApprovalStage.PendingSuggestions));
         Assert.That(plan.ApprovalBlocker, Is.Null);
@@ -120,8 +126,10 @@ public sealed class ScreenModelTests
     [TestCase("no-kept", "Check the highlighted fields or time ranges.", "Keep at least part of the recording before you approve.")]
     public void Blocked_plan_states_expose_blocker_and_refuse_approval(string state, string summary, string detail)
     {
+        // Act
         var plan = BasePlan(state: state);
 
+        // Assert
         Assert.That(plan.ApprovalBlocker, Is.EqualTo(new PlanBlocker(summary, detail)));
         Assert.That(plan.ApprovalBlockedDetail, Is.EqualTo(detail));
         Assert.That(plan.ApprovalStage, Is.EqualTo(PlanApprovalStage.Blocked));
@@ -131,8 +139,10 @@ public sealed class ScreenModelTests
     [Test]
     public void Pending_suggestions_take_stage_precedence_while_preserving_top_blocker()
     {
+        // Act
         var plan = BasePlan(state: "conflict", suggestions: [Quiet(1, 1_000, 2_000, Decision.Pending)]);
 
+        // Assert
         Assert.That(plan.ApprovalBlocker, Is.Not.Null);
         Assert.That(plan.ApprovalStage, Is.EqualTo(PlanApprovalStage.PendingSuggestions));
         Assert.That(plan.CanApprove, Is.False);
@@ -141,8 +151,10 @@ public sealed class ScreenModelTests
     [Test]
     public void Zero_remaining_runtime_blocks_approval_with_fallback_detail()
     {
+        // Act
         var plan = BasePlan(manualRemoved: [new(0, 10_000)], sourceMs: 10_000);
 
+        // Assert
         Assert.That(plan.RuntimeMs, Is.EqualTo(0));
         Assert.That(plan.ApprovalBlocker, Is.Null);
         Assert.That(plan.ApprovalStage, Is.EqualTo(PlanApprovalStage.Blocked));
@@ -153,8 +165,10 @@ public sealed class ScreenModelTests
     [Test]
     public void Already_approved_plan_reports_approved_stage_and_disables_reapproval()
     {
+        // Act
         var plan = BasePlan(approval: ApprovalState.Approved, suggestions: [Quiet(1, 1_000, 2_000, Decision.Removed)]);
 
+        // Assert
         Assert.That(plan.IsApproved, Is.True);
         Assert.That(plan.IsRevoked, Is.False);
         Assert.That(plan.ApprovalStage, Is.EqualTo(PlanApprovalStage.Approved));
@@ -226,8 +240,10 @@ public sealed class ScreenModelTests
     [Test]
     public void Unapproved_export_requests_approval_first_and_hides_status_word()
     {
+        // Act
         var screen = BaseExport(plan: BasePlan(approval: ApprovalState.Draft, projectId: LiveProjectId), projectId: LiveProjectId);
 
+        // Assert
         Assert.That(screen.IsPlanApproved, Is.False);
         Assert.That(screen.IsDone, Is.False);
         Assert.That(screen.Panel, Is.EqualTo(ExportPanel.NeedsApproval));
@@ -242,8 +258,10 @@ public sealed class ScreenModelTests
     [Test]
     public void Live_approved_export_with_no_job_is_ready_to_render_with_make_my_video_label()
     {
+        // Act
         var screen = BaseExport(render: JobState.Queued, projectId: LiveProjectId);
 
+        // Assert
         Assert.That(screen.IsLive, Is.True);
         Assert.That(screen.IsSample, Is.False);
         Assert.That(screen.IsDone, Is.False);
@@ -259,8 +277,10 @@ public sealed class ScreenModelTests
     [Test]
     public void Live_succeeded_render_without_video_url_is_not_done_per_honest_completion()
     {
+        // Act
         var screen = BaseExport(render: JobState.Succeeded, projectId: LiveProjectId, videoDownloadUrl: null);
 
+        // Assert
         Assert.That(screen.IsDone, Is.False);
         Assert.That(screen.Panel, Is.EqualTo(ExportPanel.ReadyToRender));
         Assert.That(screen.StatusWord, Is.Null);
@@ -298,8 +318,10 @@ public sealed class ScreenModelTests
     [Test]
     public void Live_download_button_label_omits_size_when_video_file_is_absent()
     {
+        // Act
         var screen = BaseExport(render: JobState.Succeeded, projectId: LiveProjectId, videoDownloadUrl: "/Exports/1/video");
 
+        // Assert
         Assert.That(screen.VideoFile, Is.Null);
         Assert.That(screen.DownloadButtonLabel, Is.EqualTo("Download MP4"));
     }
@@ -371,8 +393,10 @@ public sealed class ScreenModelTests
     [Test]
     public void Sample_running_export_selects_sample_running_panel_and_copy()
     {
+        // Act
         var screen = BaseExport(render: JobState.Running, state: "running", projectId: null, processedMs: 4_000, stage: "Rendering kept ranges");
 
+        // Assert
         Assert.That(screen.HasActiveJob, Is.False);
         Assert.That(screen.IsRenderRunning, Is.True);
         Assert.That(screen.Panel, Is.EqualTo(ExportPanel.SampleRunning));
@@ -458,8 +482,10 @@ public sealed class ScreenModelTests
     [TestCase(JobState.Failed, "failed")]
     public void Job_state_words_match_FRD_job_state_names(JobState state, string expected)
     {
+        // Act
         var job = new Job("Render", state, "Detail", FixedTime);
 
+        // Assert
         Assert.That(ExportScreen.FormatJobState(state), Is.EqualTo(expected));
         Assert.That(job.StateWord, Is.EqualTo(expected));
     }
@@ -467,8 +493,10 @@ public sealed class ScreenModelTests
     [Test]
     public void OriginalStorageNote_switches_between_local_and_hosted_wording()
     {
+        // Act
         var screen = BaseExport(projectId: LiveProjectId);
 
+        // Assert
         Assert.That(screen.OriginalStorageNote(loopbackOnly: true), Is.EqualTo("Your original stays on this computer and is never changed."));
         Assert.That(screen.OriginalStorageNote(loopbackOnly: false), Is.EqualTo("Your original stays on the Cutlist server and is never changed."));
     }

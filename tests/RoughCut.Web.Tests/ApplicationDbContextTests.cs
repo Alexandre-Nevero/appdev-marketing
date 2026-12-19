@@ -40,11 +40,14 @@ public sealed class ApplicationDbContextTests : IDisposable
     [Test]
     public void A_saved_project_can_be_read_back()
     {
+        // Arrange
         var id = AddProject("Lesson 4 - Recursion");
 
+        // Act
         using var db = NewContext();
         var project = db.Projects.Single(p => p.Id == id);
 
+        // Assert
         Assert.That(project.OwnerId, Is.EqualTo("owner-1"));
         Assert.That(project.Title, Is.EqualTo("Lesson 4 - Recursion"));
         Assert.That(project.State, Is.EqualTo(SourceState.Uploading));
@@ -74,16 +77,19 @@ public sealed class ApplicationDbContextTests : IDisposable
     [Test]
     public void An_edit_made_from_an_older_copy_is_refused()
     {
+        // Arrange
         var id = AddProject();
         using var first = NewContext();
         using var second = NewContext();
         var mine = first.Projects.Single(p => p.Id == id);
         var theirs = second.Projects.Single(p => p.Id == id);   // both loaded revision 0
 
+        // Act
         mine.Title = "First edit";
         first.SaveChanges();                                     // now revision 1
         theirs.Title = "Stale edit";
 
+        // Assert
         Assert.Throws<DbUpdateConcurrencyException>(() => second.SaveChanges());
         using var check = NewContext();
         Assert.That(check.Projects.Single(p => p.Id == id).Title, Is.EqualTo("First edit"));
@@ -92,12 +98,15 @@ public sealed class ApplicationDbContextTests : IDisposable
     [Test]
     public void The_app_uses_its_own_sql_server_database_for_its_private_storage()
     {
+        // Arrange
         using var factory = new TestApp();
         using var scope = factory.Services.CreateScope();
 
+        // Act
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var storage = scope.ServiceProvider.GetRequiredService<PrivateStorage>();
 
+        // Assert
         // ADR-0003: Microsoft SQL Server on the local instance, a database named after the storage root.
         Assert.That(db.Database.IsSqlServer(), Is.True);
         var used = new SqlConnectionStringBuilder(db.Database.GetConnectionString());
@@ -124,8 +133,10 @@ public sealed class ApplicationDbContextTests : IDisposable
     [Test]
     public void The_migrations_match_the_model()
     {
+        // Act
         using var db = NewContext();
 
+        // Assert
         Assert.That(db.Database.GetPendingMigrations(), Is.Empty);
         Assert.That(db.Database.HasPendingModelChanges(), Is.False);
     }

@@ -25,8 +25,10 @@ public sealed class WhisperTranscriptTests
     [Test]
     public void Segment_offsets_become_source_milliseconds_with_trimmed_text()
     {
+        // Act
         var parsed = WhisperTranscript.Parse(Real, sourceDurationMs: 13_100)!;
 
+        // Assert
         Assert.That(parsed.Language, Is.EqualTo("en"));
         Assert.That(parsed.Lines.Select(l => (l.StartMs!.Value, l.EndMs!.Value, l.Text)), Is.EqualTo([
                 (0L, 3_000L, "Hello, this is Take 1."),
@@ -45,8 +47,10 @@ public sealed class WhisperTranscriptTests
     [TestCase("")]                                                    // missing
     public void Bad_times_mark_the_segment_unavailable_instead_of_becoming_zero(string offsets)
     {
+        // Act
         var line = Expect.Single(WhisperTranscript.Parse(One(offsets), sourceDurationMs: 13_100)!.Lines);
 
+        // Assert
         Assert.That(line.Available, Is.False);
         Assert.That(line.StartMs, Is.Null);
         Assert.That(line.EndMs, Is.Null);
@@ -56,16 +60,20 @@ public sealed class WhisperTranscriptTests
     [Test]
     public void A_segment_ending_exactly_at_the_end_of_the_source_is_fine()
     {
+        // Act
         var line = Expect.Single(WhisperTranscript.Parse(One("\"offsets\": { \"from\": 12000, \"to\": 13100 },"), 13_100)!.Lines);
 
+        // Assert
         Assert.That(line.Available, Is.True);
     }
 
     [Test]
     public void Blank_segments_are_dropped()
     {
+        // Act
         var parsed = WhisperTranscript.Parse(One("\"offsets\": { \"from\": 0, \"to\": 500 },", text: "   "), 13_100)!;
 
+        // Assert
         Assert.That(parsed.Lines, Is.Empty);
     }
 
@@ -136,8 +144,10 @@ public sealed class WhisperTranscriptTests
     [Test]
     public void Word_pieces_become_whole_words_with_their_approximate_times()
     {
+        // Act
         var line = Expect.Single(WhisperTranscript.Parse(One(Tokens, " Artemis II, flies"), 13_100)!.Lines);
 
+        // Assert
         // The comma stays with "II" but does not stretch its time into the pause after it.
         Assert.That(line.Words!.Select(w => (w.Text, w.StartMs, w.EndMs)), Is.EqualTo([
                 ("Artemis", 0L, 920L),
@@ -151,8 +161,10 @@ public sealed class WhisperTranscriptTests
     [TestCase("{ \"text\": \" flies\", \"offsets\": { \"from\": 1300, \"to\": 1900 } },", "{ \"text\": \" flies\" },")]          // missing
     public void Words_with_bad_times_are_dropped_but_the_line_stays(string good, string bad)
     {
+        // Act
         var line = Expect.Single(WhisperTranscript.Parse(One(Tokens.Replace(good, bad), " Artemis II, flies"), 13_100)!.Lines);
 
+        // Assert
         Assert.That(line.Available, Is.True);
         Assert.That(line.Words, Is.Null);
     }

@@ -20,7 +20,7 @@ public sealed class StaticAssetTests
         client.DefaultRequestHeaders.TryAddWithoutValidation("Accept-Encoding", "gzip, deflate, br");
 
         await AssertAsset(client, "/css/cl.css", "text/css");
-        await AssertAsset(client, "/favicon.svg", "image/svg+xml");
+        await AssertAsset(client, "/icons/icons.svg", "image/svg+xml");
     }
 
     // Regression: sample media served through MapStaticAssets replays the full file, so a Range

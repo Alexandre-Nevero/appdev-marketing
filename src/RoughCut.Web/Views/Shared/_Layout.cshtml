@@ -11,7 +11,12 @@
     // Signed-in app pages and the editor sit beside the sidebar rail; public pages get the top bar. The landing and
     // privacy pages are always public pages: signed in, their top bar leads back to your projects instead of to sign-in.
     var rail = (signedIn && place is not ("home" or "privacy")) || editor;
+    // Setup is a one-time step, so it lives in the account menu. It joins the main nav only while a tool is missing
+    // (with a dot) or while you are on it.
+    var setupMissing = signedIn && RoughCut.Web.Media.SetupCheck.AnyMissing(Tools.Value);
+    var setupInNav = setupMissing || place == "setup";
 }
+@inject Microsoft.Extensions.Options.IOptions<RoughCut.Web.Media.LocalToolsOptions> Tools
 <!DOCTYPE html>
 <html lang="en" data-theme="dark">
 <head>
@@ -19,7 +24,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="theme-color" content="#111113">
     <title>@ViewData["Title"] · Cutlist</title>
-    <link rel="icon" href="~/favicon.svg" type="image/svg+xml">
+    <link rel="icon" href="~/favicon.png" type="image/png">
+    <link rel="apple-touch-icon" href="~/apple-touch-icon.png">
     <link rel="preload" href="~/fonts/instrument-sans-latin-standard-normal.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="~/css/cl.css" asp-append-version="true">
     @await RenderSectionAsync("Styles", required: false)
@@ -37,14 +43,17 @@
         <div class="shell">
             <aside class="rail">
                 <a class="rail-brand brand" href="@(signedIn ? "/Projects" : "/")" aria-label="Cutlist, @(signedIn ? "projects" : "home")">
-                    <img src="/favicon.svg" width="26" height="26" alt=""><span>Cutlist</span>
+                    <img src="/media/brand/cutlist-mark.webp" width="32" height="32" alt="">
                 </a>
                 <nav class="rail-nav" aria-label="Main">
                     @if (signedIn)
                     {
                         <a href="/Projects" aria-current="@(place == "projects" ? "page" : null)"><svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#folder"></use></svg><span>Projects</span></a>
                         <a href="/Projects/New" aria-current="@(place == "new" ? "page" : null)"><svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#upload-simple"></use></svg><span>Upload</span></a>
-                        <a href="/Setup" aria-current="@(place == "setup" ? "page" : null)"><svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#gear-six"></use></svg><span>Setup</span></a>
+                        @if (setupInNav)
+                        {
+                            <a href="/Setup" aria-current="@(place == "setup" ? "page" : null)"><span class="rail-icon"><svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#gear-six"></use></svg>@if (setupMissing) {<i class="rail-dot" aria-hidden="true"></i>}</span><span>Setup</span>@if (setupMissing) {<span class="visually-hidden">, a tool is missing</span>}</a>
+                        }
                     }
                     else
                     {
@@ -82,7 +91,7 @@
     {
         <header class="site-top">
             <a class="brand" href="/" aria-label="Cutlist, home">
-                <img src="/favicon.svg" width="28" height="28" alt=""><span>Cutlist</span>
+                <img src="/media/brand/cutlist-logo.webp" width="118" height="28" alt="">
             </a>
             <nav class="site-nav" aria-label="Main">
                 <a href="/#steps">How it works</a>

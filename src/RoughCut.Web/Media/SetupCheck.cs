@@ -37,6 +37,12 @@ public sealed partial class SetupCheck(IOptions<LocalToolsOptions> tools, RoughC
         };
     }
 
+    // The nav's quick look: is any tool or the model file not there? Only checks that the files exist (no processes,
+    // no hashing), so it is cheap on every page. Versions and the checksum are left to the Setup page itself.
+    public static bool AnyMissing(LocalToolsOptions tools) =>
+        new[] { tools.FfmpegPath, tools.FfprobePath, tools.WhisperCliPath, tools.WhisperModelPath }
+            .Any(path => string.IsNullOrWhiteSpace(path) || !File.Exists(path));
+
     public static Tool FfmpegRow(string? ffmpegLine, string? ffprobeLine)
     {
         const string name = "FFmpeg", role = "Cuts and renders video";

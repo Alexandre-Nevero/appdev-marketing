@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="src/RoughCut.Web/wwwroot/favicon.svg" width="112" height="112" alt="Cutlist mark">
+  <img src="src/RoughCut.Web/wwwroot/media/brand/cutlist-mark.webp" width="112" height="112" alt="Cutlist mark">
 </p>
 
 <h1 align="center">Cutlist</h1>

@@ -304,7 +304,7 @@ public sealed class ProposalConfirmationTests
         Assert.That(drawer.QuerySelector("form[action$='/Source/Proposals']"), Is.Null);
         Assert.That(drawer.QuerySelectorAll("button[data-proposal-play]").Length, Is.EqualTo(2));
         Assert.That(drawer.QuerySelector("a[href*='?edit=']"), Is.Not.Null);
-        Assert.That(before.Body!.TextContent, Does.Contain("See the possible retakes"));
+        Assert.That(drawer.QuerySelector("summary")!.TextContent, Does.Contain("Possible retakes"));
 
         // Once a current analysis run exists (with an earlier quiet suggestion at 1300 ms): Confirm appears.
         SeedAnalysisRun(transcriptRevision: 1, withQuiet: true);

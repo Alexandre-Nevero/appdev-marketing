@@ -12,7 +12,7 @@ namespace RoughCut.Web.Controllers;
 // F-006/F-007 live Download screen for the signed-in owner: the real export, its job, and its downloads.
 // Every unowned, missing, non-Ready or deleting project is a plain 404 (ERR-004).
 [Authorize]
-public sealed class ExportController(ProjectReviews reviews, ExportService exports, JobQueue jobs,
+public sealed class ExportController(ProjectReviews reviews, PlanService plans, ExportService exports, JobQueue jobs,
     UserManager<IdentityUser> users) : Controller
 {
     const string NotYours = "Sign in or open a project you own.";              // ERR-004
@@ -38,8 +38,9 @@ public sealed class ExportController(ProjectReviews reviews, ExportService expor
         var activeJob = latestRender is { State: JobState.Queued or JobState.Running or JobState.CancelRequested }
             ? latestRender : null;
         var state = plan.Approval == ApprovalState.Revoked && exportList.Count > 0 ? "stale" : null;
-        var renderState = currentExport is not null ? JobState.Succeeded
-            : latestRender?.State ?? JobState.Queued;
+        // A render in progress (another size, say) is shown before an export already made.
+        var renderState = activeJob?.State
+            ?? (currentExport is not null ? JobState.Succeeded : latestRender?.State ?? JobState.Queued);
 
         IReadOnlyList<ExportFile> files = [];
         string? videoUrl = null, packageUrl = null;
@@ -71,7 +72,57 @@ public sealed class ExportController(ProjectReviews reviews, ExportService expor
             VideoDownloadUrl = videoUrl,
             PackageDownloadUrl = packageUrl,
             Error = TempData["ExportError"] as string,
+            SourceWidth = review.Source.Width,
+            SourceHeight = review.Source.Height,
+            Sizes = ExportService.SizesFor(review.Source.Height),
+            Height = activeJob is not null ? ExportService.ParseKey(activeJob.RequestKey)?.Height : currentExport?.Height,
+            Started = latestRender is not null || currentExport is not null,
         });
+    }
+
+    // What the export page polls while a render runs: the page reloads when the state word changes, and moves its
+    // progress bar from processedMs in between.
+    [HttpGet("/Projects/{id:guid}/Export/Status")]
+    public async Task<IActionResult> Status(Guid id, CancellationToken cancellation)
+    {
+        var owner = Owner;
+        var plan = await plans.CurrentAsync(owner, id, cancellation);
+        if (plan is null) return NotFound();
+        var job = await exports.LatestRenderAsync(owner, id, plan, cancellation);
+        var state = job is null ? "none" : job.State == JobState.CancelRequested ? "cancel_requested" : job.State.ToString().ToLowerInvariant();
+        return Json(new
+        {
+            state,
+            done = job is null || job.State is not (JobState.Queued or JobState.Running or JobState.CancelRequested),
+            processedMs = job?.ProcessedMs ?? 0,
+            stage = job?.Stage,
+        });
+    }
+
+    // Export from the final-cut page: pressing Export approves exactly the cut the page showed (the plan revision and
+    // snapshot digest must both still be current), then asks for a render at the chosen size. Nothing undecided is
+    // approved: open suggestions must be kept or decided first.
+    [HttpPost("/Projects/{id:guid}/Export/Start")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Start([FromRoute] Guid id, ApprovalForm form, int? height, CancellationToken cancellation)
+    {
+        if (!ModelState.IsValid)
+        {
+            TempData["ExportError"] = CheckFields;
+            return RedirectToAction(nameof(Index), new { id });
+        }
+        var approval = await plans.ApproveAsync(Owner, id, form.ExpectedRevision!.Value, form.Digest ?? "", reviewed: true,
+            cancellation);
+        if (approval.Error == NotYours) return NotFound();
+        if (approval.Error is not null || approval.ApprovalId is not { } approvalId)
+        {
+            TempData["ExportError"] = approval.Error;
+            return RedirectToAction(nameof(Index), new { id });
+        }
+        var result = await exports.RequestAsync(Owner, id, approvalId, cancellation, height);
+        if (result.Error == NotYours) return NotFound();
+        if (result.Error is not null) TempData["ExportError"] = result.Error;
+        return RedirectToAction(nameof(Index), new { id });
     }
 
     [HttpPost("/Projects/{id:guid}/Export/Render")]
@@ -83,7 +134,7 @@ public sealed class ExportController(ProjectReviews reviews, ExportService expor
             TempData["ExportError"] = CheckFields;
             return RedirectToAction(nameof(Index), new { id });
         }
-        var result = await exports.RequestAsync(Owner, id, form.ApprovalId!.Value, cancellation);
+        var result = await exports.RequestAsync(Owner, id, form.ApprovalId!.Value, cancellation, form.Height);
         if (result.Error == NotYours) return NotFound();
         if (result.Error is not null) TempData["ExportError"] = result.Error;
         return RedirectToAction(nameof(Index), new { id });

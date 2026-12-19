@@ -153,6 +153,37 @@ public sealed class ImportServiceTests : IDisposable
     }
 
     [Test]
+    public async Task A_duplicate_is_a_new_project_with_its_own_copy_of_the_original()
+    {
+        var first = (await Import("valid.mp4", title: "Lesson 4")).ProjectId!.Value;
+
+        ImportResult copy;
+        using (var db = NewDb())
+            copy = await Service(db).DuplicateAsync("owner-1", first, "Lesson 4 (copy)");
+
+        Assert.That(copy.Errors, Is.Empty);
+        var (project, source) = Saved(copy.ProjectId!.Value);
+        var (_, original) = Saved(first);
+        Assert.That(project.Title, Is.EqualTo("Lesson 4 (copy)"));
+        Assert.That(project.State, Is.EqualTo(SourceState.Ready));
+        Assert.That(source.OriginalPath, Is.Not.EqualTo(original.OriginalPath));   // deleting one never removes the other's file
+        Assert.That(source.OriginalSha256, Is.EqualTo(original.OriginalSha256));
+        Assert.That(File.Exists(original.OriginalPath) && File.Exists(source.OriginalPath), Is.True);
+    }
+
+    [Test]
+    public async Task Someone_elses_project_cannot_be_duplicated()
+    {
+        var first = (await Import("valid.mp4", title: "Lesson 4")).ProjectId!.Value;
+
+        using var db = NewDb();
+        var copy = await Service(db).DuplicateAsync("owner-2", first, "Mine now");
+
+        Assert.That(copy.ProjectId, Is.Null);
+        Assert.That(Projects(), Is.EqualTo(1));
+    }
+
+    [Test]
     public async Task A_valid_recording_becomes_a_ready_project_with_its_original_kept_privately()
     {
         var result = await Import("valid.mp4", title: "  Lesson 4 - Recursion  ");

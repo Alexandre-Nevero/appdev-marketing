@@ -19,9 +19,10 @@ using RoughCut.Web.Transcription;
 
 namespace RoughCut.Web.Tests;
 
-// Verifies that the Tag Helper POST forms in Review/Source, Review/Plan and Export/Index
+// Verifies that the Tag Helper POST forms in the editor (Review/Source) and the final-cut page (Export/Index)
 // emit byte-identical action URLs and exactly one antiforgery token per form across live,
-// demo and preview routing contexts (including Guid.Empty).
+// demo and preview routing contexts (including Guid.Empty). The cut plan is checked on the final-cut page, so
+// /Projects/{id}/Plan, /demo/plan and /preview/plan only redirect there.
 public sealed class FormTagHelperTests
 {
     const string OwnerEmail = "owner@example.com";
@@ -121,17 +122,21 @@ public sealed class FormTagHelperTests
 
         AssertEveryFormHasOneToken(page, "Source before analysis");
 
-        Assert.That(FormAction(page, "#possible-retakes form.actions.d5r-proposals-first"),
+        Assert.That(FormAction(page, "#possible-retakes form.ed-proposals-first"),
             Is.EqualTo($"/Projects/{project}/Source/Analyze"));
-        Assert.That(FormAction(page, "ol.transcript form.actions"),
+        Assert.That(FormAction(page, "ol.ed-transcript form"),
             Is.EqualTo($"/Projects/{project}/Source/Transcript/Correct"));
+        Assert.That(FormAction(page, ".ed-history form:has([data-undo])"), Is.EqualTo($"/Projects/{project}/Plan/Undo"));
+        Assert.That(FormAction(page, ".ed-history form:has([data-redo])"), Is.EqualTo($"/Projects/{project}/Plan/Redo"));
+        Assert.That(FormAction(page, "form[data-cut-form]"), Is.EqualTo($"/Projects/{project}/Plan/Remove"));
+        Assert.That(FormAction(page, "form[data-restore-form]"), Is.EqualTo($"/Projects/{project}/Plan/Restore"));
 
         var sourceToolForms = page.QuerySelectorAll("#source-tools form")
             .Select(f => f.GetAttribute("action")).ToList();
         Assert.That(sourceToolForms, Is.EqualTo(new[]
         {
-            $"/Projects/{project}/Source/Transcribe",
             $"/Projects/{project}/Source/Analyze",
+            $"/Projects/{project}/Source/Transcribe",
             $"/Projects/{project}/Source/Sections",
         }));
     }
@@ -199,21 +204,27 @@ public sealed class FormTagHelperTests
 
         AssertEveryFormHasOneToken(page, "Source with candidates, sections, and proposals");
 
-        var repeatForm = page.QuerySelector("form.actions.d5r-decide:not(.d5r-two)");
+        var repeatForm = page.QuerySelector("li[data-kind=repeat] form.ed-decide");
         Assert.That(repeatForm, Is.Not.Null);
         Assert.That(repeatForm!.GetAttribute("action"), Is.EqualTo($"/Projects/{project}/Plan/Decide"));
         Assert.That(repeatForm.GetAttribute("role"), Is.EqualTo("group"));
-        Assert.That(repeatForm.GetAttribute("aria-label"), Is.EqualTo("Choose which take to keep"));
+        Assert.That(repeatForm.GetAttribute("aria-label"), Is.EqualTo("Choose which take stays"));
+        // asp-for keeps the posted names and gives each suggestion's fields an id of their own.
+        Assert.That(repeatForm.QuerySelector("input[type=hidden][name=expectedRevision][data-val-required]"), Is.Not.Null);
+        Assert.That(repeatForm.QuerySelector("input[type=checkbox][name=acknowledgeFlags][value=true]"), Is.Not.Null);
+        Assert.That(repeatForm.QuerySelector("input[name=acknowledgeFlags][type=hidden]"), Is.Null);
 
-        var quietForm = page.QuerySelector("form.actions.d5r-decide.d5r-two");
+        var quietForm = page.QuerySelector("li[data-kind=pause] form.ed-decide");
         Assert.That(quietForm, Is.Not.Null);
         Assert.That(quietForm!.GetAttribute("action"), Is.EqualTo($"/Projects/{project}/Plan/Decide"));
         Assert.That(quietForm.GetAttribute("role"), Is.EqualTo("group"));
-        Assert.That(quietForm.GetAttribute("aria-label"), Is.EqualTo("Decide whether to keep the pause"));
+        Assert.That(quietForm.GetAttribute("aria-label"), Is.EqualTo("Decide whether to cut this part"));
+        var ids = page.QuerySelectorAll("form [id]").Select(e => e.Id).ToList();
+        Assert.That(ids, Is.Unique);
 
-        Assert.That(FormAction(page, "aside.d5r-sidebar form"),
+        Assert.That(FormAction(page, ".ed-bulk form"),
             Is.EqualTo($"/Projects/{project}/Plan/KeepPending"));
-        Assert.That(FormAction(page, "ol.transcript form.actions"),
+        Assert.That(FormAction(page, "ol.ed-transcript form"),
             Is.EqualTo($"/Projects/{project}/Source/Transcript/Correct"));
         Assert.That(FormAction(page, "#possible-retakes form"),
             Is.EqualTo($"/Projects/{project}/Source/Proposals"));
@@ -222,33 +233,20 @@ public sealed class FormTagHelperTests
             .Select(f => f.GetAttribute("action")).ToList();
         Assert.That(sourceToolForms, Is.EqualTo(new[]
         {
-            $"/Projects/{project}/Source/Transcribe",
             $"/Projects/{project}/Source/Analyze",
+            $"/Projects/{project}/Source/Transcribe",
             $"/Projects/{project}/Source/Sections/{sectionId}/Remove",
             $"/Projects/{project}/Source/Sections",
         }));
     }
 
     [Test]
-    public async Task Plan_review_renders_exact_restore_remove_and_unchanged_approve_actions_with_one_token_per_form()
+    public async Task The_plan_address_redirects_to_the_final_cut_page()
     {
-        using (var scope = app.Services.CreateScope())
-        {
-            var removed = await scope.ServiceProvider.GetRequiredService<PlanService>()
-                .RemoveAsync(owner, project, 0, 1_000, 2_000);
-            Assert.That(removed.Error, Is.Null);
-        }
+        var response = await client.GetAsync($"/Projects/{project}/Plan");
 
-        var page = await LoadPageAsync($"/Projects/{project}/Plan");
-
-        AssertEveryFormHasOneToken(page, "Plan with manual cut");
-
-        Assert.That(FormAction(page, "#manual-cuts form"),
-            Is.EqualTo($"/Projects/{project}/Plan/Restore"));
-        Assert.That(FormAction(page, "details.d5p-why form.actions"),
-            Is.EqualTo($"/Projects/{project}/Plan/Remove"));
-        Assert.That(FormAction(page, "form#approve-cut[data-approve-form]"),
-            Is.EqualTo($"/Projects/{project}/Plan"));
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
+        Assert.That(response.Headers.Location?.OriginalString, Is.EqualTo($"/Projects/{project}/Export"));
     }
 
     [Test]
@@ -264,11 +262,15 @@ public sealed class FormTagHelperTests
             Assert.That(approved.Error, Is.Null);
         }
 
-        // Approved, no render job yet -> Make my video form.
+        // Approved, no render job yet -> the Export form: it approves the cut shown and renders it at the chosen size.
         var ready = await LoadPageAsync($"/Projects/{project}/Export");
         AssertEveryFormHasOneToken(ready, "Export ready to render");
         var renderActions = ready.QuerySelectorAll("main form").Select(f => f.GetAttribute("action")).ToList();
-        Assert.That(renderActions, Is.EqualTo(new[] { $"/Projects/{project}/Export/Render" }));
+        Assert.That(renderActions, Is.EqualTo(new[] { $"/Projects/{project}/Export/Start" }));
+        var export = ready.QuerySelector("main form")!;
+        Assert.That(export.QuerySelector("input[type=hidden][name=expectedRevision][data-val-required]"), Is.Not.Null);
+        Assert.That(export.QuerySelector("input[type=hidden][name=digest]"), Is.Not.Null);
+        Assert.That(export.QuerySelectorAll("input[type=radio][name=height]"), Is.Not.Empty);
 
         // Active render job -> Cancel render form.
         var activeJobId = Guid.NewGuid();
@@ -305,23 +307,21 @@ public sealed class FormTagHelperTests
         var failed = await LoadPageAsync($"/Projects/{project}/Export");
         AssertEveryFormHasOneToken(failed, "Export failed");
         var retryActions = failed.QuerySelectorAll("main form").Select(f => f.GetAttribute("action")).ToList();
-        Assert.That(retryActions, Is.EqualTo(new[] { $"/Projects/{project}/Export/Render" }));
+        Assert.That(retryActions, Is.EqualTo(new[] { $"/Projects/{project}/Export/Start" }));
     }
 
     [TestCase("Demo", "/demo/source", "/demo/plan", "/demo/export")]
     [TestCase("Preview", "/preview/source", "/preview/plan", "/preview/export")]
-    public async Task Demo_and_preview_contexts_preserve_approve_form_and_generate_exact_empty_guid_urls(
+    public async Task Demo_and_preview_contexts_post_nothing_to_projects_and_generate_exact_empty_guid_urls(
         string controller, string sourcePath, string planPath, string exportPath)
     {
-        // First verify the real /demo/* and /preview/* endpoints keep approve-cut on its sample route and stay error-free.
+        // First verify the real /demo/* and /preview/* endpoints keep their choices in the address and post nothing.
         var sourcePage = await LoadPageAsync(sourcePath);
         Assert.That(sourcePage.QuerySelectorAll("form[action^='/Projects']"), Is.Empty);
 
-        var planPage = await LoadPageAsync($"{planPath}?d1=t2&d2=removed");
-        var approveForm = planPage.QuerySelector("form#approve-cut[data-approve-form]");
-        Assert.That(approveForm, Is.Not.Null);
-        Assert.That(approveForm!.GetAttribute("action"), Is.EqualTo($"{planPath}?d1=t2&d2=removed"));
-        AssertEveryFormHasOneToken(planPage, $"{controller} plan");
+        var plan = await client.GetAsync($"{planPath}?d1=t2&d2=removed");
+        Assert.That(plan.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
+        Assert.That(plan.Headers.Location?.OriginalString, Is.EqualTo($"{exportPath}?d1=t2&d2=removed"));
 
         var exportPage = await LoadPageAsync(exportPath);
         Assert.That(exportPage.QuerySelectorAll("form[action^='/Projects']"), Is.Empty);
@@ -370,15 +370,19 @@ public sealed class FormTagHelperTests
         AssertEveryFormHasOneToken(renderedSourceBefore, $"{controller} Source (unconfirmable) Guid.Empty");
         Assert.That(renderedSourceBefore.QuerySelectorAll("form").Select(f => f.GetAttribute("action")).ToList(), Is.EqualTo(new[]
         {
+            $"/Projects/{emptyId}/Plan/Undo",
+            $"/Projects/{emptyId}/Plan/Redo",
+            $"/Projects/{emptyId}/Source/Analyze",
+            $"/Projects/{emptyId}/Source/Transcribe",
+            $"/Projects/{emptyId}/Source/Sections/{sectionId}/Remove",
+            $"/Projects/{emptyId}/Source/Sections",
             $"/Projects/{emptyId}/Plan/Decide",
             $"/Projects/{emptyId}/Plan/Decide",
             $"/Projects/{emptyId}/Plan/KeepPending",
+            $"/Projects/{emptyId}/Source/Analyze",
             $"/Projects/{emptyId}/Source/Transcript/Correct",
-            $"/Projects/{emptyId}/Source/Analyze",
-            $"/Projects/{emptyId}/Source/Transcribe",
-            $"/Projects/{emptyId}/Source/Analyze",
-            $"/Projects/{emptyId}/Source/Sections/{sectionId}/Remove",
-            $"/Projects/{emptyId}/Source/Sections",
+            $"/Projects/{emptyId}/Plan/Remove",
+            $"/Projects/{emptyId}/Plan/Restore",
         }));
 
         var renderedSourceConfirmable = await RenderViewAsync("~/Views/Review/Source.cshtml",
@@ -387,15 +391,6 @@ public sealed class FormTagHelperTests
         Assert.That(FormAction(renderedSourceConfirmable, "#possible-retakes form"),
             Is.EqualTo($"/Projects/{emptyId}/Source/Proposals"));
 
-        var renderedPlan = await RenderViewAsync("~/Views/Review/Plan.cshtml", reviewModel, controller, "Plan", planPath);
-        AssertEveryFormHasOneToken(renderedPlan, $"{controller} Plan Guid.Empty");
-        Assert.That(renderedPlan.QuerySelectorAll("form").Select(f => f.GetAttribute("action")).ToList(), Is.EqualTo(new[]
-        {
-            $"/Projects/{emptyId}/Plan/Restore",
-            $"/Projects/{emptyId}/Plan/Remove",
-            planPath,
-        }));
-
         var approvedPlan = reviewModel with { Approval = ApprovalState.Approved, Suggestions = [] };
         var renderedExportReady = await RenderViewAsync("~/Views/Export/Index.cshtml",
             new ExportScreen { Plan = approvedPlan, Render = JobState.Queued, ProjectId = Guid.Empty, ApprovalId = Guid.Empty },
@@ -403,11 +398,11 @@ public sealed class FormTagHelperTests
         AssertEveryFormHasOneToken(renderedExportReady, $"{controller} Export ready Guid.Empty");
         Assert.That(renderedExportReady.QuerySelectorAll("form").Select(f => f.GetAttribute("action")).ToList(), Is.EqualTo(new[]
         {
-            $"/Projects/{emptyId}/Export/Render",
+            $"/Projects/{emptyId}/Export/Start",
         }));
 
         var renderedExportRunning = await RenderViewAsync("~/Views/Export/Index.cshtml",
-            new ExportScreen { Plan = approvedPlan, Render = JobState.Running, ProjectId = Guid.Empty, ApprovalId = Guid.Empty, ActiveJobId = jobId },
+            new ExportScreen { Plan = approvedPlan, Render = JobState.Running, ProjectId = Guid.Empty, ApprovalId = Guid.Empty, ActiveJobId = jobId, Started = true },
             controller, "Export", exportPath);
         AssertEveryFormHasOneToken(renderedExportRunning, $"{controller} Export running Guid.Empty");
         Assert.That(renderedExportRunning.QuerySelectorAll("form").Select(f => f.GetAttribute("action")).ToList(), Is.EqualTo(new[]
@@ -416,12 +411,12 @@ public sealed class FormTagHelperTests
         }));
 
         var renderedExportFailed = await RenderViewAsync("~/Views/Export/Index.cshtml",
-            new ExportScreen { Plan = approvedPlan, Render = JobState.Failed, ProjectId = Guid.Empty, ApprovalId = Guid.Empty },
+            new ExportScreen { Plan = approvedPlan, Render = JobState.Failed, ProjectId = Guid.Empty, ApprovalId = Guid.Empty, Started = true },
             controller, "Export", exportPath);
         AssertEveryFormHasOneToken(renderedExportFailed, $"{controller} Export failed Guid.Empty");
         Assert.That(renderedExportFailed.QuerySelectorAll("form").Select(f => f.GetAttribute("action")).ToList(), Is.EqualTo(new[]
         {
-            $"/Projects/{emptyId}/Export/Render",
+            $"/Projects/{emptyId}/Export/Start",
         }));
     }
 

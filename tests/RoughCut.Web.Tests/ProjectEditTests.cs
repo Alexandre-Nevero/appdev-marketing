@@ -197,9 +197,12 @@ public sealed class ProjectEditTests
         Assert.That(title.Value, Is.EqualTo("Lesson"));
         Assert.That(form.QuerySelector($"label[for={title.Id}]")?.TextContent, Is.EqualTo("Video title"));
 
+        // The project card's menu renames in place, through the same action and field.
         var list = await PageAsync("/Projects");
-        var rename = Expect.Single(list.QuerySelectorAll("#project-list a"), a => a.TextContent == "Rename");
-        Assert.That(rename.GetAttribute("href"), Is.EqualTo($"/Projects/{project}/Edit"));
+        var inline = Expect.Single(list.QuerySelectorAll($"#project-list form[action='/Projects/{project}/Edit']"));
+        Assert.That(inline.GetAttribute("method"), Is.EqualTo("post"));
+        Assert.That(inline.QuerySelectorAll("input[name=__RequestVerificationToken]"), Has.Length.EqualTo(1));
+        Assert.That(((IHtmlInputElement)inline.QuerySelector("input[name=Title][required]")!).Value, Is.EqualTo("Lesson"));
     }
 
     [Test]
@@ -221,8 +224,10 @@ public sealed class ProjectEditTests
         "/Projects/{0}/Plan?from=review")]
     [TestCase("/Projects/{0}/Plan/Decide", "expectedRevision=0|candidateId={1}|choice=Keep|returnUrl=https://elsewhere.example/",
         "/Projects/{0}/Review")]
-    [TestCase("/Projects/{0}/Plan/Remove", "expectedRevision=0|startMs=1000|endMs=2000", "/Projects/{0}/Plan")]
-    [TestCase("/Projects/{0}/Plan/Remove", "", "/Projects/{0}/Plan")]
+    // The cut plan is checked on the final-cut page, so a manual cut with no return address lands there.
+    [TestCase("/Projects/{0}/Plan/Remove", "expectedRevision=0|startMs=1000|endMs=2000", "/Projects/{0}/Export")]
+    [TestCase("/Projects/{0}/Plan/Remove", "", "/Projects/{0}/Export")]
+    [TestCase("/Projects/{0}/Plan/Remove", "expectedRevision=0|startMs=1000|endMs=2000|returnUrl=/Projects/{0}/Review", "/Projects/{0}/Review")]
     [TestCase("/Projects/{0}/Export/Render", "approvalId={1}", "/Projects/{0}/Export")]
     public async Task Each_post_redirects_to_the_same_address_as_before(string path, string fields, string expected)
     {

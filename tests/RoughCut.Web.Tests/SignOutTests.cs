@@ -9,7 +9,7 @@ using RoughCut.Web.Models;
 
 namespace RoughCut.Web.Tests;
 
-// Behavioural tests for the shared-header sign-out control and POST /Account/SignOut round-trip.
+// Behavioural tests for the sign-out control in the sidebar's account menu and the POST /Account/SignOut round-trip.
 public sealed class SignOutTests
 {
     const string OwnerName = "owner";
@@ -68,7 +68,7 @@ public sealed class SignOutTests
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         var page = await PageAsync(response);
         var form = SingleSignOutForm(page);
-        Assert.That(form.Closest("header"), Is.Not.Null);
+        Assert.That(form.Closest(".rail-account"), Is.Not.Null);
     }
 
     [Test]
@@ -100,11 +100,9 @@ public sealed class SignOutTests
 
     [TestCase("/Projects")]
     [TestCase("/Projects/{0}/Review")]
-    [TestCase("/Projects/{0}/Plan")]
     [TestCase("/Projects/{0}/Export")]
     [TestCase("/Setup")]
     [TestCase("/Home/Error")]
-    [TestCase("/")]
     [TestCase("/demo")]
     [TestCase("/preview/projects")]
     [TestCase("/preview/source")]
@@ -117,14 +115,13 @@ public sealed class SignOutTests
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK), path);
         var page = await PageAsync(response);
         var form = SingleSignOutForm(page);
-        Assert.That(form.Closest("header"), Is.Not.Null, path);
+        Assert.That(form.Closest(".rail-account"), Is.Not.Null, path);
     }
 
     [TestCase("/Account/SignIn")]
     [TestCase("/")]
     [TestCase("/demo")]
     [TestCase("/demo/source")]
-    [TestCase("/demo/plan")]
     [TestCase("/demo/export")]
     public async Task Anonymous_pages_never_render_a_sign_out_form(string path)
     {

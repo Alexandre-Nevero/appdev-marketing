@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using RoughCut.Web.Jobs;
 using RoughCut.Web.Models;
 
@@ -63,6 +63,22 @@ public sealed class ProjectList(RoughCutDb db)
         }
     }
 
+    // "Artemis interview" → "Artemis interview (copy)", "… (copy 2)", … never longer than a title may be.
+    public async Task<string> CopyTitleAsync(string ownerId, string title, CancellationToken cancellation = default)
+    {
+        const int max = RoughCut.Web.Media.ImportService.TitleMaxLength;
+        var taken = (await db.Projects.AsNoTracking()
+            .Where(p => p.OwnerId == ownerId && p.Lifecycle == ProjectLifecycle.Active)
+            .Select(p => p.Title).ToListAsync(cancellation)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        title = System.Text.RegularExpressions.Regex.Replace(title, @"\s\(copy(?: \d+)?\)$", "");   // a copy of a copy is "(copy 2)"
+        for (var n = 1; ; n++)
+        {
+            var suffix = n == 1 ? " (copy)" : $" (copy {n})";
+            var name = title.Length + suffix.Length > max ? title[..(max - suffix.Length)].TrimEnd() + suffix : title + suffix;
+            if (!taken.Contains(name)) return name;
+        }
+    }
+
     async Task<Dictionary<Guid, PreparingStatus>> PreparingAsync(
         IReadOnlyList<Guid> projectIds, Dictionary<Guid, long> durations, CancellationToken cancellation)
     {
@@ -114,7 +130,7 @@ public sealed class ProjectList(RoughCutDb db)
         {
             var revisionIds = owners.Keys.ToList();
             var decisions = await db.Set<PlanDecision>().AsNoTracking()
-                .Where(d => revisionIds.Contains(d.RevisionId))
+                .Where(d => revisionIds.Contains(d.RevisionId) && d.Choice != DecisionChoice.Later)   // later: still to decide
                 .Select(d => ValueTuple.Create(d.RevisionId, d.CandidateId))
                 .ToListAsync(cancellation);
             foreach (var (revisionId, candidateId) in decisions)

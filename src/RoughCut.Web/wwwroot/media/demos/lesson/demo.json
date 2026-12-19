@@ -1,0 +1,136 @@
+{
+  "sourceMs": 77767,
+  "width": 960,
+  "height": 540,
+  "transcript": [
+    {
+      "startMs": 0,
+      "endMs": 8160,
+      "text": "Hello, Laurel. My name is Spencer Durham and I am a junior in aerospace engineering here",
+      "uncertain": false
+    },
+    {
+      "startMs": 8160,
+      "endMs": 12560,
+      "text": "at Purdue University. I was wondering what thoughts or emotions stand out for you during",
+      "uncertain": false
+    },
+    {
+      "startMs": 12560,
+      "endMs": 22740,
+      "text": "the launch and especially during the docking process when you finally arrived at the ISS.",
+      "uncertain": false
+    },
+    {
+      "startMs": 22740,
+      "endMs": 29480,
+      "text": "Thank you. Two, there are two emotions that stand out most from launch day. One is just",
+      "uncertain": false
+    },
+    {
+      "startMs": 29480,
+      "endMs": 35920,
+      "text": "this feeling of incredible support that I had from my family and from the operational",
+      "uncertain": false
+    },
+    {
+      "startMs": 35920,
+      "endMs": 43200,
+      "text": "team and by canore and from people all over the world. Friends and family, everyone in",
+      "uncertain": false
+    },
+    {
+      "startMs": 43200,
+      "endMs": 49160,
+      "text": "my communities, people I didn\u0027t even know. There\u0027s just this incredible rallying of support",
+      "uncertain": false
+    },
+    {
+      "startMs": 49160,
+      "endMs": 53920,
+      "text": "around the crew in those final few days before launch. And I\u0027d seen it for other crews",
+      "uncertain": false
+    },
+    {
+      "startMs": 53920,
+      "endMs": 59900,
+      "text": "and I got into being a part of it for other crews and getting to experience it for myself",
+      "uncertain": false
+    },
+    {
+      "startMs": 59900,
+      "endMs": 65700,
+      "text": "was just really special and it was a feeling that I\u0027ve never going to forget. So that was",
+      "uncertain": false
+    },
+    {
+      "startMs": 65700,
+      "endMs": 71240,
+      "text": "amazing and then the other part of it was just waking up on launch day feeling just",
+      "uncertain": false
+    },
+    {
+      "startMs": 71240,
+      "endMs": 77080,
+      "text": "100% ready to go start this job and go do the job that was before me.",
+      "uncertain": false
+    }
+  ],
+  "sections": [
+    {
+      "name": "Section 1",
+      "startMs": 53215,
+      "endMs": 56875
+    }
+  ],
+  "suggestions": [
+    {
+      "kind": "QuietSection",
+      "startMs": 300,
+      "endMs": 3860,
+      "reason": "3.6 s below -40 dBFS. Measured 00:00.0 to 00:04.2; 300 ms stays on each side.",
+      "flag": null,
+      "takes": []
+    },
+    {
+      "kind": "QuietSection",
+      "startMs": 16840,
+      "endMs": 22290,
+      "reason": "5.5 s below -40 dBFS. Measured 00:16.5 to 00:22.6; 300 ms stays on each side.",
+      "flag": null,
+      "takes": []
+    },
+    {
+      "kind": "RepeatedTake",
+      "startMs": 53215,
+      "endMs": 56875,
+      "reason": "100% of the words are shared. Similar wording does not mean they say the same thing.",
+      "flag": null,
+      "takes": [
+        {
+          "number": 1,
+          "startMs": 53215,
+          "endMs": 54175,
+          "words": "it for other crews and"
+        },
+        {
+          "number": 2,
+          "startMs": 55605,
+          "endMs": 56875,
+          "words": "it for other crews and"
+        }
+      ]
+    }
+  ],
+  "analysis": {
+    "transcriber": "whisper.cpp",
+    "transcriberVersion": "1.9.5",
+    "model": "ggml-base.bin",
+    "modelSha256": "60ed5bc3dd14eea856493d334349b405782ddcaf0028d4b5df4088345fba2efe",
+    "thresholdDbfs": -40,
+    "minimumMs": 1500,
+    "handleMs": 300,
+    "notes": [],
+    "builtAtUtc": "2026-12-18T07:44:38.2774651Z"
+  }
+}

@@ -75,7 +75,8 @@ public sealed class RetryNormalizeTests
 
         // Assert
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
-        Assert.That(response.Headers.Location?.OriginalString, Is.EqualTo("/Projects"));
+        // Back to the project's own page, which shows the preparation running again.
+        Assert.That(response.Headers.Location?.OriginalString, Is.EqualTo($"/Projects/{project}"));
         app.WithDb(db =>
         {
             Assert.That(db.Jobs.Single(j => j.Id == failed.Id).State, Is.EqualTo(JobState.Failed));

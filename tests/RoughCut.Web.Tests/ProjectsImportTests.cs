@@ -83,7 +83,7 @@ public sealed class ProjectsImportTests
 
         // Assert
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
-        Assert.That(response.Headers.Location?.OriginalString, Is.EqualTo("/Projects"));
+        Assert.That(response.Headers.Location?.OriginalString, Does.Match("^/Projects/[0-9a-f-]{36}$"));   // the new project's processing page
         var row = Expect.Single(Rows(await Page(await client.GetAsync("/Projects"))));
         Assert.That(row, Does.Contain("Lesson 4 - Recursion"));
         Assert.That(row, Does.Contain("Ready"));

@@ -53,6 +53,10 @@ public static class ReviewScreenBuilder
             ApprovalId = plan.ApprovalId,
             ManualRemoved = Timeline.Normalize(manual),
             HasHiddenRemovals = plan.HasHiddenRemovals,
+            CanUndo = plan.CanUndo,
+            CanRedo = plan.CanRedo,
+            AnalysisNotes = plan.Notes,
+            Analyzed = plan.Analyzed,
             SourceHref = $"/Projects/{project.Id}/Review",
             PlanHref = $"/Projects/{project.Id}/Plan",
             ExportHref = $"/Projects/{project.Id}/Export",
@@ -70,19 +74,23 @@ public static class ReviewScreenBuilder
 
     static Suggestion? Map(CandidateView candidate, int number, DetectorSettings? settings)
     {
-        if (candidate.Kind == CandidateKind.Quiet)
+        var markedLater = candidate.Decision == DecisionChoice.Later;
+        if (candidate.Kind is CandidateKind.Quiet or CandidateKind.Trim)
         {
             if ((candidate.Proposed ?? candidate.Measured) is not { } range) return null;
             var proposed = ToRange(range);
-            return new Suggestion(number, SuggestionKind.QuietSection, proposed, candidate.Decision switch
-            {
-                null => Decision.Pending,
-                DecisionChoice.Keep => Decision.Kept,
-                _ => Decision.Removed,
-            }, QuietReason(candidate, proposed, settings))
+            var trim = candidate.Kind == CandidateKind.Trim;
+            return new Suggestion(number, trim ? SuggestionKind.ExtraFootage : SuggestionKind.QuietSection, proposed,
+                candidate.Decision switch
+                {
+                    null or DecisionChoice.Later => Decision.Pending,
+                    DecisionChoice.Keep => Decision.Kept,
+                    _ => Decision.Removed,
+                }, trim ? TrimReason(proposed, candidate.Measured) : QuietReason(candidate, proposed, settings))
             {
                 CandidateId = candidate.Id,
                 FlagsAcknowledged = candidate.FlagsAcknowledged,
+                Later = markedLater,
             };
         }
 
@@ -102,8 +110,14 @@ public static class ReviewScreenBuilder
             Flag = candidate.Flags.Count > 0 ? string.Join("; ", candidate.Flags) : null,
             CandidateId = candidate.Id,
             FlagsAcknowledged = candidate.FlagsAcknowledged,
+            Later = markedLater,
         };
     }
+
+    // Measured is the spoken part next to the trim: before it for a head trim, after it for a tail trim.
+    static string TrimReason(TimeRange proposed, PlanRange? speech) => proposed.Start == 0
+        ? $"Nothing is said in the first {Timeline.Seconds(proposed.End)}. Often this is you settling in or starting the camera."
+        : $"Nothing is said in the last {Timeline.Seconds(proposed.Length)}. Often this is you reaching to stop the recording.";
 
     static IReadOnlyList<Section> MapSections(IReadOnlyList<SectionView> sections)
     {

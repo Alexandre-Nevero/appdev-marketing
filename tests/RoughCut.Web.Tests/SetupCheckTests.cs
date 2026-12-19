@@ -39,6 +39,23 @@ public sealed class SetupCheckTests : IDisposable
     static Tool Row(SetupScreen screen, string name) => Expect.Single(screen.Tools, t => t.Name == name);
 
     [Test]
+    public void The_nav_sees_a_missing_tool_only_when_a_file_is_not_there()
+    {
+        string Touch(string name) { var path = Path.Combine(folder, name); File.WriteAllText(path, ""); return path; }
+        var tools = new LocalToolsOptions
+        {
+            FfmpegPath = Touch("ffmpeg"), FfprobePath = Touch("ffprobe"),
+            WhisperCliPath = Touch("whisper-cli"), WhisperModelPath = Touch("ggml-base.bin"),
+        };
+
+        Assert.That(SetupCheck.AnyMissing(tools), Is.False);
+        tools.WhisperModelPath = Path.Combine(folder, "not-downloaded.bin");
+        Assert.That(SetupCheck.AnyMissing(tools), Is.True);
+        tools.WhisperModelPath = null;
+        Assert.That(SetupCheck.AnyMissing(tools), Is.True);
+    }
+
+    [Test]
     [Category("RealMedia")]
     public async Task FFmpeg_found_on_PATH_says_where_it_was_found()
     {

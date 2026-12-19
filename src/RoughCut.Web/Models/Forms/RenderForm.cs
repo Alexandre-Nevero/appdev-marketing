@@ -8,4 +8,7 @@ public sealed class RenderForm
 {
     [Required]
     public Guid? ApprovalId { get; set; }
+
+    // The output frame height; empty is the source size. ExportService refuses a height the source cannot be made at.
+    public int? Height { get; set; }
 }

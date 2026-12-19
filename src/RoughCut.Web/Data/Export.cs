@@ -11,6 +11,7 @@ public sealed class ExportRecord
     public int PlanRevision { get; set; }
     public required string Digest { get; set; }
     public long OutputMs { get; set; }
+    public int? Height { get; set; }              // output frame height when scaled down; null: the source size
     public required string Folder { get; set; }   // generated private folder holding the video and the package
     public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
 }

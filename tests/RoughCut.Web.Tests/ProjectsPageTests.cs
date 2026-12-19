@@ -111,11 +111,13 @@ public sealed class ProjectsPageTests : IDisposable
         Assert.That(actions, Is.EquivalentTo(new[]
         {
             $"/Projects/{unfinished}/Delete",
+            $"/Projects/{ready}/Edit",
+            $"/Projects/{ready}/Duplicate",
             $"/Projects/{ready}/Delete",
             $"/Projects/{preparing}/RetryNormalize",
+            $"/Projects/{preparing}/Edit",
             $"/Projects/{preparing}/Delete",
-            "/Projects/Import",
-        }));
+        }));   // the upload form has its own page, /Projects/New
         foreach (var form in page.QuerySelectorAll("main form"))
         {
             Assert.That(form.GetAttribute("method"), Is.EqualTo("post"));

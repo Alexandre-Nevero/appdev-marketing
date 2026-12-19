@@ -1,73 +1,51 @@
-﻿@model SignInViewModel
+@model SignInViewModel
 @{
     Layout = null;
     ViewData["Title"] = "Sign in";
-    ViewData["AuthCurrent"] = "signin";
     var invalid = !ViewData.ModelState.IsValid;
     var hosted = !Network.Value.LoopbackOnly;
 }
 @* The form is the whole contract: action, field names (UserName, Password, ReturnUrl), the antiforgery
    token, and error text that comes from the server (ModelState). Restyle freely around it. *@
 <!DOCTYPE html>
-<html lang="en" data-theme="light">
+<html lang="en" data-theme="dark">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#111113">
     <title>Sign in · Cutlist</title>
     <meta name="description" content="@(hosted ? "Owner access to Cutlist, the rough-cut assistant. Your recordings are uploaded to and stored on the Cutlist server." : "Owner access to Cutlist, the local rough-cut assistant. Your recordings stay on this computer.")">
-    <script>
-        try {
-            var t = localStorage.getItem('dim-theme');
-            if (t === 'dark') document.documentElement.setAttribute('data-theme', 'dark');
-            else if (t === 'system') document.documentElement.removeAttribute('data-theme');
-            else document.documentElement.setAttribute('data-theme', 'light');
-        } catch (e) { /* private mode: stay light */ }
-    </script>
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg">
-    <link rel="preload" href="/fonts/dimension/poppins-latin-500-normal.woff2" as="font" type="font/woff2" crossorigin>
-    <link rel="preload" href="/fonts/dimension/geist-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
-    <link rel="stylesheet" href="~/css/dimension-site.css" asp-append-version="true">
-    <link rel="stylesheet" href="~/css/header.css" asp-append-version="true">
-    <link rel="stylesheet" href="~/css/sign-in.css" asp-append-version="true">
+    <link rel="icon" href="/favicon.png" type="image/png">
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+    <link rel="preload" href="/fonts/instrument-sans-latin-standard-normal.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="~/css/cl.css" asp-append-version="true">
+    <link rel="stylesheet" href="~/css/cl-pages.css" asp-append-version="true">
 </head>
-<body class="dim-page motion-v2 auth-page">
-    <a class="dim-skip" href="#main">Skip to content</a>
+<body class="auth-page">
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="site-top">
+        <a class="brand" href="/" aria-label="Cutlist, home"><img src="/media/brand/cutlist-logo.webp" width="118" height="28" alt=""></a>
+        <div class="site-top-end"><a class="btn btn-pill btn-sm site-cta" href="/demo?fresh=true">Try the sample</a></div>
+    </header>
 
-    <partial name="_SiteHeader" />
-
-    <main id="main" class="auth-main">
-        <section class="auth-shell" aria-labelledby="sign-in-heading">
-            <header class="auth-head">
-                <h1 class="auth-title" id="sign-in-heading">Sign in to Cutlist</h1>
-            </header>
-
+    <main id="main" class="auth">
+        <section class="auth-card panel" aria-labelledby="sign-in-heading">
+            <h1 id="sign-in-heading">Sign in to Cutlist</h1>
             <form class="auth-form" asp-controller="Account" asp-action="SignIn" method="post">
                 <div asp-validation-summary="ModelOnly" class="auth-error" role="alert"></div>
                 <input type="hidden" asp-for="ReturnUrl">
-
-                <div class="auth-field">
-                    <label class="auth-label" asp-for="UserName"></label>
+                <div class="field">
+                    <label asp-for="UserName"></label>
                     <input asp-for="UserName" type="text" autocomplete="username" required
                            aria-invalid="@(invalid ? "true" : null)" autofocus>
                 </div>
-
-                <div class="auth-field">
-                    <label class="auth-label" asp-for="Password"></label>
+                <div class="field">
+                    <label asp-for="Password"></label>
                     <input asp-for="Password" type="password" autocomplete="current-password" required
                            aria-invalid="@(invalid ? "true" : null)">
                 </div>
-
-                <button class="auth-submit" type="submit">Sign in</button>
+                <button class="btn btn-primary btn-lg auth-submit" type="submit">Sign in</button>
             </form>
-
-            <p class="auth-privacy">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false">
-                    <rect x="3.75" y="6" width="16.5" height="12" rx="2.5" stroke="currentColor" stroke-width="1.5"></rect>
-                    <path d="M3.75 13h16.5" stroke="currentColor" stroke-width="1.5"></path>
-                    <circle cx="7.25" cy="15.5" r="1" fill="currentColor"></circle>
-                </svg>
-                <span>@(hosted ? "Your recordings are uploaded to and stored on the Cutlist server." : "Your recordings stay on this computer.")</span>
-            </p>
         </section>
     </main>
 
@@ -86,6 +64,5 @@
             if (form.contains(document.activeElement)) wake();
         })();
     </script>
-    <script src="~/js/dimension-site.js" asp-append-version="true" defer></script>
 </body>
 </html>

@@ -131,8 +131,7 @@ public sealed class EndToEndRetakeTests
         for (var step = 0; step < 20; step++)
         {
             var currentReview = await Page($"/Projects/{projectId}/Review");
-            var planPage = await Page($"/Projects/{projectId}/Plan");
-            var rev = Revision(planPage);
+            var rev = currentReview.QuerySelector("[data-editor]")!.GetAttribute("data-revision")!;
 
             // Find the repeat candidate's "Remove" (Keep take 2 / remove take 1) or any remaining pending candidate.
             Guid? repeatId = null;
@@ -192,26 +191,16 @@ public sealed class EndToEndRetakeTests
         Assert.That(decidedRepeat, Is.True, "expected to decide Remove on the confirmed repeat candidate");
         Assert.That(removedTake1Ms, Is.GreaterThan(0));
 
-        // 7. Approve the exact plan revision.
-        var planToApprove = await Page($"/Projects/{projectId}/Plan");
-        var approvePost = await client.PostAsync($"/Projects/{projectId}/Plan",
-            new FormUrlEncodedContent(new Dictionary<string, string>
-            {
-                ["__RequestVerificationToken"] = Token(planToApprove, $"/Projects/{projectId}/Plan")!,
-                ["expectedRevision"] = Revision(planToApprove),
-                ["digest"] = Digest(planToApprove),
-                ["reviewed"] = "true",
-            }));
-        Assert.That(approvePost.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
-
-        // 8. Render and wait for completion.
+        // 7-8. Export from the final-cut page: it approves the exact plan revision and digest shown, then renders.
         var exportPage = await Page($"/Projects/{projectId}/Export");
-        var renderForm = Expect.Single(exportPage.QuerySelectorAll($"form[action='/Projects/{projectId}/Export/Render']"));
-        var renderPost = await client.PostAsync($"/Projects/{projectId}/Export/Render",
+        Expect.Single(exportPage.QuerySelectorAll($"form[action='/Projects/{projectId}/Export/Start']"));
+        var renderPost = await client.PostAsync($"/Projects/{projectId}/Export/Start",
             new FormUrlEncodedContent(new Dictionary<string, string>
             {
-                ["__RequestVerificationToken"] = Token(exportPage, "/Export/Render")!,
-                ["approvalId"] = renderForm.QuerySelector("input[name=approvalId]")!.GetAttribute("value")!,
+                ["__RequestVerificationToken"] = Token(exportPage, "/Export/Start")!,
+                ["expectedRevision"] = Revision(exportPage),
+                ["digest"] = Digest(exportPage),
+                ["height"] = "",
             }));
         Assert.That(renderPost.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
 
@@ -303,10 +292,10 @@ public sealed class EndToEndRetakeTests
     }
 
     static string Revision(IDocument page) =>
-        page.QuerySelector("form[data-approve-form] input[name=expectedRevision]")!.GetAttribute("value")!;
+        page.QuerySelector("form[action$='/Export/Start'] input[name=expectedRevision]")!.GetAttribute("value")!;
 
     static string Digest(IDocument page) =>
-        page.QuerySelector("form[data-approve-form] input[name=digest]")!.GetAttribute("value")!;
+        page.QuerySelector("form[action$='/Export/Start'] input[name=digest]")!.GetAttribute("value")!;
 
     static string? Token(IDocument page, string actionFragment)
     {

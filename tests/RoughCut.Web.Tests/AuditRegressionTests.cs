@@ -171,13 +171,15 @@ public sealed class AuditRegressionTests
         SeedThreeTakes();
         using var client = await app.SignedInClientAsync(Email, Password);
         var page = new AngleSharp.Html.Parser.HtmlParser().ParseDocument(await client.GetStringAsync($"/Projects/{project}/Review"));
-        var form = page.QuerySelector("form[action$='/Source/Analyze']")!;
-        Expect.Some(form.Children, c => c.LocalName == "button" && c.TextContent.Trim() == "Find suggestions");
-        var settings = form.QuerySelector("details.disclosure")!;
+        // Finding suggestions again runs on the defaults unless a field is filled; the settings sit in one closed menu.
+        var settings = page.QuerySelector("details#source-tools")!;
         Assert.That(settings.HasAttribute("open"), Is.False);
-        Assert.That(settings.QuerySelector("summary")!.TextContent.Trim(), Is.EqualTo("Settings"));
-        var fields = settings.QuerySelectorAll("label");
-        Assert.That(fields.Select(f => f.TextContent.Trim()), Is.EqualTo(["Quiet below (dB)", "Shortest quiet section (ms)", "Padding kept each side (ms)"]));
+        Assert.That(settings.QuerySelector("summary")!.GetAttribute("aria-label"), Is.EqualTo("Detection settings"));
+        var form = settings.QuerySelector("form[action$='/Source/Analyze']")!;
+        Assert.That(form.QuerySelector("button")!.TextContent.Trim(), Is.EqualTo("Find suggestions again"));
+        var fields = form.QuerySelectorAll("label");
+        Expect.Each(fields, f => Assert.That(f.QuerySelector("input")!.GetAttribute("value"), Is.Null));   // empty: the defaults
+        Assert.That(fields.Select(f => f.TextContent.Trim()), Is.EqualTo(["Quiet below (dB)", "Shortest pause (ms)", "Padding kept each side (ms)"]));
         Assert.That(fields.Select(f => f.QuerySelector("input")!.GetAttribute("name")), Is.EqualTo(["thresholdDbfs", "minimumMs", "handleMs"]));
         var defaults = Analysis.DetectorSettings.Default;
         var invariant = System.Globalization.CultureInfo.InvariantCulture;
@@ -357,7 +359,7 @@ public sealed class AuditRegressionTests
         Assert.That((await Plans(p => p.RemoveAsync(owner, project, 0, 5970, 6000))).Error, Is.Null);   // marker starts at 99.5 %
         var client = await app.SignedInClientAsync(Email, Password);
 
-        var response = await client.GetAsync($"/Projects/{project}/Plan");
+        var response = await client.GetAsync($"/Projects/{project}/Export");   // the final cut page draws the plan
 
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
     }

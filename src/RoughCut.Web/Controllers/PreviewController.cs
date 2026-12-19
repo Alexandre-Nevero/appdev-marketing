@@ -34,27 +34,7 @@ public class PreviewController(IWebHostEnvironment env) : Controller
     public IActionResult Source(string? state) => Screen("~/Views/Review/Source.cshtml", PreviewSamples.Plan(Request.Query, state));
 
     [HttpGet("/preview/plan")]
-    public IActionResult Plan(string? state) => Screen("~/Views/Review/Plan.cshtml", PreviewSamples.Plan(Request.Query, state));
-
-    [HttpPost("/preview/plan")]
-    [ValidateAntiForgeryToken]
-    public IActionResult Approve([FromQuery] string? state, [FromForm(Name = "")] SampleApprovalForm form)
-    {
-        if (!env.IsDevelopment()) return NotFound();
-
-        var plan = PreviewSamples.Plan(Request.Query, state);
-        if (!ModelState.IsValid || plan.Pending != 0 || plan.Kept.Count == 0 ||
-            plan.State is "conflict" or "no-kept" || plan.Suggestions.Any(s =>
-                s is { Flag: not null, Decision: Decision.Removed } && !form.Acknowledged.Contains(s.Number)))
-        {
-            ViewData["ApprovalError"] = "Keep or review remaining suggestions before approving.";
-            return Screen("~/Views/Review/Plan.cshtml", plan);
-        }
-
-        // Only the Development fixture is carried in the URL. The backend owns the stored approval.
-        return Redirect(Microsoft.AspNetCore.WebUtilities.QueryHelpers.AddQueryString(
-            plan.PlanHref, "state", "approved"));
-    }
+    public IActionResult Plan() => env.IsDevelopment() ? Redirect("/preview/export" + Request.QueryString) : NotFound();
 
     [HttpGet("/preview/export")]
     public IActionResult Export(string? state) => Screen("~/Views/Export/Index.cshtml", PreviewSamples.Export(Request.Query, state));

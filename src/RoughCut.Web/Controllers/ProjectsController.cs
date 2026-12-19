@@ -11,7 +11,7 @@ namespace RoughCut.Web.Controllers;
 // F-001 Projects page: the signed-in owner's projects and the real import. Owner only (FRD §5.3).
 [Authorize]
 public class ProjectsController(ProjectList projects, ImportService import, UserManager<IdentityUser> users,
-    ProjectDeletion deletion) : Controller
+    ProjectDeletion deletion, RoughCut.Web.Jobs.ProgressService progress) : Controller
 {
     const long FormBytes = 1_073_741_824 + 1_048_576;   // FRD Q:input 1 GiB file, plus room for the other fields
 
@@ -21,9 +21,48 @@ public class ProjectsController(ProjectList projects, ImportService import, User
     public async Task<IActionResult> Index(CancellationToken cancellation) =>
         View(new ProjectsViewModel
         {
-            Projects = await projects.ForOwnerAsync(Owner, cancellation),
+            Projects = await ListAsync(cancellation),
             UnfinishedDeletions = await deletion.UnfinishedAsync(Owner, cancellation),
         });
+
+    // The dedicated upload page: one recording, its title and the consent, nothing else.
+    [HttpGet("/Projects/New")]
+    public IActionResult New() => View(new ProjectsViewModel { Uploading = true });
+
+    // A project's own address: the processing screen until its first analysis is done, then the editor.
+    [HttpGet("/Projects/{id:guid}")]
+    public async Task<IActionResult> Open(Guid id, CancellationToken cancellation)
+    {
+        var status = await progress.ForProjectAsync(Owner, id, cancellation);
+        if (status is null) return NotFound();
+        if (status.Ready) return Redirect($"/Projects/{id}/Review");
+        return View("Processing", status);
+    }
+
+    // What the processing screen and the dashboard poll. state changes when a stage moves on (the page then reloads).
+    [HttpGet("/Projects/{id:guid}/Status")]
+    public async Task<IActionResult> Status(Guid id, CancellationToken cancellation)
+    {
+        var status = await progress.ForProjectAsync(Owner, id, cancellation);
+        if (status is null) return NotFound();
+        Response.Headers.CacheControl = "no-store";
+        return Json(new
+        {
+            state = string.Join(',', status.Steps.Select(s => $"{s.Key}:{s.State}")) + (status.Ready ? ":ready" : ""),
+            done = status.Ready || status.Error is not null,
+            ready = status.Ready,
+            steps = status.Steps.Select(s => new { s.Key, s.Label, state = s.State.ToString().ToLowerInvariant(), s.Detail, s.Fraction }),
+            error = status.Error,
+        });
+    }
+
+    // The dashboard's projects, each with where it is between upload and review.
+    async Task<IReadOnlyList<ProjectSummary>> ListAsync(CancellationToken cancellation)
+    {
+        var list = await projects.ForOwnerAsync(Owner, cancellation);
+        var states = await progress.ForProjectsAsync(Owner, [.. list.Select(p => p.Id)], cancellation);
+        return [.. list.Select(p => p with { Progress = states.GetValueOrDefault(p.Id) })];
+    }
 
     [HttpPost("/Projects/Import")]
     [ValidateAntiForgeryToken]
@@ -40,21 +79,16 @@ public class ProjectsController(ProjectList projects, ImportService import, User
             // The service checks the form again, then the file itself: byte cap, probe and tested list.
             await using var upload = form.Recording!.OpenReadStream();
             var result = await import.ImportAsync(Owner, form.Title, form.Consent, form.Recording.FileName, upload, cancellation);
-            if (result.ProjectId is not null) return RedirectToAction(nameof(Index));   // Ready or Rejected: the new row explains which
+            // Ready or Rejected: the project's own page shows its processing, or why it cannot be used.
+            if (result.ProjectId is { } created) return RedirectToAction(nameof(Open), new { id = created });
             foreach (var error in result.Errors) ModelState.AddModelError(error.Field, error.Message);
         }
 
         if (ModelState.Any(entry => entry.Key != "" && entry.Value is { Errors.Count: > 0 }))
             ModelState.AddModelError("", "Check the highlighted fields or time ranges.");   // ERR-001
 
-        var model = new ProjectsViewModel
-        {
-            Projects = await projects.ForOwnerAsync(Owner, cancellation),
-            UnfinishedDeletions = await deletion.UnfinishedAsync(Owner, cancellation),
-            Title = form.Title,
-            Consent = form.Consent,
-        };
-        return View(nameof(Index), model);
+        // The upload page again, with the typed title kept and each refused field marked.
+        return View(nameof(New), new ProjectsViewModel { Uploading = true, Title = form.Title, Consent = form.Consent });
     }
 
     [HttpPost("/Projects/{id:guid}/RetryNormalize")]
@@ -63,7 +97,7 @@ public class ProjectsController(ProjectList projects, ImportService import, User
     {
         var error = await import.RetryNormalizeAsync(Owner, id, cancellation);
         if (error == "Sign in or open a project you own.") return NotFound();
-        return RedirectToAction(nameof(Index));
+        return RedirectToAction(nameof(Open), new { id });
     }
 
     // F-001 rename. Another owner's, missing or deleting project is a plain 404 (ERR-004).
@@ -93,6 +127,19 @@ public class ProjectsController(ProjectList projects, ImportService import, User
         return form.CurrentTitle is null ? NotFound() : View(form);
     }
 
+    // A second project from the same original, analysed afresh; opens on its processing page.
+    [HttpPost("/Projects/{id:guid}/Duplicate")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Duplicate(Guid id, CancellationToken cancellation)
+    {
+        var title = (await projects.ForOwnerAsync(Owner, cancellation)).FirstOrDefault(p => p.Id == id)?.Title;
+        if (title is null) return NotFound();
+        var result = await import.DuplicateAsync(Owner, id, await projects.CopyTitleAsync(Owner, title, cancellation), cancellation);
+        if (result.ProjectId is { } created) return RedirectToAction(nameof(Open), new { id = created });
+        if (result.Errors.Any(e => e.Message == "Sign in or open a project you own.")) return NotFound();
+        return Problem(result.Errors.FirstOrDefault()?.Message, statusCode: StatusCodes.Status503ServiceUnavailable);
+    }
+
     // F-008: deliberate, confirmed, antiforgery-checked. Deleting again retries an unfinished cleanup.
     [HttpPost("/Projects/{id:guid}/Delete")]
     [ValidateAntiForgeryToken]
@@ -107,7 +154,7 @@ public class ProjectsController(ProjectList projects, ImportService import, User
             Response.StatusCode = StatusCodes.Status409Conflict;
             return View(nameof(Index), new ProjectsViewModel
             {
-                Projects = await projects.ForOwnerAsync(Owner, cancellation),
+                Projects = await ListAsync(cancellation),
                 UnfinishedDeletions = await deletion.UnfinishedAsync(Owner, cancellation),
             });
         }

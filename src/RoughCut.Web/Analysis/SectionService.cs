@@ -80,6 +80,40 @@ public sealed class SectionService(RoughCutDb db)
         }, cancellation);
     }
 
+    // The automatic first pass (AutoPipeline): every current transcript proposal becomes a section, as proposed, before
+    // the first analysis compares their takes. Grouping is not a cut: each comparison is still a pending suggestion the
+    // owner decides (BR-001), and "Keep both" declines it. Returns how many sections were added.
+    public async Task<int> ConfirmAllProposalsAsync(string ownerId, Guid projectId, CancellationToken cancellation = default)
+    {
+        var durationMs = await DurationAsync(ownerId, projectId, cancellation);
+        if (durationMs is null) return 0;
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellation);
+        var (revision, _, proposals) = await ProposeAsync(projectId, cancellation);
+        if (revision is null || proposals.Count == 0) return 0;
+
+        var taken = new List<PlanRange>();
+        var added = 0;
+        foreach (var proposal in proposals)
+        {
+            var takes = proposal.Takes.Select(t => new PlanRange(t.StartMs, t.EndMs)).ToList();
+            if (!RenderPlan.IsValid(durationMs.Value, takes)
+                || takes.Any(t => taken.Any(o => t.StartMs < o.EndMs && o.StartMs < t.EndMs))) continue;
+            taken.AddRange(takes);
+            db.Sections.Add(new TakeSection
+            {
+                ProjectId = projectId,
+                FromProposal = true,
+                Takes = [.. takes.Select((t, index) => new ConfirmedTake { Index = index, StartMs = t.StartMs, EndMs = t.EndMs })],
+            });
+            added++;
+        }
+        if (added == 0) return 0;
+        await PlanService.RegroupAsync(db, projectId, [], cancellation);
+        if (!await db.SaveIfActiveAsync(projectId, cancellation)) return 0;
+        await transaction.CommitAsync(cancellation);
+        return added;
+    }
+
     public async Task<IReadOnlyList<SectionView>> ListAsync(string ownerId, Guid projectId, CancellationToken cancellation = default)
     {
         if (await DurationAsync(ownerId, projectId, cancellation) is null) return [];

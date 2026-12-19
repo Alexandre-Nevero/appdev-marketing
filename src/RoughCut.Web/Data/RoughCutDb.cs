@@ -68,6 +68,7 @@ public sealed class RoughCutDb : IdentityDbContext<IdentityUser>
         {
             revision.HasOne<Project>().WithMany().HasForeignKey(r => r.ProjectId).OnDelete(DeleteBehavior.Restrict);
             revision.HasIndex(r => new { r.ProjectId, r.Number }).IsUnique();   // two edits from one revision cannot both win
+            revision.Property(r => r.Kind).HasConversion<string>().HasMaxLength(16).HasDefaultValue(PlanEditKind.Edit);
             revision.HasMany(r => r.Removed).WithOne().HasForeignKey(c => c.RevisionId).OnDelete(DeleteBehavior.Cascade);
         });
         model.Entity<PlanCut>().HasIndex(c => new { c.RevisionId, c.Index }).IsUnique();

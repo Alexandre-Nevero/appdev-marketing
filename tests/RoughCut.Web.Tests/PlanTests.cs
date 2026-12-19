@@ -346,4 +346,83 @@ public sealed class PlanTests
         Assert.That((await Current()).Approval, Is.EqualTo(ApprovalState.Approved));
         Assert.That((await Plans(p => p.ApprovedSnapshotAsync(project)))!.PlanRevision, Is.EqualTo(1));
     }
+
+    // ---- Undo and redo ---------------------------------------------------------------------------
+
+    [Test]
+    public async Task Undo_and_redo_step_through_the_owners_edits_as_new_revisions()
+    {
+        await Plans(p => p.RemoveAsync(owner, project, 0, 1000, 2000));
+        var second = await Plans(p => p.RemoveAsync(owner, project, 1, 4000, 5000));
+        Assert.That(second.Plan!.CanUndo, Is.True);
+        Assert.That(second.Plan.CanRedo, Is.False);
+
+        var undone = await Plans(p => p.UndoAsync(owner, project, 2));
+        Assert.That(undone.Error, Is.Null);
+        Assert.That(undone.Plan!.Revision, Is.EqualTo(3));
+        Assert.That(undone.Plan.Removed, Is.EqualTo([R(1000, 2000)]));
+        Assert.That(undone.Plan.CanRedo, Is.True);
+
+        var first = await Plans(p => p.UndoAsync(owner, project, 3));
+        Assert.That(first.Plan!.Removed, Is.Empty);
+        Assert.That(first.Plan.CanUndo, Is.False);
+
+        var redone = await Plans(p => p.RedoAsync(owner, project, 4));
+        Assert.That(redone.Plan!.Revision, Is.EqualTo(5));
+        Assert.That(redone.Plan.Removed, Is.EqualTo([R(1000, 2000)]));
+        var again = await Plans(p => p.RedoAsync(owner, project, 5));
+        Assert.That(again.Plan!.Removed, Is.EqualTo([R(1000, 2000), R(4000, 5000)]));
+        Assert.That(again.Plan.CanRedo, Is.False);
+
+        // History is never rewritten: every step is its own immutable revision.
+        app.WithDb(db => Assert.That(db.PlanRevisions.Count(r => r.ProjectId == project), Is.EqualTo(6)));
+    }
+
+    [Test]
+    public async Task A_new_edit_after_undo_drops_the_redo()
+    {
+        await Plans(p => p.RemoveAsync(owner, project, 0, 1000, 2000));
+        await Plans(p => p.UndoAsync(owner, project, 1));
+
+        var edit = await Plans(p => p.RemoveAsync(owner, project, 2, 3000, 3500));
+
+        Assert.That(edit.Plan!.CanRedo, Is.False);
+        var redo = await Plans(p => p.RedoAsync(owner, project, 3));
+        Assert.That(redo.Plan!.Revision, Is.EqualTo(3));
+        Assert.That(redo.Plan.Removed, Is.EqualTo([R(3000, 3500)]));
+    }
+
+    [Test]
+    public async Task Undo_with_nothing_to_undo_saves_nothing()
+    {
+        var result = await Plans(p => p.UndoAsync(owner, project, 0));
+
+        Assert.That(result.Error, Is.Null);
+        Assert.That(result.Plan!.Revision, Is.EqualTo(0));
+        app.WithDb(db => Assert.That(db.PlanRevisions.Count(r => r.ProjectId == project), Is.LessThanOrEqualTo(1)));
+    }
+
+    [Test]
+    public async Task Undo_from_an_older_revision_is_refused()
+    {
+        await Plans(p => p.RemoveAsync(owner, project, 0, 1000, 2000));
+        await Plans(p => p.RemoveAsync(owner, project, 1, 3000, 4000));
+
+        var stale = await Plans(p => p.UndoAsync(owner, project, 1));
+
+        Assert.That(stale.Error, Is.EqualTo(Changed));
+        Assert.That((await Current()).Revision, Is.EqualTo(2));
+    }
+
+    [Test]
+    public async Task Undo_revokes_the_approval_like_any_edit()
+    {
+        var edited = (await Plans(p => p.RemoveAsync(owner, project, 0, 1000, 2000))).Plan!;
+        await Plans(p => p.ApproveAsync(owner, project, 1, edited.Digest, true));
+
+        await Plans(p => p.UndoAsync(owner, project, 1));
+
+        Assert.That((await Current()).Approval, Is.EqualTo(ApprovalState.Revoked));
+        Assert.That(await Plans(p => p.ApprovedSnapshotAsync(project)), Is.Null);
+    }
 }

@@ -214,7 +214,7 @@ public sealed class ImportFormTests
         // Assert
         var forms = page.QuerySelectorAll("form");
         Assert.That(forms.Select(f => f.QuerySelectorAll("input[name=__RequestVerificationToken]").Length), Is.All.EqualTo(1));
-        var delete = page.QuerySelector("#project-list form")!;
+        var delete = page.QuerySelector("#project-list form.pc-delete")!;
         Assert.That(delete.GetAttribute("action"), Is.EqualTo($"/Projects/{project}/Delete"));
         Assert.That(delete.GetAttribute("method"), Is.EqualTo("post"));
 

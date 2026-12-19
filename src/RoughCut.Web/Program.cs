@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Options;
@@ -54,10 +54,13 @@ builder.Services.AddAuthorizationBuilder()
 builder.Services.AddScoped<RoughCut.Web.Data.OwnerBootstrap>();
 builder.Services.AddScoped<RoughCut.Web.Data.ProjectList>();
 builder.Services.AddScoped<RoughCut.Web.Media.SetupCheck>();
+builder.Services.AddSingleton<RoughCut.Web.Controllers.DemoLibrary>();   // public demo projects, read from wwwroot/media/demos
 
 // F-007 background jobs: queue, runner and the single background worker.
 builder.Services.AddScoped<RoughCut.Web.Jobs.JobQueue>();
 builder.Services.AddScoped<RoughCut.Web.Jobs.JobRunner>();
+builder.Services.AddScoped<RoughCut.Web.Jobs.AutoPipeline>();
+builder.Services.AddScoped<RoughCut.Web.Jobs.ProgressService>();
 builder.Services.AddSingleton<RoughCut.Web.Jobs.ActiveRuns>();   // which jobs are running right now, in this process
 // Recorded beside each tool's process ID: only this computer can see its own tools exit, in every network mode.
 builder.Services.AddSingleton(new RoughCut.Web.Jobs.ToolHost(Environment.MachineName));

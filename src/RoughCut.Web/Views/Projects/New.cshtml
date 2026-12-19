@@ -1,0 +1,24 @@
+@model ProjectsViewModel
+@{
+    ViewData["Title"] = "New project";
+    ViewData["Place"] = "new";
+}
+@section Styles {
+    <link rel="stylesheet" href="~/css/cl-pages.css" asp-append-version="true">
+}
+@section Scripts {
+    <script src="~/js/upload.js" asp-append-version="true" defer></script>
+}
+
+<main id="main" class="page page--narrow up-page">
+    <nav class="crumbs" aria-label="Breadcrumb"><a href="/Projects">Projects</a><svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#caret-right"></use></svg><span>New project</span></nav>
+    <header class="page-head">
+        <div>
+            <h1 id="add-heading">New project</h1>
+            <p>Add one recording. Cutlist reads it, then shows you what it found.</p>
+        </div>
+    </header>
+    <section aria-labelledby="add-heading">
+        <partial name="~/Views/Projects/_Upload.cshtml" model="Model" />
+    </section>
+</main>

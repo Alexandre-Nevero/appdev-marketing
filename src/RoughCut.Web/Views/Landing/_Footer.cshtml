@@ -1,0 +1,70 @@
+@using RoughCut.Web.Controllers
+@inject DemoLibrary Demos
+@{
+    // Shared by the landing page and /privacy. On the landing page in-page links are plain fragments, so its header
+    // keeps the only "/#steps"; elsewhere they lead back to the landing page.
+    var demos = Demos.Cards();
+    var signedIn = User.Identity?.IsAuthenticated == true;
+    var home = ViewData["Place"] as string == "home";
+    var to = home ? "" : "/";
+}
+@* Footer: what Cutlist is, where everything on this page lives, the open-source tools it runs on, and credits.
+   Every link goes somewhere real. *@
+<footer class="lp-footer">
+    <div class="lp-wrap">
+        <div class="lf-top">
+            <div class="lf-brand">
+                <a class="lf-logo" href="@(home ? "#main" : "/")" aria-label="@(home ? "Cutlist, back to top" : "Cutlist, home")"><img src="/media/brand/cutlist-logo.webp" width="135" height="32" alt=""></a>
+                <p>A rough-cut assistant for talking videos. It finds retakes, long pauses and extra footage, and you approve every cut.</p>
+            </div>
+            <nav class="lf-nav" aria-label="Footer">
+                <div class="lf-col">
+                    <h2>Product</h2>
+                    <ul>
+                        <li><a href="@(to)#features">Features</a></li>
+                        <li><a href="@(to)#steps">How it works</a></li>
+                        <li><a href="/privacy">Privacy</a></li>
+                        <li><a href="/demo?fresh=true">Try the sample</a></li>
+                    </ul>
+                </div>
+                <div class="lf-col">
+                    <h2>Demo projects</h2>
+                    <ul>
+                        @foreach (var card in demos)
+                        {
+                            <li><a href="@card.Href">@card.Scenario</a></li>
+                        }
+                    </ul>
+                </div>
+                <div class="lf-col">
+                    <h2>Account</h2>
+                    <ul>
+                        @if (signedIn)
+                        {
+                            <li><a href="/Projects">Your projects</a></li>
+                            <li><a href="/Projects/New">Upload a video</a></li>
+                            <li><a href="/Setup">Setup</a></li>
+                        }
+                        else
+                        {
+                            <li><a href="/Account/SignIn">Sign in</a></li>
+                        }
+                    </ul>
+                </div>
+                <div class="lf-col">
+                    <h2>Built on</h2>
+                    <ul>
+                        <li><a href="https://ffmpeg.org/" rel="noopener">FFmpeg</a></li>
+                        <li><a href="https://github.com/ggml-org/whisper.cpp" rel="noopener">whisper.cpp</a></li>
+                        <li><a href="https://dotnet.microsoft.com/" rel="noopener">.NET</a></li>
+                    </ul>
+                </div>
+            </nav>
+        </div>
+        <div class="lf-bottom">
+            <p>© @DateTime.UtcNow.Year Cutlist</p>
+        </div>
+        <p class="lf-credits">Demo videos: NASA. Dr. Kelsey Young on Artemis II (SVS 14934); ISS downlinks with Jonny Kim (17 July 2025) and Loral O’Hara (3 January 2024); Introducing Artemis Generation Spacesuits (15 October 2019). NASA does not endorse Cutlist. Photos: Annie Spratt and Kit on Unsplash.</p>
+    </div>
+    <p class="lf-word" aria-hidden="true">@foreach (var (ch, i) in "Cutlist".Select((c, i) => (c, i))) {<span style="--i:@i">@ch</span>}</p>
+</footer>

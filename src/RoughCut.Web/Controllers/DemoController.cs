@@ -14,41 +14,49 @@ namespace RoughCut.Web.Controllers;
 public sealed class DemoController : Controller
 {
     const string SourceView = "~/Views/Review/Source.cshtml";
-    const string PlanView = "~/Views/Review/Plan.cshtml";
     const string ExportView = "~/Views/Export/Index.cshtml";
-    const string Note = "Sample project. Review, approval and download use the sample recording, not your video.";
+    const string Note = "Sample project. Your choices are not saved, and your own videos are never used.";
 
+    // The sample opens straight in the editor.
     [HttpGet("/demo")]
-    public IActionResult Index() => Screen("~/Views/Demo/Index.cshtml", Sample(PreviewSamples.Plan(Request.Query, null)));
+    public IActionResult Index(string? state) => Screen(SourceView, Sample(PreviewSamples.Plan(Request.Query, state)));
 
     [HttpGet("/demo/source")]
     public IActionResult Source(string? state) => Screen(SourceView, Sample(PreviewSamples.Plan(Request.Query, state)));
 
+    // The cut is checked and approved on the final-cut page.
     [HttpGet("/demo/plan")]
-    public IActionResult Plan(string? state) => Screen(PlanView, Sample(PreviewSamples.Plan(Request.Query, state)));
-
-    [HttpPost("/demo/plan")]
-    [ValidateAntiForgeryToken]
-    public IActionResult Approve([FromForm(Name = "")] SampleApprovalForm form)
-    {
-        var state = Request.Query["state"].ToString();
-        var plan = Sample(PreviewSamples.Plan(Request.Query, state.Length > 0 ? state : null));
-        if (!ModelState.IsValid || plan.Pending != 0 || plan.Kept.Count == 0 ||
-            plan.State is "conflict" or "no-kept" || plan.Suggestions.Any(s =>
-                s is { Flag: not null, Decision: Decision.Removed } && !form.Acknowledged.Contains(s.Number)))
-        {
-            ViewData["ApprovalError"] = "Keep or review remaining suggestions before approving.";
-            return Screen(PlanView, plan);
-        }
-
-        return Redirect(QueryHelpers.AddQueryString(plan.PlanHref, "state", "approved"));
-    }
+    public IActionResult Plan() => Redirect("/demo/export" + Request.QueryString);
 
     [HttpGet("/demo/export")]
     public IActionResult Export(string? state)
     {
-        var screen = PreviewSamples.Export(Request.Query, state ?? "ready");
+        var screen = PreviewSamples.Export(Request.Query, state);
         return Screen(ExportView, screen with { Plan = Sample(screen.Plan) });
+    }
+
+    // The demo projects: real recordings with the suggestions Cutlist's pipeline found in them (DemoLibrary). The literal
+    // routes above win over these, so /demo/source and /demo/export stay the sample's.
+    [HttpGet("/demo/{slug}")]
+    public IActionResult Project(string slug, [FromServices] DemoLibrary demos)
+    {
+        if (DemoLibrary.Find(slug) is not { } project || demos.Recording(project) is not { } recording) return NotFound();
+        return DemoScreen(SourceView, DemoLibrary.Plan(project, recording, Request.Query));
+    }
+
+    [HttpGet("/demo/{slug}/export")]
+    public IActionResult ProjectExport(string slug, [FromServices] DemoLibrary demos)
+    {
+        if (DemoLibrary.Find(slug) is not { } project || demos.Recording(project) is not { } recording) return NotFound();
+        return DemoScreen(ExportView, DemoLibrary.Export(recording, DemoLibrary.Plan(project, recording, Request.Query)));
+    }
+
+    IActionResult DemoScreen(string view, object model)
+    {
+        ViewData["DemoProject"] = true;
+        var result = Screen(view, model);
+        ViewData["SampleNote"] = "Demo project. A real NASA recording with the suggestions Cutlist found in it. Your choices are not saved.";
+        return result;
     }
 
     IActionResult Screen(string view, object model)

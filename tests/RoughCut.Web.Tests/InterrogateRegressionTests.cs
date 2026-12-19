@@ -122,9 +122,10 @@ public sealed class InterrogateRegressionTests
         var html = await client.GetStringAsync($"/Projects/{project}/Export");
 
         Assert.That(html, Does.Not.Contain("Your video is ready"));
-        Assert.That(html, Does.Not.Contain($"/Projects/{project}/source"));
-        Assert.That(html, Does.Contain("Make my video"));
-        Assert.That(html, Does.Contain($"name=\"approvalId\" value=\"{secondApproval}\""));
+        Assert.That(html, Does.Not.Contain("/Exports/"));   // the first approval's file is not offered
+        Assert.That(html, Does.Contain("Export video"));
+        Assert.That(html, Does.Contain($"name=\"expectedRevision\" value=\"{second.Revision}\""));
+        Assert.That(secondApproval, Is.Not.EqualTo(firstApproval));
     }
 
     // 2. A job can only be cancelled through its own project, and only by its owner.
@@ -194,7 +195,7 @@ public sealed class InterrogateRegressionTests
 
         var page = await Page($"/Projects/{project}/Review");
 
-        Expect.Some(page.QuerySelectorAll(".strip .seg-cut"), s => s.GetAttribute("data-decision") == "removed" && s.GetAttribute("data-s") is null);
+        Expect.Some(page.QuerySelectorAll(".ed-mark"), s => s.GetAttribute("data-state") == "removed" && s.GetAttribute("data-kind") == "manual" && s.GetAttribute("data-manual") == "2000,3000");
     }
 
     // 4. A cleanup that cannot finish answers 409 with the retry page, not a bare text conflict.
@@ -236,7 +237,7 @@ public sealed class InterrogateRegressionTests
         app.WithDb(db => Assert.That(db.Jobs.Where(j => j.Type == JobType.Render), Is.Empty));
     }
 
-    // 6. Setup shows the signed-in user, never whichever account happens to be first in AspNetUsers.
+    // 6. Setup names the signed-in account (in the account menu), never whichever account happens to be first in AspNetUsers.
     [Test]
     public async Task Setup_shows_the_signed_in_users_email()
     {
@@ -245,7 +246,7 @@ public sealed class InterrogateRegressionTests
 
         var html = await second.GetStringAsync("/Setup");
 
-        Assert.That(html, Does.Contain($"Signed in as {SecondEmail}"));
+        Assert.That(html, Does.Contain($"Signed in as <strong>{SecondEmail}</strong>"));
         Assert.That(html, Does.Not.Contain(Email));
     }
 
@@ -283,7 +284,7 @@ public sealed class InterrogateRegressionTests
         Assert.That(html, Does.Contain("Timing unavailable"));
         Assert.That(html, Does.Contain("Timing uncertain"));
         Assert.That(html, Does.Contain("Back on track."));
-        Assert.That(html, Does.Not.Contain("00:00.0"));
+        Assert.That(html, Does.Not.Contain(">00:00.0</button>"));   // no line gets a made-up start time
     }
 
     async Task<string> AddUserAsync(string email)

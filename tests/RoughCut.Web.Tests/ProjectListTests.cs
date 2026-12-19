@@ -200,6 +200,36 @@ public sealed class ProjectListTests : IDisposable
     }
 
     [Test]
+    public async Task An_owner_renames_their_own_project_and_no_one_elses()
+    {
+        var mine = Add("owner-1", "Lesson 4", SourceState.Ready, Utc(21, 14));
+        var theirs = Add("owner-2", "Their lesson", SourceState.Ready, Utc(21, 15));
+
+        using (var db = NewDb())
+        {
+            Assert.That(await new ProjectList(db).RenameAsync("owner-1", mine, "Lesson 4 final"), Is.EqualTo(RenameOutcome.Renamed));
+            Assert.That(await new ProjectList(db).RenameAsync("owner-1", theirs, "Taken over"), Is.EqualTo(RenameOutcome.NotFound));
+        }
+
+        Assert.That(Expect.Single(await List("owner-1")).Title, Is.EqualTo("Lesson 4 final"));
+        Assert.That(Expect.Single(await List("owner-2")).Title, Is.EqualTo("Their lesson"));
+    }
+
+    [Test]
+    public async Task A_copy_gets_the_next_free_copy_title()
+    {
+        Add("owner-1", "Lesson 4", SourceState.Ready, Utc(21, 14));
+        Add("owner-1", "Lesson 4 (copy)", SourceState.Ready, Utc(21, 15));
+        Add("owner-2", "Lesson 4 (copy 2)", SourceState.Ready, Utc(21, 16));   // someone else's titles do not count
+
+        using var db = NewDb();
+        var list = new ProjectList(db);
+        Assert.That(await list.CopyTitleAsync("owner-1", "Lesson 4"), Is.EqualTo("Lesson 4 (copy 2)"));
+        Assert.That(await list.CopyTitleAsync("owner-1", "Lesson 4 (copy)"), Is.EqualTo("Lesson 4 (copy 2)"));
+        Assert.That((await list.CopyTitleAsync("owner-1", new string('a', 250))).Length, Is.EqualTo(RoughCut.Web.Media.ImportService.TitleMaxLength));
+    }
+
+    [Test]
     public void The_app_provides_the_project_list()
     {
         using var factory = new TestApp();

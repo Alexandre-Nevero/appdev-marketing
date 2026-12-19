@@ -330,7 +330,7 @@ public sealed class DeploymentConfigTests
 
         var landing = await client.GetStringAsync("/");
 
-        Assert.That(landing, Does.Contain("Runs on your computer. No upload."));
+        Assert.That(landing, Does.Contain("Your video is never uploaded."));
         Assert.That(landing, Does.Not.Contain("Cutlist server"));
     }
 

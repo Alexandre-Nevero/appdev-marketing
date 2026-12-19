@@ -9,9 +9,11 @@ namespace RoughCut.Web.Jobs;
 // cleanup, but it keeps releasing the records of its own computer's exited tools: no other computer can see them
 // exit, and the copy running jobs waits on them.
 public sealed class JobWorker(IServiceScopeFactory scopes, PrivateStorage storage,
-    RoughCut.Web.Hosting.DatabaseReadiness database, ILogger<JobWorker> logger)
+    RoughCut.Web.Hosting.DatabaseReadiness database, ILogger<JobWorker> logger, IConfiguration configuration)
     : BackgroundService
 {
+    readonly bool autoAnalyze = configuration.GetValue("Jobs:AutoAnalyze", true);
+
     static readonly TimeSpan Idle = TimeSpan.FromSeconds(1);
     static readonly TimeSpan Standby = TimeSpan.FromSeconds(2);   // how often a standby copy tries for the lock
 
@@ -87,6 +89,9 @@ public sealed class JobWorker(IServiceScopeFactory scopes, PrivateStorage storag
                     recovered = true;
                 }
                 ran = await runner.RunNextAsync(stopping);
+                // Between jobs: start the first pass of any newly prepared recording (Jobs:AutoAnalyze, on by default).
+                if (!ran && autoAnalyze)
+                    ran = await scope.ServiceProvider.GetRequiredService<AutoPipeline>().AdvanceAllAsync(stopping) > 0;
             }
             catch (OperationCanceledException) when (stopping.IsCancellationRequested)
             {

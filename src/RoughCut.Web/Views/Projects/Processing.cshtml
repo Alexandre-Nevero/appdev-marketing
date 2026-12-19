@@ -1,0 +1,112 @@
+@model RoughCut.Web.Jobs.ProjectProgress
+@using RoughCut.Web.Jobs
+@{
+    ViewData["Title"] = Model.Title;
+    ViewData["Place"] = "projects";
+    var failed = Model.Error is not null;
+    var rejected = Model.State == SourceState.Rejected;
+    string Icon(StepState s) => s switch
+    {
+        StepState.Done => "check",
+        StepState.Failed => "x",
+        StepState.Skipped => "arrow-right",
+        _ => "circle-notch",
+    };
+    // Overall progress from the real steps: finished steps count whole, the running one by its measured fraction.
+    var counted = Model.Steps.Count(st => st.State != StepState.Skipped);
+    var doneSteps = Model.Steps.Count(st => st.State == StepState.Done);
+    var activeFraction = Model.Steps.FirstOrDefault(st => st.State == StepState.Active)?.Fraction ?? 0;
+    var overall = Model.Ready ? 100 : counted == 0 ? 0 : (int)Math.Floor((doneSteps + activeFraction) * 100 / counted);
+}
+@section Styles {
+    <link rel="stylesheet" href="~/css/cl-pages.css" asp-append-version="true">
+}
+@section Scripts {
+    <script src="~/js/processing.js" asp-append-version="true" defer></script>
+}
+
+<main id="main" class="page page--narrow proc" data-poll="@(failed ? null : $"/Projects/{Model.Id}/Status")"
+      data-poll-state="@(string.Join(',', Model.Steps.Select(s => $"{s.Key}:{s.State}")) + (Model.Ready ? ":ready" : ""))">
+    <nav class="crumbs" aria-label="Breadcrumb"><a href="/Projects">Projects</a><svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#caret-right"></use></svg><span>@Model.Title</span></nav>
+
+    <section class="panel proc-card" aria-labelledby="proc-heading">
+        <div class="proc-ring" data-tone="@(failed || rejected ? "danger" : "busy")" @(failed || rejected ? "" : "data-ring")>
+            <svg viewBox="0 0 120 120" aria-hidden="true">
+                <circle class="proc-ring-track" cx="60" cy="60" r="52" pathLength="100"></circle>
+                <circle class="proc-ring-fill" cx="60" cy="60" r="52" pathLength="100" style="stroke-dasharray:@(failed || rejected ? 100 : overall) 100" data-ring-fill></circle>
+            </svg>
+            @if (failed || rejected)
+            {
+                <span class="proc-ring-icon"><svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#warning-circle"></use></svg></span>
+            }
+            else
+            {
+                <span class="proc-ring-pct num" data-ring-pct>@overall%</span>
+            }
+        </div>
+        <header class="proc-head">
+            <h1 id="proc-heading">@(rejected ? "This video can’t be used" : failed ? "Processing stopped" : Model.Current?.Label ?? "Preparing your edit")</h1>
+            <p class="muted">@(rejected ? "Nothing was processed. Your original file was not changed."
+                : failed ? "Your original is untouched. You can try this step again."
+                : "Finding repeated takes, long pauses and extra footage. This runs on this computer and you can leave this page.")</p>
+        </header>
+
+        <ol class="proc-steps" aria-label="Processing steps">
+            @foreach (var step in Model.Steps)
+            {
+                var state = step.State.ToString().ToLowerInvariant();
+                <li class="proc-step" data-state="@state" data-step="@step.Key" aria-current="@(step.State == StepState.Active ? "step" : null)">
+                    <span class="proc-mark" aria-hidden="true">
+                        @if (step.State != StepState.Waiting)
+                        {
+                            <svg class="icon@(step.State == StepState.Active ? " spin" : null)"><use href="/icons/icons.svg#@Icon(step.State)"></use></svg>
+                        }
+                    </span>
+                    <div class="proc-step-body">
+                        <p class="proc-step-label">@step.Label <span class="visually-hidden">: @(step.State switch { StepState.Done => "done", StepState.Active => "in progress", StepState.Failed => "failed", StepState.Skipped => "skipped", _ => "waiting" })</span></p>
+                        @if (step.Detail is { } detail)
+                        {
+                            <p class="proc-step-detail">@detail</p>
+                        }
+                        @if (step.State == StepState.Active)
+                        {
+                            <div class="proc-bar">
+                                <div class="bar" data-indeterminate="@(step.Fraction is null ? "true" : "false")"><i style="inline-size:@(((step.Fraction ?? 0) * 100).ToString("0", System.Globalization.CultureInfo.InvariantCulture))%"></i></div>
+                                @if (step.Fraction is { } f)
+                                {
+                                    <span class="num">@((int)Math.Round(f * 100))%</span>
+                                }
+                            </div>
+                        }
+                    </div>
+                </li>
+            }
+        </ol>
+
+        <footer class="proc-foot">
+            @if (Model.Retry == "normalize")
+            {
+                <form method="post" asp-controller="Projects" asp-action="RetryNormalize" asp-route-id="@Model.Id" asp-antiforgery="true">
+                    <button type="submit" class="btn btn-primary">Try again</button>
+                </form>
+            }
+            else if (Model.Retry == "analyze")
+            {
+                <form method="post" asp-controller="Review" asp-action="Analyze" asp-route-id="@Model.Id" asp-antiforgery="true">
+                    <button type="submit" class="btn btn-primary">Try again</button>
+                </form>
+            }
+            @if (rejected)
+            {
+                <a class="btn btn-primary" href="/Projects/New">Add a different video</a>
+                <a class="btn" href="/Projects/New?help=format#video-format">Which videos work?</a>
+            }
+            <a class="btn btn-ghost" href="/Projects">Back to projects</a>
+            @if (Model.State == SourceState.Ready && !failed)
+            {
+                <a class="btn btn-ghost proc-skip" href="/Projects/@Model.Id/Review?open=true">Open the editor now</a>
+            }
+        </footer>
+    </section>
+    <p class="proc-note"><svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#shield"></use></svg>Nothing is removed by this step. Every cut Cutlist finds waits for your decision.</p>
+</main>

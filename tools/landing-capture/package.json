@@ -1,0 +1,7 @@
+{
+  "name": "cutlist-landing-capture",
+  "private": true,
+  "description": "Records the landing page screen recordings from the running app. See src/RoughCut.Web/wwwroot/media/landing/README.md.",
+  "scripts": { "local": "node record.js", "hosted": "node record.js --hosted" },
+  "dependencies": { "playwright-core": "1.56.1" }
+}

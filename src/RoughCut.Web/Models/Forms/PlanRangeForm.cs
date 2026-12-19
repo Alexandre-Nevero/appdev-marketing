@@ -18,4 +18,7 @@ public sealed class PlanRangeForm
     [Required]
     [Range(0, long.MaxValue)]
     public long? EndMs { get; set; }
+
+    // Where to land afterwards (the editor or the final-cut page); followed only when it is a local address.
+    public string? ReturnUrl { get; set; }
 }

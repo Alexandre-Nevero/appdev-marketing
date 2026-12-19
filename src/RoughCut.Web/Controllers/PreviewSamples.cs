@@ -24,6 +24,20 @@ public static class PreviewSamples
     static TimeRange R(double from, double to) => new((int)Math.Round(from * 1000), (int)Math.Round(to * 1000));
 
     // The sample: one 1:09.8 Artemis II interview with one repeated take and one long quiet pause.
+    // The nine landing clips, in transcript order. The earlier silence (05) has no separate decision.
+    public static readonly (int Segment, string Slug, string Name, string Take)[] LandingClips =
+    [
+        (1, "01-take-1", "First crewed flight", "Take 1"),
+        (2, "02-integrity", "Spacecraft Integrity", "Said once"),
+        (3, "03-proximity-operations", "Leaving Earth orbit", "Said once"),
+        (4, "04-flyby", "The lunar flyby", "Said once"),
+        (6, "06-take-2", "First crewed flight", "Take 2"),
+        (7, "07-checkouts", "Vehicle checkouts", "Said once"),
+        (8, "08-lunar-science", "Lunar science", "Said once"),
+        (9, "09-crew-science", "Mapping the Moon", "Said once"),
+        (10, "10-pause", "The final pause", "Quiet section"),
+    ];
+
     public static ReviewScreen Plan(IQueryCollection query, string? state)
     {
         var sourceState = state is "asr-failed" or "no-suggestions" or "uncertain" or "edited"
@@ -93,11 +107,14 @@ public static class PreviewSamples
             ExportHref = $"/preview/export{suffix}",
             // The full sample recording, so every clip and pause plays from its real place.
             VideoUrl = "/media/sample/sample.mp4",
+            PosterUrl = "/media/sample/sample.jpg",
+            PeaksUrl = "/media/sample/sample.peaks.json",
         };
     }
 
-    static string Choice(Suggestion s) => s.Decision switch
+    public static string Choice(Suggestion s) => s.Decision switch
     {
+        Decision.Pending when s.Later => "later",
         Decision.Pending => "pending",
         Decision.Kept => "kept",
         _ => s.UsedTake is { } take ? $"t{take}" : "removed",
@@ -122,12 +139,13 @@ public static class PreviewSamples
             });
     }
 
-    static Suggestion Decide(Suggestion s, string d) => d switch
+    public static Suggestion Decide(Suggestion s, string d) => d switch
     {
-        "pending" => s with { Decision = Decision.Pending, UsedTake = null },
-        "kept" => s with { Decision = Decision.Kept, UsedTake = null },
-        "removed" when s.Kind == SuggestionKind.QuietSection => s with { Decision = Decision.Removed },
-        ['t', .. var n] when int.TryParse(n, out var take) && s.Takes.Any(t => t.Number == take) => s with { Decision = Decision.Removed, UsedTake = take },
+        "pending" => s with { Decision = Decision.Pending, UsedTake = null, Later = false },
+        "later" => s with { Decision = Decision.Pending, UsedTake = null, Later = true },
+        "kept" => s with { Decision = Decision.Kept, UsedTake = null, Later = false },
+        "removed" when s.IsRange => s with { Decision = Decision.Removed, Later = false },
+        ['t', .. var n] when int.TryParse(n, out var take) && s.Takes.Any(t => t.Number == take) => s with { Decision = Decision.Removed, UsedTake = take, Later = false },
         _ => s,
     };
 
@@ -172,6 +190,10 @@ public static class PreviewSamples
                 ? [new(plan.ExportName ?? "sample-cut.mp4", "video", "MP4", $"{Timeline.Format(plan.RuntimeMs)}, made from the sample recording.")]
                 : [],
             Jobs = [],
+            SourceWidth = 960,
+            SourceHeight = 540,
+            Sizes = RoughCut.Web.Rendering.ExportService.SizesFor(540),
+            Started = render != JobState.Queued,
         };
     }
 

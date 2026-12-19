@@ -41,6 +41,7 @@ public sealed record ProjectSummary(
 public sealed class ProjectsViewModel : ImportViewModel
 {
     public IReadOnlyList<ProjectSummary> Projects { get; init; } = [];
+    public ProjectOrder Order { get; init; } = ProjectOrder.Default;   // how Projects is sorted (ProjectSort)
     public bool Uploading { get; init; }   // the dedicated upload page (Projects/New), not the dashboard
 
     // F-008 deletions that stopped before cleanup finished; each offers a retry.

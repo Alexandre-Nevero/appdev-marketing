@@ -18,12 +18,16 @@ public class ProjectsController(ProjectList projects, ImportService import, User
     string Owner => users.GetUserId(User)!;
 
     [HttpGet("/Projects")]
-    public async Task<IActionResult> Index(CancellationToken cancellation) =>
-        View(new ProjectsViewModel
+    public async Task<IActionResult> Index(string? sort, string? dir, CancellationToken cancellation)
+    {
+        var order = ProjectOrder.Parse(sort, dir);
+        return View(new ProjectsViewModel
         {
-            Projects = await ListAsync(cancellation),
+            Projects = ProjectSort.Apply(await ListAsync(cancellation), order),
+            Order = order,
             UnfinishedDeletions = await deletion.UnfinishedAsync(Owner, cancellation),
         });
+    }
 
     // The dedicated upload page: one recording, its title and the consent, nothing else.
     [HttpGet("/Projects/New")]

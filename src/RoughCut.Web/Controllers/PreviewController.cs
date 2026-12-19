@@ -12,7 +12,7 @@ public class PreviewController(IWebHostEnvironment env) : Controller
     const string ProjectsView = "~/Views/Projects/Index.cshtml";
 
     [HttpGet("/preview/projects")]
-    public IActionResult Projects(string? state)
+    public IActionResult Projects(string? state, string? sort, string? dir)
     {
         if (!env.IsDevelopment()) return NotFound();
 
@@ -27,7 +27,8 @@ public class PreviewController(IWebHostEnvironment env) : Controller
                 ModelState.AddModelError("", "Storage is unavailable. Your original has not been replaced.");
                 return View(ProjectsView, new ProjectsViewModel { Projects = PreviewSamples.Projects, Title = "Lesson 5 - Binary search" });
             default:
-                return View(ProjectsView, new ProjectsViewModel { Projects = PreviewSamples.Projects });
+                var order = ProjectOrder.Parse(sort, dir);
+                return View(ProjectsView, new ProjectsViewModel { Projects = ProjectSort.Apply(PreviewSamples.Projects, order), Order = order });
         }
     }
 

@@ -8,6 +8,7 @@
     var sample = ViewData["Sample"] is true;
     var imported = ViewData["DemoImportedTitle"] as string;
     var newHref = sample ? "/preview/projects?state=empty" : "/Projects/New";
+    var listHref = sample ? "/preview/projects" : "/Projects";
     int Count(string status) => Model.Projects.Count(p => p.Status == status);
     var tabs = new (string Key, string Label, int N)[]
     {
@@ -107,6 +108,23 @@
                         <button type="button" data-pj-filter="@tab.Key" aria-pressed="@(tab.Key == "all" ? "true" : "false")">@tab.Label <span class="count">@tab.N</span></button>
                     }
                 </div>
+                @if (Model.Projects.Count > 1)
+                {
+                    <nav class="seg dash-sort" aria-label="Sort projects" data-pj-sort>
+                        @foreach (var key in new[] { ProjectSortKey.Date, ProjectSortKey.Title })
+                        {
+                            var next = Model.Order.Next(key);
+                            if (key == Model.Order.Key)
+                            {
+                                <a href="@(listHref + next.Query)" aria-current="true" title="Switch to @next.Label">@key<span class="count">@Model.Order.Label</span></a>
+                            }
+                            else
+                            {
+                                <a href="@(listHref + next.Query)" title="Sort by @key.ToString().ToLowerInvariant(), @next.Label">@key</a>
+                            }
+                        }
+                    </nav>
+                }
                 <label class="dash-search">
                     <svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#search"></use></svg>
                     <span class="visually-hidden">Search projects</span>

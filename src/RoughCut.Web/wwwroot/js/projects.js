@@ -1,4 +1,4 @@
-// Projects dashboard: filter tabs, title search, and live progress on cards that are still processing.
+// Projects dashboard: filter tabs, title search (a linear search over the cards), and live progress on cards that are still processing.
 (() => {
   const tabs = document.querySelector('[data-pj-tabs]');
   const search = document.querySelector('[data-pj-search]');
@@ -16,14 +16,28 @@
     }
     if (none) none.hidden = shown > 0;
   }
+  function pick(button) {
+    filter = button.dataset.pjFilter;
+    for (const b of tabs.querySelectorAll('[data-pj-filter]')) b.setAttribute('aria-pressed', String(b === button));
+  }
   tabs?.addEventListener('click', (e) => {
     const button = e.target.closest('[data-pj-filter]');
     if (!button) return;
-    filter = button.dataset.pjFilter;
-    for (const b of tabs.querySelectorAll('[data-pj-filter]')) b.setAttribute('aria-pressed', String(b === button));
+    pick(button);
     apply();
   });
   search?.addEventListener('input', apply);
+
+  // Sorting loads the page again, so a sort link carries the current tab and search along in its #fragment.
+  document.querySelector('[data-pj-sort]')?.addEventListener('click', (e) => {
+    const link = e.target.closest('a');
+    if (link) link.hash = new URLSearchParams({ show: filter, q: search?.value ?? '' }).toString();
+  });
+  const carried = new URLSearchParams(location.hash.slice(1));
+  const tab = [...(tabs?.querySelectorAll('[data-pj-filter]') ?? [])].find((b) => b.dataset.pjFilter === carried.get('show'));
+  if (tab) pick(tab);
+  if (search && carried.get('q')) search.value = carried.get('q');
+  if (tab || carried.get('q')) apply();
 
   // Rename in a card's menu: opening it puts the cursor in the title, ready to type over.
   for (const rename of document.querySelectorAll('.pc-rename')) {

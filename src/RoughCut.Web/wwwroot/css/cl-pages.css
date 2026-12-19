@@ -54,6 +54,7 @@
 .dash-sample .icon { color: var(--text-3); }
 
 .dash-tools { display: flex; align-items: center; justify-content: space-between; gap: 10px 16px; flex-wrap: wrap; margin-block-end: 16px; }
+.dash-sort { margin-inline-start: auto; }
 .dash-search { position: relative; inline-size: min(100%, 260px); }
 .dash-search .icon { position: absolute; inset-inline-start: 10px; inset-block-start: 50%; translate: 0 -50%; color: var(--text-3); pointer-events: none; }
 .dash-search .input { padding-inline-start: 32px; min-block-size: 34px; }
@@ -150,6 +151,7 @@
   .dash-sample { grid-template-columns: 72px 1fr; }
   .dash-sample img { inline-size: 72px; }
   .dash-sample .icon { display: none; }
+  .dash-sort { margin-inline-start: 0; }
   .dash-search { inline-size: 100%; }
   .seg { max-inline-size: 100%; overflow-x: auto; scrollbar-width: none; }
   .up-drop { padding-block: 28px 20px; }

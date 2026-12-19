@@ -45,7 +45,7 @@ Performance, size, and timing budgets have one home: [FRD §5](frd.md#5-technica
 
 | ID | Feature | Priority | Scope / rationale |
 |---|---|---|---|
-| F-001 | Private project and original-media import | Must | One owner; preserve originals; inspect supported input; explicit consent and metadata; rename a project |
+| F-001 | Private project and original-media import | Must | One owner; preserve originals; inspect supported input; explicit consent and metadata; rename a project; search projects by title and sort them by date or title |
 | F-002 | Local timestamped transcript | Must | Queued ASR, source-linked segments, editable text, uncertainty, manual-only fallback |
 | F-003 | Low-volume and possible-repeat suggestions | Must | Automatic detection/group suggestions; user-confirmed take/section boundaries; never automatic removal |
 | F-004 | Source-linked take comparison and cut-plan editing | Must | Play source/context, select complete takes, adjust ranges, restore removals, keep source order |

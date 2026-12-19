@@ -44,7 +44,7 @@ public sealed class SourcePlaybackTests
         return Task.CompletedTask;
     }
 
-    static Guid Seed(RoughCutDb db, PrivateStorage storage, string owner, SourceState state, bool keepFile)
+    static Guid Seed(ApplicationDbContext db, PrivateStorage storage, string owner, SourceState state, bool keepFile)
     {
         var project = new Project { OwnerId = owner, Title = "Lesson", State = state };
         var folder = Path.Combine(storage.Root, "sources", project.Id.ToString("N"));
@@ -77,8 +77,10 @@ public sealed class SourcePlaybackTests
     [Test]
     public async Task The_owner_gets_the_original_byte_for_byte()
     {
+        // Act
         var response = await Get(await app.SignedInClientAsync(Owner, Password), mine);
 
+        // Assert
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         Assert.That(response.Content.Headers.ContentType?.MediaType, Is.EqualTo("video/mp4"));
         Assert.That(await response.Content.ReadAsByteArrayAsync(), Is.EqualTo(Original));
@@ -88,11 +90,14 @@ public sealed class SourcePlaybackTests
     [Test]
     public async Task Seeking_returns_just_the_requested_bytes()
     {
+        // Arrange
         var client = await app.SignedInClientAsync(Owner, Password);
 
+        // Act
         var start = await Get(client, mine, new RangeHeaderValue(0, 99));
         var end = await Get(client, mine, new RangeHeaderValue(80_000, null));
 
+        // Assert
         Assert.That(start.StatusCode, Is.EqualTo(HttpStatusCode.PartialContent));
         Assert.That(await start.Content.ReadAsByteArrayAsync(), Is.EqualTo(Original[..100]));
         Assert.That(start.Content.Headers.ContentRange?.ToString(), Is.EqualTo("bytes 0-99/80962"));
@@ -103,10 +108,13 @@ public sealed class SourcePlaybackTests
     [Test]
     public async Task Without_signing_in_there_is_no_video_only_the_sign_in_page()
     {
+        // Arrange
         var anonymous = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
 
+        // Act
         var response = await Get(anonymous, mine);
 
+        // Assert
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
         Assert.That(response.Headers.Location?.PathAndQuery ?? response.Headers.Location?.OriginalString, Does.StartWith("/Account/SignIn"));
     }
@@ -114,11 +122,14 @@ public sealed class SourcePlaybackTests
     [Test]
     public async Task Someone_elses_project_looks_exactly_like_one_that_does_not_exist()
     {
+        // Arrange
         var client = await app.SignedInClientAsync(Owner, Password);
 
+        // Act
         var other = await Get(client, theirs);
         var missing = await Get(client, Guid.NewGuid());
 
+        // Assert
         Assert.That(other.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
         Assert.That(missing.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
         Assert.That(await other.Content.ReadAsStringAsync(), Is.EqualTo(await missing.Content.ReadAsStringAsync()));
@@ -127,24 +138,30 @@ public sealed class SourcePlaybackTests
     [Test]
     public async Task A_rejected_project_has_no_playable_original()
     {
+        // Act
         var response = await Get(await app.SignedInClientAsync(Owner, Password), rejected);
 
+        // Assert
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
     }
 
     [Test]
     public async Task A_missing_file_is_not_found_rather_than_an_error()
     {
+        // Act
         var response = await Get(await app.SignedInClientAsync(Owner, Password), lost);
 
+        // Assert
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
     }
 
     [Test]
     public async Task Private_video_is_never_cached_or_reinterpreted_by_the_browser()
     {
+        // Act
         var response = await Get(await app.SignedInClientAsync(Owner, Password), mine);
 
+        // Assert
         Assert.That(response.Headers.CacheControl?.NoStore, Is.True);
         Assert.That(Expect.Single(response.Headers.GetValues("X-Content-Type-Options")), Is.EqualTo("nosniff"));
     }

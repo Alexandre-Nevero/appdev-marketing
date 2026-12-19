@@ -26,7 +26,7 @@ builder.Services.AddOptions<RoughCut.Web.Media.LocalToolsOptions>()
 
 // FRD §5.1, ADR-0003: Microsoft SQL Server. Local SQL Server Express by default (a database named after the
 // private-storage root); ConnectionStrings:RoughCut points elsewhere, such as Azure SQL in cloud mode.
-builder.Services.AddDbContext<RoughCut.Web.Data.RoughCutDb>((services, options) =>
+builder.Services.AddDbContext<RoughCut.Web.Data.ApplicationDbContext>((services, options) =>
 {
     var storage = services.GetRequiredService<RoughCut.Web.Media.PrivateStorage>();
     Directory.CreateDirectory(storage.Root);
@@ -35,7 +35,7 @@ builder.Services.AddDbContext<RoughCut.Web.Data.RoughCutDb>((services, options) 
 });
 
 builder.Services.AddIdentityCore<IdentityUser>()
-    .AddEntityFrameworkStores<RoughCut.Web.Data.RoughCutDb>()
+    .AddEntityFrameworkStores<RoughCut.Web.Data.ApplicationDbContext>()
     .AddSignInManager();
 builder.Services.AddAuthentication(IdentityConstants.ApplicationScheme).AddIdentityCookies();
 
@@ -54,7 +54,7 @@ builder.Services.AddAuthorizationBuilder()
 builder.Services.AddScoped<RoughCut.Web.Data.OwnerBootstrap>();
 builder.Services.AddScoped<RoughCut.Web.Data.ProjectList>();
 builder.Services.AddScoped<RoughCut.Web.Media.SetupCheck>();
-builder.Services.AddSingleton<RoughCut.Web.Controllers.DemoLibrary>();   // public demo projects, read from wwwroot/media/demos
+builder.Services.AddSingleton<RoughCut.Web.Screens.DemoLibrary>();   // public demo projects, read from wwwroot/media/demos
 
 // F-007 background jobs: queue, runner and the single background worker.
 builder.Services.AddScoped<RoughCut.Web.Jobs.JobQueue>();
@@ -110,11 +110,11 @@ var app = builder.Build();
 
 
 
-// One-time setup, no sign-up page (FRD §5.3):  dotnet run --project src/RoughCut.Web -- create-owner owner
+// Optional first account from the command line (FRD §5.3; the Create account page also works locally):  dotnet run --project src/RoughCut.Web -- create-owner owner
 if (args is ["create-owner", var ownerName, ..])
 {
     using var scope = app.Services.CreateScope();
-    scope.ServiceProvider.GetRequiredService<RoughCut.Web.Data.RoughCutDb>().Database.Migrate();
+    scope.ServiceProvider.GetRequiredService<RoughCut.Web.Data.ApplicationDbContext>().Database.Migrate();
     Console.Write("Password for the owner account: ");
     var result = await scope.ServiceProvider.GetRequiredService<RoughCut.Web.Data.OwnerBootstrap>()
         .CreateAsync(ownerName, ReadPassword());

@@ -85,8 +85,10 @@ public sealed class LexicalTests
     [Test]
     public void Each_take_is_compared_with_up_to_three_earlier_takes_only()
     {
+        // Act
         string[] takes = ["a b c d e f g h i j", "x", "y", "z", "a b c d e f g h i j"];
 
+        // Assert
         // Take 4 is four takes after take 0: too far back, so no pair even though the words match.
         Assert.That(Lexical.Pairs(takes), Is.Empty);
     }
@@ -94,11 +96,14 @@ public sealed class LexicalTests
     [Test]
     public void Pairs_are_pairwise_with_no_transitive_grouping()
     {
+        // Arrange
         // 0~1 and 1~2 are each 0.9 similar, but 0 and 2 differ in two words (0.8): no pair 0-2.
         string[] takes = ["a b c d e f g h i j", "a b c d e f g h i x", "a b c d e f g h y x"];
 
+        // Act
         var pairs = Lexical.Pairs(takes);
 
+        // Assert
         Assert.That(pairs.Select(p => (p.Earlier, p.Later)), Is.EqualTo([(0, 1), (1, 2)]));
         Expect.Each(pairs, p => Assert.That(p.Similarity, Is.EqualTo(0.9).Within(1e-6)));
     }
@@ -112,8 +117,10 @@ public sealed class LexicalTests
     [Test]
     public void Threshold_zero_pairs_every_non_empty_take_within_the_look_back_and_keeps_the_score()
     {
+        // Act
         string[] takes = ["we launched in sorry", "we launched in March with the new crew"];
 
+        // Assert
         Assert.That(Lexical.Pairs(takes), Is.Empty, "below the manual 0.85 gate");
         var pair = Expect.Single(Lexical.Pairs(takes, threshold: 0));
         Assert.That((pair.Earlier, pair.Later), Is.EqualTo((0, 1)));

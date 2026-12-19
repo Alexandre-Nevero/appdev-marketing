@@ -82,8 +82,10 @@ public sealed class ScreenTests
     [Test]
     public async Task Source_review_without_a_transcript_says_so_and_keeps_manual_review()
     {
+        // Act
         var page = await Load("/preview/source?state=asr-failed");
 
+        // Assert
         Assert.That(page.Body!.TextContent, Does.Contain("No usable transcript"));
         Assert.That(page.Body.TextContent, Does.Contain("A local processing dependency is unavailable. Check setup."));
         Assert.That(page.QuerySelectorAll("#suggestions > li"), Has.Exactly(1).Items);
@@ -93,8 +95,10 @@ public sealed class ScreenTests
     [Test]
     public async Task Source_review_with_no_suggestions_keeps_everything()
     {
+        // Act
         var page = await Load("/preview/source?state=no-suggestions");
 
+        // Assert
         Assert.That(page.QuerySelectorAll("#suggestions > li"), Is.Empty);
         Assert.That(page.Body!.TextContent, Does.Contain("keeps the whole recording"));
     }
@@ -102,8 +106,10 @@ public sealed class ScreenTests
     [Test]
     public async Task Cut_plan_refuses_approval_while_suggestions_are_pending()
     {
+        // Act
         var page = await Load("/preview/plan");   // the plan is checked on the final-cut page
 
+        // Assert
         Assert.That(page.QuerySelector("main h1")!.TextContent.Trim(), Is.EqualTo("Final cut"));
         Assert.That(page.Body!.TextContent, Does.Contain("Suggestions still open"));
         Assert.That(page.QuerySelector("a[href*='state=ready']"), Is.Null);   // no Export until they are decided or kept
@@ -113,8 +119,10 @@ public sealed class ScreenTests
     [Test]
     public async Task Cut_plan_shows_the_planned_runtime_once_every_suggestion_is_decided()
     {
+        // Act
         var page = await Load("/preview/export?d1=t2&d2=removed");
 
+        // Assert
         Assert.That(page.QuerySelector(".fc-numbers")!.TextContent, Does.Contain("01:09.8"));
         Assert.That(page.QuerySelector(".fc-numbers")!.TextContent, Does.Contain("00:59.5"));
         Assert.That(page.QuerySelectorAll(".fc-cut-list > li").Length, Is.EqualTo(2));
@@ -124,8 +132,10 @@ public sealed class ScreenTests
     [Test]
     public async Task A_revoked_approval_is_shown_as_revoked_with_its_reason()
     {
+        // Act
         var page = await Load("/preview/export?state=stale");
 
+        // Assert
         Assert.That(page.Body!.TextContent, Does.Contain("This project changed. Review the current version."));
         Assert.That(page.Body!.TextContent, Does.Contain("Suggestion 2 changed after plan 7 was approved."));
     }
@@ -135,8 +145,10 @@ public sealed class ScreenTests
     [TestCase("stale", "superseded")]
     public async Task Export_states_use_the_FRD_wording(string state, string text)
     {
+        // Act
         var page = await Load($"/preview/export?state={state}");
 
+        // Assert
         Assert.That(page.Body!.TextContent, Does.Contain(text));
         Assert.That(page.QuerySelector("a[download]"), Is.Null);
     }
@@ -144,9 +156,11 @@ public sealed class ScreenTests
     [Test]
     public async Task A_finished_sample_export_offers_the_download_without_claiming_a_package()
     {
+        // Act
         // The sample has no export package; the live package listing is checked end to end.
         var page = await Load("/preview/export?state=ready");
 
+        // Assert
         Assert.That(page.QuerySelector("#package"), Is.Null);
         Assert.That(page.QuerySelector("a[download]"), Is.Not.Null);
     }
@@ -154,8 +168,10 @@ public sealed class ScreenTests
     [Test]
     public async Task Download_is_not_offered_for_a_draft()
     {
+        // Act
         var page = await Load("/preview/export");
 
+        // Assert
         Assert.That(page.QuerySelector("a[download]"), Is.Null);
         Assert.That(page.Body!.TextContent, Does.Contain("Suggestions still open"));
     }
@@ -176,8 +192,10 @@ public sealed class ScreenTests
     [Test]
     public async Task Missing_ffmpeg_has_a_real_recovery_link()
     {
+        // Act
         var page = await Load("/preview/setup?state=missing");
 
+        // Assert
         Assert.That(page.QuerySelector("main a[href='https://ffmpeg.org/download.html']"), Is.Not.Null);
         Assert.That(page.QuerySelector("main button:disabled"), Is.Null);
     }
@@ -187,8 +205,10 @@ public sealed class ScreenTests
     [TestCase("manual", "manual review still works")]
     public async Task Setup_names_each_missing_piece(string state, string text)
     {
+        // Act
         var page = await Load($"/preview/setup?state={state}");
 
+        // Assert
         Assert.That(page.Body!.TextContent, Does.Contain(text));
     }
 
@@ -210,11 +230,14 @@ public sealed class ScreenTests
     [TestCase("/_design-sandbox")]
     public async Task Pages_need_sign_in_by_default(string path)
     {
+        // Arrange
         using var app = new TestApp(environment: "Development");
         var client = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
 
+        // Act
         var response = await client.GetAsync(path);
 
+        // Assert
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
         var location = response.Headers.Location!;
         Assert.That(location.IsAbsoluteUri ? location.PathAndQuery : location.OriginalString, Does.StartWith("/Account/SignIn"));
@@ -223,11 +246,14 @@ public sealed class ScreenTests
     [Test]
     public async Task The_sign_in_page_keeps_its_stylesheet()
     {
+        // Arrange
         using var app = new TestApp(environment: "Development");
         var client = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
 
+        // Act
         var response = await client.GetAsync("/css/cl-pages.css");
 
+        // Assert
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
     }
 

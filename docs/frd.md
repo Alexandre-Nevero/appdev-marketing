@@ -148,7 +148,7 @@ Implements US-010. Screen: projects/jobs. Rules: BR-003, BR-004, BR-006.
 |---|---|---|---|
 | Project ID and delete confirmation | yes, owner | Ownership, antiforgery, expected current project identity; duplicate deletion idempotent | ERR-004; never disclose other owners' records |
 
-States: active, deleting, deleted, cleanup_failed. Mark deleting transactionally; deny media/export access immediately; revoke approvals, cancel jobs, invalidate worker leases, then remove originals, extracted audio, transcript text, proxies, temporary renders and exports. Keep only minimal cleanup tombstone needed to retry; purge sensitive payload, not merely hide database rows.
+States: active, deleting, deleted, cleanup_failed. Mark deleting transactionally; deny media/export access immediately; revoke approvals, cancel jobs, invalidate worker leases, then remove originals, extracted audio, transcript text, proxies, temporary renders and exports. While cleanup is unfinished the project row stays (deleting or cleanup_failed) so it can be retried; once every file is removed, every row of the project, the project row included, is deleted in one transaction. Nothing is merely hidden.
 
 Output: deletion status and retry control for cleanup_failed. A worker finishing during deletion must fail its publication check. Partial deletion is reported honestly; no success claim until all managed artifacts are removed. External copies/downloads, OS backups and secure physical erasure are outside this local app's guarantee. The app creates no backup service in the MVP.
 
@@ -207,7 +207,7 @@ Frame/memory budgets, free-disk reserve, total completion latency and lease hear
 
 ### 5.3 Access, native processes and private media
 
-Owner-local operation on loopback only by default (`Network:LoopbackOnly=true`). Hosting is opt-in: only a host that sets `Network:LoopbackOnly=false` accepts remote callers ([ADR-0002](adr/ADR-0002-opt-in-cloud-hosting.md), [deploy](deploy.md)). Use local ASP.NET Core Identity cookie sign-in, local account bootstrap rather than open registration, a header Sign out button (`POST /Account/SignOut`, antiforgery-checked) that clears the cookie, antiforgery validation for writes, and ownership checks for every project, media range request, job and export. Never serve uploads from a public static directory. No remote media URLs, arbitrary filesystem paths or arbitrary FFmpeg arguments are accepted.
+Owner-local operation on loopback only by default (`Network:LoopbackOnly=true`). Hosting is opt-in: only a host that sets `Network:LoopbackOnly=false` accepts remote callers ([ADR-0002](adr/ADR-0002-opt-in-cloud-hosting.md), [deploy](deploy.md)). Use local ASP.NET Core Identity cookie sign-in, a Create account page (`GET/POST /Account/Register`, Data Annotations plus Identity's password rules, antiforgery-checked; open locally, closed on a hosted copy unless `Account:AllowRegistration=true`), a header Sign out button (`POST /Account/SignOut`, antiforgery-checked) that clears the cookie, antiforgery validation for writes, and ownership checks for every project, media range request, job and export. Never serve uploads from a public static directory. No remote media URLs, arbitrary filesystem paths or arbitrary FFmpeg arguments are accepted.
 
 Use trusted executable paths and `ProcessStartInfo.ArgumentList` with shell execution disabled. FFmpeg and FFprobe that are not configured are looked up at startup in absolute `PATH` folders only (never the current folder, a relative or an empty entry), and the full path found is what runs; a configured path that is missing is reported, never replaced. Use generated per-job work directories, drain both output streams asynchronously, cap logs, bound execution, cancel the child process tree and keep native parsers patched. Do not log transcript text, tokens or media content. Treat uploaded transcripts, metadata and native-tool output as data, never instructions.
 
@@ -241,9 +241,9 @@ Before rendering and before publishing its artifact, recheck source identity, cu
 | Section/take/candidate | Confirmed ranges and section IDs, candidate reason/pair, settings revision, pending/keep/remove state and warnings |
 | Plan/approval | Immutable ranges and decisions, dependency revisions, snapshot digest, approver/time, acknowledgements and revocation |
 | Job/attempt | Type, input snapshot, request identity, state, generation/lease, attempt count, progress, bounded error/log reference and cancellation |
-| Artifact/cleanup | Owning job and snapshot, private paths, validation result, manifest, superseded status and retryable deletion tombstone |
+| Artifact/cleanup | Owning job and snapshot, private paths, validation result, manifest, superseded status and retryable deletion state |
 
-Foreign keys enforce ownership relationships; unique request and artifact identities prevent duplicate visible submissions. Concurrency versions are application-managed, and writes run one at a time (ADR-0003). Sensitive payload is purged during deletion; a tombstone must not retain transcript/media. Missing or uncertain values remain unavailable/uncertain, never invented zero or a safety percentage.
+Foreign keys enforce ownership relationships; unique request and artifact identities prevent duplicate visible submissions. Concurrency versions are application-managed, and writes run one at a time (ADR-0003). Deletion removes the project's rows, the project row included, after its files are gone. Missing or uncertain values remain unavailable/uncertain, never invented zero or a safety percentage.
 
 ## 7. Acceptance Checks and Evaluation
 

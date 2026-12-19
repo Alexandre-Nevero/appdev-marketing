@@ -38,9 +38,9 @@ public sealed class ImportServiceTests : IDisposable
         Directory.Delete(app, recursive: true);
     }
 
-    RoughCutDb NewDb() => database.NewDb();
+    ApplicationDbContext NewDb() => database.NewDb();
 
-    ImportService Service(RoughCutDb db, string? ffprobe = "found", long? maxBytes = null)
+    ImportService Service(ApplicationDbContext db, string? ffprobe = "found", long? maxBytes = null)
     {
         var tools = new LocalToolsOptions { FfprobePath = ffprobe == "found" ? TestTools.Ffprobe() : ffprobe };
         var service = new ImportService(db, storage, new MediaProbe(Options.Create(tools)));
@@ -132,8 +132,10 @@ public sealed class ImportServiceTests : IDisposable
     [Test]
     public async Task A_commit_that_never_took_effect_removes_the_unowned_original()
     {
+        // Act
         var files = await ImportThroughFailingCommitAsync(new FailingCommit(afterCommit: false));
 
+        // Assert
         Assert.That(Projects(), Is.EqualTo(0));
         Assert.That(files, Is.Empty);
     }
@@ -141,8 +143,10 @@ public sealed class ImportServiceTests : IDisposable
     [Test]
     public async Task When_the_commit_outcome_cannot_be_told_the_original_is_kept_for_later_cleanup()
     {
+        // Act
         var files = await ImportThroughFailingCommitAsync(new FailingCommit(afterCommit: true, resolutionFails: true));
 
+        // Assert
         Assert.That(files, Has.Exactly(1).Items);   // never deleted on a guess; start-up cleanup removes it if no project owns it
     }
 
@@ -155,12 +159,15 @@ public sealed class ImportServiceTests : IDisposable
     [Test]
     public async Task A_duplicate_is_a_new_project_with_its_own_copy_of_the_original()
     {
+        // Arrange
         var first = (await Import("valid.mp4", title: "Lesson 4")).ProjectId!.Value;
 
+        // Act
         ImportResult copy;
         using (var db = NewDb())
             copy = await Service(db).DuplicateAsync("owner-1", first, "Lesson 4 (copy)");
 
+        // Assert
         Assert.That(copy.Errors, Is.Empty);
         var (project, source) = Saved(copy.ProjectId!.Value);
         var (_, original) = Saved(first);
@@ -174,11 +181,14 @@ public sealed class ImportServiceTests : IDisposable
     [Test]
     public async Task Someone_elses_project_cannot_be_duplicated()
     {
+        // Arrange
         var first = (await Import("valid.mp4", title: "Lesson 4")).ProjectId!.Value;
 
+        // Act
         using var db = NewDb();
         var copy = await Service(db).DuplicateAsync("owner-2", first, "Mine now");
 
+        // Assert
         Assert.That(copy.ProjectId, Is.Null);
         Assert.That(Projects(), Is.EqualTo(1));
     }
@@ -207,8 +217,10 @@ public sealed class ImportServiceTests : IDisposable
     [Test]
     public async Task Nothing_is_left_in_staging_after_a_successful_import()
     {
+        // Act
         var result = await Import("valid.mp4");
 
+        // Assert
         Assert.That(Expect.Single(FilesInStorage()), Is.EqualTo(Saved(result.ProjectId!.Value).Source.StoredPath));
     }
 
@@ -265,11 +277,14 @@ public sealed class ImportServiceTests : IDisposable
     [TestCase("Lesson 1", false, "Consent")]
     public async Task Missing_title_or_consent_is_refused_before_anything_is_written(string title, bool consent, string field)
     {
+        // Arrange
         using var db = NewDb();
         await using var upload = new MemoryStream(File.ReadAllBytes(Path.Combine(Fixtures, "valid.mp4")));
 
+        // Act
         var result = await Service(db).ImportAsync("owner-1", title, consent, "valid.mp4", upload);
 
+        // Assert
         Assert.That(result.ProjectId, Is.Null);
         Expect.Some(result.Errors, e => e.Field == field);
         Assert.That(upload.Position, Is.EqualTo(0));   // the upload was not even read
@@ -282,35 +297,44 @@ public sealed class ImportServiceTests : IDisposable
     [TestCase("lesson.mp4", "lesson.mp4")]
     public async Task Only_the_file_name_is_kept_never_a_path(string uploadedName, string expected)
     {
+        // Act
         var result = await Import("valid.mp4", fileName: uploadedName);
 
+        // Assert
         Assert.That(Saved(result.ProjectId!.Value).Source.DisplayName, Is.EqualTo(expected));
     }
 
     [Test]
     public void The_size_cap_is_1_GiB()
     {
+        // Act
         using var db = NewDb();
 
+        // Assert
         Assert.That(Service(db).MaxBytes, Is.EqualTo(1_073_741_824));
     }
 
     [Test]
     public async Task A_file_exactly_at_the_size_cap_is_accepted()
     {
+        // Act
         var result = await Import("valid.mp4", maxBytes: 80_962);   // valid.mp4 is 80 962 bytes
 
+        // Assert
         Assert.That(Saved(result.ProjectId!.Value).Project.State, Is.EqualTo(SourceState.Ready));
     }
 
     [Test]
     public async Task A_file_over_the_size_cap_is_refused_without_reading_all_of_it()
     {
+        // Arrange
         using var db = NewDb();
         await using var upload = new EndlessZeros();
 
+        // Act
         var result = await Service(db, maxBytes: 1_000).ImportAsync("owner-1", "Big", true, "big.mp4", upload);
 
+        // Assert
         Assert.That(result.ProjectId, Is.Null);
         Expect.Some(result.Errors, e => e.Field == "Recording" && e.Message.Contains("larger than 1 GiB"));
         Assert.That(upload.BytesRead < 1_000_000, Is.True, $"read {upload.BytesRead} bytes of an endless upload");
@@ -321,8 +345,10 @@ public sealed class ImportServiceTests : IDisposable
     [Test]
     public async Task A_missing_ffprobe_is_reported_and_the_upload_is_cleaned_up()
     {
+        // Act
         var result = await Import("valid.mp4", ffprobe: null);
 
+        // Assert
         Assert.That(result.ProjectId, Is.Null);
         Expect.Some(result.Errors, e => e.Field == "" && e.Message.Contains("local processing dependency is unavailable"));
         Assert.That(FilesInStorage(), Is.Empty);
@@ -332,11 +358,14 @@ public sealed class ImportServiceTests : IDisposable
     [Test]
     public async Task Unavailable_storage_is_reported_and_nothing_is_saved()
     {
+        // Arrange
         Directory.CreateDirectory(storage.Root);
         File.WriteAllText(storage.Staging, "a file where the staging folder should be");
 
+        // Act
         var result = await Import("valid.mp4");
 
+        // Assert
         Assert.That(result.ProjectId, Is.Null);
         Expect.Some(result.Errors, e => e.Field == "" && e.Message.Contains("Storage is unavailable"));
         Assert.That(Projects(), Is.EqualTo(0));

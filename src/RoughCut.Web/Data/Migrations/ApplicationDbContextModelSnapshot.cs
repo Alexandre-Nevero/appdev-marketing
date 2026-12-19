@@ -10,8 +10,8 @@ using RoughCut.Web.Data;
 
 namespace RoughCut.Web.Data.Migrations
 {
-    [DbContext(typeof(RoughCutDb))]
-    partial class RoughCutDbModelSnapshot : ModelSnapshot
+    [DbContext(typeof(ApplicationDbContext))]
+    partial class ApplicationDbContextModelSnapshot : ModelSnapshot
     {
         protected override void BuildModel(ModelBuilder modelBuilder)
         {

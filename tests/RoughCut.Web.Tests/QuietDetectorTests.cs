@@ -22,34 +22,43 @@ public sealed class QuietDetectorTests
     [Test]
     public void A_long_quiet_run_is_proposed_without_its_handles()
     {
+        // Arrange
         var samples = Signal((1000, true), (3000, false), (2000, true));
 
+        // Act
         var span = Expect.Single(QuietDetector.Find(samples, Rate, Ms(samples), DetectorSettings.Default));
 
+        // Assert
         Assert.That(span, Is.EqualTo(new QuietSpan(1000, 4000, 1300, 3700)));
     }
 
     [Test]
     public void A_run_shorter_than_the_minimum_is_not_proposed()
     {
+        // Act
         var samples = Signal((1000, true), (1490, false), (1000, true));
 
+        // Assert
         Assert.That(QuietDetector.Find(samples, Rate, Ms(samples), DetectorSettings.Default), Is.Empty);
     }
 
     [Test]
     public void A_run_of_exactly_the_minimum_is_proposed()
     {
+        // Act
         var samples = Signal((1000, true), (1500, false), (1000, true));
 
+        // Assert
         Assert.That(QuietDetector.Find(samples, Rate, Ms(samples), DetectorSettings.Default), Is.EqualTo([new QuietSpan(1000, 2500, 1300, 2200)]));
     }
 
     [Test]
     public void Quiet_at_the_start_and_end_stays_inside_the_source()
     {
+        // Act
         var samples = Signal((2000, false), (1000, true), (2000, false));
 
+        // Assert
         Assert.That(QuietDetector.Find(samples, Rate, Ms(samples), DetectorSettings.Default), Is.EqualTo([new QuietSpan(0, 2000, 300, 1700), new QuietSpan(3000, 5000, 3300, 4700)]));
     }
 
@@ -65,9 +74,11 @@ public sealed class QuietDetectorTests
     [Test]
     public void The_threshold_decides_what_counts_as_quiet()
     {
+        // Act
         // A steady tone at about -36 dBFS (amplitude 520): quiet for a -30 threshold, loud for -40.
         var tone = Enumerable.Range(0, 3 * Rate).Select(i => (short)(i % 40 < 20 ? 520 : -520)).ToArray();
 
+        // Assert
         Assert.That(QuietDetector.Find(tone, Rate, 3000, DetectorSettings.Default), Is.Empty);
         Assert.That(QuietDetector.Find(tone, Rate, 3000, new DetectorSettings(-30, 1500, 300)), Has.Exactly(1).Items);
     }

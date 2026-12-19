@@ -25,7 +25,7 @@ public sealed class ProjectListTests : IDisposable
 
     public void Dispose() => database.Dispose();
 
-    RoughCutDb NewDb() => database.NewDb();
+    ApplicationDbContext NewDb() => database.NewDb();
 
     Guid Add(string owner, string title, SourceState state, DateTime createdUtc, Action<Source>? source = null)
     {
@@ -95,26 +95,32 @@ public sealed class ProjectListTests : IDisposable
     [Test]
     public async Task Newest_projects_come_first()
     {
+        // Arrange
         Add("owner-1", "Oldest", SourceState.Ready, Utc(18, 11));
         Add("owner-1", "Newest", SourceState.Ready, Utc(22, 10));
         Add("owner-1", "Middle", SourceState.Rejected, Utc(20, 17));
 
+        // Act
         var rows = await List("owner-1");
 
+        // Assert
         Assert.That(rows.Select(r => r.Title), Is.EqualTo(["Newest", "Middle", "Oldest"]));
     }
 
     [Test]
     public async Task A_ready_project_shows_its_media_facts_and_import_time()
     {
+        // Arrange
         Add("owner-1", "Lesson 4", SourceState.Ready, Utc(21, 14), s =>
         {
             (s.DurationMs, s.VideoCodec, s.AudioCodec) = (402_000, "H.264", "AAC");
             (s.Width, s.Height, s.FramesPerSecond) = (1920, 1080, 30);
         });
 
+        // Act
         var row = Expect.Single(await List("owner-1"));
 
+        // Assert
         Assert.That(row.State, Is.EqualTo(SourceState.Ready));
         Assert.That(row.ImportedAt, Is.EqualTo(new DateTimeOffset(2026, 11, 21, 14, 0, 0, TimeSpan.Zero)));
         Assert.That(row.Media, Is.EqualTo(new MediaFacts(TimeSpan.FromSeconds(402), "H.264", "AAC", 30, 1920, 1080)));
@@ -124,11 +130,14 @@ public sealed class ProjectListTests : IDisposable
     [Test]
     public async Task A_rejected_project_shows_its_reason_and_no_media()
     {
+        // Arrange
         const string reason = "This recording is outside the supported format. Variable frame rate detected. The supported format needs a constant 30 fps.";
         Add("owner-1", "Q&A batch 2", SourceState.Rejected, Utc(20, 17), s => s.Rejection = reason);
 
+        // Act
         var row = Expect.Single(await List("owner-1"));
 
+        // Assert
         Assert.That(row.State, Is.EqualTo(SourceState.Rejected));
         Assert.That(row.RejectionReason, Is.EqualTo(reason));
         Assert.That(row.Media, Is.Null);
@@ -137,10 +146,13 @@ public sealed class ProjectListTests : IDisposable
     [Test]
     public async Task A_ready_project_carries_its_id_and_links_to_its_source()
     {
+        // Arrange
         var id = Add("owner-1", "Lesson 4", SourceState.Ready, Utc(21, 14));
 
+        // Act
         var row = Expect.Single(await List("owner-1"));
 
+        // Assert
         Assert.That(row.Id, Is.EqualTo(id));
         Assert.That(row.ReviewUrl, Is.EqualTo($"/Projects/{id}/Review"));
     }
@@ -148,10 +160,13 @@ public sealed class ProjectListTests : IDisposable
     [Test]
     public async Task A_rejected_project_has_no_review_link()
     {
+        // Arrange
         var id = Add("owner-1", "Q&A batch 2", SourceState.Rejected, Utc(20, 17), s => s.Rejection = "Variable frame rate detected.");
 
+        // Act
         var row = Expect.Single(await List("owner-1"));
 
+        // Assert
         Assert.That(row.Id, Is.EqualTo(id));
         Assert.That(row.ReviewUrl, Is.Null);
     }
@@ -159,8 +174,10 @@ public sealed class ProjectListTests : IDisposable
     [Test]
     public async Task A_ready_project_without_suggestions_has_no_pending_count()
     {
+        // Arrange
         Add("owner-1", "Lesson 4", SourceState.Ready, Utc(21, 14));
 
+        // Act and assert
         Assert.That(Expect.Single(await List("owner-1")).Pending, Is.Null);
     }
 

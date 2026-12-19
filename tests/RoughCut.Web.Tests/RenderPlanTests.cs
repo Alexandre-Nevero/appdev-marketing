@@ -12,8 +12,10 @@ public sealed class RenderPlanTests
     [Test]
     public void Each_kept_range_is_trimmed_from_matching_audio_and_video_then_concatenated()
     {
+        // Act
         var filter = RenderPlan.Filter([R(0, 1500), R(3500, 6000)]);
 
+        // Assert
         Assert.That(filter, Is.EqualTo("[0:v]trim=start=0.000:end=1.500,setpts=PTS-STARTPTS[v0];" +
             "[0:a]atrim=start=0.000:end=1.500,asetpts=PTS-STARTPTS[a0];" +
             "[0:v]trim=start=3.500:end=6.000,setpts=PTS-STARTPTS[v1];" +
@@ -30,9 +32,11 @@ public sealed class RenderPlanTests
     [Test]
     public void The_source_map_follows_the_FRD_fixture()
     {
+        // Act
         // Keeping [0,1500) and [3500,6000): source 3500 is output 1500; 4000 ms in all.
         var map = RenderPlan.Map([R(0, 1500), R(3500, 6000)]);
 
+        // Assert
         Assert.That(map, Is.EqualTo([new MappedRange(0, 1500, 0, 1500), new MappedRange(3500, 6000, 1500, 4000)]));
     }
 
@@ -63,10 +67,13 @@ public sealed class RenderPlanTests
     [Test]
     public void A_saved_snapshot_reads_back_what_was_approved()
     {
+        // Arrange
         var canonical = PlanSnapshot.Canonical("ab12", 6000, 3, 2, [R(1500, 3500)], [R(0, 1500), R(3500, 6000)]);
 
+        // Act
         var facts = PlanSnapshot.Read(canonical);
 
+        // Assert
         Assert.That(facts.SourceSha256, Is.EqualTo("ab12"));
         Assert.That(facts.SourceMs, Is.EqualTo(6000));
         Assert.That(facts.TranscriptRevision, Is.EqualTo(3));
@@ -78,8 +85,10 @@ public sealed class RenderPlanTests
     [Test]
     public void A_snapshot_without_a_transcript_reads_back_as_unavailable()
     {
+        // Act
         var facts = PlanSnapshot.Read(PlanSnapshot.Canonical("ab12", 6000, null, 0, [], [R(0, 6000)]));
 
+        // Assert
         Assert.That(facts.TranscriptRevision, Is.Null);
     }
 

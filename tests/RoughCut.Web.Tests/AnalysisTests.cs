@@ -113,8 +113,10 @@ public sealed class AnalysisTests
     [Test]
     public async Task The_measured_silence_is_proposed_without_its_handles_and_stays_pending()
     {
+        // Act
         var job = await AnalyseAsync(Defaults);
 
+        // Assert
         Assert.That(job.State == JobState.Succeeded, Is.True, $"{job.State}: {job.Error}\n{job.Log}");
         var plan = await Current();
         var quiet = Expect.Single(plan.Candidates);
@@ -131,8 +133,10 @@ public sealed class AnalysisTests
     [Test]
     public async Task Without_a_transcript_repeated_takes_are_not_compared_and_it_says_so()
     {
+        // Act
         await AnalyseAsync(Defaults);
 
+        // Assert
         Expect.Some(LatestRun().Notes, n => n.StartsWith("No transcript"));
         Expect.None((await Current()).Candidates, c => c.Kind == CandidateKind.Repeat);
     }
@@ -157,18 +161,23 @@ public sealed class AnalysisTests
     [Test]
     public async Task Dissimilar_takes_are_not_suggested()
     {
+        // Arrange
         SeedTranscriptAndSection(later: "and that is how loops work");
 
+        // Act
         await AnalyseAsync(Defaults);
 
+        // Assert
         Expect.None((await Current()).Candidates, c => c.Kind == CandidateKind.Repeat);
     }
 
     [Test]
     public async Task No_suggestions_gives_an_all_kept_plan_and_an_explanation()
     {
+        // Act
         await AnalyseAsync(new DetectorSettings(-40, 5000, 300));   // the 3 s gap is shorter than 5 s
 
+        // Assert
         Assert.That((await Current()).Candidates, Is.Empty);
         Expect.Some(LatestRun().Notes, n => n.StartsWith("No suggestions"));
     }
@@ -194,11 +203,14 @@ public sealed class AnalysisTests
     [Test]
     public async Task Without_FFmpeg_the_low_volume_detector_fails_visibly_and_take_comparison_still_runs()
     {
+        // Arrange
         app.Services.GetRequiredService<IOptions<LocalToolsOptions>>().Value.FfmpegPath = null;
         SeedTranscriptAndSection();
 
+        // Act
         var job = await AnalyseAsync(Defaults);
 
+        // Assert
         Assert.That(job.State, Is.EqualTo(JobState.Succeeded));
         Expect.Some(LatestRun().Notes, n => n.StartsWith("Low-volume detector did not run"));
         Expect.Single((await Current()).Candidates, c => c.Kind == CandidateKind.Repeat);
@@ -207,6 +219,7 @@ public sealed class AnalysisTests
     [Test]
     public async Task A_transcript_that_changes_during_analysis_stops_publication()
     {
+        // Arrange
         app.Dispose();
         await StartAsync(WithTools(worker: false));
         SeedTranscriptAndSection();
@@ -226,11 +239,13 @@ public sealed class AnalysisTests
             return Task.CompletedTask;
         });
 
+        // Act
         var outcome = await handler.RunAsync(run, CancellationToken.None);
 
+        // Assert
         Assert.That(outcome.Succeeded, Is.True);
         using var scope = app.Services.CreateScope();
-        var refused = Assert.ThrowsAsync<PublishRefusedException>(() => outcome.Publish!(scope.ServiceProvider.GetRequiredService<RoughCutDb>()));
+        var refused = Assert.ThrowsAsync<PublishRefusedException>(() => outcome.Publish!(scope.ServiceProvider.GetRequiredService<ApplicationDbContext>()));
         Assert.That(refused.Message, Is.EqualTo(Changed));
     }
 

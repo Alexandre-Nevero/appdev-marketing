@@ -243,8 +243,10 @@ public sealed class FormTagHelperTests
     [Test]
     public async Task The_plan_address_redirects_to_the_final_cut_page()
     {
+        // Act
         var response = await client.GetAsync($"/Projects/{project}/Plan");
 
+        // Assert
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
         Assert.That(response.Headers.Location?.OriginalString, Is.EqualTo($"/Projects/{project}/Export"));
     }

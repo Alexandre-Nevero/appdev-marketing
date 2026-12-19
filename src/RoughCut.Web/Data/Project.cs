@@ -17,9 +17,10 @@ public sealed class Project
     public DateTime? DeletionRequestedAtUtc { get; set; }
     public DateTime? DeletedAtUtc { get; set; }
 
-    // Concurrency revision, raised by RoughCutDb on every saved change (a plain number, readable in SSMS).
+    // Concurrency revision, raised by ApplicationDbContext on every saved change (a plain number, readable in SSMS).
     public long Revision { get; set; }
 }
 
-// F-008 states. Deleting and CleanupFailed already deny all access; only Deleted means every managed file is gone.
+// F-008 states. Deleting and CleanupFailed already deny all access. Deleted is reported when the cleanup finished: by then
+// every managed file and every row of the project, the project row included, is gone.
 public enum ProjectLifecycle { Active, Deleting, Deleted, CleanupFailed }

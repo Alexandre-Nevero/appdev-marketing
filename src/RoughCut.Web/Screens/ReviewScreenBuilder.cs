@@ -6,7 +6,7 @@ using RoughCut.Web.Plans;
 using RoughCut.Web.Rendering;
 using RoughCut.Web.Transcription;
 
-namespace RoughCut.Web.Controllers;
+namespace RoughCut.Web.Screens;
 
 // Maps the backend services' views onto the two review screens. Pure: no database and no request state.
 public static class ReviewScreenBuilder

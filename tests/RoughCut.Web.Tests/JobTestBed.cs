@@ -20,7 +20,7 @@ public sealed class JobTestBed : IDisposable
     {
         var services = new ServiceCollection();
         services.AddLogging();
-        services.AddDbContext<RoughCutDb>(o => SqlServerStorage.Use(o, database.ConnectionString));
+        services.AddDbContext<ApplicationDbContext>(o => SqlServerStorage.Use(o, database.ConnectionString));
         services.AddScoped<JobQueue>();
         services.AddScoped<JobRunner>();
         services.AddSingleton<ActiveRuns>();
@@ -40,7 +40,7 @@ public sealed class JobTestBed : IDisposable
         });
     }
 
-    static Guid AddProject(RoughCutDb db, string owner)
+    static Guid AddProject(ApplicationDbContext db, string owner)
     {
         var project = new Project { OwnerId = owner, Title = "Lesson", State = SourceState.Ready };
         db.Projects.Add(project);
@@ -48,10 +48,10 @@ public sealed class JobTestBed : IDisposable
         return project.Id;
     }
 
-    public void WithDb(Action<RoughCutDb> work)
+    public void WithDb(Action<ApplicationDbContext> work)
     {
         using var scope = Services.CreateScope();
-        work(scope.ServiceProvider.GetRequiredService<RoughCutDb>());
+        work(scope.ServiceProvider.GetRequiredService<ApplicationDbContext>());
     }
 
     public T Use<T>(Func<IServiceProvider, T> work)
@@ -69,7 +69,7 @@ public sealed class JobTestBed : IDisposable
     public Task<SubmitResult> Submit(JobType type = JobType.Transcribe, string key = "transcript-v1", string owner = "owner-1", Guid? project = null) =>
         UseAsync(s => s.GetRequiredService<JobQueue>().SubmitAsync(owner, project ?? Project, type, key));
 
-    public JobRecord Load(Guid id) => Use(s => s.GetRequiredService<RoughCutDb>().Jobs.AsNoTracking().Single(j => j.Id == id));
+    public JobRecord Load(Guid id) => Use(s => s.GetRequiredService<ApplicationDbContext>().Jobs.AsNoTracking().Single(j => j.Id == id));
 
     public void Dispose()
     {

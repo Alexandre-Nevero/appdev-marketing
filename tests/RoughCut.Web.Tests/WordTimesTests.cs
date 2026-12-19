@@ -22,10 +22,13 @@ public sealed class WordTimesTests
     [Test]
     public void A_cut_falls_in_the_quietest_moment_between_two_words()
     {
+        // Arrange
         var lines = new[] { Line(("first", 1_000, 1_200), ("flight", 1_300, 1_500)) };
 
+        // Act
         var words = WordTimes.Place(lines, Levels(3_000, 1_240), 3_000)[0]!;
 
+        // Assert
         Assert.That(words[0].CutAfterMs, Is.EqualTo(1_245));          // the centre of the quiet frame at 1240-1250
         Assert.That(words[1].CutBeforeMs, Is.EqualTo(1_245));         // the same cut, seen from the next word
     }
@@ -33,16 +36,20 @@ public sealed class WordTimesTests
     [Test]
     public void Without_the_audio_a_cut_falls_in_the_middle_of_the_gap()
     {
+        // Arrange
         var lines = new[] { Line(("first", 1_000, 1_200), ("flight", 1_300, 1_500)) };
 
+        // Act
         var words = WordTimes.Place(lines, null, 3_000)[0]!;
 
+        // Assert
         Assert.That(words[0].CutAfterMs, Is.EqualTo(1_250));
     }
 
     [Test]
     public void Cuts_cross_lines_stay_in_order_and_inside_the_recording()
     {
+        // Arrange
         var lines = new[]
         {
             Line(("one", 0, 400), ("two", 500, 900)),
@@ -50,8 +57,10 @@ public sealed class WordTimesTests
             Line(("three", 900, 1_400)),
         };
 
+        // Act
         var placed = WordTimes.Place(lines, Levels(1_500, 450, 1_480), 1_500);
 
+        // Assert
         Assert.That(placed[1], Is.Null);
         var cuts = placed.Where(l => l is not null).SelectMany(l => l!).SelectMany(w => new[] { w.CutBeforeMs, w.CutAfterMs }).ToList();
         Assert.That(cuts, Is.Ordered);
@@ -63,8 +72,10 @@ public sealed class WordTimesTests
     [Test]
     public void Words_survive_the_trip_through_the_database_column()
     {
+        // Act
         IReadOnlyList<TranscriptWord> words = [new("Artemis", 0, 920, 0, 925), new("II,", 920, 1_200, 925, 1_245)];
 
+        // Assert
         Assert.That(WordTimes.Parse(WordTimes.Serialize(words)), Is.EqualTo(words));
         Assert.That(WordTimes.Serialize([]), Is.Null);
         Assert.That(WordTimes.Parse(null), Is.Null);
@@ -74,11 +85,14 @@ public sealed class WordTimesTests
     [Test]
     public void Loudness_is_read_per_10_ms_from_the_extracted_audio()
     {
+        // Arrange
         // 16 kHz mono, 16-bit: 30 ms of silence, then 20 ms at a steady level of 1000.
         var samples = Enumerable.Repeat((short)0, 480).Concat(Enumerable.Repeat((short)1000, 320)).ToArray();
 
+        // Act
         var levels = WordTimes.Levels(Wav(samples, rate: 16_000))!;
 
+        // Assert
         Assert.That(levels, Has.Length.EqualTo(5));
         Assert.That(levels.Take(3), Is.All.EqualTo(0f));
         Assert.That(levels.Skip(3), Is.All.EqualTo(1000f).Within(0.01f));

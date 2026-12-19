@@ -6,11 +6,11 @@ using Microsoft.EntityFrameworkCore;
 namespace RoughCut.Web.Data;
 
 // The app's Microsoft SQL Server database (FRD §5.1, §6.3, ADR-0003).
-public sealed class RoughCutDb : IdentityDbContext<IdentityUser>
+public sealed class ApplicationDbContext : IdentityDbContext<IdentityUser>
 {
     // Every save runs in a transaction, even a one-command save EF Core would otherwise send bare, so every write
     // takes the app's write lock first (WriteLock): writes run one at a time.
-    public RoughCutDb(DbContextOptions<RoughCutDb> options) : base(options) =>
+    public ApplicationDbContext(DbContextOptions<ApplicationDbContext> options) : base(options) =>
         Database.AutoTransactionBehavior = AutoTransactionBehavior.Always;
 
     public DbSet<Project> Projects => Set<Project>();

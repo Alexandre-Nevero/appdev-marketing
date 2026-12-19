@@ -12,7 +12,7 @@ namespace RoughCut.Web.Jobs;
 // phrases the transcript says more than once, then find suggestions. It only asks for work the owner could ask for on the
 // review screen, once per project; every result is still a pending suggestion (BR-001). A recording whose transcript
 // cannot be made (no whisper.cpp, or it failed) is still analysed for pauses. Runs from the job worker between jobs.
-public sealed class AutoPipeline(RoughCutDb db, TranscriptService transcripts, SectionService sections,
+public sealed class AutoPipeline(ApplicationDbContext db, TranscriptService transcripts, SectionService sections,
     AnalysisService analysis, IOptions<LocalToolsOptions> tools, ILogger<AutoPipeline> logger)
 {
     // Ready projects whose first analysis was never asked for. Returns how many advanced a step.

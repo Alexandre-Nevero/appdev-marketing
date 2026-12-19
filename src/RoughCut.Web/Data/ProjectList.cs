@@ -6,7 +6,7 @@ namespace RoughCut.Web.Data;
 
 // The owner's projects, newest first, as the rows the Projects page shows (Models.ProjectSummary).
 // Only the given owner's projects are ever returned (FRD §5.3 ownership checks).
-public sealed class ProjectList(RoughCutDb db)
+public sealed class ProjectList(ApplicationDbContext db)
 {
     public async Task<IReadOnlyList<ProjectSummary>> ForOwnerAsync(string ownerId, CancellationToken cancellation = default)
     {

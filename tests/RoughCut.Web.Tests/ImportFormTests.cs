@@ -72,8 +72,10 @@ public sealed class ImportFormTests
     [TestCase("   ")]
     public async Task A_missing_title_is_refused_on_the_title_field_and_nothing_is_imported(string title)
     {
+        // Act
         var response = await Import(title, consent: true, Recording);
 
+        // Assert
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         var page = await Page(response);
         Assert.That(Invalid(page, "input[name=Title]"), Is.EqualTo("true"));
@@ -89,8 +91,10 @@ public sealed class ImportFormTests
     [Test]
     public async Task Unchecked_consent_is_refused_on_the_consent_field_and_the_title_is_kept()
     {
+        // Act
         var response = await Import("Lesson draft", consent: false, Recording);
 
+        // Assert
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         var page = await Page(response);
         Assert.That(page.QuerySelector("input[name=Title]")!.GetAttribute("value"), Is.EqualTo("Lesson draft"));
@@ -129,8 +133,10 @@ public sealed class ImportFormTests
     [Test]
     public async Task A_200_character_title_passes_the_form_and_reaches_the_import_service()
     {
+        // Act
         var page = await Page(await Import(new string('a', 200), consent: true, Recording));
 
+        // Assert
         Assert.That(Invalid(page, "input[name=Title]"), Is.Null);
         Assert.That(page.Body!.TextContent, Does.Not.Contain("200 characters or fewer"));
         // The service probes the file next; with no ffprobe configured it stops there (ERR-006), never on the title.
@@ -141,8 +147,10 @@ public sealed class ImportFormTests
     [Test]
     public async Task An_empty_form_reports_each_field_once_with_one_summary()
     {
+        // Act
         var page = await Page(await Import(title: null, consent: false, recording: null));
 
+        // Assert
         Assert.That(Invalid(page, "input[name=Title]"), Is.EqualTo("true"));
         Assert.That(Invalid(page, "input[name=Consent][type=checkbox]"), Is.EqualTo("true"));
         Assert.That(Invalid(page, "input[name=Recording]"), Is.EqualTo("true"));
@@ -156,8 +164,10 @@ public sealed class ImportFormTests
     [Test]
     public async Task A_named_but_empty_file_is_no_recording()
     {
+        // Act
         var page = await Page(await Import("Lesson 1", consent: true, recording: []));
 
+        // Assert
         Assert.That(Invalid(page, "input[name=Recording]"), Is.EqualTo("true"));
         Assert.That(page.QuerySelector("#recording-error")!.TextContent, Is.EqualTo("Choose an MP4 recording."));
         Assert.That(page.QuerySelector("input[name=Title]")!.GetAttribute("value"), Is.EqualTo("Lesson 1"));
@@ -169,8 +179,10 @@ public sealed class ImportFormTests
     [Test]
     public void The_service_refuses_an_over_long_title_for_callers_without_the_form()
     {
+        // Act
         var errors = ImportService.CheckForm(new string('a', 201), consent: true);
 
+        // Assert
         Assert.That(errors, Is.EqualTo(new[] { new ImportError("Title", "Enter a title of 200 characters or fewer.") }));
         Assert.That(ImportService.CheckForm(new string('a', 200), consent: true), Is.Empty);
     }

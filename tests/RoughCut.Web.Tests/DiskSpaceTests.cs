@@ -64,11 +64,14 @@ public sealed class DiskSpaceTests
     [Test]
     public async Task An_import_that_would_eat_into_the_reserve_is_refused_before_anything_is_written()
     {
+        // Arrange
         var size = new FileInfo(Path.Combine(Fixtures, "valid.mp4")).Length;
         disk.Free = Reserve + size - 1;   // one byte short
 
+        // Act
         var result = await ImportAsync("valid.mp4");
 
+        // Assert
         Assert.That(result.ProjectId, Is.Null);
         Assert.That(Expect.Single(result.Errors).Message, Is.EqualTo(StorageUnavailable));
         app.WithDb(db => Assert.That(db.Projects, Is.Empty));
@@ -79,17 +82,21 @@ public sealed class DiskSpaceTests
     [Test]
     public async Task An_import_that_fits_above_the_reserve_goes_ahead()
     {
+        // Arrange
         var size = new FileInfo(Path.Combine(Fixtures, "valid.mp4")).Length;
         disk.Free = Reserve + size;
 
+        // Act
         var result = await ImportAsync("valid.mp4");
 
+        // Assert
         Assert.That(result.ProjectId, Is.Not.Null);
     }
 
     [Test]
     public async Task A_render_without_room_for_its_output_fails_with_the_storage_message()
     {
+        // Arrange
         var project = (await ImportAsync("render-6s.mp4")).ProjectId!.Value;
         long sourceBytes = 0;
         app.WithDb(db => sourceBytes = db.Sources.Single().Bytes);
@@ -103,6 +110,7 @@ public sealed class DiskSpaceTests
             jobId = (await scope.ServiceProvider.GetRequiredService<ExportService>().RequestAsync(owner, project, approval)).Job!.Id;
         }
 
+        // Act
         JobRecord job = null!;
         for (var i = 0; i < 600; i++)
         {
@@ -111,6 +119,7 @@ public sealed class DiskSpaceTests
             await Task.Delay(100);
         }
 
+        // Assert
         Assert.That(job.State, Is.EqualTo(JobState.Failed));
         Assert.That(job.Error, Is.EqualTo(StorageUnavailable));
         app.WithDb(db => Assert.That(db.Exports, Is.Empty));
@@ -119,8 +128,10 @@ public sealed class DiskSpaceTests
     [Test]
     public void The_real_disk_reports_free_space_for_the_storage_folder()
     {
+        // Act
         var real = new DiskSpace(Reserve);
 
+        // Assert
         Assert.That(real.FreeBytes(root) > 0, Is.True);
         Assert.That(real.HasRoomFor(root, 0) == real.FreeBytes(root) >= Reserve, Is.True);
     }

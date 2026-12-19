@@ -18,7 +18,7 @@
 }
 @inject Microsoft.Extensions.Options.IOptions<RoughCut.Web.Media.LocalToolsOptions> Tools
 <!DOCTYPE html>
-<html lang="en" data-theme="dark">
+<html lang="en" data-theme="dark" data-bs-theme="dark">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -27,6 +27,11 @@
     <link rel="icon" href="~/favicon.png" type="image/png">
     <link rel="apple-touch-icon" href="~/apple-touch-icon.png">
     <link rel="preload" href="~/fonts/instrument-sans-latin-standard-normal.woff2" as="font" type="font/woff2" crossorigin>
+    @* Bootstrap (in a lower cascade layer, see bootstrap-layer.css) for the signed-in app; the public pages do without it. *@
+    @if (rail)
+    {
+        <link rel="stylesheet" href="~/css/bootstrap-layer.css" asp-append-version="true">
+    }
     <link rel="stylesheet" href="~/css/cl.css" asp-append-version="true">
     @await RenderSectionAsync("Styles", required: false)
     <script src="~/js/cl.js" asp-append-version="true" defer></script>

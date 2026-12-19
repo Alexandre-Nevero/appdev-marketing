@@ -5,7 +5,7 @@ using RoughCut.Web.Models;
 namespace RoughCut.Web.Jobs;
 
 // F-007 for the owner: submit, cancel and list jobs. The background worker runs them (JobRunner).
-public sealed class JobQueue(RoughCutDb db)
+public sealed class JobQueue(ApplicationDbContext db)
 {
     public const int MaxQueuedPerOwner = 5;   // FRD Q:jobs
 

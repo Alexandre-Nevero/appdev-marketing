@@ -190,7 +190,7 @@ public static class CutlistHostingExtensions
     static async Task UpgradeExistingDatabaseAsync(IServiceProvider services, CancellationToken cancellation)
     {
         using var scope = services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<RoughCutDb>();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         if (!await db.Database.CanConnectAsync(cancellation)) return;
         if ((await db.Database.GetPendingMigrationsAsync(cancellation)).Any())
             await db.Database.MigrateAsync(cancellation);
@@ -204,7 +204,7 @@ public static class CutlistHostingExtensions
         var owner = services.GetRequiredService<IOptions<OwnerSeedOptions>>().Value;
 
         using var scope = services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<RoughCutDb>();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var loggers = scope.ServiceProvider.GetRequiredService<ILoggerFactory>();
 
         // Migrate (which also creates a missing database), retrying while a paused database resumes.

@@ -36,7 +36,7 @@ public sealed class TestApp(Action<IServiceCollection>? services = null, string 
     public async Task CreateOwnerAsync(string userName, string password)
     {
         using var scope = Services.CreateScope();
-        scope.ServiceProvider.GetRequiredService<RoughCutDb>().Database.Migrate();
+        scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Database.Migrate();
         var result = await scope.ServiceProvider.GetRequiredService<OwnerBootstrap>().CreateAsync(userName, password);
         if (!result.Succeeded) throw new InvalidOperationException(string.Join(" ", result.Errors));
     }
@@ -59,10 +59,10 @@ public sealed class TestApp(Action<IServiceCollection>? services = null, string 
     }
 
     // Runs code against the app's own database (for seeding test data).
-    public void WithDb(Action<RoughCutDb> work)
+    public void WithDb(Action<ApplicationDbContext> work)
     {
         using var scope = Services.CreateScope();
-        work(scope.ServiceProvider.GetRequiredService<RoughCutDb>());
+        work(scope.ServiceProvider.GetRequiredService<ApplicationDbContext>());
     }
 
     protected override void Dispose(bool disposing)

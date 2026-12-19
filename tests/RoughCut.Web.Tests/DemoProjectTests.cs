@@ -5,6 +5,7 @@ using AngleSharp.Html.Dom;
 using AngleSharp.Html.Parser;
 using Microsoft.AspNetCore.Mvc.Testing;
 using RoughCut.Web.Controllers;
+using RoughCut.Web.Screens;
 using RoughCut.Web.Models;
 
 namespace RoughCut.Web.Tests;

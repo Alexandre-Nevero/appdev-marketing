@@ -43,8 +43,10 @@ public sealed class DatabaseGateTests
     [Test]
     public async Task Without_a_start_up_step_the_database_is_ready_at_once()
     {
+        // Arrange
         var readiness = new DatabaseReadiness(null, NullLogger<DatabaseReadiness>.Instance);
 
+        // Act and assert
         Assert.That(readiness.IsReady, Is.True);
         Assert.That(readiness.WakeAsync().IsCompleted, Is.True);
         Assert.That(await readiness.WaitReadyAsync(TimeSpan.Zero, CancellationToken.None), Is.True);
@@ -116,14 +118,17 @@ public sealed class DatabaseGateTests
     [Test]
     public async Task Signing_in_while_the_database_sleeps_wakes_it_and_shows_the_waking_page()
     {
+        // Arrange
         var sleeper = new Sleeper();
         using var root = new Root();
         using var app = App(root.Path, sleeper.Readiness);
         using var client = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
 
+        // Act
         using var response = await PostSignInAsync(client);
         var html = await response.Content.ReadAsStringAsync();
 
+        // Assert
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.ServiceUnavailable));
         Assert.That(response.Headers.RetryAfter?.Delta, Is.EqualTo(TimeSpan.FromSeconds(10)));
         Assert.That(response.Headers.CacheControl?.NoStore, Is.True);
@@ -138,14 +143,17 @@ public sealed class DatabaseGateTests
     [Test]
     public async Task A_database_that_cannot_be_reached_says_sign_in_is_unavailable()
     {
+        // Arrange
         var sleeper = new Sleeper(() => Task.FromException(new PausedException()));
         using var root = new Root();
         using var app = App(root.Path, sleeper.Readiness);
         using var client = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
 
+        // Act
         using var response = await PostSignInAsync(client);
         var html = await response.Content.ReadAsStringAsync();
 
+        // Assert
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.ServiceUnavailable));
         Assert.That(response.Headers.RetryAfter?.Delta, Is.EqualTo(TimeSpan.FromSeconds(60)));
         Assert.That(html, Does.Contain("Sign-in is unavailable right now"));
@@ -155,16 +163,19 @@ public sealed class DatabaseGateTests
     [Test]
     public async Task Starting_to_fill_in_the_sign_in_form_wakes_the_database()
     {
+        // Arrange
         var sleeper = new Sleeper();
         using var root = new Root();
         using var app = App(root.Path, sleeper.Readiness);
         using var client = app.CreateClient();
 
+        // Act
         var signIn = await client.GetStringAsync("/Account/SignIn");
         using var wakeRequest = new HttpRequestMessage(HttpMethod.Post, "/Account/Wake");
         wakeRequest.Headers.Add("RequestVerificationToken", new HtmlParser().ParseDocument(signIn).QuerySelector("form input[name=__RequestVerificationToken]")!.GetAttribute("value")!);
         using var wake = await client.SendAsync(wakeRequest);
 
+        // Assert
         Assert.That(signIn, Does.Contain("fetch('/Account/Wake'"));
         Assert.That(signIn, Does.Contain("'RequestVerificationToken'"));
         Assert.That(wake.StatusCode, Is.EqualTo(HttpStatusCode.NoContent));
@@ -176,17 +187,20 @@ public sealed class DatabaseGateTests
     [TestCase("/Account/SignIn")]
     public async Task A_cross_site_post_without_a_token_does_not_wake_the_database(string path)
     {
+        // Arrange
         var sleeper = new Sleeper();
         using var root = new Root();
         using var app = App(root.Path, sleeper.Readiness);
         using var client = app.CreateClient();
 
+        // Act
         using var response = await client.PostAsync(path, new FormUrlEncodedContent(new Dictionary<string, string>
         {
             ["UserName"] = "owner",
             ["Password"] = "Correct-horse-9",
         }));
 
+        // Assert
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
         Assert.That(sleeper.Calls, Is.EqualTo(0));
     }
@@ -229,7 +243,7 @@ public sealed class DatabaseGateTests
     {
         using var app = new TestApp();
         var options = TestDb.OptionsFor(RoughCut.Web.Data.SqlServerStorage.ConnectionStringFor(app.Root));
-        await using (var old = new RoughCut.Web.Data.RoughCutDb(options))
+        await using (var old = new RoughCut.Web.Data.ApplicationDbContext(options))
         {
             await Microsoft.EntityFrameworkCore.Infrastructure.AccessorExtensions.GetService<Microsoft.EntityFrameworkCore.Migrations.IMigrator>(old)
                 .MigrateAsync("20261212124151_InitialCreate");
@@ -239,7 +253,7 @@ public sealed class DatabaseGateTests
         using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(2));
         await app.Services.GetRequiredService<DatabaseReadiness>().EnsureReadyAsync(timeout.Token);
 
-        await using var db = new RoughCut.Web.Data.RoughCutDb(options);
+        await using var db = new RoughCut.Web.Data.ApplicationDbContext(options);
         Assert.That(await Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions.GetPendingMigrationsAsync(db.Database), Is.Empty);
     }
 

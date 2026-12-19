@@ -99,7 +99,7 @@ public sealed partial class RenderHandler(
     }
 
     // Runs inside the runner's success transaction: the approval must still be current at this moment.
-    static async Task PublishAsync(RoughCutDb db, JobRun run, Approval approval, Guid exportId, long outputMs,
+    static async Task PublishAsync(ApplicationDbContext db, JobRun run, Approval approval, Guid exportId, long outputMs,
         string staged, string final, int? height)
     {
         var current = await new PlanService(db).ApprovedSnapshotAsync(run.ProjectId);
@@ -127,7 +127,7 @@ public sealed partial class RenderHandler(
     async Task<RenderInput?> InputAsync(JobRun run, CancellationToken cancellation)
     {
         using var scope = scopes.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<RoughCutDb>();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var key = await db.Jobs.AsNoTracking().Where(j => j.Id == run.JobId).Select(j => j.RequestKey).SingleAsync(cancellation);
         var approval = await scope.ServiceProvider.GetRequiredService<PlanService>().ApprovedSnapshotAsync(run.ProjectId, cancellation);
         if (approval is null || ExportService.ParseKey(key) is not { } named || named.Digest != approval.Digest) return null;

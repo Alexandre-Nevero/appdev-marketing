@@ -64,6 +64,7 @@ public sealed class QuarantineTests : IDisposable
     [Test]
     public async Task A_tool_still_alive_after_its_kill_is_reported_as_stuck_with_its_process()
     {
+        // Arrange
         using var cancel = new CancellationTokenSource();
         int? pid = null;
         var running = ToolProcess.RunAsync(TestTools.Ffmpeg(),
@@ -73,9 +74,11 @@ public sealed class QuarantineTests : IDisposable
             kill: _ => { });                                                         // the kill has no effect
         await Task.Delay(1_000);
 
+        // Act
         cancel.Cancel();
         var stuck = Assert.ThrowsAsync<ToolStuckException>(() => running);
 
+        // Assert
         Assert.That(stuck.ProcessId, Is.EqualTo(pid));
         using var alive = Process.GetProcessById(stuck.ProcessId);
         Assert.That(alive.HasExited, Is.False);
@@ -85,8 +88,10 @@ public sealed class QuarantineTests : IDisposable
     [Test]
     public void A_reused_process_ID_with_another_start_time_is_not_the_stuck_tool()
     {
+        // Act
         var process = Endless();
 
+        // Assert
         Assert.That(StuckProcess.IsAlive(process.Id, process.StartTime.ToUniversalTime()), Is.True);
         Assert.That(StuckProcess.IsAlive(process.Id, process.StartTime.ToUniversalTime().AddMinutes(-5)), Is.False);
         Stop(process);
@@ -148,6 +153,7 @@ public sealed class QuarantineTests : IDisposable
     [Test]
     public async Task After_a_restart_a_still_alive_stuck_tool_is_held_again_and_a_gone_one_is_cleared()
     {
+        // Arrange
         var tool = Endless();
         var alive = (await bed.Submit(key: "alive")).Job!;
         var gone = (await bed.Submit(key: "gone")).Job!;
@@ -161,8 +167,10 @@ public sealed class QuarantineTests : IDisposable
             db.SaveChanges();
         });
 
+        // Act
         await bed.UseAsync(async s => { await s.GetRequiredService<JobRunner>().RecoverAsync(); return 0; });
 
+        // Assert
         Assert.That(Active.ForProject(bed.Project), Is.EqualTo([alive.Id]));
         Assert.That(bed.Load(gone.Id).StuckProcessId, Is.Null);
         Assert.That(bed.Load(alive.Id).StuckProcessId, Is.Not.Null);
@@ -173,6 +181,7 @@ public sealed class QuarantineTests : IDisposable
     [Test]
     public async Task Deletion_reports_cleanup_blocked_while_a_stuck_tool_lives_and_finishes_after()
     {
+        // Arrange
         var tool = Endless();
         using var app = new TestApp(services => services.Remove(services.Single(d => d.ImplementationType == typeof(JobWorker))));
         await app.CreateOwnerAsync("owner@example.com", "Correct-horse-9");
@@ -189,6 +198,7 @@ public sealed class QuarantineTests : IDisposable
         });
         app.Services.GetRequiredService<ActiveRuns>().Stuck(job, project, tool.Id, tool.StartTime.ToUniversalTime());
 
+        // Act
         DeletionResult blocked;
         using (var scope = app.Services.CreateScope())
         {
@@ -201,6 +211,7 @@ public sealed class QuarantineTests : IDisposable
         using (var scope = app.Services.CreateScope())
             done = await scope.ServiceProvider.GetRequiredService<ProjectDeletion>().DeleteAsync(owner, project);
 
+        // Assert
         Assert.That(blocked.State, Is.EqualTo(ProjectLifecycle.CleanupFailed));
         Assert.That(done.State, Is.EqualTo(ProjectLifecycle.Deleted));
     }
@@ -208,6 +219,7 @@ public sealed class QuarantineTests : IDisposable
     [Test]
     public async Task Start_up_cleanup_leaves_the_work_folder_of_a_stuck_tool_alone()
     {
+        // Arrange
         var tool = Endless();
         using var app = new TestApp(services => services.Remove(services.Single(d => d.ImplementationType == typeof(JobWorker))));
         await app.CreateOwnerAsync("owner@example.com", "Correct-horse-9");
@@ -218,9 +230,11 @@ public sealed class QuarantineTests : IDisposable
         Directory.CreateDirectory(leftover);
         app.Services.GetRequiredService<ActiveRuns>().Stuck(job, Guid.NewGuid(), tool.Id, tool.StartTime.ToUniversalTime());
 
+        // Act
         using (var scope = app.Services.CreateScope())
             await scope.ServiceProvider.GetRequiredService<StartupCleanup>().RunAsync();
 
+        // Assert
         Assert.That(Directory.Exists(busy), Is.True);
         Assert.That(Directory.Exists(leftover), Is.False);
     }

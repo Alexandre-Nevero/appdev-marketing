@@ -16,7 +16,7 @@ public sealed record ExportView(Guid Id, Guid JobId, int PlanRevision, long Outp
 public sealed record ExportFileResult(string? Path, string? DownloadName, string? ContentType, string? Error);
 
 // F-006 for the owner: ask for a render of the current approval, list exports, download a current one.
-public sealed class ExportService(RoughCutDb db, JobQueue queue, PlanService plans)
+public sealed class ExportService(ApplicationDbContext db, JobQueue queue, PlanService plans)
 {
     public const string VideoName = "rough-cut.mp4";
     public const string PackageName = "rough-cut-package.zip";

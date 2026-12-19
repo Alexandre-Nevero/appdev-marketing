@@ -16,8 +16,10 @@ public sealed class EditorFeatureTests
     [Test]
     public void Silence_before_the_first_word_and_after_the_last_is_proposed_with_breathing_room()
     {
+        // Act
         var spans = ExtraFootage.Find([Line(4000, 9000, "Hello there."), Line(9000, 20000, "That is all.")], 30000);
 
+        // Assert
         Assert.That(spans, Is.EqualTo(new[]
         {
             new ExtraFootage.Span(0, 4000, 0, 4000 - ExtraFootage.LeadMs),
@@ -28,8 +30,10 @@ public sealed class EditorFeatureTests
     [Test]
     public void Short_lead_ins_and_tails_are_normal_and_not_suggested()
     {
+        // Act
         var spans = ExtraFootage.Find([Line(1000, 28800, "Hello.")], 30000);
 
+        // Assert
         Assert.That(spans, Is.Empty);
     }
 
@@ -89,8 +93,10 @@ public sealed class EditorFeatureTests
     [Test]
     public void A_smaller_export_scales_the_joined_video_and_keeps_the_aspect_ratio()
     {
+        // Act
         var kept = new[] { new PlanRange(0, 1500), new PlanRange(3500, 6000) };
 
+        // Assert
         Assert.That(RenderPlan.Filter(kept), Does.Not.Contain("scale="));
         Assert.That(RenderPlan.Filter(kept, 720), Does.Contain("scale=-2:720:flags=lanczos[v]"));
     }

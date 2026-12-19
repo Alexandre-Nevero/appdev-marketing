@@ -5,8 +5,8 @@ using Microsoft.EntityFrameworkCore.Diagnostics;
 namespace RoughCut.Web.Data;
 
 // Keeps "one writer at a time" true as the code grows. The write lock (WriteLock) is taken when a transaction
-// starts, so a write sent without one would skip it. Saves always get a transaction (RoughCutDb), and bulk
-// ExecuteUpdate/ExecuteDelete calls go through RoughCutDb.WriteAsync; this refuses any other write loudly instead
+// starts, so a write sent without one would skip it. Saves always get a transaction (ApplicationDbContext), and bulk
+// ExecuteUpdate/ExecuteDelete calls go through ApplicationDbContext.WriteAsync; this refuses any other write loudly instead
 // of letting it race a deletion or an approval. EF Core's own migration bookkeeping is left alone.
 public sealed partial class WriteGuard : DbCommandInterceptor
 {
@@ -41,7 +41,7 @@ public sealed partial class WriteGuard : DbCommandInterceptor
         if (command.Transaction is not null || !Write().IsMatch(command.CommandText) || command.CommandText.Contains("__EFMigrations"))
             return;
         throw new InvalidOperationException(
-            "A database write ran outside a transaction, so it skipped the app's write lock. Use SaveChanges or RoughCutDb.WriteAsync.");
+            "A database write ran outside a transaction, so it skipped the app's write lock. Use SaveChanges or ApplicationDbContext.WriteAsync.");
     }
 
     // The first statement after any SET options is an INSERT, UPDATE, DELETE or MERGE.

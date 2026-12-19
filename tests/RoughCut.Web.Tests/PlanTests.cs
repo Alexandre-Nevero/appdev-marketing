@@ -89,8 +89,10 @@ public sealed class PlanTests
     [Test]
     public async Task A_new_ready_project_starts_with_an_all_kept_draft_plan()
     {
+        // Act
         var plan = await Current();
 
+        // Assert
         Assert.That(plan.Revision, Is.EqualTo(0));
         Assert.That(plan.Removed, Is.Empty);
         Assert.That(plan.Kept, Is.EqualTo([R(0, 6000)]));
@@ -101,8 +103,10 @@ public sealed class PlanTests
     [Test]
     public async Task Removing_a_range_saves_a_new_revision_with_the_FRD_fixture_result()
     {
+        // Act
         var result = await Plans(p => p.RemoveAsync(owner, project, 0, 1500, 3500));
 
+        // Assert
         Assert.That(result.Error, Is.Null);
         Assert.That(result.Plan!.Revision, Is.EqualTo(1));
         Assert.That(result.Plan.Removed, Is.EqualTo([R(1500, 3500)]));
@@ -141,8 +145,10 @@ public sealed class PlanTests
     [TestCase(0, 6000)]      // the whole source: nothing would be left
     public async Task Invalid_removals_are_refused_and_the_last_valid_plan_stays(long start, long end)
     {
+        // Act
         var result = await Plans(p => p.RemoveAsync(owner, project, 0, start, end));
 
+        // Assert
         Assert.That(result.Error, Is.EqualTo(CheckFields));
         Assert.That(result.Plan, Is.Null);
         Assert.That((await Current()).Revision, Is.EqualTo(0));
@@ -161,10 +167,13 @@ public sealed class PlanTests
     [Test]
     public async Task An_edit_made_from_an_older_revision_is_refused()
     {
+        // Arrange
         await Plans(p => p.RemoveAsync(owner, project, 0, 1000, 2000));
 
+        // Act
         var stale = await Plans(p => p.RemoveAsync(owner, project, 0, 4000, 5000));
 
+        // Assert
         Assert.That(stale.Error, Is.EqualTo(Changed));
         Assert.That((await Current()).Removed, Is.EqualTo([R(1000, 2000)]));
     }
@@ -172,11 +181,14 @@ public sealed class PlanTests
     [Test]
     public async Task An_edit_that_changes_nothing_saves_no_revision()
     {
+        // Arrange
         await Plans(p => p.RemoveAsync(owner, project, 0, 1000, 4000));
 
+        // Act
         var inside = await Plans(p => p.RemoveAsync(owner, project, 1, 2000, 3000));
         var keptAlready = await Plans(p => p.RestoreAsync(owner, project, 1, 4500, 5000));
 
+        // Assert
         Assert.That(inside.Plan!.Revision, Is.EqualTo(1));
         Assert.That(keptAlready.Plan!.Revision, Is.EqualTo(1));
         app.WithDb(db => Assert.That(db.PlanRevisions.Count(r => r.ProjectId == project), Is.EqualTo(1)));
@@ -195,8 +207,10 @@ public sealed class PlanTests
     [Test]
     public async Task A_rejected_recording_has_no_plan()
     {
+        // Arrange
         var rejected = Seed(owner, SourceState.Rejected);
 
+        // Act and assert
         Assert.That(await Plans(p => p.CurrentAsync(owner, rejected)), Is.Null);
         Assert.That((await Plans(p => p.RemoveAsync(owner, rejected, 0, 1000, 2000))).Error, Is.EqualTo(NotYours));
     }
@@ -206,8 +220,10 @@ public sealed class PlanTests
     [Test]
     public async Task The_digest_is_SHA256_of_the_canonical_snapshot_without_a_transcript()
     {
+        // Arrange
         await Plans(p => p.RemoveAsync(owner, project, 0, 1500, 3500));
 
+        // Act
         var expected = Hash(
             "{\"format\":\"roughcut-approval/1\"," +
             "\"source\":{\"sha256\":\"" + Sha + "\",\"durationMs\":6000}," +
@@ -217,14 +233,17 @@ public sealed class PlanTests
             "\"plan\":{\"revision\":1,\"removed\":[[1500,3500]],\"kept\":[[0,1500],[3500,6000]]}," +
             "\"acknowledgements\":{\"sourceContextAndJoinsReviewed\":true}}");
 
+        // Assert
         Assert.That((await Current()).Digest, Is.EqualTo(expected));
     }
 
     [Test]
     public async Task The_digest_names_the_transcript_revision_when_there_is_one()
     {
+        // Arrange
         SeedTranscript();
 
+        // Act
         var expected = Hash(
             "{\"format\":\"roughcut-approval/1\"," +
             "\"source\":{\"sha256\":\"" + Sha + "\",\"durationMs\":6000}," +
@@ -234,6 +253,7 @@ public sealed class PlanTests
             "\"plan\":{\"revision\":0,\"removed\":[],\"kept\":[[0,6000]]}," +
             "\"acknowledgements\":{\"sourceContextAndJoinsReviewed\":true}}");
 
+        // Assert
         Assert.That((await Current()).Digest, Is.EqualTo(expected));
     }
 
@@ -262,10 +282,13 @@ public sealed class PlanTests
     [Test]
     public async Task Approval_needs_the_review_acknowledgement()
     {
+        // Arrange
         var plan = await Current();
 
+        // Act
         var result = await Plans(p => p.ApproveAsync(owner, project, 0, plan.Digest, reviewed: false));
 
+        // Assert
         Assert.That(result.Error, Is.EqualTo(ReviewFirst));
         Assert.That((await Current()).Approval, Is.EqualTo(ApprovalState.Draft));
         app.WithDb(db => Assert.That(db.Approvals, Is.Empty));
@@ -274,12 +297,15 @@ public sealed class PlanTests
     [Test]
     public async Task Approving_a_plan_that_changed_after_it_was_shown_is_refused()
     {
+        // Arrange
         var shown = await Current();
         await Plans(p => p.RemoveAsync(owner, project, 0, 1000, 2000));
 
+        // Act
         var oldRevision = await Plans(p => p.ApproveAsync(owner, project, 0, shown.Digest, true));
         var newRevisionOldDigest = await Plans(p => p.ApproveAsync(owner, project, 1, shown.Digest, true));
 
+        // Assert
         Assert.That(oldRevision.Error, Is.EqualTo(Changed));
         Assert.That(newRevisionOldDigest.Error, Is.EqualTo(Changed));
         app.WithDb(db => Assert.That(db.Approvals, Is.Empty));
@@ -324,11 +350,14 @@ public sealed class PlanTests
     [Test]
     public async Task A_new_transcript_from_a_job_makes_an_older_approval_invalid()
     {
+        // Arrange
         var plan = await Current();
         await Plans(p => p.ApproveAsync(owner, project, 0, plan.Digest, true));
 
+        // Act
         SeedTranscript();   // as if a transcription job published revision 1 after approval
 
+        // Assert
         Assert.That((await Current()).Approval, Is.EqualTo(ApprovalState.Revoked));
         Assert.That(await Plans(p => p.ApprovedSnapshotAsync(project)), Is.Null);
     }
@@ -336,12 +365,15 @@ public sealed class PlanTests
     [Test]
     public async Task Reapproving_after_an_edit_approves_the_new_revision()
     {
+        // Arrange
         var first = await Current();
         await Plans(p => p.ApproveAsync(owner, project, 0, first.Digest, true));
         var edited = (await Plans(p => p.RemoveAsync(owner, project, 0, 1000, 2000))).Plan!;
 
+        // Act
         var again = await Plans(p => p.ApproveAsync(owner, project, 1, edited.Digest, true));
 
+        // Assert
         Assert.That(again.Error, Is.Null);
         Assert.That((await Current()).Approval, Is.EqualTo(ApprovalState.Approved));
         Assert.That((await Plans(p => p.ApprovedSnapshotAsync(project)))!.PlanRevision, Is.EqualTo(1));
@@ -381,11 +413,14 @@ public sealed class PlanTests
     [Test]
     public async Task A_new_edit_after_undo_drops_the_redo()
     {
+        // Arrange
         await Plans(p => p.RemoveAsync(owner, project, 0, 1000, 2000));
         await Plans(p => p.UndoAsync(owner, project, 1));
 
+        // Act
         var edit = await Plans(p => p.RemoveAsync(owner, project, 2, 3000, 3500));
 
+        // Assert
         Assert.That(edit.Plan!.CanRedo, Is.False);
         var redo = await Plans(p => p.RedoAsync(owner, project, 3));
         Assert.That(redo.Plan!.Revision, Is.EqualTo(3));
@@ -395,8 +430,10 @@ public sealed class PlanTests
     [Test]
     public async Task Undo_with_nothing_to_undo_saves_nothing()
     {
+        // Act
         var result = await Plans(p => p.UndoAsync(owner, project, 0));
 
+        // Assert
         Assert.That(result.Error, Is.Null);
         Assert.That(result.Plan!.Revision, Is.EqualTo(0));
         app.WithDb(db => Assert.That(db.PlanRevisions.Count(r => r.ProjectId == project), Is.LessThanOrEqualTo(1)));
@@ -405,11 +442,14 @@ public sealed class PlanTests
     [Test]
     public async Task Undo_from_an_older_revision_is_refused()
     {
+        // Arrange
         await Plans(p => p.RemoveAsync(owner, project, 0, 1000, 2000));
         await Plans(p => p.RemoveAsync(owner, project, 1, 3000, 4000));
 
+        // Act
         var stale = await Plans(p => p.UndoAsync(owner, project, 1));
 
+        // Assert
         Assert.That(stale.Error, Is.EqualTo(Changed));
         Assert.That((await Current()).Revision, Is.EqualTo(2));
     }
@@ -417,11 +457,14 @@ public sealed class PlanTests
     [Test]
     public async Task Undo_revokes_the_approval_like_any_edit()
     {
+        // Arrange
         var edited = (await Plans(p => p.RemoveAsync(owner, project, 0, 1000, 2000))).Plan!;
         await Plans(p => p.ApproveAsync(owner, project, 1, edited.Digest, true));
 
+        // Act
         await Plans(p => p.UndoAsync(owner, project, 1));
 
+        // Assert
         Assert.That((await Current()).Approval, Is.EqualTo(ApprovalState.Revoked));
         Assert.That(await Plans(p => p.ApprovedSnapshotAsync(project)), Is.Null);
     }

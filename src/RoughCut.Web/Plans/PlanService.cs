@@ -37,7 +37,7 @@ public sealed record ApprovalResult(Guid? ApprovalId, string? Error);
 
 // F-004 plan editing and F-005 exact-revision approval for the owner (US-005, US-006, US-007).
 // Edits never touch the original media: they save the next immutable plan revision and revoke approval.
-public sealed class PlanService(RoughCutDb db)
+public sealed class PlanService(ApplicationDbContext db)
 {
     const string CheckFields = "Check the highlighted fields or time ranges.";                // ERR-001
     const string NotYours = "Sign in or open a project you own.";                             // ERR-004
@@ -249,7 +249,7 @@ public sealed class PlanService(RoughCutDb db)
     }
 
     // Any plan-affecting change calls this inside its own save (F-005: edits revoke approval).
-    public static async Task RevokeApprovalsAsync(RoughCutDb db, Guid projectId, CancellationToken cancellation = default)
+    public static async Task RevokeApprovalsAsync(ApplicationDbContext db, Guid projectId, CancellationToken cancellation = default)
     {
         var now = DateTime.UtcNow;
         await foreach (var approval in db.Approvals.Where(a => a.ProjectId == projectId && a.RevokedAtUtc == null)
@@ -260,7 +260,7 @@ public sealed class PlanService(RoughCutDb db)
     // Marks suggestions superseded (a newer analysis, transcript or section change replaced them). Their
     // decisions stop applying: the next plan revision drops them, so material is kept, never silently removed.
     // Runs inside the caller's save.
-    public static async Task SupersedeAsync(RoughCutDb db, Guid projectId, IReadOnlyCollection<Guid> candidateIds,
+    public static async Task SupersedeAsync(ApplicationDbContext db, Guid projectId, IReadOnlyCollection<Guid> candidateIds,
         CancellationToken cancellation = default)
     {
         if (candidateIds.Count == 0) return;
@@ -279,7 +279,7 @@ public sealed class PlanService(RoughCutDb db)
     // next plan revision (same removals, decisions on the replaced suggestions dropped) and revokes approval. A plan
     // page loaded before it holds an older revision and digest, so its approval form is refused (ERR-005).
     // Runs inside the caller's save; the caller holds the write transaction.
-    public static async Task RegroupAsync(RoughCutDb db, Guid projectId, IReadOnlyCollection<Guid> replacedCandidates,
+    public static async Task RegroupAsync(ApplicationDbContext db, Guid projectId, IReadOnlyCollection<Guid> replacedCandidates,
         CancellationToken cancellation = default)
     {
         await foreach (var candidate in db.Candidates.Where(c => c.ProjectId == projectId && replacedCandidates.Contains(c.Id))
@@ -522,12 +522,12 @@ public sealed class PlanService(RoughCutDb db)
                && (ownerId == null || project.OwnerId == ownerId)
          select new SourceFacts(source.Sha256, source.DurationMs)).SingleOrDefaultAsync(cancellation);
 
-    static async Task<Revision> LatestAsync(RoughCutDb db, Guid projectId, CancellationToken cancellation) =>
+    static async Task<Revision> LatestAsync(ApplicationDbContext db, Guid projectId, CancellationToken cancellation) =>
         Read(await db.PlanRevisions.AsNoTracking().Include(r => r.Removed).Include(r => r.Decisions)
             .Where(r => r.ProjectId == projectId).OrderByDescending(r => r.Number).FirstOrDefaultAsync(cancellation));
 
     // One saved revision's content; 0 is the implicit empty plan.
-    static async Task<Revision> RevisionAsync(RoughCutDb db, Guid projectId, int number, CancellationToken cancellation) =>
+    static async Task<Revision> RevisionAsync(ApplicationDbContext db, Guid projectId, int number, CancellationToken cancellation) =>
         number == 0 ? new(0, [], [])
         : Read(await db.PlanRevisions.AsNoTracking().Include(r => r.Removed).Include(r => r.Decisions)
             .SingleAsync(r => r.ProjectId == projectId && r.Number == number, cancellation));

@@ -16,6 +16,7 @@ public sealed class LocalToolsOptionsTests : IDisposable
     [Test]
     public void Paths_are_read_from_the_LocalTools_section()
     {
+        // Arrange
         var app = factory.WithWebHostBuilder(b =>
         {
             b.UseEnvironment("Test");
@@ -26,8 +27,10 @@ public sealed class LocalToolsOptionsTests : IDisposable
             }));
         });
 
+        // Act
         var tools = app.Services.GetRequiredService<IOptions<LocalToolsOptions>>().Value;
 
+        // Assert
         Assert.That(tools.FfprobePath, Is.EqualTo(@"C:\tools\ffprobe.exe"));
         Assert.That(tools.WhisperModelPath, Is.EqualTo(@"C:\models\ggml-base.bin"));
     }
@@ -35,10 +38,13 @@ public sealed class LocalToolsOptionsTests : IDisposable
     [Test]
     public void Shared_settings_leave_paths_unset()
     {
+        // Arrange
         var app = factory.WithWebHostBuilder(b => b.UseEnvironment("Test"));
 
+        // Act
         var tools = app.Services.GetRequiredService<IOptions<LocalToolsOptions>>().Value;
 
+        // Assert
         Assert.That(tools.FfmpegPath, Is.Null);
         Assert.That(tools.FfprobePath, Is.Null);
         Assert.That(tools.WhisperCliPath, Is.Null);

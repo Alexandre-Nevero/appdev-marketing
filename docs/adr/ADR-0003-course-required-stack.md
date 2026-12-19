@@ -16,7 +16,7 @@ The AppDev course sets the stack for this project: MVC only, with C# and .NET, a
   - Media stays in private storage (`App_Data/` by default). Nothing goes under `wwwroot`.
 - **One writer at a time:** SQLite serialized all writers (`BEGIN IMMEDIATE`), and the app's rules depend on that: one active job per input, approval bound to one revision, and deletion blocking later writes. SQL Server locks rows instead.
   - Every transaction the app opens takes one exclusive application lock (`sp_getapplock`, `WriteLock`), so writers still run one at a time.
-  - Every save runs in a transaction, even one EF Core would send bare (`AutoTransactionBehavior.Always`). Bulk `ExecuteUpdate`/`ExecuteDelete` calls go through `RoughCutDb.WriteAsync`. `WriteGuard` refuses any write sent outside a transaction, so new code cannot skip the lock unnoticed.
+  - Every save runs in a transaction, even one EF Core would send bare (`AutoTransactionBehavior.Always`). Bulk `ExecuteUpdate`/`ExecuteDelete` calls go through `ApplicationDbContext.WriteAsync`. `WriteGuard` refuses any write sent outside a transaction, so new code cannot skip the lock unnoticed.
   - Every connection waits up to 5 seconds for a locked row (`SET LOCK_TIMEOUT`, `LockTimeout`).
   - The concurrency tests (`AtomicityTests`, `AuditRegressionTests`, `DatabaseConcurrencyTests`) prove this on SQL Server.
 - **Tests:** NUnit 4 for every test. Moq where a real interface exists (`IJobHandler`); no interfaces are invented only to be mocked.

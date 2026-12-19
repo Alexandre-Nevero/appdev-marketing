@@ -12,7 +12,7 @@ public sealed record CleanupReport(int Removed, int DeletionsFinished);
 // names it generated (job, project and file IDs); anything else in storage is left alone. The app may already be
 // serving imports while this runs: an import moves its original into place and saves its project under one write
 // transaction, and step 4 holds the same lock, so it never takes an original that is being saved for a leftover.
-public sealed class StartupCleanup(RoughCutDb db, PrivateStorage storage, ProjectDeletion deletion, ActiveRuns active, ToolHost host)
+public sealed class StartupCleanup(ApplicationDbContext db, PrivateStorage storage, ProjectDeletion deletion, ActiveRuns active, ToolHost host)
 {
     // An import still uploading writes to staging; only files untouched this long are leftovers.
     public static readonly TimeSpan StagingAge = TimeSpan.FromHours(1);

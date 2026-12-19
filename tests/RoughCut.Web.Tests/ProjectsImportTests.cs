@@ -105,10 +105,13 @@ public sealed class ProjectsImportTests
     [Test]
     public async Task Missing_consent_is_refused_on_the_page_and_the_title_is_kept()
     {
+        // Arrange
         var client = await app.SignedInClientAsync(Email, Password);
 
+        // Act
         var response = await Import(client, "valid.mp4", title: "Lesson draft", consent: false);
 
+        // Assert
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         var page = await Page(response);
         Assert.That(page.QuerySelector("input[name=Title]")!.GetAttribute("value"), Is.EqualTo("Lesson draft"));
@@ -121,10 +124,13 @@ public sealed class ProjectsImportTests
     [Test]
     public async Task Missing_file_is_refused_on_the_recording_field()
     {
+        // Arrange
         var client = await app.SignedInClientAsync(Email, Password);
 
+        // Act
         var page = await Page(await Import(client, fixture: null));
 
+        // Assert
         Assert.That(page.QuerySelector("input[name=Recording]")!.GetAttribute("aria-invalid"), Is.EqualTo("true"));
         Assert.That(page.Body!.TextContent, Does.Contain("Choose an MP4 recording."));
     }
@@ -132,23 +138,29 @@ public sealed class ProjectsImportTests
     [Test]
     public async Task An_import_without_the_antiforgery_token_is_refused()
     {
+        // Arrange
         var client = await app.SignedInClientAsync(Email, Password);
         var form = new MultipartFormDataContent { { new StringContent("Lesson"), "Title" }, { new StringContent("true"), "Consent" } };
 
+        // Act
         var response = await client.PostAsync("/Projects/Import", form);
 
+        // Assert
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
     }
 
     [Test]
     public async Task Without_ffprobe_the_page_says_a_local_dependency_is_unavailable()
     {
+        // Arrange
         using var noTools = new TestApp();
         await noTools.CreateOwnerAsync(Email, Password);
         var client = await noTools.SignedInClientAsync(Email, Password);
 
+        // Act
         var page = await Page(await Import(client, "valid.mp4"));
 
+        // Assert
         Assert.That(page.Body!.TextContent, Does.Contain("A local processing dependency is unavailable. Check setup."));   // ERR-006
         Assert.That(Rows(page), Is.Empty);
     }
@@ -156,6 +168,7 @@ public sealed class ProjectsImportTests
     [Test]
     public async Task Only_the_signed_in_owners_projects_are_listed()
     {
+        // Arrange
         app.WithDb(db =>
         {
             db.Users.Add(new IdentityUser { Id = "someone-else", UserName = "other", NormalizedUserName = "OTHER" });
@@ -166,16 +179,20 @@ public sealed class ProjectsImportTests
         });
         var client = await app.SignedInClientAsync(Email, Password);
 
+        // Act
         var page = await Page(await client.GetAsync("/Projects"));
 
+        // Assert
         Assert.That(page.Body!.TextContent, Does.Not.Contain("Not yours"));
     }
 
     [Test]
     public void The_demo_import_is_gone()
     {
+        // Act
         var web = typeof(Program).Assembly;
 
+        // Assert
         Assert.That(web.GetType("RoughCut.Web.Controllers.DemoImportController"), Is.Null);
         Assert.That(web.GetType("RoughCut.Web.Controllers.DemoImports"), Is.Null);
     }

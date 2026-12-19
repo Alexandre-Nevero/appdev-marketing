@@ -7,8 +7,10 @@ public sealed class TimelineTests
     [Test]
     public void Kept_ranges_match_the_FRD_hand_derived_fixture()
     {
+        // Act
         var kept = Timeline.Kept(6000, [new TimeRange(1500, 3500)]);
 
+        // Assert
         Assert.That(kept, Is.EqualTo([new TimeRange(0, 1500), new TimeRange(3500, 6000)]));
         Assert.That(kept.Sum(r => r.Length), Is.EqualTo(4000));
     }
@@ -16,8 +18,10 @@ public sealed class TimelineTests
     [Test]
     public void Overlapping_and_unsorted_removals_are_counted_once()
     {
+        // Act
         var kept = Timeline.Kept(6000, [new TimeRange(4000, 5000), new TimeRange(1000, 3000), new TimeRange(2000, 4000)]);
 
+        // Assert
         Assert.That(kept, Is.EqualTo([new TimeRange(0, 1000), new TimeRange(5000, 6000)]));
     }
 

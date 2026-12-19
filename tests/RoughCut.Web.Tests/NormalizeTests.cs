@@ -39,7 +39,7 @@ public sealed class NormalizeTests : IDisposable
         Directory.Delete(app, recursive: true);
     }
 
-    RoughCutDb NewDb() => database.NewDb();
+    ApplicationDbContext NewDb() => database.NewDb();
 
     static long[] Frames(int count, long gap) => [.. Enumerable.Range(0, count).Select(i => i * gap)];
 
@@ -264,13 +264,16 @@ public sealed class NormalizeTests : IDisposable
     [Category("RealMedia")]
     public async Task Insufficient_disk_space_for_working_copy_refuses_import()
     {
+        // Arrange
         using var db = NewDb();
         // 2-second clip needs ~2 MB for working copy + 1 KB reserve; offer only 500 KB.
         var import = new ImportService(db, storage, new MediaProbe(RealTools()), new FixedDiskSpace(500_000));
         await using var stream = File.OpenRead(Path.Combine(Fixtures, "fps-60.mp4"));
 
+        // Act
         var result = await import.ImportAsync("owner-1", "Tight disk", true, "fps-60.mp4", stream);
 
+        // Assert
         Assert.That(result.ProjectId, Is.Null);
         Expect.Some(result.Errors, e => e.Message.Contains("Storage is unavailable"));
     }

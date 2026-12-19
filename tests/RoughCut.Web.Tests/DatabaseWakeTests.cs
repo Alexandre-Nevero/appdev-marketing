@@ -13,14 +13,17 @@ public sealed class DatabaseWakeTests
     [Test]
     public async Task Retries_while_the_database_is_resuming_then_continues()
     {
+        // Arrange
         var calls = 0;
 
+        // Act
         await DatabaseWake.WaitAsync(_ =>
         {
             calls++;
             return calls < 3 ? throw new ResumingException() : Task.CompletedTask;
         }, IsResuming, maxAttempts: 5, delay: TimeSpan.Zero, NullLogger.Instance);
 
+        // Assert
         Assert.That(calls, Is.EqualTo(3));
     }
 

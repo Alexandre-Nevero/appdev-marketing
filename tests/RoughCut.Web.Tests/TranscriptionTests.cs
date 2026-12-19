@@ -142,11 +142,14 @@ public sealed class TranscriptionTests
     [Test]
     public async Task A_correction_is_a_new_revision_and_the_recognised_words_are_kept()
     {
+        // Arrange
         await UntilFinished((await Transcripts(t => t.RequestAsync(owner, project))).Job!.Id);
         var before = (await Transcripts(t => t.CurrentAsync(owner, project)))!;
 
+        // Act
         var corrected = await Transcripts(t => t.CorrectAsync(owner, project, expectedRevision: 1, lineIndex: 0, "Hello, this is take one."));
 
+        // Assert
         Assert.That(corrected.Error, Is.Null);
         Assert.That(corrected.Revision, Is.EqualTo(2));
         var after = (await Transcripts(t => t.CurrentAsync(owner, project)))!;
@@ -162,11 +165,14 @@ public sealed class TranscriptionTests
     [Test]
     public async Task A_correction_made_from_an_older_revision_is_refused()
     {
+        // Arrange
         await UntilFinished((await Transcripts(t => t.RequestAsync(owner, project))).Job!.Id);
         await Transcripts(t => t.CorrectAsync(owner, project, 1, 0, "First fix."));
 
+        // Act
         var stale = await Transcripts(t => t.CorrectAsync(owner, project, expectedRevision: 1, lineIndex: 1, "Second fix."));
 
+        // Assert
         Assert.That(stale.Error, Is.EqualTo("This project changed. Review the current version."));   // ERR-005
         Assert.That(Revisions(), Is.EqualTo(2));
     }
@@ -175,10 +181,13 @@ public sealed class TranscriptionTests
     [TestCase("   ")]
     public async Task A_blank_correction_is_refused(string text)
     {
+        // Arrange
         await UntilFinished((await Transcripts(t => t.RequestAsync(owner, project))).Job!.Id);
 
+        // Act
         var result = await Transcripts(t => t.CorrectAsync(owner, project, 1, 0, text));
 
+        // Assert
         Assert.That(result.Error, Is.EqualTo("Check the highlighted fields or time ranges."));   // ERR-001
         Assert.That(Revisions(), Is.EqualTo(1));
     }
@@ -194,12 +203,15 @@ public sealed class TranscriptionTests
     [Test]
     public async Task Cancelling_during_transcription_stops_it_and_keeps_no_transcript()
     {
+        // Arrange
         var job = (await Transcripts(t => t.RequestAsync(owner, project))).Job!;
         while (Job(job.Id).State == JobState.Queued) await Task.Delay(20);
 
+        // Act
         using (var scope = app.Services.CreateScope())
             await scope.ServiceProvider.GetRequiredService<JobQueue>().CancelAsync(owner, job.Id);
 
+        // Assert
         Assert.That((await UntilFinished(job.Id)).State, Is.EqualTo(JobState.Cancelled));
         Assert.That(Revisions(), Is.EqualTo(0));
         Assert.That((await Transcripts(t => t.CurrentAsync(owner, project)))!.State, Is.EqualTo(TranscriptState.Unavailable));

@@ -106,12 +106,15 @@ public sealed class EditorEndpointTests
     [Test]
     public async Task Undo_from_a_stale_page_changes_nothing_and_says_why()
     {
+        // Arrange
         var project = SeedProject(owner);
         await Plans(p => p.RemoveAsync(owner, project, 0, 1000, 2000));
         await Plans(p => p.RemoveAsync(owner, project, 1, 3000, 4000));
 
+        // Act
         var undo = await Post($"/Projects/{project}/Plan/Undo", new() { ["expectedRevision"] = "1" });
 
+        // Assert
         Assert.That(undo.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
         Assert.That((await Plans(p => p.CurrentAsync(owner, project)))!.Revision, Is.EqualTo(2));
         Assert.That((await Page(Location(undo))).Body!.TextContent, Does.Contain(Changed));
@@ -120,6 +123,7 @@ public sealed class EditorEndpointTests
     [Test]
     public async Task Another_owners_plan_cannot_be_undone()
     {
+        // Arrange
         app.WithDb(db =>
         {
             db.Users.Add(new Microsoft.AspNetCore.Identity.IdentityUser { Id = "someone-else", UserName = "other", NormalizedUserName = "OTHER" });
@@ -127,8 +131,10 @@ public sealed class EditorEndpointTests
         });
         var theirs = SeedProject("someone-else");
 
+        // Act
         var undo = await Post($"/Projects/{theirs}/Plan/Undo", new() { ["expectedRevision"] = "0" });
 
+        // Assert
         Assert.That(undo.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
     }
 
@@ -167,13 +173,16 @@ public sealed class EditorEndpointTests
     [Test]
     public async Task Export_of_a_cut_that_changed_since_the_page_was_shown_approves_nothing()
     {
+        // Arrange
         var project = SeedProject(owner);
         var shown = await Plans(p => p.CurrentAsync(owner, project));
         await Plans(p => p.RemoveAsync(owner, project, 0, 1000, 2000));
 
+        // Act
         var start = await Post($"/Projects/{project}/Export/Start",
             new() { ["expectedRevision"] = "0", ["digest"] = shown!.Digest });
 
+        // Assert
         Assert.That(start.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
         app.WithDb(db =>
         {
@@ -186,12 +195,15 @@ public sealed class EditorEndpointTests
     [Test]
     public async Task Export_refuses_a_size_larger_than_the_recording()
     {
+        // Arrange
         var project = SeedProject(owner, height: 720);
         var plan = await Plans(p => p.CurrentAsync(owner, project));
 
+        // Act
         await Post($"/Projects/{project}/Export/Start",
             new() { ["expectedRevision"] = "0", ["digest"] = plan!.Digest, ["height"] = "1080" });
 
+        // Assert
         app.WithDb(db => Assert.That(db.Jobs.Any(j => j.ProjectId == project && j.Type == JobType.Render), Is.False));
     }
 
@@ -225,8 +237,10 @@ public sealed class EditorEndpointTests
     [Test]
     public async Task Peaks_of_a_missing_recording_are_not_found()
     {
+        // Arrange
         var project = SeedProject(owner);   // the stored file was never written
 
+        // Act and assert
         Assert.That((await client.GetAsync($"/Projects/{project}/peaks")).StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
     }
 }

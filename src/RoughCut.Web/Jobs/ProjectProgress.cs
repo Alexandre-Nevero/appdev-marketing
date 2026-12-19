@@ -24,7 +24,7 @@ public sealed record ProjectProgress(Guid Id, string Title, SourceState State, I
 // Reads each project's jobs into the five stages: reading the video (import and the working copy), transcribing speech,
 // finding long pauses, finding repeated takes and extra footage, preparing suggestions. Analysis runs its detectors in
 // that order and reports each stage, so the screen follows the real work.
-public sealed class ProgressService(RoughCutDb db, IOptions<LocalToolsOptions> tools, IConfiguration configuration)
+public sealed class ProgressService(ApplicationDbContext db, IOptions<LocalToolsOptions> tools, IConfiguration configuration)
 {
     // With automatic analysis off, the owner starts analysis from the editor, so a ready source opens it at once.
     bool AutoAnalyze => configuration.GetValue("Jobs:AutoAnalyze", true);

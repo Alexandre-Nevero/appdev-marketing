@@ -61,10 +61,11 @@ public sealed class ProjectEditTests
         return id;
     }
 
-    string SavedTitle(Guid id)
+    // Null once the project row is gone (a finished deletion removes it).
+    string? SavedTitle(Guid id)
     {
-        var title = "";
-        app.WithDb(db => title = db.Projects.AsNoTracking().Single(p => p.Id == id).Title);
+        string? title = null;
+        app.WithDb(db => title = db.Projects.AsNoTracking().Where(p => p.Id == id).Select(p => p.Title).SingleOrDefault());
         return title;
     }
 
@@ -93,8 +94,10 @@ public sealed class ProjectEditTests
     [Test]
     public async Task Owner_renames_a_project_and_lands_on_the_list_with_the_new_title()
     {
+        // Act
         var response = await PostAsync($"/Projects/{project}/Edit", ("Title", "  Lesson 5, second pass  "));
 
+        // Assert
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
         Assert.That(response.Headers.Location?.OriginalString, Is.EqualTo("/Projects"));
         var list = await PageAsync("/Projects");
@@ -105,10 +108,13 @@ public sealed class ProjectEditTests
     [Test]
     public async Task A_title_of_exactly_the_limit_is_saved()
     {
+        // Arrange
         var title = new string('x', ImportService.TitleMaxLength);
 
+        // Act
         var response = await PostAsync($"/Projects/{project}/Edit", ("Title", title));
 
+        // Assert
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
         Assert.That(SavedTitle(project), Is.EqualTo(title));
     }
@@ -117,10 +123,13 @@ public sealed class ProjectEditTests
     [TestCase(201, ImportService.TitleTooLong)]
     public async Task A_blank_or_too_long_title_comes_back_with_one_error_and_saves_nothing(int length, string message)
     {
+        // Arrange
         var typed = new string('x', length);
 
+        // Act
         var response = await PostAsync($"/Projects/{project}/Edit", ("Title", typed));
 
+        // Assert
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         var page = new HtmlParser().ParseDocument(await response.Content.ReadAsStringAsync());
         var errors = page.QuerySelectorAll("main .field-validation-error, main .validation-summary-errors li")
@@ -139,15 +148,17 @@ public sealed class ProjectEditTests
     [TestCase("", ProjectLifecycle.Deleted)]
     public async Task A_project_that_is_not_the_owners_active_project_is_not_found(string ownerId, ProjectLifecycle lifecycle)
     {
+        // Arrange
         var other = Seed(ownerId == "" ? owner : ownerId, "Not yours to rename", lifecycle);
 
+        // Act and assert
         Assert.That((await client.GetAsync($"/Projects/{other}/Edit")).StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
         Assert.That((await PostAsync($"/Projects/{other}/Edit", ("Title", "Taken over"))).StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
         Assert.That((await PostAsync($"/Projects/{other}/Edit", ("Title", ""))).StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
-        // The worker may finish an unfinished deletion meanwhile (StartupCleanup) and scrub its title.
+        // The worker may finish an unfinished deletion meanwhile (StartupCleanup) and remove the row.
         var unfinished = lifecycle is ProjectLifecycle.Deleting or ProjectLifecycle.CleanupFailed;
         Assert.That(SavedTitle(other), unfinished
-            ? Is.EqualTo("Not yours to rename").Or.EqualTo("Deleted project")
+            ? Is.EqualTo("Not yours to rename").Or.Null
             : Is.EqualTo("Not yours to rename"));
     }
 
@@ -208,9 +219,11 @@ public sealed class ProjectEditTests
     [Test]
     public async Task A_rename_without_the_antiforgery_token_is_refused()
     {
+        // Act
         var response = await client.PostAsync($"/Projects/{project}/Edit",
             new FormUrlEncodedContent([KeyValuePair.Create("Title", "No token")]));
 
+        // Assert
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
         Assert.That(SavedTitle(project), Is.EqualTo("Lesson"));
     }
@@ -231,12 +244,15 @@ public sealed class ProjectEditTests
     [TestCase("/Projects/{0}/Export/Render", "approvalId={1}", "/Projects/{0}/Export")]
     public async Task Each_post_redirects_to_the_same_address_as_before(string path, string fields, string expected)
     {
+        // Arrange
         var nothing = Guid.NewGuid();
         string Fill(string text) => string.Format(text, project, nothing);
 
+        // Act
         var response = await PostAsync(Fill(path), [.. fields.Split('|', StringSplitOptions.RemoveEmptyEntries)
             .Select(Fill).Select(f => f.Split('=', 2)).Select(f => (f[0], f[1]))]);
 
+        // Assert
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
         Assert.That(response.Headers.Location?.OriginalString, Is.EqualTo(Fill(expected)));
     }

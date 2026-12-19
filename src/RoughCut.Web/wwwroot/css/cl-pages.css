@@ -340,6 +340,9 @@
 .auth-error:empty, .auth-error.validation-summary-valid { display: none; }
 .auth-error { padding: 10px 12px; border: 1px solid rgb(244 91 95 / .35); border-radius: var(--radius); background: var(--danger-soft); color: var(--text); font-size: 13px; }
 .auth-error ul { margin: 0; padding: 0; list-style: none; }
+.auth-hint { color: var(--text-3); font-size: 12px; }
+.auth-alt { margin: 0; color: var(--text-2); font-size: 13px; text-align: center; }
+.auth-alt a { color: var(--text); text-decoration: underline; text-underline-offset: 2px; }
 .auth-sub { color: var(--text-2); }
 .auth-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .auth-bar { margin-block-end: 4px; }

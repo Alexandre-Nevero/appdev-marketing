@@ -2,7 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using RoughCut.Web.Models;
 
-namespace RoughCut.Web.Controllers;
+namespace RoughCut.Web.Screens;
 
 // What Cutlist's own pipeline produced for one demo recording (DemoLibraryBuild in the tests: import, normalize,
 // whisper.cpp, confirm the transcript's take proposals, analyse). Nothing in demo.json is written by hand.

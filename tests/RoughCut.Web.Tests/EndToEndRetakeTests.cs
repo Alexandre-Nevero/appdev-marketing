@@ -86,7 +86,7 @@ public sealed class EndToEndRetakeTests
             sourceDurationMs = source.DurationMs;
         });
 
-        // 3. Seed the word-timed transcript revision directly into RoughCutDb (test-only helper so the test runs
+        // 3. Seed the word-timed transcript revision directly into ApplicationDbContext (test-only helper so the test runs
         //    even when whisper-cli is absent). Timings are from the NASA clip's real restart:
         //    "the first flight," (2100..2860 ms) followed by "the first crude flight of the Orion spacecraft," (2860..4610 ms).
         SeedWordTimedTranscript(projectId, sourceDurationMs);

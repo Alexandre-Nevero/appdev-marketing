@@ -1,0 +1,62 @@
+@model RegisterViewModel
+@{
+    Layout = null;
+    ViewData["Title"] = "Create an account";
+}
+@* Contract: posts UserName, Password and ConfirmPassword with the antiforgery token to /Account/Register.
+   Every message comes from the server (Data Annotations on RegisterViewModel, then ASP.NET Identity). *@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark" data-bs-theme="dark">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#111113">
+    <title>Create an account · Cutlist</title>
+    <link rel="icon" href="/favicon.png" type="image/png">
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+    <link rel="preload" href="/fonts/instrument-sans-latin-standard-normal.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="~/css/bootstrap-layer.css" asp-append-version="true">
+    <link rel="stylesheet" href="~/css/cl.css" asp-append-version="true">
+    <link rel="stylesheet" href="~/css/cl-pages.css" asp-append-version="true">
+</head>
+<body class="auth-page">
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="site-top">
+        <a class="brand" href="/" aria-label="Cutlist, home"><img src="/media/brand/cutlist-logo.webp" width="118" height="28" alt=""></a>
+        <div class="site-top-end"><a class="btn btn-pill btn-sm site-cta" href="/demo?fresh=true">Try the sample</a></div>
+    </header>
+
+    <main id="main" class="auth">
+        <section class="auth-card panel" aria-labelledby="register-heading">
+            <h1 id="register-heading">Create your Cutlist account</h1>
+            <form class="auth-form" asp-controller="Account" asp-action="Register" method="post" novalidate>
+                <div asp-validation-summary="ModelOnly" class="auth-error alert alert-danger" role="alert"></div>
+                <div class="field">
+                    <label asp-for="UserName" class="form-label"></label>
+                    <input asp-for="UserName" class="form-control" type="text" autocomplete="username" required autofocus
+                           aria-describedby="username-error"
+                           aria-invalid="@(ViewData.ModelState[nameof(Model.UserName)]?.Errors.Count > 0 ? "true" : null)">
+                    <span asp-validation-for="UserName" id="username-error" class="field-error"></span>
+                </div>
+                <div class="field">
+                    <label asp-for="Password" class="form-label"></label>
+                    <input asp-for="Password" class="form-control" autocomplete="new-password" required
+                           aria-describedby="password-hint password-error"
+                           aria-invalid="@(ViewData.ModelState[nameof(Model.Password)]?.Errors.Count > 0 ? "true" : null)">
+                    <span id="password-hint" class="auth-hint form-text">At least 8 characters, with an uppercase letter, a lowercase letter, a digit and a symbol.</span>
+                    <span asp-validation-for="Password" id="password-error" class="field-error"></span>
+                </div>
+                <div class="field">
+                    <label asp-for="ConfirmPassword" class="form-label"></label>
+                    <input asp-for="ConfirmPassword" class="form-control" autocomplete="new-password" required
+                           aria-describedby="confirm-error"
+                           aria-invalid="@(ViewData.ModelState[nameof(Model.ConfirmPassword)]?.Errors.Count > 0 ? "true" : null)">
+                    <span asp-validation-for="ConfirmPassword" id="confirm-error" class="field-error"></span>
+                </div>
+                <button class="btn btn-primary btn-lg auth-submit" type="submit">Create account</button>
+            </form>
+            <p class="auth-alt">Already have an account? <a asp-controller="Account" asp-action="SignIn">Sign in</a></p>
+        </section>
+    </main>
+</body>
+</html>

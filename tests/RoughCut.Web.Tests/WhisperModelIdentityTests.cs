@@ -81,18 +81,23 @@ public sealed class WhisperModelIdentityTests
     [Test]
     public async Task The_request_names_the_model_file_by_its_actual_checksum()
     {
+        // Act
         var job = (await Request()).Job!;
 
+        // Assert
         Assert.That(job.RequestKey, Does.Contain(Sha("model one")));
     }
 
     [Test]
     public async Task A_model_that_is_not_the_configured_one_is_refused_before_anything_runs()
     {
+        // Arrange
         options.WhisperModelSha256 = Sha("the model the owner set up");
 
+        // Act
         var result = await Request();
 
+        // Assert
         Assert.That(result.Error, Is.EqualTo(Unavailable));
         app.WithDb(db => Assert.That(db.Jobs, Is.Empty));
     }
@@ -100,11 +105,14 @@ public sealed class WhisperModelIdentityTests
     [Test]
     public async Task A_model_replaced_after_the_request_is_never_run()
     {
+        // Arrange
         var job = (await Request()).Job!;
         File.WriteAllText(model, "model two");   // swapped while the job waited
 
+        // Act
         var outcome = await Run(job.Id);
 
+        // Assert
         Assert.That(outcome.Succeeded, Is.False);
         Assert.That(outcome.Error, Is.EqualTo(Unavailable));
     }
@@ -128,12 +136,15 @@ public sealed class WhisperModelIdentityTests
     [Test]
     public async Task A_new_model_file_gets_a_new_request_instead_of_the_old_transcript()
     {
+        // Arrange
         var first = (await Request()).Job!;
         File.WriteAllText(model, "model two");
         File.SetLastWriteTimeUtc(model, DateTime.UtcNow.AddMinutes(1));
 
+        // Act
         var second = (await Request()).Job!;
 
+        // Assert
         Assert.That(second.RequestKey, Is.Not.EqualTo(first.RequestKey));
         Assert.That(second.RequestKey, Does.Contain(Sha("model two")));
     }

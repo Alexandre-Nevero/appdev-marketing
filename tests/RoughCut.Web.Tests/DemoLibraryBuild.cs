@@ -6,6 +6,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using RoughCut.Web.Analysis;
 using RoughCut.Web.Controllers;
+using RoughCut.Web.Screens;
 using RoughCut.Web.Data;
 using RoughCut.Web.Jobs;
 using RoughCut.Web.Media;
@@ -81,7 +82,7 @@ public sealed class DemoLibraryBuild
         using (var scope = app.Services.CreateScope())
         {
             var services = scope.ServiceProvider;
-            var db = services.GetRequiredService<RoughCutDb>();
+            var db = services.GetRequiredService<ApplicationDbContext>();
             var failed = await db.Jobs.Where(j => j.ProjectId == projectId && j.State != JobState.Succeeded)
                 .Select(j => $"{j.Type}: {j.State} {j.Error}").ToListAsync();
             Assert.That(failed, Is.Empty);

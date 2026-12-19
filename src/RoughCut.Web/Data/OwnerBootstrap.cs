@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore;
 namespace RoughCut.Web.Data;
 
 // Creates the single local owner account (FRD §5.3: local account bootstrap, no open registration).
-public sealed class OwnerBootstrap(UserManager<IdentityUser> users, RoughCutDb db)
+public sealed class OwnerBootstrap(UserManager<IdentityUser> users, ApplicationDbContext db)
 {
     public sealed record Result(bool Succeeded, IReadOnlyList<string> Errors);
 

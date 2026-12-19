@@ -12,7 +12,7 @@ public sealed record ProjectReview(Project Project, Source Source, PlanView Plan
 
 // F-002 to F-006: the owner's project as the review screens see it. Only an owned, Ready, Active project is found;
 // every other one, missing included, is null, so a screen never reveals whether it exists (ERR-004).
-public sealed class ProjectReviews(RoughCutDb db, PlanService plans, TranscriptService transcripts, SectionService sections)
+public sealed class ProjectReviews(ApplicationDbContext db, PlanService plans, TranscriptService transcripts, SectionService sections)
 {
     public async Task<ProjectReview?> LoadAsync(string ownerId, Guid projectId, CancellationToken cancellation = default)
     {

@@ -25,12 +25,12 @@ public sealed class JobPublicationTests : IDisposable
 
     Task<bool> RunNext() => bed.UseAsync(s => s.GetRequiredService<JobRunner>().RunNextAsync(CancellationToken.None));
 
-    int Events() => bed.Use(s => s.GetRequiredService<RoughCutDb>().Events.Count());
+    int Events() => bed.Use(s => s.GetRequiredService<ApplicationDbContext>().Events.Count());
 
-    string Title() => bed.Use(s => s.GetRequiredService<RoughCutDb>().Projects.Single(p => p.Id == bed.Project).Title);
+    string Title() => bed.Use(s => s.GetRequiredService<ApplicationDbContext>().Projects.Single(p => p.Id == bed.Project).Title);
 
     // Adds a result row and changes an existing row, like a real publish (supersede, revoke), then fails.
-    JobOutcome Publishing(Func<RoughCutDb, Task> then, Action discarded) => JobOutcome.Success(async db =>
+    JobOutcome Publishing(Func<ApplicationDbContext, Task> then, Action discarded) => JobOutcome.Success(async db =>
     {
         db.Events.Add(new AppEvent { Kind = EventKind.AnalysisCompleted, ProjectId = bed.Project });
         db.Projects.Single(p => p.Id == bed.Project).Title = "Changed by the run";
@@ -79,12 +79,15 @@ public sealed class JobPublicationTests : IDisposable
     [Test]
     public async Task A_refused_publish_keeps_rows_it_changed_unchanged_too()
     {
+        // Arrange
         handler.Behaviour = (_, _) => Task.FromResult(Publishing(
             _ => throw new PublishRefusedException("This project changed. Review the current version."), () => { }));
         var job = (await bed.Submit()).Job!;
 
+        // Act
         await RunNext();
 
+        // Assert
         Assert.That(bed.Load(job.Id).State, Is.EqualTo(JobState.Failed));
         Assert.That(Events(), Is.EqualTo(0));
         Assert.That(Title(), Is.EqualTo("Lesson"));   // a modified row is part of the run's results as much as an added one
@@ -93,12 +96,15 @@ public sealed class JobPublicationTests : IDisposable
     [Test]
     public async Task A_failed_publication_cannot_be_overwritten_by_a_late_cancel()
     {
+        // Arrange
         handler.Behaviour = (_, _) => Task.FromResult(Publishing(_ => throw new IOException("move failed"), () => { }));
         var job = (await bed.Submit()).Job!;
         await RunNext();
 
+        // Act
         var cancelled = await bed.UseAsync(s => s.GetRequiredService<JobQueue>().CancelAsync("owner-1", job.Id));
 
+        // Assert
         Assert.That(cancelled!.State, Is.EqualTo(JobState.Failed));
         Assert.That(bed.Load(job.Id).State, Is.EqualTo(JobState.Failed));
     }

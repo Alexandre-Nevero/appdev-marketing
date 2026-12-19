@@ -85,10 +85,13 @@ public sealed class LiveToolTests
     [Test]
     public async Task Deletion_in_a_copy_that_is_not_running_the_job_waits_for_it()
     {
+        // Arrange
         AddJob(JobState.Running);   // another copy of the app is running it right now
 
+        // Act
         var result = await DeleteAsync();
 
+        // Assert
         Assert.That(result.State, Is.EqualTo(ProjectLifecycle.CleanupFailed));   // not proven stopped: retried later
         Assert.That(File.Exists(original), Is.True);
     }
@@ -96,14 +99,17 @@ public sealed class LiveToolTests
     [Test]
     public async Task Deletion_waits_for_a_recorded_tool_that_is_still_alive()
     {
+        // Arrange
         var tool = Process.Start(new ProcessStartInfo(TestTools.Ffmpeg(), Busy(60)) { UseShellExecute = false, CreateNoWindow = true })!;
         spawned.Add(tool);
         // The job already ended (its copy crashed), but the tool it started was left running.
         AddJob(JobState.Failed, j => (j.StuckProcessHost, j.StuckProcessId, j.StuckProcessStartedAtUtc) =
             (Environment.MachineName, tool.Id, tool.StartTime.ToUniversalTime()));   // recorded by this computer
 
+        // Act
         var result = await DeleteAsync();
 
+        // Assert
         Assert.That(result.State, Is.EqualTo(ProjectLifecycle.CleanupFailed));
         Assert.That(File.Exists(original), Is.True);
     }
@@ -186,6 +192,7 @@ public sealed class LiveToolTests
     [Test]
     public async Task A_run_that_lost_its_job_cannot_start_an_unrecorded_tool()
     {
+        // Arrange
         Exception? refused = null;
         handler.Behaviour = async (run, cancellation) =>
         {
@@ -196,9 +203,11 @@ public sealed class LiveToolTests
         };
         var job = AddJob(JobState.Queued, j => (j.Generation, j.Attempts, j.StartedAtUtc) = (0, 0, null));
 
+        // Act
         using (var scope = app.Services.CreateScope())
             await scope.ServiceProvider.GetRequiredService<JobRunner>().RunNextAsync(CancellationToken.None);
 
+        // Assert
         // Refused at once when the record could not be made. Before the fix the tool ran with no record naming it
         // until the cancel watcher noticed the lost job and killed it (an OperationCanceledException).
         Expect.Type<InvalidOperationException>(refused);
@@ -210,6 +219,7 @@ public sealed class LiveToolTests
     [Test]
     public async Task A_stuck_tool_of_an_older_run_never_replaces_the_newer_runs_record()
     {
+        // Arrange
         var older = Process.Start(new ProcessStartInfo(TestTools.Ffmpeg(), Busy(60)) { UseShellExecute = false, CreateNoWindow = true })!;
         var newer = Process.Start(new ProcessStartInfo(TestTools.Ffmpeg(), Busy(60)) { UseShellExecute = false, CreateNoWindow = true })!;
         spawned.AddRange([older, newer]);
@@ -223,9 +233,11 @@ public sealed class LiveToolTests
         };
         var job = AddJob(JobState.Queued, j => (j.Generation, j.Attempts, j.StartedAtUtc) = (0, 0, null));
 
+        // Act
         using (var scope = app.Services.CreateScope())
             await scope.ServiceProvider.GetRequiredService<JobRunner>().RunNextAsync(CancellationToken.None);
 
+        // Assert
         app.WithDb(db => Assert.That(db.Jobs.AsNoTracking().Single(j => j.Id == job).StuckProcessId, Is.EqualTo(newer.Id)));
         Assert.That(app.Services.GetRequiredService<ActiveRuns>().Busy(job), Is.True);
     }
@@ -234,6 +246,7 @@ public sealed class LiveToolTests
     [Test]
     public async Task A_tool_exit_never_clears_the_record_of_a_different_process_with_the_same_id()
     {
+        // Arrange
         var other = DateTime.UtcNow.AddMinutes(-5);
         handler.Behaviour = async (run, _) =>
         {
@@ -245,9 +258,11 @@ public sealed class LiveToolTests
         };
         var job = AddJob(JobState.Queued, j => (j.Generation, j.Attempts, j.StartedAtUtc) = (0, 0, null));
 
+        // Act
         using (var scope = app.Services.CreateScope())
             await scope.ServiceProvider.GetRequiredService<JobRunner>().RunNextAsync(CancellationToken.None);
 
+        // Assert
         app.WithDb(db => Assert.That(db.Jobs.AsNoTracking().Single(j => j.Id == job).StuckProcessId, Is.EqualTo(4242)));
     }
 
@@ -269,6 +284,7 @@ public sealed class LiveToolTests
     [Test]
     public async Task After_a_crash_the_new_worker_holds_a_tool_the_old_one_left_running()
     {
+        // Arrange
         var tool = Process.Start(new ProcessStartInfo(TestTools.Ffmpeg(), Busy(60)) { UseShellExecute = false, CreateNoWindow = true })!;
         spawned.Add(tool);
         var job = AddJob(JobState.Running, j => (j.StuckProcessHost, j.StuckProcessId, j.StuckProcessStartedAtUtc) =
@@ -276,12 +292,14 @@ public sealed class LiveToolTests
         var work = Path.Combine(app.Root, "jobs", job.ToString("N"));
         Directory.CreateDirectory(work);
 
+        // Act
         using (var scope = app.Services.CreateScope())
         {
             await scope.ServiceProvider.GetRequiredService<JobRunner>().RecoverAsync();
             await scope.ServiceProvider.GetRequiredService<StartupCleanup>().RunAsync();
         }
 
+        // Assert
         Assert.That(app.Services.GetRequiredService<ActiveRuns>().Busy(job), Is.True);
         Assert.That(Directory.Exists(work), Is.True);   // the tool may still be writing there
     }

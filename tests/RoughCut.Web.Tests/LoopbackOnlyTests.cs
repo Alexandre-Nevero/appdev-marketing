@@ -20,8 +20,10 @@ public sealed class LoopbackOnlyTests : IDisposable
     [TestCase("::ffff:127.0.0.1")]
     public async Task Requests_from_this_computer_are_served(string ip)
     {
+        // Act
         var response = await From(ip).GetAsync("/Account/SignIn");
 
+        // Assert
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
     }
 
@@ -31,8 +33,10 @@ public sealed class LoopbackOnlyTests : IDisposable
     [TestCase("fe80::1")]
     public async Task Requests_from_another_machine_are_refused(string ip)
     {
+        // Act
         var response = await From(ip).GetAsync("/Account/SignIn");
 
+        // Assert
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
     }
 
@@ -40,11 +44,14 @@ public sealed class LoopbackOnlyTests : IDisposable
     [TestCase("192.168.1.5:5110")]
     public async Task Requests_naming_a_non_local_host_are_refused(string host)
     {
+        // Arrange
         using var request = new HttpRequestMessage(HttpMethod.Get, "/Account/SignIn");
         request.Headers.Host = host;
 
+        // Act
         var response = await From("127.0.0.1").SendAsync(request);
 
+        // Assert
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
     }
 
@@ -53,11 +60,14 @@ public sealed class LoopbackOnlyTests : IDisposable
     [TestCase("[::1]:5110")]
     public async Task Local_host_names_are_accepted(string host)
     {
+        // Arrange
         using var request = new HttpRequestMessage(HttpMethod.Get, "/Account/SignIn");
         request.Headers.Host = host;
 
+        // Act
         var response = await From("127.0.0.1").SendAsync(request);
 
+        // Assert
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
     }
 

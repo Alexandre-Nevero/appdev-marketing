@@ -28,7 +28,7 @@ public sealed record AnalysisRequest(string SourceSha256, DetectorSettings Setti
     }
 
     // A short fingerprint of the confirmed sections and takes; any change makes a different request.
-    public static async Task<string> SectionsAsync(RoughCutDb db, Guid projectId, CancellationToken cancellation)
+    public static async Task<string> SectionsAsync(ApplicationDbContext db, Guid projectId, CancellationToken cancellation)
     {
         var sections = await db.Sections.AsNoTracking().Include(s => s.Takes)
             .Where(s => s.ProjectId == projectId).ToListAsync(cancellation);
@@ -39,7 +39,7 @@ public sealed record AnalysisRequest(string SourceSha256, DetectorSettings Setti
 }
 
 // F-003 for the owner: ask for suggestions with valid detector settings (Q:detector).
-public sealed class AnalysisService(RoughCutDb db, JobQueue queue)
+public sealed class AnalysisService(ApplicationDbContext db, JobQueue queue)
 {
     const string CheckFields = "Check the highlighted fields or time ranges.";   // ERR-001
     const string NotYours = "Sign in or open a project you own.";                // ERR-004

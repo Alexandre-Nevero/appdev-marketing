@@ -148,7 +148,7 @@ Implements US-010. Screen: projects/jobs. Rules: BR-003, BR-004, BR-006.
 |---|---|---|---|
 | Project ID and delete confirmation | yes, owner | Ownership, antiforgery, expected current project identity; duplicate deletion idempotent | ERR-004; never disclose other owners' records |
 
-States: active, deleting, deleted, cleanup_failed. Mark deleting transactionally; deny media/export access immediately; revoke approvals, cancel jobs, invalidate worker leases, then remove originals, extracted audio, transcript text, proxies, temporary renders and exports. Keep only minimal cleanup tombstone needed to retry; purge sensitive payload, not merely hide database rows.
+States: active, deleting, deleted, cleanup_failed. Mark deleting transactionally; deny media/export access immediately; revoke approvals, cancel jobs, invalidate worker leases, then remove originals, extracted audio, transcript text, proxies, temporary renders and exports. While cleanup is unfinished the project row stays (deleting or cleanup_failed) so it can be retried; once every file is removed, every row of the project, the project row included, is deleted in one transaction. Nothing is merely hidden.
 
 Output: deletion status and retry control for cleanup_failed. A worker finishing during deletion must fail its publication check. Partial deletion is reported honestly; no success claim until all managed artifacts are removed. External copies/downloads, OS backups and secure physical erasure are outside this local app's guarantee. The app creates no backup service in the MVP.
 
@@ -241,9 +241,9 @@ Before rendering and before publishing its artifact, recheck source identity, cu
 | Section/take/candidate | Confirmed ranges and section IDs, candidate reason/pair, settings revision, pending/keep/remove state and warnings |
 | Plan/approval | Immutable ranges and decisions, dependency revisions, snapshot digest, approver/time, acknowledgements and revocation |
 | Job/attempt | Type, input snapshot, request identity, state, generation/lease, attempt count, progress, bounded error/log reference and cancellation |
-| Artifact/cleanup | Owning job and snapshot, private paths, validation result, manifest, superseded status and retryable deletion tombstone |
+| Artifact/cleanup | Owning job and snapshot, private paths, validation result, manifest, superseded status and retryable deletion state |
 
-Foreign keys enforce ownership relationships; unique request and artifact identities prevent duplicate visible submissions. Concurrency versions are application-managed, and writes run one at a time (ADR-0003). Sensitive payload is purged during deletion; a tombstone must not retain transcript/media. Missing or uncertain values remain unavailable/uncertain, never invented zero or a safety percentage.
+Foreign keys enforce ownership relationships; unique request and artifact identities prevent duplicate visible submissions. Concurrency versions are application-managed, and writes run one at a time (ADR-0003). Deletion removes the project's rows, the project row included, after its files are gone. Missing or uncertain values remain unavailable/uncertain, never invented zero or a safety percentage.
 
 ## 7. Acceptance Checks and Evaluation
 

@@ -134,7 +134,7 @@ public sealed class StartupCleanupTests
 
         Assert.That(report.DeletionsFinished, Is.EqualTo(1));
         Assert.That(Directory.Exists(folder), Is.False);
-        app.WithDb(db => Assert.That(db.Projects.AsNoTracking().Single(p => p.Id == project).Lifecycle, Is.EqualTo(ProjectLifecycle.Deleted)));
+        app.WithDb(db => Assert.That(db.Projects.AsNoTracking().Any(p => p.Id == project), Is.False));
     }
 
     [Test]

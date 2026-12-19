@@ -143,7 +143,7 @@ public sealed class AuditRegressionTests
         Assert.That(result.Error, Is.Not.Null);
         app.WithDb(db =>
         {
-            Assert.That(db.Projects.Single(p => p.Id == project).Lifecycle, Is.EqualTo(ProjectLifecycle.Deleted));
+            Assert.That(db.Projects.Any(p => p.Id == project), Is.False);   // the row itself is gone
             Assert.That(db.TranscriptRevisions.Where(r => r.ProjectId == project), Is.Empty);
         });
     }
@@ -158,7 +158,7 @@ public sealed class AuditRegressionTests
         Assert.That(deletion.State, Is.EqualTo(ProjectLifecycle.Deleted));
         app.WithDb(db =>
         {
-            Assert.That(db.Projects.Single(p => p.Id == project).Lifecycle, Is.EqualTo(ProjectLifecycle.Deleted));
+            Assert.That(db.Projects.Any(p => p.Id == project), Is.False);   // the row itself is gone
             Assert.That(db.TranscriptRevisions.Where(r => r.ProjectId == project), Is.Empty);
         });
     }

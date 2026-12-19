@@ -21,5 +21,6 @@ public sealed class Project
     public long Revision { get; set; }
 }
 
-// F-008 states. Deleting and CleanupFailed already deny all access; only Deleted means every managed file is gone.
+// F-008 states. Deleting and CleanupFailed already deny all access. Deleted is reported when the cleanup finished: by then
+// every managed file and every row of the project, the project row included, is gone.
 public enum ProjectLifecycle { Active, Deleting, Deleted, CleanupFailed }

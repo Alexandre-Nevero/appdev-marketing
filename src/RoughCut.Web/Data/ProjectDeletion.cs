@@ -16,7 +16,7 @@ public sealed record UnfinishedDeletion(Guid ProjectId, ProjectLifecycle State, 
 // 2. wait until no job of the project is still running, in this or any other copy of the app, and no tool of one
 //    is still alive;
 // 3. remove every managed file: original, work folders, staging and exports;
-// 4. purge the private rows, keeping only a tombstone with no title, file name or transcript.
+// 4. delete the project's rows, the project row included, in one transaction.
 // If 2 or 3 cannot finish, the project stays CleanupFailed (still blocked) and deleting again retries.
 public sealed class ProjectDeletion(ApplicationDbContext db, PrivateStorage storage, ActiveRuns runs, ToolHost host)
 {
@@ -32,7 +32,6 @@ public sealed class ProjectDeletion(ApplicationDbContext db, PrivateStorage stor
     {
         var state = await BlockAsync(ownerId, projectId, cancellation);
         if (state is null) return new(null, NotYours);
-        if (state == ProjectLifecycle.Deleted) return new(ProjectLifecycle.Deleted, null);   // already done
         Observe?.Invoke();
 
         if (!await WorkersStoppedAsync(projectId, cancellation) || !await RemoveFilesAsync(projectId, cancellation))
@@ -60,7 +59,6 @@ public sealed class ProjectDeletion(ApplicationDbContext db, PrivateStorage stor
             await using var transaction = await db.Database.BeginTransactionAsync(cancellation);
             var project = await db.Projects.SingleOrDefaultAsync(p => p.Id == projectId && p.OwnerId == ownerId, cancellation);
             if (project is null) return null;
-            if (project.Lifecycle == ProjectLifecycle.Deleted) return ProjectLifecycle.Deleted;
 
             if (project.Lifecycle == ProjectLifecycle.Active)
                 (project.Lifecycle, project.DeletionRequestedAtUtc) = (ProjectLifecycle.Deleting, DateTime.UtcNow);
@@ -178,7 +176,8 @@ public sealed class ProjectDeletion(ApplicationDbContext db, PrivateStorage stor
         return new(ProjectLifecycle.CleanupFailed, CleanupBlocked);
     }
 
-    // Step 4: private payload is deleted, not hidden. The tombstone keeps only ID, owner, state and times.
+    // Step 4: every row of the project is deleted, not hidden: once this commits the project is gone from the database.
+    // The local event log keeps only the project's ID (it has no foreign key and no title).
     async Task PurgeAsync(string ownerId, Guid projectId, CancellationToken cancellation)
     {
         db.ChangeTracker.Clear();
@@ -192,10 +191,7 @@ public sealed class ProjectDeletion(ApplicationDbContext db, PrivateStorage stor
         await db.TranscriptRevisions.Where(r => r.ProjectId == projectId).ExecuteDeleteAsync(cancellation); // lines cascade
         await db.Jobs.Where(j => j.ProjectId == projectId).ExecuteDeleteAsync(cancellation);              // logs may hold paths
         await db.Sources.Where(s => s.ProjectId == projectId).ExecuteDeleteAsync(cancellation);
-        await db.Projects.Where(p => p.Id == projectId).ExecuteUpdateAsync(set => set
-            .SetProperty(p => p.Title, "Deleted project")
-            .SetProperty(p => p.Lifecycle, ProjectLifecycle.Deleted)
-            .SetProperty(p => p.DeletedAtUtc, DateTime.UtcNow), cancellation);
+        await db.Projects.Where(p => p.Id == projectId && p.OwnerId == ownerId).ExecuteDeleteAsync(cancellation);
         db.Events.Add(new AppEvent { Kind = EventKind.CleanupCompleted, OwnerId = ownerId, ProjectId = projectId });
         await db.SaveChangesAsync(cancellation);
         await transaction.CommitAsync(cancellation);

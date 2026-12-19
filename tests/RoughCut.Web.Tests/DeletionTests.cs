@@ -114,11 +114,18 @@ public sealed class DeletionTests
         return deletion.DeleteAsync(who ?? owner, project);
     });
 
-    Project Tombstone()
+    Project Row()
     {
         Project p = null!;
         app.WithDb(db => p = db.Projects.AsNoTracking().Single(x => x.Id == project));
         return p;
+    }
+
+    bool RowExists()
+    {
+        var exists = true;
+        app.WithDb(db => exists = db.Projects.AsNoTracking().Any(x => x.Id == project));
+        return exists;
     }
 
     void AssertNoPrivateRowsLeft() => app.WithDb(db =>
@@ -138,9 +145,14 @@ public sealed class DeletionTests
     // ---- full cleanup -------------------------------------------------------------------------
 
     [Test]
-    public async Task Deleting_removes_every_managed_file_and_private_row_and_keeps_only_a_tombstone()
+    public async Task Deleting_removes_every_managed_file_and_every_row_including_the_project()
     {
+        // Arrange: the fixture holds one project with an original, a work folder, staging, an export and its rows.
+
+        // Act
         var result = await Delete();
+
+        // Assert
 
         Assert.That(result.State, Is.EqualTo(ProjectLifecycle.Deleted));
         Assert.That(result.Error, Is.Null);
@@ -150,10 +162,7 @@ public sealed class DeletionTests
         Assert.That(Directory.Exists(WorkFolder), Is.False);
         Assert.That(Directory.Exists(StagingFolder), Is.False);
         AssertNoPrivateRowsLeft();
-        var tombstone = Tombstone();
-        Assert.That(tombstone.Lifecycle, Is.EqualTo(ProjectLifecycle.Deleted));
-        Assert.That(tombstone.Title, Does.Not.Contain("Private"));   // the title is private payload too
-        Assert.That(tombstone.DeletedAtUtc, Is.Not.Null);
+        Assert.That(RowExists(), Is.False);   // hard delete: the Projects row is gone too, as SSMS shows
         app.WithDb(db => Expect.Some(db.Events, e => e.Kind == EventKind.CleanupCompleted && e.ProjectId == project));
     }
 
@@ -168,14 +177,18 @@ public sealed class DeletionTests
     }
 
     [Test]
-    public async Task Deleting_again_is_harmless_and_reports_deleted()
+    public async Task Deleting_again_finds_nothing_and_changes_nothing()
     {
+        // Arrange
         await Delete();
 
+        // Act
         var again = await Delete();
 
-        Assert.That(again.State, Is.EqualTo(ProjectLifecycle.Deleted));
-        Assert.That(again.Error, Is.Null);
+        // Assert: the project no longer exists, so it is treated like any project that is not the owner's.
+        Assert.That(again.State, Is.Null);
+        Assert.That(again.Error, Is.EqualTo(NotYours));
+        Assert.That(RowExists(), Is.False);
     }
 
     [Test]
@@ -191,7 +204,7 @@ public sealed class DeletionTests
 
         Assert.That(result.Error, Is.EqualTo(NotYours));
         Assert.That(result.State, Is.Null);
-        Assert.That(Tombstone().Lifecycle, Is.EqualTo(ProjectLifecycle.Active));
+        Assert.That(Row().Lifecycle, Is.EqualTo(ProjectLifecycle.Active));
         Assert.That(File.Exists(Original), Is.True);
     }
 
@@ -222,7 +235,7 @@ public sealed class DeletionTests
 
         Assert.That(failed.State, Is.EqualTo(ProjectLifecycle.CleanupFailed));
         Assert.That(failed.Error, Is.EqualTo(CleanupBlocked));
-        Assert.That(Tombstone().Lifecycle, Is.EqualTo(ProjectLifecycle.CleanupFailed));   // never reported as deleted
+        Assert.That(Row().Lifecycle, Is.EqualTo(ProjectLifecycle.CleanupFailed));   // never reported as deleted
         app.WithDb(db => Expect.Some(db.Events, e => e.Kind == EventKind.CleanupFailed && e.ProjectId == project));
         Expect.Some(await Use(s => s.GetRequiredService<ProjectDeletion>().UnfinishedAsync(owner)), d => d.ProjectId == project && d.State == ProjectLifecycle.CleanupFailed);
 
@@ -325,7 +338,7 @@ public sealed class DeletionTests
             new FormUrlEncodedContent(new Dictionary<string, string> { ["__RequestVerificationToken"] = token }));
         var unknown = await client.PostAsync($"/Projects/{Guid.NewGuid()}/Delete",
             new FormUrlEncodedContent(new Dictionary<string, string> { ["__RequestVerificationToken"] = token, ["confirm"] = "true" }));
-        Assert.That(Tombstone().Lifecycle, Is.EqualTo(ProjectLifecycle.Active));
+        Assert.That(Row().Lifecycle, Is.EqualTo(ProjectLifecycle.Active));
 
         var deleted = await client.PostAsync($"/Projects/{project}/Delete",
             new FormUrlEncodedContent(new Dictionary<string, string> { ["__RequestVerificationToken"] = token, ["confirm"] = "true" }));
@@ -334,7 +347,7 @@ public sealed class DeletionTests
         Assert.That(unconfirmed.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
         Assert.That(unknown.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
         Assert.That(deleted.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
-        Assert.That(Tombstone().Lifecycle, Is.EqualTo(ProjectLifecycle.Deleted));
+        Assert.That(RowExists(), Is.False);
     }
 
     // A confirmation that is not "true" is refused like a missing one, with the same plain message.
@@ -352,7 +365,7 @@ public sealed class DeletionTests
 
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
         Assert.That(await response.Content.ReadAsStringAsync(), Is.EqualTo("Confirm that you want to delete this project."));
-        Assert.That(Tombstone().Lifecycle, Is.EqualTo(ProjectLifecycle.Active));
+        Assert.That(Row().Lifecycle, Is.EqualTo(ProjectLifecycle.Active));
     }
 
     // Only the plain field counts: a "form."-prefixed copy can't override an explicit refusal.
@@ -372,6 +385,6 @@ public sealed class DeletionTests
 
         // Assert
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
-        Assert.That(Tombstone().Lifecycle, Is.EqualTo(ProjectLifecycle.Active));
+        Assert.That(Row().Lifecycle, Is.EqualTo(ProjectLifecycle.Active));
     }
 }

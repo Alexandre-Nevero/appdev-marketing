@@ -154,7 +154,7 @@ No SPA framework, mandatory Python service, message broker, vector database, pai
 
 ### 7.3 Data lifecycle
 
-A project belongs to one owner and refers to an uploaded original and a working source. Transcript revisions preserve edits and their relationship to source timing. Analysis runs record settings and candidates. Confirmed sections/takes provide the groups used for comparison. Plan revisions record manual ranges and candidate decisions. Approval stores the approver, timestamp, revision digest, and acknowledgements. Jobs and attempts record execution state and provenance. Exports point to the approved snapshot and are marked superseded after relevant edits. Deletion blocks access first and then removes sensitive payload and artifacts while retaining only enough tombstone state for retryable cleanup.
+A project belongs to one owner and refers to an uploaded original and a working source. Transcript revisions preserve edits and their relationship to source timing. Analysis runs record settings and candidates. Confirmed sections/takes provide the groups used for comparison. Plan revisions record manual ranges and candidate decisions. Approval stores the approver, timestamp, revision digest, and acknowledgements. Jobs and attempts record execution state and provenance. Exports point to the approved snapshot and are marked superseded after relevant edits. Deletion blocks access first and then removes sensitive payload and artifacts keeping the project row only until cleanup finishes, then deleting it too.
 
 ### 7.4 SQL Server write coordination
 

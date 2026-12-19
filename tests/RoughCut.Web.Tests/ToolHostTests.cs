@@ -186,7 +186,7 @@ public sealed class ToolHostTests
         await RecoverAndCleanAsync(OtherHost);   // host-a sees its tool has exited: released, the deletion finishes
         app.WithDb(db =>
         {
-            Assert.That(db.Projects.Single(p => p.Id == project).Lifecycle, Is.EqualTo(ProjectLifecycle.Deleted));
+            Assert.That(db.Projects.Any(p => p.Id == project), Is.False);   // the row itself is gone
             Assert.That(db.Jobs.Any(j => j.Id == job && j.StuckProcessId != null), Is.False);
         });
         Assert.That(Directory.Exists(work), Is.False);
@@ -241,7 +241,7 @@ public sealed class ToolHostTests
         await RecoverAndCleanAsync();   // released, so the interrupted deletion finishes
         app.WithDb(db =>
         {
-            Assert.That(db.Projects.Single(p => p.Id == project).Lifecycle, Is.EqualTo(ProjectLifecycle.Deleted));
+            Assert.That(db.Projects.Any(p => p.Id == project), Is.False);   // the row itself is gone
             Assert.That(db.Jobs.Any(j => j.Id == job && j.StuckProcessId != null), Is.False);
         });
     }

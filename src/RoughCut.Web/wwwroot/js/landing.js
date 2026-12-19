@@ -297,6 +297,20 @@
       if (d < gap) { gap = d; best = s; }
     }
     choose(best);
+    fade();
+  };
+  // Wide screens: the last text and the screen stay pinned and sharp through the runway after it (.ft-list::after),
+  // then fade out only as the next section's heading comes up: from the bottom edge of the screen to 60% of the way
+  // up. So they hand over to it instead of leaving an empty screen between the two.
+  const next = root.closest("section")?.nextElementSibling;
+  const cue = next?.querySelector(".lp-head") ?? next;
+  const fade = () => {
+    let p = 0;
+    if (!narrow.matches && cue) {
+      p = Math.min(1, Math.max(0, (innerHeight - cue.getBoundingClientRect().top) / (innerHeight * 0.4)));
+    }
+    root.style.setProperty("--ft-out", p.toFixed(3));
+    root.classList.toggle("is-out", p > 0);
   };
   // Once per frame while scrolling, and once more when it stops, so the screen always matches where it stopped.
   let ticking = false, settle = 0;

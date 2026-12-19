@@ -92,6 +92,12 @@
 .pc-actions form { margin: 0; }
 .pc-actions > .btn:not(.btn-icon) { display: none; }
 .pc-more .menu-panel { inset-block: auto calc(100% + 6px); }
+.pc-more .menu-panel form { margin: 0; }
+.pc-rename > summary { list-style: none; }
+.pc-rename > summary::-webkit-details-marker { display: none; }
+.pc-rename[open] > summary { background: var(--hover); }
+.pc-rename-form { display: flex; gap: 6px; padding: 6px 4px 4px; }
+.pc-rename-form .input { flex: 1; min-inline-size: 0; min-block-size: 30px; padding: 0 9px; font-size: 13px; }
 .pc-delete { display: grid; gap: 8px; padding: 6px 4px 2px; }
 .pc-delete .check { padding: 0 6px; font-size: 12.5px; color: var(--text-2); }
 .dash-none { color: var(--text-2); }
@@ -152,6 +158,12 @@
 
 /* ---------- Final cut and export ---------- */
 .fc { inline-size: min(100% - 48px, 1240px); }
+.fc-head { align-items: flex-end; margin-block-end: 20px; }
+.fc-head-text { display: grid; min-inline-size: 0; }
+.fc-head .crumbs { min-inline-size: 0; margin-block-end: 6px; }
+.fc-head .crumbs-project { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fc-head h1 { font-size: 30px; line-height: 1.1; }
+.fc-head p { max-inline-size: 62ch; margin-block-start: 6px; }
 .fc-alert { margin-block-end: 16px; }
 .fc-grid { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 22px; align-items: start; }
 .fc-preview { display: grid; gap: 10px; }
@@ -199,7 +211,6 @@
 .fc-facts li > span:last-child { text-align: end; }
 .fc-more > summary { color: var(--text-2); font-size: 13px; cursor: pointer; }
 .fc-more[open] > summary { margin-block-end: 10px; color: var(--text); }
-.fc-history { margin-block-start: 20px; }
 
 .fc-cuts { margin-block-start: 20px; }
 .fc-cut-list li {
@@ -213,9 +224,40 @@
 .fc-kept h3 { margin-block-end: 8px; color: var(--text-2); font-size: 12.5px; font-weight: 550; }
 .fc-kept ul { display: grid; gap: 6px; font-size: 13px; }
 .fc-kept li { display: flex; align-items: center; gap: 8px; }
-.fc-own { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-block-start: 20px; padding: 16px; }
-.fc-own h2 { font-size: 15px; }
-.fc-own p { color: var(--text-2); font-size: 13px; }
+/* Sign-in call to action: a short orange band (text left, buttons right) with a dot texture and a warm glow under the buttons. */
+.fc-own {
+  position: relative; isolation: isolate; overflow: hidden;
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 24px; row-gap: 6px; align-items: center;
+  margin-block-start: 20px; padding: 26px 28px;
+  border-radius: var(--radius-lg); background: var(--accent); color: #fff;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .18), 0 18px 40px -22px var(--accent-glow);
+}
+.fc-own::before, .fc-own::after { content: ""; position: absolute; z-index: -1; pointer-events: none; }
+.fc-own::before {
+  inset: 0;
+  background: radial-gradient(rgb(255 255 255 / .16) 1px, transparent 1.2px) 0 0 / 5px 5px;
+  -webkit-mask-image: linear-gradient(to bottom, #000, rgb(0 0 0 / .35));
+  mask-image: linear-gradient(to bottom, #000, rgb(0 0 0 / .35));
+}
+.fc-own::after {
+  inset-inline: 50% -10%; inset-block-end: -65%; block-size: 130%;
+  background: radial-gradient(closest-side, rgb(255 236 170 / .85), rgb(255 190 110 / .35) 55%, transparent);
+  filter: blur(8px);
+}
+.fc-own h2 { grid-column: 1; font-size: clamp(20px, 2.4vw, 26px); font-weight: 650; letter-spacing: -0.02em; line-height: 1.15; }
+.fc-own p { grid-column: 1; max-inline-size: 60ch; color: rgb(255 255 255 / .88); font-size: 14px; line-height: 1.45; }
+.fc-own-actions { grid-column: 2; grid-row: 1 / span 2; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.fc-own-actions a {
+  display: inline-flex; align-items: center; min-block-size: 40px; padding: 0 18px; border-radius: 999px;
+  font-size: 14px; font-weight: 600; text-decoration: none; white-space: nowrap;
+  transition: background-color .15s, transform .08s;
+}
+.fc-own-actions a:active { transform: translateY(1px); }
+.fc-own-actions a:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+.fc-own-primary { background: #fff; color: #1a1210; box-shadow: 0 6px 16px -8px rgb(0 0 0 / .4); }
+.fc-own-primary:hover { background: #fff3ea; }
+.fc-own-secondary { background: rgb(255 255 255 / .16); color: #fff; }
+.fc-own-secondary:hover { background: rgb(255 255 255 / .26); }
 .fc-blocked { display: grid; gap: 12px; justify-items: start; }
 
 /* Done: one success card with the numbers that matter and the download. */
@@ -263,7 +305,9 @@
   .fc-cut-list li { grid-template-columns: auto minmax(0, 1fr) auto; }
   .fc-cut-list .badge { display: none; }
   .fc-cut-list .ed-link { grid-column: 2; }
-  .fc-own { flex-direction: column; align-items: flex-start; }
+  .fc-own { grid-template-columns: minmax(0, 1fr); padding: 22px 18px; }
+  .fc-own-actions { grid-column: 1; grid-row: auto; justify-content: flex-start; margin-block-start: 8px; }
+  .fc-own::after { inset-inline: -20% 30%; }
 }
 
 /* ---------- Setup ---------- */

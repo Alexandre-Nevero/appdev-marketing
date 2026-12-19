@@ -245,7 +245,8 @@ kbd {
 
 /* ---------- App shell: sidebar rail (signed in, editor) or top bar (public) ---------- */
 .brand { display: inline-flex; align-items: center; gap: 9px; color: var(--text); font-weight: 650; font-size: 16px; letter-spacing: -.015em; text-decoration: none; }
-.brand img { inline-size: 26px; block-size: 26px; border-radius: 7px; }
+/* The logo image carries the wordmark (media/brand); the rail shows only the mark. */
+.brand img { display: block; inline-size: auto; block-size: 28px; }
 
 .shell { display: grid; grid-template-columns: var(--rail) minmax(0, 1fr); min-block-size: 100dvh; }
 .has-rail .sample-bar + .shell { min-block-size: calc(100dvh - 33px); }
@@ -256,7 +257,7 @@ kbd {
 }
 .has-rail .sample-bar + .shell .rail { block-size: calc(100dvh - 33px); }
 .rail-brand { justify-content: center; gap: 6px; font-size: 14px; }
-.rail-brand img { inline-size: 24px; block-size: 24px; }
+.rail-brand img { inline-size: 32px; block-size: 32px; }
 .rail-nav { display: grid; gap: 4px; }
 .rail-nav a {
   display: grid; justify-items: center; gap: 5px; padding: 10px 4px 8px; border-radius: 12px;
@@ -266,6 +267,11 @@ kbd {
 .rail-nav a .icon { inline-size: 20px; block-size: 20px; }
 .rail-nav a:hover { background: var(--surface-2); color: var(--text); }
 .rail-nav a[aria-current="page"] { background: var(--accent-soft); color: var(--accent-hi); }
+.rail-icon { position: relative; display: inline-grid; }
+.rail-dot {
+  position: absolute; inset-block-start: -2px; inset-inline-end: -3px; inline-size: 8px; block-size: 8px; border-radius: 50%;
+  background: var(--accent-hi); box-shadow: 0 0 0 2px var(--bg, #111113);
+}
 .rail-end { display: grid; justify-items: center; gap: 12px; margin-block-start: auto; }
 .rail-local { display: grid; justify-items: center; gap: 3px; color: var(--text-3); font-size: 10.5px; font-weight: 550; }
 .rail-local .icon { inline-size: 15px; block-size: 15px; color: var(--kept); }
@@ -336,16 +342,37 @@ html:has(.site-top) { scroll-padding-block-start: 84px; }
 
 @media (max-width: 760px) {
   .shell { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
+  /* Phones: a slim top bar (mark, privacy badge, account) and the three destinations in a tab bar at the bottom,
+     where the thumb is. The glass sits on ::before because a backdrop-filter on .rail itself would pin the fixed tab
+     bar to the rail instead of the screen. */
   .rail {
-    position: sticky; z-index: 30; block-size: auto !important; flex-direction: row; align-items: center; gap: 10px;
-    padding: 8px 12px; border-inline-end: 0; border-block-end: 1px solid var(--line); background: rgb(24 21 23 / .6); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+    position: sticky; z-index: 30; block-size: auto !important; flex-direction: row; align-items: center; justify-content: space-between; gap: 10px;
+    padding: calc(8px + env(safe-area-inset-top)) 16px 8px; border-inline-end: 0; border-block-end: 1px solid var(--line);
+    background: none; -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none;
   }
-  .rail-brand span { display: none; }
-  .rail-nav { display: flex; gap: 2px; }
-  .rail-nav a { display: flex; gap: 6px; padding: 7px 10px; border-radius: 999px; font-size: 12.5px; }
-  .rail-nav a .icon { inline-size: 16px; block-size: 16px; }
-  .rail-end { display: flex; margin: 0 0 0 auto; }
-  .rail-local span { display: none; }
+  .rail::before {
+    content: ""; position: absolute; z-index: -1; inset: 0; background: rgb(20 18 20 / .72);
+    -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+  }
+  .rail-brand img { inline-size: 30px; block-size: 30px; }
+  .rail-nav {
+    position: fixed; inset-inline: 0; inset-block-end: 0; display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; gap: 4px;
+    padding: 6px 10px calc(6px + env(safe-area-inset-bottom)); border-block-start: 1px solid var(--line);
+    background: rgb(20 18 20 / .82); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+  }
+  .rail-nav a { gap: 4px; padding: 7px 4px 6px; border-radius: 12px; font-size: 11px; -webkit-tap-highlight-color: transparent; }
+  .rail-nav a .icon { inline-size: 22px; block-size: 22px; }
+  .rail-nav a:hover { background: none; }
+  .rail-nav a[aria-current="page"] { background: none; color: var(--accent-hi); }
+  .rail-nav a[aria-current="page"] .icon { filter: drop-shadow(0 0 8px var(--accent-glow)); }
+  .shell-main { padding-block-end: calc(64px + env(safe-area-inset-bottom)); }
+  .rail-end { display: flex; align-items: center; gap: 10px; margin: 0; }
+  .rail-local {
+    display: inline-flex; align-items: center; gap: 5px; min-block-size: 28px; padding: 0 10px; border: 1px solid var(--line-2); border-radius: 999px;
+    background: var(--surface-2); color: var(--text-2); font-size: 12px;
+  }
+  .rail-local .icon { inline-size: 13px; block-size: 13px; }
+  .rail-account .avatar { inline-size: 32px; block-size: 32px; }
   .rail-account .menu-panel { inset-inline: auto 0; inset-block: calc(100% + 6px) auto; }
   .is-editor .rail { display: none; }
 }

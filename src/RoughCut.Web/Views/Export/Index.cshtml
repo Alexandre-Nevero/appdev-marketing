@@ -6,7 +6,6 @@
     var sample = ViewData["Sample"] is true;
     var live = !sample && Model.ProjectId is not null;
     var projectId = Model.ProjectId ?? Guid.Empty;
-    var local = Network.Value.LoopbackOnly;
     ViewData["Title"] = $"Final cut · {plan.Title}";
     ViewData["Place"] = "projects";
 
@@ -36,7 +35,7 @@
     var downloadName = sample ? "sample-cut.mp4" : plan.ExportName ?? "rough-cut.mp4";
     var savedMs = plan.SourceMs - plan.RuntimeMs;
     var savedPct = plan.SourceMs > 0 ? (int)Math.Round(savedMs * 100.0 / plan.SourceMs) : 0;
-    var original = local ? "Your original stays on this computer and is never changed." : "Your original stays on the Cutlist server and is never changed.";
+    var original = Network.Value.LoopbackOnly ? "Your original stays on this computer and is never changed." : "Your original stays on the Cutlist server and is never changed.";
 
     var heading = sampleNoCut ? "Nothing comes out"
         : done ? (sample ? "Your sample cut is ready" : "Your video is ready")
@@ -52,7 +51,8 @@
         : deleted ? "Deleting removed the media for this project."
         : stale ? "The previous export is superseded. Export the current cut to make a new video."
         : failed ? "The approved cut is still here. Nothing new was published, so there is nothing to download."
-        : open ? "Some suggestions are still open. Decide them, or keep them as they are, before you export."
+        // Open suggestions: the "Suggestions still open" panel beside the player says what to do, so no lede.
+        : open ? null
         : demo ? "Check what comes out. The preview plays your cut from the original recording."
         : "Check what comes out, then export. Exporting approves this exact cut.";
 
@@ -97,17 +97,19 @@
 }
 
 <main id="main" class="page fc" data-poll="@(live && running ? $"/Projects/{projectId}/Export/Status" : null)" data-poll-state="@(running ? Word(Model.Render) : null)" data-poll-every="1500">
-    <nav class="crumbs" aria-label="Breadcrumb">
-        <a href="@(sample ? "/" : "/Projects")">@(sample ? "Cutlist" : "Projects")</a>
-        <svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#caret-right"></use></svg>
-        <a href="@plan.SourceHref">@plan.Title</a>
-        <svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#caret-right"></use></svg>
-        <span aria-current="page">Final cut</span>
-    </nav>
-    <header class="page-head">
-        <div>
+    @* The trail sits right over the title and stops at the project: the title is the current page. *@
+    <header class="page-head fc-head">
+        <div class="fc-head-text">
+            <nav class="crumbs" aria-label="Breadcrumb">
+                <a href="@(sample ? "/" : "/Projects")">@(sample ? "Cutlist" : "Projects")</a>
+                <svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#caret-right"></use></svg>
+                <a class="crumbs-project" href="@plan.SourceHref">@plan.Title</a>
+            </nav>
             <h1>@heading</h1>
-            <p>@lede</p>
+            @if (lede is not null)
+            {
+                <p>@lede</p>
+            }
         </div>
         @if (!blocked)
         {
@@ -354,7 +356,6 @@
                                 </fieldset>
                                 <p class="fc-format"><span class="label">Format</span><span>MP4 · H.264 video, AAC audio</span></p>
                                 <a class="btn btn-primary btn-lg" href="@Fixture("ready")">@(failed ? "Retry render" : "Export video")</a>
-                                <p class="hint">Exporting approves this exact cut. @original</p>
                             </div>
                         }
                     </section>
@@ -400,26 +401,15 @@
             }
         </section>
 
-        @if (!sample && (approved || stale) && Model.Jobs.Count > 0)
-        {
-            <details class="fc-more fc-history">
-                <summary>Processing history</summary>
-                <ul class="fc-facts job-list">
-                    @foreach (var job in Model.Jobs)
-                    {
-                        <li><span>@job.Name · @Word(job.State)</span><span>@job.Detail</span></li>
-                    }
-                </ul>
-            </details>
-        }
         @if (sample && User.Identity?.IsAuthenticated != true)
         {
-            <aside class="panel fc-own" aria-label="Use your own video">
-                <div>
-                    <h2>Your own recording</h2>
-                    <p>Sign in, add one video, and decide every cut before anything is removed.</p>
+            <aside class="fc-own" aria-label="Use your own video">
+                <h2>Cut your own recording</h2>
+                <p>Sign in, add one video, and decide every cut before anything is removed.</p>
+                <div class="fc-own-actions">
+                    <a class="fc-own-primary" href="/Account/SignIn">Use my own video</a>
+                    <a class="fc-own-secondary" href="/#demos">Try another demo</a>
                 </div>
-                <a class="btn" href="/Account/SignIn">Use my own video</a>
             </aside>
         }
     }

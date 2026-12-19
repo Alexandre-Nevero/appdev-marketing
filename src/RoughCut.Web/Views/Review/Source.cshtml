@@ -44,15 +44,6 @@
         SuggestionKind.ExtraFootage => s.Range.Start == 0 ? $"Cut the first {Timeline.Seconds(s.Range.End)} before you speak?" : $"Cut the last {Timeline.Seconds(s.Range.Length)} after you finish?",
         _ => $"Cut this {Timeline.Seconds(s.Range.Length)} pause?",
     };
-    string Title(Suggestion s) => s.Kind switch
-    {
-        SuggestionKind.RepeatedTake => s.Takes.FirstOrDefault()?.Words is { Length: > 0 } w ? $"“{(w.Length > 46 ? w[..44].TrimEnd() + "…" : w)}”" : "Repeated take",
-        SuggestionKind.ExtraFootage => s.Range.Start == 0 ? "Before you start talking" : "After you stop talking",
-        _ => $"{Timeline.Seconds(s.Range.Length)} with no speech",
-    };
-
-    // The row already shows the kind and the time saved, so only a retake adds the words that were said twice.
-    string? Description(Suggestion s) => s.Kind == SuggestionKind.RepeatedTake && s.Takes.FirstOrDefault()?.Words is { Length: > 0 } ? Title(s) : null;
     string CutLabel(Suggestion s) => s.Kind == SuggestionKind.ExtraFootage ? "Trim it" : "Trim pause";
     string KeepLabel(Suggestion s) => s.Kind == SuggestionKind.ExtraFootage ? "Keep it" : "Keep pause";
 
@@ -274,6 +265,8 @@
                 </span>
             </div>
         </section>
+        <div class="ed-split ed-split--side" role="separator" aria-orientation="vertical" aria-label="Resize the review panel" title="Drag to resize. Double-click to reset." tabindex="0" data-split="side"></div>
+        <div class="ed-split ed-split--tl" role="separator" aria-orientation="horizontal" aria-label="Resize the timeline" title="Drag to resize. Double-click to reset." tabindex="0" data-split="tl"></div>
 
         <aside class="ed-side" aria-label="Review" data-swap="side">
             <div class="ed-side-head">
@@ -368,20 +361,13 @@
                                     <span class="visually-hidden">Suggestion @s.Number, </span>
                                     <span class="ed-tag" data-kind="@Kind(s)"><svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#@Icon(s)"></use></svg><span class="ed-item-kind">@KindLabel(s)</span></span>
                                     <span class="ed-item-saves num">−@Timeline.Seconds(s.SavesMs).Replace(" s", "s")</span>
+                                    <span class="ed-item-tc num">@Time(s.Range.Start)</span>
                                     <span class="badge" data-tone="@Tone(s)" data-word>@Word(s)</span>
                                 </span>
-                                @if (Description(s) is { } description)
-                                {
-                                    <span class="ed-item-title">@description</span>
-                                }
-                                <span class="ed-item-tc num">@Time(s.Range.Start)</span>
                             </button>
 
                             <article class="ed-detail" id="detail-@s.Number" data-detail="@s.Number" data-value="@value" data-start="@s.Range.Start" data-end="@s.Range.End" hidden="@(!isSelected)" aria-labelledby="decision-heading-@s.Number">
                                 <h2 id="decision-heading-@s.Number" tabindex="-1">@Heading(s)</h2>
-                                <dl class="ed-facts">
-                                    <div><dt>Where</dt><dd><button class="ed-link num" type="button" data-seek="@s.Range.Start">@Time(s.Range.Start) – @Time(s.Range.End)</button></dd></div>
-                                </dl>
                                 @if (s.Flag is { } flag && !repeat)
                                 {
                                     <p class="ed-flag"><svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#warning"></use></svg><span><strong>@flag.</strong> Listen before you choose.</span></p>
@@ -477,11 +463,11 @@
                                         </div>
                                         @if (live)
                                         {
-                                            <button class="btn btn-ghost btn-sm ed-later" type="submit" name="choice" value="Later" aria-pressed="@(value == "later" ? "true" : "false")" data-key="l"><svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#bookmark"></use></svg>Review later <kbd aria-hidden="true">L</kbd></button>
+                                            <button class="btn ed-later" type="submit" name="choice" value="Later" aria-pressed="@(value == "later" ? "true" : "false")" data-key="l"><svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#bookmark"></use></svg><span class="ed-later-off">Review later</span><span class="ed-later-on">Saved for later</span> <kbd aria-hidden="true">L</kbd></button>
                                         }
                                         else
                                         {
-                                            <a class="btn btn-ghost btn-sm ed-later" href="@SampleHref(s, "later")" data-ed-nav aria-pressed="@(value == "later" ? "true" : "false")" data-key="l"><svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#bookmark"></use></svg>Review later <kbd aria-hidden="true">L</kbd></a>
+                                            <a class="btn ed-later" href="@SampleHref(s, "later")" data-ed-nav aria-pressed="@(value == "later" ? "true" : "false")" data-key="l"><svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#bookmark"></use></svg><span class="ed-later-off">Review later</span><span class="ed-later-on">Saved for later</span> <kbd aria-hidden="true">L</kbd></a>
                                         }
                                     </form>
                                 }
@@ -512,20 +498,16 @@
                                         </div>
                                         @if (live)
                                         {
-                                            <button class="btn btn-ghost btn-sm ed-later" type="submit" name="choice" value="Later" aria-pressed="@(value == "later" ? "true" : "false")" data-key="l"><svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#bookmark"></use></svg>Review later <kbd aria-hidden="true">L</kbd></button>
+                                            <button class="btn ed-later" type="submit" name="choice" value="Later" aria-pressed="@(value == "later" ? "true" : "false")" data-key="l"><svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#bookmark"></use></svg><span class="ed-later-off">Review later</span><span class="ed-later-on">Saved for later</span> <kbd aria-hidden="true">L</kbd></button>
                                         }
                                         else
                                         {
-                                            <a class="btn btn-ghost btn-sm ed-later" href="@SampleHref(s, "later")" data-ed-nav aria-pressed="@(value == "later" ? "true" : "false")" data-key="l"><svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#bookmark"></use></svg>Review later <kbd aria-hidden="true">L</kbd></a>
+                                            <a class="btn ed-later" href="@SampleHref(s, "later")" data-ed-nav aria-pressed="@(value == "later" ? "true" : "false")" data-key="l"><svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#bookmark"></use></svg><span class="ed-later-off">Review later</span><span class="ed-later-on">Saved for later</span> <kbd aria-hidden="true">L</kbd></a>
                                         }
                                     </form>
                                 }
 
                                 <p class="ed-outcome outcome" data-outcome data-says="@System.Text.Json.JsonSerializer.Serialize(outcomes)" aria-live="polite">@outcomes[value]</p>
-                                @if (s.Flag is null || !s.Reason.Contains(s.Flag, StringComparison.OrdinalIgnoreCase))
-                                {
-                                    <p class="ed-why">@s.Reason</p>
-                                }
                                 <div class="ed-step">
                                     <button class="btn btn-ghost btn-sm" type="button" data-prev disabled="@(i == 0)"><svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#caret-left"></use></svg>Previous</button>
                                     <span class="faint num">@(i + 1) / @Model.Suggestions.Count</span>
@@ -562,12 +544,12 @@
                             <form method="post" action="/Projects/@projectId/Plan/KeepPending" asp-antiforgery="true" data-ed-action>
                                 <input type="hidden" name="expectedRevision" value="@Model.Plan" />
                                 <input type="hidden" name="returnUrl" value="@Model.SourceHref" />
-                                <button class="btn btn-ghost btn-sm" type="submit" data-keep-rest>@(Model.Pending > 0 ? $"Keep remaining ({Model.Pending})" : "Undo outdated cuts")</button>
+                                <button class="btn btn-sm btn-block" type="submit" data-keep-rest><svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#check"></use></svg>@(Model.Pending > 0 ? $"Keep remaining ({Model.Pending})" : "Undo outdated cuts")</button>
                             </form>
                         }
                         else
                         {
-                            <a class="btn btn-ghost btn-sm" href="@SampleKeepRest()" data-ed-nav data-keep-rest>Keep remaining (@Model.Pending)</a>
+                            <a class="btn btn-sm btn-block" href="@SampleKeepRest()" data-ed-nav data-keep-rest><svg class="icon" aria-hidden="true"><use href="/icons/icons.svg#check"></use></svg>Keep remaining (@Model.Pending)</a>
                         }
                     </div>
                 }

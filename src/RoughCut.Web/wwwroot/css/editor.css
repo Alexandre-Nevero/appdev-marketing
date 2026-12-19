@@ -47,9 +47,22 @@ body.is-editor { display: flex; flex-direction: column; block-size: 100dvh; over
 
 /* ---------- Workspace ---------- */
 .ed-main {
-  min-block-size: 0; display: grid; grid-template-columns: minmax(0, 1fr) clamp(340px, 30vw, 420px);
+  min-block-size: 0; display: grid; grid-template-columns: minmax(0, 1fr) var(--side-w, clamp(340px, 30vw, 420px));
   grid-template-rows: minmax(0, 1fr) auto; grid-template-areas: "stage side" "tl tl"; gap: 0;
 }
+/* Drag handles: one in the gap between the player and the review panel (panel width), one in the gap above
+   the timeline (timeline height). Arrow keys work when focused; double-click puts the default size back. */
+.ed-split { position: relative; z-index: 6; display: grid; place-items: center; touch-action: none; outline: none; }
+.ed-split::after { content: ""; border-radius: 2px; background: var(--line-3); opacity: 0; transition: opacity .15s, background-color .15s; }
+.ed-split:hover::after, .ed-split:focus-visible::after, .ed-split[data-dragging]::after { opacity: 1; }
+.ed-split:focus-visible::after, .ed-split[data-dragging]::after { background: var(--accent); }
+.ed-split--side { grid-area: stage; justify-self: end; inline-size: 18px; margin-block-start: 18px; cursor: col-resize; }
+.ed-split--side::after { inline-size: 3px; block-size: 48px; }
+.ed-split--tl { grid-area: tl; align-self: start; block-size: 14px; margin-inline: 20px 18px; cursor: row-resize; }
+.ed-split--tl::after { inline-size: 48px; block-size: 3px; }
+body[data-resizing] { user-select: none; }
+body[data-resizing="side"], body[data-resizing="side"] * { cursor: col-resize !important; }
+body[data-resizing="tl"], body[data-resizing="tl"] * { cursor: row-resize !important; }
 .ed-stage { grid-area: stage; min-block-size: 0; display: grid; grid-template-rows: minmax(0, 1fr) auto; padding: 18px 18px 0 20px; }
 .ed-player { position: relative; min-block-size: 0; display: grid; }
 .ed-screen { position: relative; min-block-size: 0; overflow: hidden; border-radius: 14px; background: #0a0a0b; box-shadow: 0 0 0 1px rgb(255 255 255 / .05); }
@@ -135,31 +148,20 @@ body.is-editor { display: flex; flex-direction: column; block-size: 100dvh; over
 .ed-tag[data-kind="extra"] { background: rgb(116 167 255 / .10); color: var(--info); box-shadow: inset 0 0 0 1px rgb(116 167 255 / .4); }
 .ed-item-kind { color: inherit; font-size: inherit; font-weight: inherit; }
 .ed-item-saves { color: var(--accent-hi); font-size: 12.5px; font-weight: 600; }
-.ed-item-top .badge { margin-inline-start: auto; }
-.ed-item-title { overflow: hidden; color: var(--text-2); font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
-.ed-item-tc { position: absolute; inset-inline-end: 14px; inset-block-end: 12px; color: var(--text-3); font-size: 11px; }
-.ed-li[data-value="later"] .ed-item-title { color: var(--text-3); }
+/* The timecode sits in the top row, so a row without words (a pause) never runs it into the status. */
+.ed-item-tc { margin-inline-start: auto; color: var(--text-3); font-size: 11px; white-space: nowrap; }
 
 .ed-detail { display: grid; gap: 10px; padding: 0 14px 14px; }
 .ed-detail h2 { font-size: 14px; line-height: 1.35; outline: none; color: var(--text); }
-/* What to decide comes first: the takes or the gap, then the choices; details and the reason follow. */
+/* What to decide comes first: the takes or the gap, then listen (preview), then the choices. */
 .ed-detail > h2 { order: 0; }
 .ed-detail > .ed-flag { order: 1; }
 .ed-detail > :is(.ed-takes, .ed-context) { order: 2; }
-.ed-detail > .ed-decide { order: 4; }
 .ed-detail > .ed-listen { order: 3; }
-.ed-detail > .ed-outcome { order: 5; }
-.ed-detail > .ed-preview { order: 6; }
-.ed-detail > .ed-facts { order: 7; padding-block-start: 10px; border-block-start: 1px solid var(--line); }
-.ed-detail > .ed-why { order: 8; }
+.ed-detail > .ed-preview { order: 4; }
+.ed-detail > .ed-decide { order: 5; }
+.ed-detail > .ed-outcome { order: 6; }
 .ed-detail > .ed-step { order: 9; }
-.ed-facts { display: flex; gap: 18px; font-size: 12.5px; }
-.ed-facts div { display: grid; gap: 1px; }
-.ed-facts dt { color: var(--text-3); font-size: 11.5px; }
-.ed-facts dd { color: var(--text); }
-.ed-link { padding: 0; border: 0; background: none; color: var(--text); text-decoration: underline; text-decoration-color: var(--line-3); text-underline-offset: 3px; font-size: 12.5px; }
-.ed-link:hover { text-decoration-color: currentColor; }
-.ed-why { color: var(--text-3); font-size: 12.5px; }
 .ed-listen { color: var(--text-2); font-size: 12.5px; }
 .ed-flag { display: flex; gap: 8px; padding: 7px 10px; line-height: 1.4; border-radius: 8px; background: var(--proposed-soft); color: var(--text); font-size: 12.5px; }
 .ed-flag .icon { margin-block-start: 1px; color: var(--proposed); }
@@ -207,7 +209,9 @@ mark.diff { padding: 0 2px; border-radius: 3px; background: var(--proposed-soft)
 .ed-li[data-value="removed"] .ed-gap { border: 1px solid var(--accent-line); background: var(--accent-soft); color: var(--accent-hi); text-decoration: line-through; }
 .ed-li[data-value="kept"] .ed-gap { border: 1px solid rgb(60 207 142 / .4); background: var(--kept-soft); color: var(--kept); }
 
-.ed-preview { display: flex; gap: 6px; }
+/* Before / After the cut: two equal halves, same shape as the choices. */
+.ed-preview { display: flex; align-items: stretch; gap: 8px; }
+.ed-preview > .btn { flex: 1 1 0; min-block-size: 34px; border-radius: 10px; justify-content: center; }
 .ed-preview .btn[aria-pressed="true"], .ed-take-play.btn[aria-pressed="true"] { --b-line: var(--text-2); }
 .ed-decide { display: grid; gap: 8px; }
 .ed kbd { display: none; }
@@ -215,8 +219,16 @@ mark.diff { padding: 0 2px; border-radius: 3px; background: var(--proposed-soft)
 .ed-choice { min-block-size: 38px; border-radius: 10px; font-weight: 600; --b-bg: transparent; --b-line: #3a3a41; }
 .ed-choice:hover { --b-bg: var(--surface-2); --b-line: var(--line-3); }
 .ed-choice[aria-pressed="true"] { --b-bg: var(--accent); --b-line: var(--accent); --b-ink: #fff; box-shadow: 0 6px 18px -8px var(--accent-glow); }
-.ed-later { justify-self: start; }
-.ed-later[aria-pressed="true"] { --b-bg: var(--info-soft); --b-ink: var(--info); }
+/* Review later: a full-width, dashed "park it" action under the choices, blue once parked. */
+.ed-later {
+  inline-size: 100%; min-block-size: 34px; border-style: dashed; border-radius: 10px; box-shadow: none;
+  --b-bg: transparent; --b-line: var(--line-3); --b-ink: var(--text-2); font-size: 12.5px;
+}
+.ed-later .icon { inline-size: 14px; block-size: 14px; }
+.ed-later:hover { --b-bg: var(--info-soft); --b-line: rgb(116 167 255 / .45); --b-ink: var(--info); }
+.ed-later[aria-pressed="true"] { border-style: solid; --b-bg: var(--info-soft); --b-line: rgb(116 167 255 / .45); --b-ink: var(--info); }
+.ed-later-on, .ed-later[aria-pressed="true"] .ed-later-off { display: none; }
+.ed-later[aria-pressed="true"] .ed-later-on { display: inline; }
 .ed-ack { font-size: 12.5px; color: var(--text-2); }
 .ed-outcome { color: var(--text-2); font-size: 12.5px; }
 .ed-outcome:empty { display: none; }
@@ -283,9 +295,9 @@ mark.diff { padding: 0 2px; border-radius: 3px; background: var(--proposed-soft)
 .ed-ruler i { position: absolute; inset-block-end: 0; block-size: 5px; border-inline-start: 1px solid var(--line); }
 .ed-track { position: relative; border-radius: 8px; background: rgb(0 0 0 / .2); }
 .ed-track + .ed-track { margin-block-start: 6px; }
-.ed-track--film { block-size: 64px; overflow: hidden; border-radius: 10px; background: #0d0d0f; cursor: pointer; }
+.ed-track--film { block-size: var(--film-h, 64px); overflow: hidden; border-radius: 10px; background: #0d0d0f; cursor: pointer; }
 .ed-track--film canvas { position: absolute; inset-block: 0; inset-inline-start: 0; block-size: 100%; pointer-events: none; }
-.ed-track--wave { block-size: 38px; overflow: hidden; cursor: text; background: rgb(0 0 0 / .18); }
+.ed-track--wave { block-size: var(--wave-h, 38px); overflow: hidden; cursor: text; background: rgb(0 0 0 / .18); }
 .ed-track--words { block-size: 20px; overflow: hidden; background: none; }
 .ed-track--wave canvas { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; }
 
@@ -345,6 +357,7 @@ mark.diff { padding: 0 2px; border-radius: 3px; background: var(--proposed-soft)
   .ed-side { margin: 0 12px 16px; }
   .ed-tl { margin: 6px 12px 14px; }
   .ed-panel { overflow: visible; }
+  .ed-split { display: none; }
   .ed-legend { display: none; }
 }
 @media (max-width: 640px) {

@@ -513,6 +513,84 @@
   document.addEventListener("scroll", e => { if (e.target.matches?.("[data-tl-scroll]")) { wave(); film(); } }, true);
   new ResizeObserver(() => { ruler(); wave(); film(); paintPlayhead(); }).observe(root);
 
+  /* ---------- Resizable panels: review panel width and timeline height, remembered per browser ---------- */
+  (() => {
+    const main = $(".ed-main"), stage = $(".ed-stage");
+    const handles = $$("[data-split]");
+    if (!main || !stage || !handles.length) return;
+    const KEY = "cutlist.editor.layout";
+    let layout = {};
+    try { layout = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { layout = {}; }
+    const save = () => { try { localStorage.setItem(KEY, JSON.stringify(layout)); } catch { /* private window */ } };
+    const clamp = (v, lo, hi) => Math.round(Math.min(hi, Math.max(lo, v)));
+    const shown = { side: 0, film: 64 };
+    const waveFor = film => Math.max(24, Math.round(film * 0.6));
+    // The player keeps at least ~440px of width and ~240px of height, so neither panel can swallow it.
+    const sideMax = () => Math.max(300, Math.min(760, main.clientWidth - 440));
+    const filmMax = () => {
+      const room = (stage.clientHeight - 240) / 1.6; // the waveform grows with the film strip
+      return Math.max(shown.film, Math.min(200, shown.film + room));
+    };
+    const clampSide = v => clamp(v, 300, sideMax());
+    const clampFilm = v => clamp(v, 40, filmMax());
+    let drawQueued = false;
+    const redraw = () => {
+      if (drawQueued) return;
+      drawQueued = true;
+      requestAnimationFrame(() => { drawQueued = false; ruler(); wave(); film(); paintPlayhead(); });
+    };
+    function apply() {
+      if (layout.side) { shown.side = clampSide(layout.side); main.style.setProperty("--side-w", `${shown.side}px`); }
+      else { main.style.removeProperty("--side-w"); shown.side = 0; }
+      if (layout.film) {
+        shown.film = clampFilm(layout.film);
+        main.style.setProperty("--film-h", `${shown.film}px`);
+        main.style.setProperty("--wave-h", `${waveFor(shown.film)}px`);
+      } else { main.style.removeProperty("--film-h"); main.style.removeProperty("--wave-h"); shown.film = 64; }
+      const side = shown.side || sideWidth();
+      handles.forEach(h => h.setAttribute("aria-valuenow", h.dataset.split === "side" ? side : shown.film));
+      redraw();
+    }
+    const sideWidth = () => Math.round(parseFloat(getComputedStyle(main).gridTemplateColumns.split(" ")[1]) || 380);
+    const set = (which, value) => {
+      if (which === "side") layout.side = clampSide(value); else layout.film = clampFilm(value);
+      apply();
+    };
+    const current = which => (which === "side" ? shown.side || sideWidth() : shown.film);
+
+    for (const handle of handles) {
+      const which = handle.dataset.split;
+      handle.setAttribute("aria-valuemin", which === "side" ? 300 : 40);
+      handle.setAttribute("aria-valuemax", which === "side" ? 760 : 200);
+      handle.addEventListener("pointerdown", e => {
+        if (e.button !== 0) return;
+        e.preventDefault();
+        handle.setPointerCapture(e.pointerId);
+        handle.setAttribute("data-dragging", "");
+        document.body.dataset.resizing = which;
+        const x0 = e.clientX, y0 = e.clientY, start = current(which);
+        const stop = new AbortController();
+        // The handle sits on the panel's leading edge / the timeline's top edge: dragging left or up grows it.
+        handle.addEventListener("pointermove", ev => set(which, which === "side" ? start + (x0 - ev.clientX) : start + (y0 - ev.clientY)), { signal: stop.signal });
+        const end = () => { stop.abort(); handle.removeAttribute("data-dragging"); delete document.body.dataset.resizing; save(); };
+        handle.addEventListener("pointerup", end, { signal: stop.signal });
+        handle.addEventListener("pointercancel", end, { signal: stop.signal });
+      });
+      handle.addEventListener("keydown", e => {
+        const step = e.shiftKey ? 64 : 16;
+        const grow = which === "side" ? { ArrowLeft: step, ArrowRight: -step } : { ArrowUp: step, ArrowDown: -step };
+        if (!(e.key in grow)) return;
+        e.preventDefault();
+        e.stopPropagation();
+        set(which, current(which) + grow[e.key]);
+        save();
+      });
+      handle.addEventListener("dblclick", () => { delete layout[which]; apply(); save(); });
+    }
+    window.addEventListener("resize", apply);
+    apply();
+  })();
+
   /* ---------- Frames: take thumbnails and the timeline's film strip, read from the recording itself ---------- */
   // A second, hidden copy of the video is seeked frame by frame (one at a time) and drawn into small canvases.
   const frames = { video: null, cache: new Map(), chain: Promise.resolve(), strip: [] };

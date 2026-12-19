@@ -12,7 +12,8 @@
 <p align="center">
   <img alt="Runtime: .NET 10" src="https://img.shields.io/badge/Runtime-.NET%2010-1d1d1f?logo=dotnet&amp;logoColor=white">
   <img alt="Web: ASP.NET Core MVC" src="https://img.shields.io/badge/Web-ASP.NET%20Core%20MVC-c2410c?logo=dotnet&amp;logoColor=white">
-  <img alt="UI: Razor and Plain CSS" src="https://img.shields.io/badge/UI-Razor%20%2B%20Plain%20CSS-c2410c">
+  <img alt="UI: Razor and Bootstrap 5.3" src="https://img.shields.io/badge/UI-Razor%20%2B%20Bootstrap%205.3-c2410c">
+  <img alt="Database: SQL Server with EF Core" src="https://img.shields.io/badge/Database-SQL%20Server%20%2B%20EF%20Core-1d1d1f">
   <img alt="Processing: Local Only" src="https://img.shields.io/badge/Processing-Local%20Only-156344">
 </p>
 
@@ -32,33 +33,43 @@ Local transcription and candidate detection surface repeated takes and quiet pau
 
 ## Preview
 
-The public landing page and the sample project, using labelled NASA Artemis II sample media (`wwwroot/media/sample/sample.mp4`):
+Captured on 2026-12-19 from the running app. The signed-in screens show real projects: NASA recordings bundled with the app, uploaded, transcribed, analysed and exported by Cutlist on one computer.
 
 <p align="center">
-  <img src="assets/screenshots/welcome.png" alt="Cutlist landing page: the headline Cut the retakes. Keep the take you meant., Try the sample and Start editing buttons, and a screenshot of the editor" width="100%">
+  <img src="assets/screenshots/welcome.png" alt="Cutlist landing page: the headline Cut the retakes. Keep your best take., Upload a video and Try a demo project buttons, and a reel of recordings sliding past a phone that shows what Cutlist found" width="100%">
   <br>
-  <sub><b>Landing</b> (<code>/</code>) — hero, one interactive take decision on the sample, How it works, privacy, and a final call to action into the sample (<code>/demo</code>) or owner sign-in (<code>/Account/SignIn</code>).</sub>
+  <sub><b>Landing</b> (<code>/</code>): what Cutlist finds, how it works, privacy, and the demo projects.</sub>
 </p>
 
 <table>
   <tr>
     <td width="50%" valign="top">
-      <img src="assets/screenshots/demo.png" alt="Cutlist editor: top bar with undo, redo and Export, the player, the suggestion panel with a repeated take open, and the timeline with markers and waveform"><br>
-      <sub><b>Editor</b> (<code>/demo</code>, <code>/Projects/{id}/Review</code>) — player, suggestions by category with what, where, why and time saved, and a zoomable timeline with waveform and words.</sub>
+      <img src="assets/screenshots/projects.png" alt="Your projects page: three videos with thumbnails, length and status, filters for To review and Ready to export, sorting by date or title, and a search box"><br>
+      <sub><b>Projects</b> (<code>/Projects</code>): every video with its status. Filter, sort by date or title, search, rename, duplicate or delete.</sub>
     </td>
     <td width="50%" valign="top">
-      <img src="assets/screenshots/source-review.png" alt="Cutlist editor with take 2 chosen and a long pause open: Before and After the cut previews, Keep original, Apply cut and Review later"><br>
-      <sub><b>Deciding</b> — every suggestion stays amber until you choose: Keep original, Apply cut, Use take 1 / 2, Keep both, or Review later. Undo and redo with Ctrl+Z / Ctrl+Shift+Z.</sub>
+      <img src="assets/screenshots/demo.png" alt="Cutlist sample editor: the player, a repeated take with both takes side by side, and a filmstrip timeline with waveform and words"><br>
+      <sub><b>Sample editor</b> (<code>/demo</code>): the same editor on a sample recording, with no sign-in or upload.</sub>
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <img src="assets/screenshots/cut-plan.png" alt="Cutlist final cut page: original, cut and saved durations, a preview that skips the cuts, the export panel with resolution, and the list of what comes out"><br>
-      <sub><b>Final cut</b> (<code>/demo/export</code>, <code>/Projects/{id}/Export</code>) — original vs. cut length, time saved, a preview that plays the joins, what comes out, and the export size. Exporting approves this exact cut.</sub>
+      <img src="assets/screenshots/source-review.png" alt="Cutlist editor on a real project: take 2 is kept, so take 1 is orange on the timeline, while the suggestions still to review are amber"><br>
+      <sub><b>Deciding</b> (<code>/Projects/{id}/Review</code>): suggestions stay amber until you choose. Orange is cut, green is kept. Every choice is saved and can be undone.</sub>
     </td>
     <td width="50%" valign="top">
-      <img src="assets/screenshots/export-ready.png" alt="Cutlist final cut page after export with the exported video and the Download MP4 button"><br>
-      <sub><b>Export</b> — real job states and processed-duration progress, then the MP4 and an export package. The original file is never changed.</sub>
+      <img src="assets/screenshots/cut-plan.png" alt="Final cut page: original, cut and saved durations, a preview that skips the cuts, the Export video button, and the list of what comes out"><br>
+      <sub><b>Final cut</b> (<code>/Projects/{id}/Export</code>): check what comes out and preview the joins. Exporting approves this exact cut.</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="assets/screenshots/export-ready.png" alt="Export finished: Your cut is ready, with the original and final durations, time removed, three approved edits, and buttons to download the video or the export package"><br>
+      <sub><b>Export</b>: the finished MP4 and an export package. The original file is never changed.</sub>
+    </td>
+    <td width="50%" valign="top">
+      <img src="assets/screenshots/setup.png" alt="Set up Cutlist page: FFmpeg, whisper.cpp and the speech model are all ready"><br>
+      <sub><b>Setup</b> (<code>/Setup</code>): checks FFmpeg, whisper.cpp and the speech model on this computer.</sub>
     </td>
   </tr>
 </table>
@@ -70,10 +81,10 @@ The public landing page and the sample project, using labelled NASA Artemis II s
   → 3. Review in the editor → 4. Final cut: approve this exact cut and export
 ```
 
-- **Landing (`/`) & Sign in (`/Account/SignIn`)** — a short dark landing page with one live take decision on the sample; owner sign-in unlocks `/Projects` and `/Setup`, and **Sign out** in the account menu (`POST /Account/SignOut`) ends the session.
-- **Projects (`/Projects`, `/Projects/New`)** — a dashboard of videos with status, length and one next action each, plus Rename (`/Projects/{id}/Edit`) and Duplicate in each card's menu; upload takes one MP4 or MOV with a permission check and a visible format refusal instead of silent conversion.
-- **Processing (`/Projects/{id}`)** — the real stages (checking the file, transcribing, finding suggestions) with processed-duration progress; no invented percentages. Analysis starts on its own after import.
-- **Editor (`/Projects/{id}/Review`, `/demo`)** — the player, a suggestions panel (repeated takes, long pauses, extra footage before and after speech) with what, where, why, time saved and before/after previews, a transcript, and a zoomable timeline with waveform, word track and markers for proposed, kept and cut parts. Choices: Keep original, Apply cut, Use take 1 / 2, Keep both, Review later; drag on the waveform to cut a selection by hand. Every change is saved as a new plan revision and can be undone or redone.
+- **Landing (`/`) & accounts (`/Account/SignIn`, `/Account/Register`)** — the landing page shows the features and opens the demo projects. Create an account or sign in to reach `/Projects` and `/Setup`; each account sees only its own projects. Creating an account is open on a local copy and closed on a hosted one unless `Account:AllowRegistration=true`. **Sign out** is in the account menu (`POST /Account/SignOut`).
+- **Projects (`/Projects`, `/Projects/New`)** — a dashboard of videos with status and length, filters, search, and sorting by date or title (`?sort=title&dir=asc`, a merge sort written in `Models/ProjectSort.cs`). Each card's menu has Rename (`/Projects/{id}/Edit`), Duplicate and Delete. Upload takes one MP4 or MOV with a permission check and a visible format refusal instead of silent conversion.
+- **Processing (`/Projects/{id}`)** — the real stages: reading the video, transcribing speech, finding long pauses, finding repeated takes, preparing suggestions. The percentage comes from finished stages and reported progress, not a time estimate. Analysis starts on its own after import.
+- **Editor (`/Projects/{id}/Review`, `/demo`)** — the player, a suggestions panel (repeated takes, long pauses, extra footage before and after speech) with what, where, why, time saved and before/after previews, a transcript, and a zoomable filmstrip timeline with waveform, word track and markers for proposed, kept and cut parts. Choices: Keep take 1 / 2 or Keep both for repeated takes, Keep pause or Trim pause, Keep it or Trim it for extra footage, and Review later; drag on the waveform to cut a selection by hand. Every change is saved as a new plan revision and can be undone or redone.
 - **Final cut (`/Projects/{id}/Export`, `/demo/export`)** — original and cut durations, time saved, a preview that skips the cuts, the list of what comes out (approved vs. your choice), open suggestions to keep or review first, and the export size (original, or 1080p / 720p when smaller than the recording). Export approves exactly the plan revision and snapshot shown, then renders; honest job states (`queued`, `running`, `cancel_requested`, `cancelled`, `succeeded`, `failed`) and a private MP4 plus manifest, transcript and edit summary package.
 - **Setup (`/Setup`, `/preview/setup`)** — verifies FFmpeg (`6.0+`), `whisper.cpp`, and model readiness with OS-specific install commands and explicit manual-mode disclosure when ASR is missing.
 
@@ -92,11 +103,20 @@ dotnet run --project src/RoughCut.Web
 dotnet run --project src/RoughCut.Web -- create-owner <username>
 ```
 
+In Visual Studio 2026:
+
+1. Open `RoughCut.slnx`.
+2. In Solution Explorer, right-click **RoughCut.Web** and choose **Set as Startup Project**.
+3. Press **Ctrl+F5**. The views, controllers and background worker are one app, so this starts everything.
+4. Open `http://localhost:5110`, then create an account or sign in. On a new computer, run `create-owner` first: it also creates the database.
+
+Close the console window to stop the app. If the build says a file is locked, another copy of Cutlist is still running.
+
 On a computer without FFmpeg or whisper.cpp, skip the tests that need them with `dotnet test RoughCut.slnx --filter "TestCategory!=RealMedia"`. The remaining tests still need SQL Server Express.
 
 The public sample opens the editor at `/demo` (no sign-in or upload required) and continues to the final cut at `/demo/export` in every environment. Choices live in the address (`?d1=t2&d2=removed`), so nothing is saved.
 
-The landing page section "See what Cutlist can do." (`/#demos`) also opens three more NASA recordings the same way: `/demo/podcast`, `/demo/lesson` and `/demo/product`. Their transcripts and suggestions come from Cutlist's own pipeline run on those exact clips (`DemoLibraryBuild`). Their final cut at `/demo/{slug}/export` is a labelled preview that does not render a file. Sources, windows, encode settings and licence notes are in [`wwwroot/media/demos/README.md`](src/RoughCut.Web/wwwroot/media/demos/README.md).
+Three more NASA recordings open the same way: `/demo/podcast`, `/demo/lesson` and `/demo/product`. Their transcripts and suggestions come from Cutlist's own pipeline run on those exact clips (`DemoLibraryBuild`). Their final cut at `/demo/{slug}/export` is a labelled preview that does not render a file. Sources, windows, encode settings and licence notes are in [`wwwroot/media/demos/README.md`](src/RoughCut.Web/wwwroot/media/demos/README.md).
 
 In `Development`, the `/preview/*` sample screens are also available for signed-in owners (outside `Development`, `/preview/*` returns `404`):
 
@@ -109,7 +129,7 @@ In `Development`, the `/preview/*` sample screens are also available for signed-
 
 ## Look and stack
 
-- **Interface:** one dark system ([DESIGN.md](DESIGN.md)): neutral greys, self-hosted `Instrument Sans`, monospace timecodes, orange `#ff5a1f` only for the primary action, the selected item and applied cuts, amber for suggestions still to decide, and no gradients, glow or glassmorphism. Shared styles in `cl.css`; the editor in `editor.css` / `editor.js`; the landing page in `landing.css` / `landing.js`.
+- **Interface:** one dark system ([DESIGN.md](DESIGN.md)): neutral greys, self-hosted `Instrument Sans`, monospace timecodes, orange `#ec6127` for the primary action, the selected item and applied cuts, amber for suggestions still to decide, and green for kept parts. Signed-in pages use plain, flat surfaces beside a left rail. Shared styles in `cl.css`; the editor in `editor.css` / `editor.js`; the landing page in `landing.css` / `landing.js`.
 - **Frontend:** ASP.NET Core MVC on `.NET 10`, server-rendered Razor views, Bootstrap 5.3 (reboot, grid, utilities and form, alert and button components on the signed-in app and account pages, in a lower cascade layer so Cutlist's own CSS sets the look), minimal vanilla JavaScript, Phosphor icons, and a waveform drawn on a canvas from FFmpeg peaks. No jQuery or SPA framework.
 - **Backend:** EF Core with Microsoft SQL Server (local SQL Server Express by default, Azure SQL when hosted), loopback-only ASP.NET Core Identity cookie sign-in, a durable database-backed local `JobWorker`, and separately installed `FFmpeg` and `whisper.cpp`. No mandatory cloud account, paid API, GPU, LLM, or Python service.
 
@@ -121,7 +141,6 @@ In `Development`, the `/preview/*` sample screens are also available for signed-
 | [Product requirements (PRD)](docs/prd.md) | Users, scope, `F` features, `US` stories, `BR` rules, outcomes, and app flow. |
 | [Functional requirements (FRD)](docs/frd.md) | Mechanics, errors (`ERR-001` to `ERR-010`), limits (§5), calculations (§6), and acceptance checks (§7). |
 | [Design system](DESIGN.md) | The dark editor system: colour roles, typography, layout, information architecture, components and editor behaviour. |
-| [Product design context](PRODUCT.md) | Brand commitments, frontend/backend seam, and non-goals. |
 | [ADR 0001](docs/adr/ADR-0001-local-review-first.md), [ADR 0003](docs/adr/ADR-0003-course-required-stack.md) & [Decision ledger](docs/decision-ledger.md) | Local review-first architecture, the course-required stack (SQL Server, NUnit, Moq), and immutable identifiers. |
 | [Deploying to Azure](docs/deploy.md) | Azure for Students: App Service plus Azure SQL. |
 | [Context](docs/context.md) | Intake, confirmed inputs, frontend seams, and open unknowns. |

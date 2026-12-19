@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using RoughCut.Web.Media;
 using RoughCut.Web.Plans;
 using RoughCut.Web.Rendering;
@@ -16,17 +17,38 @@ public sealed class RenderPlanTests
         var filter = RenderPlan.Filter([R(0, 1500), R(3500, 6000)]);
 
         // Assert
-        Assert.That(filter, Is.EqualTo("[0:v]trim=start=0.000:end=1.500,setpts=PTS-STARTPTS[v0];" +
-            "[0:a]atrim=start=0.000:end=1.500,asetpts=PTS-STARTPTS[a0];" +
-            "[0:v]trim=start=3.500:end=6.000,setpts=PTS-STARTPTS[v1];" +
-            "[0:a]atrim=start=3.500:end=6.000,asetpts=PTS-STARTPTS[a1];" +
+        Assert.That(filter, Is.EqualTo("[0:v]trim=start_frame=0:end_frame=45,setpts=PTS-STARTPTS[v0];" +
+            "[0:a]atrim=start=0.000000:end=1.500000,asetpts=PTS-STARTPTS[a0];" +
+            "[0:v]trim=start_frame=105:end_frame=180,setpts=PTS-STARTPTS[v1];" +
+            "[0:a]atrim=start=3.500000:end=6.000000,asetpts=PTS-STARTPTS[a1];" +
             "[v0][a0][v1][a1]concat=n=2:v=1:a=1[v][a]"));
     }
 
     [Test]
-    public void Millisecond_times_are_written_exactly_in_seconds()
+    public void Audio_and_video_are_cut_at_the_same_nearest_frame()
     {
-        Assert.That(RenderPlan.Filter([R(1001, 12345)]), Does.Contain("trim=start=1.001:end=12.345,"));
+        // Act
+        var filter = RenderPlan.Filter([R(1001, 12345)]);
+
+        // Assert
+        Assert.That(filter, Does.Contain("[0:v]trim=start_frame=30:end_frame=370,"));
+        Assert.That(filter, Does.Contain("[0:a]atrim=start=1.000000:end=12.333333,"));
+    }
+
+    // Each of these ranges is a little longer than a whole number of frames. Rounding every range up by itself made the
+    // render longer than the plan with every cut, until RenderCheck refused it.
+    [Test]
+    public void Many_cuts_do_not_add_up_to_a_longer_render()
+    {
+        // Arrange
+        var kept = Enumerable.Range(0, 40).Select(i => R(i * 2000, i * 2000 + 1005)).ToArray();
+
+        // Act
+        var frames = Regex.Matches(RenderPlan.Filter(kept), @"start_frame=(\d+):end_frame=(\d+)")
+            .Sum(m => long.Parse(m.Groups[2].Value) - long.Parse(m.Groups[1].Value));
+
+        // Assert
+        Assert.That(frames * 1000 / 30.0, Is.EqualTo(40 * 1005).Within(RenderCheck.FrameMs));
     }
 
     [Test]

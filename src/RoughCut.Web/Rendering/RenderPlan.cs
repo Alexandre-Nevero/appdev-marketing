@@ -16,20 +16,21 @@ public static class RenderPlan
     public static string Filter(IReadOnlyList<PlanRange> kept, int? height = null)
     {
         var parts = new List<string>();
-        for (var i = 0; i < kept.Count; i++)
+        var frames = Frames(kept);
+        for (var i = 0; i < frames.Count; i++)
         {
-            var (start, end) = (Seconds(kept[i].StartMs), Seconds(kept[i].EndMs));
-            parts.Add($"[0:v]trim=start={start}:end={end},setpts=PTS-STARTPTS[v{i}]");
-            parts.Add($"[0:a]atrim=start={start}:end={end},asetpts=PTS-STARTPTS[a{i}]");
+            var (first, end) = frames[i];
+            parts.Add($"[0:v]trim=start_frame={first}:end_frame={end},setpts=PTS-STARTPTS[v{i}]");
+            parts.Add($"[0:a]atrim=start={Seconds(first)}:end={Seconds(end)},asetpts=PTS-STARTPTS[a{i}]");
         }
-        var inputs = string.Concat(Enumerable.Range(0, kept.Count).Select(i => $"[v{i}][a{i}]"));
+        var inputs = string.Concat(Enumerable.Range(0, frames.Count).Select(i => $"[v{i}][a{i}]"));
         if (height is { } h)
         {
-            parts.Add($"{inputs}concat=n={kept.Count}:v=1:a=1[joined][a]");
+            parts.Add($"{inputs}concat=n={frames.Count}:v=1:a=1[joined][a]");
             parts.Add($"[joined]scale=-2:{h.ToString(CultureInfo.InvariantCulture)}:flags=lanczos[v]");
         }
         else
-            parts.Add($"{inputs}concat=n={kept.Count}:v=1:a=1[v][a]");
+            parts.Add($"{inputs}concat=n={frames.Count}:v=1:a=1[v][a]");
         return string.Join(';', parts);
     }
 
@@ -60,7 +61,24 @@ public static class RenderPlan
         return true;
     }
 
-    static string Seconds(long ms) => (ms / 1000m).ToString("0.000", CultureInfo.InvariantCulture);
+    // Whole frames of the 30 fps source for each kept range, end exclusive. Lengths are rounded on the running total, not
+    // range by range, so drift does not grow with the number of cuts: half a frame, or up to one when the last range runs to
+    // the end of the source. A range under half a frame may vanish.
+    static List<(long First, long End)> Frames(IReadOnlyList<PlanRange> kept)
+    {
+        var frames = new List<(long, long)>();
+        foreach (var range in Map(kept))
+        {
+            var first = Frame(range.SourceStartMs);
+            var count = Frame(range.OutputEndMs) - Frame(range.OutputStartMs);
+            if (count > 0) frames.Add((first, first + count));
+        }
+        return frames;
+    }
+
+    static long Frame(long ms) => (ms * 30 + 500) / 1000;
+
+    static string Seconds(long frame) => (frame / 30m).ToString("0.000000", CultureInfo.InvariantCulture);
 }
 
 // Q:render and BR-006 checks on the probed render: what is wrong with it, if anything.

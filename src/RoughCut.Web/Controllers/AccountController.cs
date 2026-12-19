@@ -1,16 +1,27 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Options;
 using RoughCut.Web.Hosting;
 using RoughCut.Web.Models;
 
 namespace RoughCut.Web.Controllers;
 
-// FRD §5.3: local cookie sign-in for the single owner. There is deliberately no registration action;
-// the owner account is created once with `create-owner`.
+// FRD §5.3: cookie sign-in, sign-out and account creation. Each account sees only its own projects (every query filters
+// by the signed-in user's ID). Creating an account is open when Cutlist runs on this computer only; a hosted copy keeps
+// it closed unless Account:AllowRegistration is true, so strangers cannot fill its storage.
 [AllowAnonymous]
-public sealed class AccountController(SignInManager<IdentityUser> signIn) : Controller
+public sealed class AccountController(
+    SignInManager<IdentityUser> signIn,
+    UserManager<IdentityUser> users,
+    IOptions<NetworkOptions> network,
+    IConfiguration configuration) : Controller
 {
+    public static bool RegistrationOpen(NetworkOptions network, IConfiguration configuration) =>
+        network.LoopbackOnly || configuration.GetValue<bool>("Account:AllowRegistration");
+
+    bool CanRegister => RegistrationOpen(network.Value, configuration);
+
     // The form itself needs no database, so it shows at once even while a cloud database sleeps.
     [HttpGet("/Account/SignIn")]
     [WithoutDatabase]
@@ -44,6 +55,34 @@ public sealed class AccountController(SignInManager<IdentityUser> signIn) : Cont
         // Same message for a wrong password, an unknown user name and an empty field, so the page never reveals which
         // accounts exist.
         return Refuse(model, "Username or password is incorrect.");
+    }
+
+    [HttpGet("/Account/Register")]
+    [WithoutDatabase]
+    public IActionResult Register() => CanRegister ? View(new RegisterViewModel()) : NotFound();
+
+    // Post/Redirect/Get: a new account is signed in and sent to its (empty) project list; a refused form is shown
+    // again with each problem next to its field.
+    [HttpPost("/Account/Register")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Register(RegisterViewModel model)
+    {
+        if (!CanRegister) return NotFound();
+        if (ModelState.IsValid)
+        {
+            var user = new IdentityUser { UserName = model.UserName!.Trim() };
+            var result = await users.CreateAsync(user, model.Password!);
+            if (result.Succeeded)
+            {
+                await signIn.SignInAsync(user, isPersistent: false);
+                return RedirectToAction(nameof(ProjectsController.Index), "Projects");
+            }
+            foreach (var error in result.Errors)
+                ModelState.AddModelError(error.Code.StartsWith("Password", StringComparison.Ordinal)
+                    ? nameof(RegisterViewModel.Password) : nameof(RegisterViewModel.UserName), error.Description);
+        }
+        model.Password = model.ConfirmPassword = null;   // never sent back to the page
+        return View(model);
     }
 
     // Signing out only clears the cookie, so it works even while the database sleeps.

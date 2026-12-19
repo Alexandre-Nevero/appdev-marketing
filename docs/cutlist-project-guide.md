@@ -128,7 +128,7 @@ Authoritative ranges are integer source milliseconds using half-open intervals `
 - **Language/runtime:** C# and .NET 10.
 - **Web:** ASP.NET Core MVC, server-rendered Razor views, plain CSS, minimal vanilla JavaScript.
 - **Data:** Entity Framework Core and Microsoft SQL Server. Local default is SQL Server Express; hosted mode uses Azure SQL.
-- **Authentication:** ASP.NET Core Identity cookie sign-in, owner bootstrap rather than open public registration.
+- **Authentication:** ASP.NET Core Identity cookie sign-in and a Create account page (`/Account/Register`). Each account sees only its own projects. Registration is open on a local copy and closed on a hosted one unless `Account:AllowRegistration=true`.
 - **Media:** separate FFmpeg/ffprobe processes.
 - **Speech recognition:** separate whisper.cpp process plus local model.
 - **Background work:** durable database-backed queue and hosted JobWorker.

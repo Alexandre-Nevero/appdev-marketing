@@ -1,9 +1,11 @@
-@model SignInViewModel
+﻿@model SignInViewModel
+@inject IConfiguration Configuration
 @{
     Layout = null;
     ViewData["Title"] = "Sign in";
     var invalid = !ViewData.ModelState.IsValid;
     var hosted = !Network.Value.LoopbackOnly;
+    var canRegister = RoughCut.Web.Controllers.AccountController.RegistrationOpen(Network.Value, Configuration);
 }
 @* The form is the whole contract: action, field names (UserName, Password, ReturnUrl), the antiforgery
    token, and error text that comes from the server (ModelState). Restyle freely around it. *@
@@ -46,6 +48,10 @@
                 </div>
                 <button class="btn btn-primary btn-lg auth-submit" type="submit">Sign in</button>
             </form>
+            @if (canRegister)
+            {
+                <p class="auth-alt">New to Cutlist? <a asp-controller="Account" asp-action="Register">Create an account</a></p>
+            }
         </section>
     </main>
 

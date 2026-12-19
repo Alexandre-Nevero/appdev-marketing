@@ -110,7 +110,7 @@ var app = builder.Build();
 
 
 
-// One-time setup, no sign-up page (FRD §5.3):  dotnet run --project src/RoughCut.Web -- create-owner owner
+// Optional first account from the command line (FRD §5.3; the Create account page also works locally):  dotnet run --project src/RoughCut.Web -- create-owner owner
 if (args is ["create-owner", var ownerName, ..])
 {
     using var scope = app.Services.CreateScope();

@@ -31,7 +31,7 @@ public sealed class EventLogTests : IDisposable
         Directory.Delete(app, recursive: true);
     }
 
-    RoughCutDb NewDb() => database.NewDb();
+    ApplicationDbContext NewDb() => database.NewDb();
 
     async Task<ImportResult> Import(string fixture, bool consent = true)
     {

@@ -81,7 +81,7 @@ public sealed class DemoLibraryBuild
         using (var scope = app.Services.CreateScope())
         {
             var services = scope.ServiceProvider;
-            var db = services.GetRequiredService<RoughCutDb>();
+            var db = services.GetRequiredService<ApplicationDbContext>();
             var failed = await db.Jobs.Where(j => j.ProjectId == projectId && j.State != JobState.Succeeded)
                 .Select(j => $"{j.Type}: {j.State} {j.Error}").ToListAsync();
             Assert.That(failed, Is.Empty);

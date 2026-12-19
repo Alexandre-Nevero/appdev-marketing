@@ -230,7 +230,7 @@ public sealed class AnalysisTests
 
         Assert.That(outcome.Succeeded, Is.True);
         using var scope = app.Services.CreateScope();
-        var refused = Assert.ThrowsAsync<PublishRefusedException>(() => outcome.Publish!(scope.ServiceProvider.GetRequiredService<RoughCutDb>()));
+        var refused = Assert.ThrowsAsync<PublishRefusedException>(() => outcome.Publish!(scope.ServiceProvider.GetRequiredService<ApplicationDbContext>()));
         Assert.That(refused.Message, Is.EqualTo(Changed));
     }
 

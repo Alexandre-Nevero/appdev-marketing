@@ -13,7 +13,7 @@ public sealed record TranscriptView(TranscriptState State, int? Revision, IReadO
 public sealed record CorrectionResult(int? Revision, string? Error);
 
 // F-002 for the owner: ask for a transcript, read the current one, correct its words (US-002, US-003).
-public sealed class TranscriptService(RoughCutDb db, JobQueue queue, IOptions<LocalToolsOptions> tools)
+public sealed class TranscriptService(ApplicationDbContext db, JobQueue queue, IOptions<LocalToolsOptions> tools)
 {
     const string NotYours = "Sign in or open a project you own.";                 // ERR-004
     const string Changed = "This project changed. Review the current version.";   // ERR-005

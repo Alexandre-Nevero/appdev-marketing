@@ -33,7 +33,7 @@ public sealed class JobQueueTests : IDisposable
         var second = await bed.Submit(key: "transcript-v1");
 
         Assert.That(second.Job!.Id, Is.EqualTo(first.Job!.Id));
-        Assert.That(bed.Use(s => s.GetRequiredService<RoughCut.Web.Data.RoughCutDb>().Jobs.Count()), Is.EqualTo(1));
+        Assert.That(bed.Use(s => s.GetRequiredService<RoughCut.Web.Data.ApplicationDbContext>().Jobs.Count()), Is.EqualTo(1));
     }
 
     [Test]

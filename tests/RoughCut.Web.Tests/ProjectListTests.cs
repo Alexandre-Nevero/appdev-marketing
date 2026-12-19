@@ -25,7 +25,7 @@ public sealed class ProjectListTests : IDisposable
 
     public void Dispose() => database.Dispose();
 
-    RoughCutDb NewDb() => database.NewDb();
+    ApplicationDbContext NewDb() => database.NewDb();
 
     Guid Add(string owner, string title, SourceState state, DateTime createdUtc, Action<Source>? source = null)
     {

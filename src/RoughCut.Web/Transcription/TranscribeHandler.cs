@@ -100,7 +100,7 @@ public sealed partial class TranscribeHandler(
     }
 
     // Runs inside the runner's success save, so the revision exists only if the job really succeeded.
-    static async Task PublishAsync(RoughCutDb db, JobRun run, WhisperResult parsed,
+    static async Task PublishAsync(ApplicationDbContext db, JobRun run, WhisperResult parsed,
         IReadOnlyList<IReadOnlyList<TranscriptWord>?> words, string? version, LocalToolsOptions options, string modelSha256)
     {
         var last = await db.TranscriptRevisions.Where(r => r.ProjectId == run.ProjectId).MaxAsync(r => (int?)r.Number) ?? 0;
@@ -138,7 +138,7 @@ public sealed partial class TranscribeHandler(
         CancellationToken cancellation)
     {
         using var scope = scopes.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<RoughCutDb>();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var key = await db.Jobs.AsNoTracking().Where(j => j.Id == run.JobId).Select(j => j.RequestKey).SingleAsync(cancellation);
         var source = await db.Sources.AsNoTracking().Where(s => s.ProjectId == run.ProjectId)
             .Select(s => new { s.StoredPath, s.DurationMs, s.Sha256 }).SingleOrDefaultAsync(cancellation);

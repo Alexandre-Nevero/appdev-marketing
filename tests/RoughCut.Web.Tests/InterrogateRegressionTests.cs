@@ -293,7 +293,7 @@ public sealed class InterrogateRegressionTests
         var created = await scope.ServiceProvider.GetRequiredService<UserManager<IdentityUser>>()
             .CreateAsync(new IdentityUser { UserName = email, Email = email }, Password);
         Assert.That(created.Succeeded, Is.True, string.Join(" ", created.Errors.Select(e => e.Description)));
-        return scope.ServiceProvider.GetRequiredService<RoughCutDb>().Users.Single(u => u.Email == email).Id;
+        return scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Users.Single(u => u.Email == email).Id;
     }
 
     static FormUrlEncodedContent Form(string token, string? confirm = null, string? approvalId = null)

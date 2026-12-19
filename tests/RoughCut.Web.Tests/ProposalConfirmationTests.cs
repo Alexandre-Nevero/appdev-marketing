@@ -281,7 +281,7 @@ public sealed class ProposalConfirmationTests
         Assert.That(outcome.Succeeded, Is.True);
         using (var scope = app.Services.CreateScope())
         {
-            var db = scope.ServiceProvider.GetRequiredService<RoughCutDb>();
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
             await outcome.Publish!(db);
             await db.SaveChangesAsync();
         }

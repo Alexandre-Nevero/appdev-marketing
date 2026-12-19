@@ -11,7 +11,7 @@ using RoughCut.Web.Data;
 
 namespace RoughCut.Web.Data.Migrations
 {
-    [DbContext(typeof(RoughCutDb))]
+    [DbContext(typeof(ApplicationDbContext))]
     [Migration("20261213090052_SectionFromProposal")]
     partial class SectionFromProposal
     {

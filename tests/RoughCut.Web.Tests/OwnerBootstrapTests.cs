@@ -17,12 +17,12 @@ public sealed class OwnerBootstrapTests : IDisposable
     {
         var collection = new ServiceCollection();
         collection.AddLogging();
-        collection.AddDbContext<RoughCutDb>(o => SqlServerStorage.Use(o, database.ConnectionString));
-        collection.AddIdentityCore<IdentityUser>().AddEntityFrameworkStores<RoughCutDb>();
+        collection.AddDbContext<ApplicationDbContext>(o => SqlServerStorage.Use(o, database.ConnectionString));
+        collection.AddIdentityCore<IdentityUser>().AddEntityFrameworkStores<ApplicationDbContext>();
         collection.AddScoped<OwnerBootstrap>();
         services = collection.BuildServiceProvider();
         using var scope = services.CreateScope();
-        scope.ServiceProvider.GetRequiredService<RoughCutDb>().Database.Migrate();
+        scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Database.Migrate();
     }
 
     public void Dispose()
@@ -40,7 +40,7 @@ public sealed class OwnerBootstrapTests : IDisposable
     int Accounts()
     {
         using var scope = services.CreateScope();
-        return scope.ServiceProvider.GetRequiredService<RoughCutDb>().Users.Count();
+        return scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Users.Count();
     }
 
     [Test]

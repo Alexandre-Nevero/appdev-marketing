@@ -53,13 +53,13 @@ public sealed class JobRunnerTests : IDisposable
     }
 
     // A result a handler wants saved, for example a transcript. Here: one event row.
-    Func<RoughCutDb, Task> PublishEvent() => db =>
+    Func<ApplicationDbContext, Task> PublishEvent() => db =>
     {
         db.Events.Add(new AppEvent { Kind = EventKind.AnalysisCompleted, ProjectId = bed.Project });
         return Task.CompletedTask;
     };
 
-    int Events() => bed.Use(s => s.GetRequiredService<RoughCutDb>().Events.Count());
+    int Events() => bed.Use(s => s.GetRequiredService<ApplicationDbContext>().Events.Count());
 
     [Test]
     public async Task A_successful_run_saves_its_results_together_with_success()

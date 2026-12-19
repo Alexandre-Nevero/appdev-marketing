@@ -8,7 +8,7 @@ namespace RoughCut.Web.Jobs;
 // Runs queued jobs one at a time (FRD F-007, §4, Q:jobs, Q:recovery).
 // Every run holds a generation number; only a run whose number is still current may publish its result.
 public sealed class JobRunner(
-    RoughCutDb db, IEnumerable<IJobHandler> handlers, IServiceScopeFactory scopes, ActiveRuns active,
+    ApplicationDbContext db, IEnumerable<IJobHandler> handlers, IServiceScopeFactory scopes, ActiveRuns active,
     ToolHost host, ILogger<JobRunner> logger)
 {
     public const int MaxAttempts = 2;   // Q:recovery: at most one automatic retry
@@ -311,7 +311,7 @@ public sealed class JobRunner(
             {
                 await Task.Delay(CancelCheck, stop);
                 using var scope = scopes.CreateScope();
-                var fresh = scope.ServiceProvider.GetRequiredService<RoughCutDb>();
+                var fresh = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
                 var current = await fresh.Jobs.AsNoTracking().Where(j => j.Id == claim.JobId)
                     .Select(j => new { j.State, j.Generation }).SingleAsync(stop);
                 if (current.State != JobState.Running || current.Generation != claim.Generation)
@@ -332,7 +332,7 @@ public sealed class JobRunner(
     async Task RecordToolAsync(JobClaim claim, int processId, DateTime startedAtUtc)
     {
         using var scope = scopes.CreateScope();
-        var fresh = scope.ServiceProvider.GetRequiredService<RoughCutDb>();
+        var fresh = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var recorded = await fresh.WriteAsync(() => fresh.Jobs
             .Where(j => j.Id == claim.JobId && j.Generation == claim.Generation)
             .ExecuteUpdateAsync(set => set.SetProperty(j => j.StuckProcessHost, host.Name)
@@ -345,7 +345,7 @@ public sealed class JobRunner(
     async Task ReleaseToolAsync(JobClaim claim, int processId, DateTime startedAtUtc)
     {
         using var scope = scopes.CreateScope();
-        var fresh = scope.ServiceProvider.GetRequiredService<RoughCutDb>();
+        var fresh = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         await fresh.WriteAsync(() => fresh.Jobs
             .Where(j => j.Id == claim.JobId && j.StuckProcessHost == host.Name && j.StuckProcessId == processId
                         && j.StuckProcessStartedAtUtc == startedAtUtc)
@@ -374,7 +374,7 @@ public sealed class JobRunner(
     async Task ReportAsync(JobClaim claim, string stage, long? processedMs)
     {
         using var scope = scopes.CreateScope();
-        var fresh = scope.ServiceProvider.GetRequiredService<RoughCutDb>();
+        var fresh = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         await fresh.WriteAsync(() => fresh.Jobs
             .Where(j => j.Id == claim.JobId && j.Generation == claim.Generation && j.State == JobState.Running)
             .ExecuteUpdateAsync(set => set.SetProperty(j => j.Stage, stage).SetProperty(j => j.ProcessedMs, processedMs)));

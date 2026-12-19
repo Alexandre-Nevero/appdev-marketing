@@ -57,7 +57,7 @@ public sealed class FormBindingTests
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));   // refused like any other ERR-001, not a crash
     }
 
-    T Count<T>(Func<RoughCutDb, T> read)
+    T Count<T>(Func<ApplicationDbContext, T> read)
     {
         T value = default!;
         app.WithDb(db => value = read(db));

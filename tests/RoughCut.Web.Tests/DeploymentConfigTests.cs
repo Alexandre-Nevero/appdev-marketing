@@ -210,7 +210,7 @@ public sealed class DeploymentConfigTests
         await PreparedAsync(app);
 
         using (var scope = app.Services.CreateScope())
-            Assert.That(await scope.ServiceProvider.GetRequiredService<RoughCutDb>().Users.CountAsync(), Is.EqualTo(1));
+            Assert.That(await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Users.CountAsync(), Is.EqualTo(1));
 
         HttpRequestMessage CloudRequest(HttpMethod method, string path)
         {
@@ -263,7 +263,7 @@ public sealed class DeploymentConfigTests
         await PreparedAsync(app);
 
         using (var scope = app.Services.CreateScope())
-            Assert.That(await scope.ServiceProvider.GetRequiredService<RoughCutDb>().Users.CountAsync(), Is.EqualTo(1));
+            Assert.That(await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Users.CountAsync(), Is.EqualTo(1));
 
         var page = new HtmlParser().ParseDocument(await client.GetStringAsync("/Account/SignIn"));
         var token = page.QuerySelector("form input[name=__RequestVerificationToken]")!.GetAttribute("value")!;
@@ -346,7 +346,7 @@ public sealed class DeploymentConfigTests
         Assert.That((await client.GetAsync("/healthz")).StatusCode, Is.EqualTo(HttpStatusCode.OK));
         await PreparedAsync(app);
         using var scope = app.Services.CreateScope();
-        Assert.That(await scope.ServiceProvider.GetRequiredService<RoughCutDb>().Users.CountAsync(), Is.EqualTo(0));
+        Assert.That(await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Users.CountAsync(), Is.EqualTo(0));
         Expect.Some(logs.Messages, message => message.Contains("incomplete"));
         Expect.None(logs.Messages, message => message.Contains(SeedPassword));
     }
@@ -369,7 +369,7 @@ public sealed class DeploymentConfigTests
             Assert.That((await client.GetAsync("/healthz")).StatusCode, Is.EqualTo(HttpStatusCode.OK));
             await PreparedAsync(second);
             using var scope = second.Services.CreateScope();
-            Assert.That(await scope.ServiceProvider.GetRequiredService<RoughCutDb>().Users.CountAsync(), Is.EqualTo(1));
+            Assert.That(await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Users.CountAsync(), Is.EqualTo(1));
         }
     }
 
@@ -408,7 +408,7 @@ public sealed class DeploymentConfigTests
         Assert.That((await client.SendAsync(wake)).StatusCode, Is.EqualTo(HttpStatusCode.NoContent));
         await PreparedAsync(app);
         using var scope = app.Services.CreateScope();
-        Assert.That(await scope.ServiceProvider.GetRequiredService<RoughCutDb>().Users.CountAsync(), Is.EqualTo(1));
+        Assert.That(await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Users.CountAsync(), Is.EqualTo(1));
     }
 
     static Dictionary<string, string?> Seed => new()

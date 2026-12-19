@@ -111,7 +111,7 @@ public sealed class GroupingAndReuseTests
     Guid FinishedAnalysis(DetectorSettings settings, int number)
     {
         var job = Guid.NewGuid();
-        var sections = Use(s => AnalysisRequest.SectionsAsync(s.GetRequiredService<RoughCutDb>(), project, default)).GetAwaiter().GetResult();
+        var sections = Use(s => AnalysisRequest.SectionsAsync(s.GetRequiredService<ApplicationDbContext>(), project, default)).GetAwaiter().GetResult();
         app.WithDb(db =>
         {
             db.Jobs.Add(new JobRecord { Id = job, ProjectId = project, OwnerId = owner, Type = JobType.Analyze, State = JobState.Succeeded,

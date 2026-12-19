@@ -28,7 +28,7 @@ public sealed class SetupCheckTests : IDisposable
         Directory.Delete(folder, recursive: true);
     }
 
-    RoughCutDb NewDb() => database.NewDb();
+    ApplicationDbContext NewDb() => database.NewDb();
 
     async Task<SetupScreen> Check(LocalToolsOptions tools)
     {

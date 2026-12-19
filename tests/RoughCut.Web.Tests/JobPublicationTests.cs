@@ -25,12 +25,12 @@ public sealed class JobPublicationTests : IDisposable
 
     Task<bool> RunNext() => bed.UseAsync(s => s.GetRequiredService<JobRunner>().RunNextAsync(CancellationToken.None));
 
-    int Events() => bed.Use(s => s.GetRequiredService<RoughCutDb>().Events.Count());
+    int Events() => bed.Use(s => s.GetRequiredService<ApplicationDbContext>().Events.Count());
 
-    string Title() => bed.Use(s => s.GetRequiredService<RoughCutDb>().Projects.Single(p => p.Id == bed.Project).Title);
+    string Title() => bed.Use(s => s.GetRequiredService<ApplicationDbContext>().Projects.Single(p => p.Id == bed.Project).Title);
 
     // Adds a result row and changes an existing row, like a real publish (supersede, revoke), then fails.
-    JobOutcome Publishing(Func<RoughCutDb, Task> then, Action discarded) => JobOutcome.Success(async db =>
+    JobOutcome Publishing(Func<ApplicationDbContext, Task> then, Action discarded) => JobOutcome.Success(async db =>
     {
         db.Events.Add(new AppEvent { Kind = EventKind.AnalysisCompleted, ProjectId = bed.Project });
         db.Projects.Single(p => p.Id == bed.Project).Title = "Changed by the run";

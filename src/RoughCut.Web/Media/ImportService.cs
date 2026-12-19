@@ -16,7 +16,7 @@ public sealed record ImportResult(Guid? ProjectId, IReadOnlyList<ImportError> Er
 
 // F-001: stream the upload into private staging, hash it, probe it, check it against the tested list, then
 // keep it (Ready on fast path, or Preparing with a queued Normalize job) or discard it (Rejected).
-public sealed class ImportService(RoughCutDb db, PrivateStorage storage, MediaProbe probe, DiskSpace? disk = null, JobQueue? queue = null)
+public sealed class ImportService(ApplicationDbContext db, PrivateStorage storage, MediaProbe probe, DiskSpace? disk = null, JobQueue? queue = null)
 {
     public long MaxBytes { get; private init; } = 1_073_741_824;   // FRD Q:input: 1 GiB
 
@@ -183,7 +183,7 @@ public sealed class ImportService(RoughCutDb db, PrivateStorage storage, MediaPr
     {
         try
         {
-            await using var fresh = new RoughCutDb((DbContextOptions<RoughCutDb>)db.GetService<IDbContextOptions>());
+            await using var fresh = new ApplicationDbContext((DbContextOptions<ApplicationDbContext>)db.GetService<IDbContextOptions>());
             return await fresh.Projects.AsNoTracking().AnyAsync(p => p.Id == projectId, CancellationToken.None);
         }
         catch (Exception)

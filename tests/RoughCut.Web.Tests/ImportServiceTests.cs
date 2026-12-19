@@ -38,9 +38,9 @@ public sealed class ImportServiceTests : IDisposable
         Directory.Delete(app, recursive: true);
     }
 
-    RoughCutDb NewDb() => database.NewDb();
+    ApplicationDbContext NewDb() => database.NewDb();
 
-    ImportService Service(RoughCutDb db, string? ffprobe = "found", long? maxBytes = null)
+    ImportService Service(ApplicationDbContext db, string? ffprobe = "found", long? maxBytes = null)
     {
         var tools = new LocalToolsOptions { FfprobePath = ffprobe == "found" ? TestTools.Ffprobe() : ffprobe };
         var service = new ImportService(db, storage, new MediaProbe(Options.Create(tools)));

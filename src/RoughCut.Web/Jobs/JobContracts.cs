@@ -33,9 +33,9 @@ public sealed class ToolWatch(Func<int, DateTime, Task> started, Func<int, Task>
 // as succeeded, in one concurrency-checked save, so a cancelled or fenced run can never leave results behind.
 // Discard removes staged files (for example a rendered video) when the result is not published after all.
 public sealed record JobOutcome(bool Succeeded, string? Error, bool Retryable,
-    Func<RoughCutDb, Task>? Publish = null, Func<Task>? Discard = null)
+    Func<ApplicationDbContext, Task>? Publish = null, Func<Task>? Discard = null)
 {
-    public static JobOutcome Success(Func<RoughCutDb, Task>? publish = null, Func<Task>? discard = null) =>
+    public static JobOutcome Success(Func<ApplicationDbContext, Task>? publish = null, Func<Task>? discard = null) =>
         new(true, null, false, publish, discard);
     public static JobOutcome Failure(string error, bool retryable) => new(false, error, retryable);
 }

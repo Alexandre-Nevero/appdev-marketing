@@ -11,11 +11,11 @@ using RoughCut.Web.Models;
 namespace RoughCut.Web.Tests;
 
 // Real SQL Server, built by the real migrations: FRD §5.1, §6.3 and §4.
-public sealed class RoughCutDbTests : IDisposable
+public sealed class ApplicationDbContextTests : IDisposable
 {
     readonly TestDb database = new();
 
-    public RoughCutDbTests()
+    public ApplicationDbContextTests()
     {
         using var db = NewContext();
         db.Database.Migrate();                 // proves the migrations create the schema
@@ -26,7 +26,7 @@ public sealed class RoughCutDbTests : IDisposable
 
     public void Dispose() => database.Dispose();
 
-    RoughCutDb NewContext() => database.NewDb();
+    ApplicationDbContext NewContext() => database.NewDb();
 
     Guid AddProject(string title = "Lesson 1")
     {
@@ -95,7 +95,7 @@ public sealed class RoughCutDbTests : IDisposable
         using var factory = new TestApp();
         using var scope = factory.Services.CreateScope();
 
-        var db = scope.ServiceProvider.GetRequiredService<RoughCutDb>();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var storage = scope.ServiceProvider.GetRequiredService<PrivateStorage>();
 
         // ADR-0003: Microsoft SQL Server on the local instance, a database named after the storage root.
@@ -117,7 +117,7 @@ public sealed class RoughCutDbTests : IDisposable
             .UseSetting("ConnectionStrings:RoughCut", elsewhere));
         using var scope = factory.Services.CreateScope();
 
-        var used = new SqlConnectionStringBuilder(scope.ServiceProvider.GetRequiredService<RoughCutDb>().Database.GetConnectionString());
+        var used = new SqlConnectionStringBuilder(scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Database.GetConnectionString());
         Assert.That((used.DataSource, used.InitialCatalog), Is.EqualTo(("tcp:example.database.windows.net,1433", "cutlist")));
     }
 

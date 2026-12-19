@@ -22,7 +22,7 @@ public sealed class AnalysisHandler(IOptions<LocalToolsOptions> tools, PrivateSt
     public async Task<JobOutcome> RunAsync(JobRun run, CancellationToken cancellation)
     {
         using var scope = scopes.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<RoughCutDb>();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var key = await db.Jobs.AsNoTracking().Where(j => j.Id == run.JobId).Select(j => j.RequestKey).SingleAsync(cancellation);
         var request = AnalysisRequest.Parse(key);
         var source = await db.Sources.AsNoTracking().SingleAsync(s => s.ProjectId == run.ProjectId, cancellation);
@@ -59,7 +59,7 @@ public sealed class AnalysisHandler(IOptions<LocalToolsOptions> tools, PrivateSt
     }
 
     // Runs inside the runner's success transaction: the inputs must still be the ones that were analysed.
-    static async Task PublishAsync(RoughCutDb db, JobRun run, AnalysisRequest request, List<string> notes, List<Candidate> candidates)
+    static async Task PublishAsync(ApplicationDbContext db, JobRun run, AnalysisRequest request, List<string> notes, List<Candidate> candidates)
     {
         var transcript = await db.TranscriptRevisions.Where(r => r.ProjectId == run.ProjectId).MaxAsync(r => (int?)r.Number);
         if (transcript != request.TranscriptRevision
@@ -125,7 +125,7 @@ public sealed class AnalysisHandler(IOptions<LocalToolsOptions> tools, PrivateSt
         }
     }
 
-    static async Task<List<Candidate>> TrimsAsync(RoughCutDb db, Guid projectId, int? transcriptRevision, long durationMs,
+    static async Task<List<Candidate>> TrimsAsync(ApplicationDbContext db, Guid projectId, int? transcriptRevision, long durationMs,
         CancellationToken cancellation)
     {
         if (transcriptRevision is null) return [];
@@ -144,7 +144,7 @@ public sealed class AnalysisHandler(IOptions<LocalToolsOptions> tools, PrivateSt
     }
 
     // Compares each confirmed take with up to 3 earlier takes of the same section (Q:matching, Repeats).
-    static async Task<List<Candidate>> RepeatsAsync(RoughCutDb db, Guid projectId, int? transcriptRevision, List<string> notes,
+    static async Task<List<Candidate>> RepeatsAsync(ApplicationDbContext db, Guid projectId, int? transcriptRevision, List<string> notes,
         CancellationToken cancellation)
     {
         if (transcriptRevision is null)

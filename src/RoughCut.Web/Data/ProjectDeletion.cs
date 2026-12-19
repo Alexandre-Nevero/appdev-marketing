@@ -18,7 +18,7 @@ public sealed record UnfinishedDeletion(Guid ProjectId, ProjectLifecycle State, 
 // 3. remove every managed file: original, work folders, staging and exports;
 // 4. purge the private rows, keeping only a tombstone with no title, file name or transcript.
 // If 2 or 3 cannot finish, the project stays CleanupFailed (still blocked) and deleting again retries.
-public sealed class ProjectDeletion(RoughCutDb db, PrivateStorage storage, ActiveRuns runs, ToolHost host)
+public sealed class ProjectDeletion(ApplicationDbContext db, PrivateStorage storage, ActiveRuns runs, ToolHost host)
 {
     const string NotYours = "Sign in or open a project you own.";                                // ERR-004
     const string CleanupBlocked = "Access is blocked, but cleanup is not finished. Retry cleanup."; // ERR-010
@@ -56,7 +56,7 @@ public sealed class ProjectDeletion(RoughCutDb db, PrivateStorage storage, Activ
         {
             db.ChangeTracker.Clear();
             // The write lock (WriteLock) before the reads: no job or approval can be added between reading what to
-            // cancel and saving Deleting (writers re-check Active under the same lock, RoughCutDb.SaveIfActiveAsync).
+            // cancel and saving Deleting (writers re-check Active under the same lock, ApplicationDbContext.SaveIfActiveAsync).
             await using var transaction = await db.Database.BeginTransactionAsync(cancellation);
             var project = await db.Projects.SingleOrDefaultAsync(p => p.Id == projectId && p.OwnerId == ownerId, cancellation);
             if (project is null) return null;

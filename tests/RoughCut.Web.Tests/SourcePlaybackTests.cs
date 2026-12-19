@@ -44,7 +44,7 @@ public sealed class SourcePlaybackTests
         return Task.CompletedTask;
     }
 
-    static Guid Seed(RoughCutDb db, PrivateStorage storage, string owner, SourceState state, bool keepFile)
+    static Guid Seed(ApplicationDbContext db, PrivateStorage storage, string owner, SourceState state, bool keepFile)
     {
         var project = new Project { OwnerId = owner, Title = "Lesson", State = state };
         var folder = Path.Combine(storage.Root, "sources", project.Id.ToString("N"));

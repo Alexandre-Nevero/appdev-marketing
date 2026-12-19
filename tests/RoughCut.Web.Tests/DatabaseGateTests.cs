@@ -229,7 +229,7 @@ public sealed class DatabaseGateTests
     {
         using var app = new TestApp();
         var options = TestDb.OptionsFor(RoughCut.Web.Data.SqlServerStorage.ConnectionStringFor(app.Root));
-        await using (var old = new RoughCut.Web.Data.RoughCutDb(options))
+        await using (var old = new RoughCut.Web.Data.ApplicationDbContext(options))
         {
             await Microsoft.EntityFrameworkCore.Infrastructure.AccessorExtensions.GetService<Microsoft.EntityFrameworkCore.Migrations.IMigrator>(old)
                 .MigrateAsync("20261212124151_InitialCreate");
@@ -239,7 +239,7 @@ public sealed class DatabaseGateTests
         using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(2));
         await app.Services.GetRequiredService<DatabaseReadiness>().EnsureReadyAsync(timeout.Token);
 
-        await using var db = new RoughCut.Web.Data.RoughCutDb(options);
+        await using var db = new RoughCut.Web.Data.ApplicationDbContext(options);
         Assert.That(await Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions.GetPendingMigrationsAsync(db.Database), Is.Empty);
     }
 

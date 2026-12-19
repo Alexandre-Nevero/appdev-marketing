@@ -20,17 +20,17 @@ public sealed class TestDb : IDisposable
     }
 
     // Options with the app's own interceptors (lock timeout, one writer at a time), plus any test ones.
-    public DbContextOptions<RoughCutDb> Options(params IInterceptor[] extra) => OptionsFor(ConnectionString, extra);
+    public DbContextOptions<ApplicationDbContext> Options(params IInterceptor[] extra) => OptionsFor(ConnectionString, extra);
 
-    public static DbContextOptions<RoughCutDb> OptionsFor(string connectionString, params IInterceptor[] extra)
+    public static DbContextOptions<ApplicationDbContext> OptionsFor(string connectionString, params IInterceptor[] extra)
     {
-        var builder = new DbContextOptionsBuilder<RoughCutDb>();
+        var builder = new DbContextOptionsBuilder<ApplicationDbContext>();
         SqlServerStorage.Use(builder, connectionString);
         if (extra.Length > 0) builder.AddInterceptors(extra);
         return builder.Options;
     }
 
-    public RoughCutDb NewDb(params IInterceptor[] extra) => new(Options(extra));
+    public ApplicationDbContext NewDb(params IInterceptor[] extra) => new(Options(extra));
 
     public void Dispose()
     {
@@ -45,7 +45,7 @@ public sealed class TestDb : IDisposable
         using (var pooled = new SqlConnection(connectionString)) SqlConnection.ClearPool(pooled);
         try
         {
-            using var db = new RoughCutDb(new DbContextOptionsBuilder<RoughCutDb>().UseSqlServer(connectionString).Options);
+            using var db = new ApplicationDbContext(new DbContextOptionsBuilder<ApplicationDbContext>().UseSqlServer(connectionString).Options);
             db.Database.EnsureDeleted();
         }
         catch (SqlException) { /* already gone */ }

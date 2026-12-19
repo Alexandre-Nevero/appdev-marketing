@@ -22,7 +22,7 @@ public sealed record ProposalList(int? TranscriptRevision, IReadOnlyList<RetakeP
 // F-003: the owner confirms which source ranges are takes of the same passage, by hand or from a transcript proposal.
 // Only confirmed takes are compared for repeats; grouping takes carries no claim that they say the same thing. Every
 // grouping change is a new plan revision and revokes approval (PlanService.RegroupAsync).
-public sealed class SectionService(RoughCutDb db)
+public sealed class SectionService(ApplicationDbContext db)
 {
     const string CheckFields = "Check the highlighted fields or time ranges.";   // ERR-001
     const string NotYours = "Sign in or open a project you own.";                // ERR-004

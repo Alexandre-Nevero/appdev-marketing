@@ -11,7 +11,7 @@ namespace RoughCut.Web.Media;
 // PRD §6.1/§6.3 Setup screen: are FFmpeg, whisper.cpp and the speech model ready? (FRD §5.1)
 // Fills the frontend's SetupScreen. Checks the configured paths; FFmpeg and FFprobe that are not configured were
 // looked up on PATH when the app started (ToolSearch), and the row says where they were found.
-public sealed partial class SetupCheck(IOptions<LocalToolsOptions> tools, RoughCutDb db)
+public sealed partial class SetupCheck(IOptions<LocalToolsOptions> tools, ApplicationDbContext db)
 {
     // The FRD names no minimum. 6 matches what the Setup page and README already tell creators.
     public const int MinimumFfmpegMajor = 6;

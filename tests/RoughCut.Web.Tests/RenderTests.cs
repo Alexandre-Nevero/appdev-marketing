@@ -398,7 +398,7 @@ public sealed class RenderTests
         Assert.That(outcome.Succeeded, Is.True);   // the render itself was fine; the approval changed meanwhile
         using (var scope = app.Services.CreateScope())
         {
-            var db = scope.ServiceProvider.GetRequiredService<RoughCutDb>();
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
             var refused = Assert.ThrowsAsync<PublishRefusedException>(() => outcome.Publish!(db));
             Assert.That(refused.Message, Is.EqualTo(Changed));
         }

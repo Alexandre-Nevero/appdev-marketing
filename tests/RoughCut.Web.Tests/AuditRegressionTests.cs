@@ -124,7 +124,7 @@ public sealed class AuditRegressionTests
         var options = TestDb.OptionsFor(SqlServerStorage.ConnectionStringFor(app.Root), interceptor);
 
         CorrectionResult result;
-        await using (var db = new RoughCutDb(options))
+        await using (var db = new ApplicationDbContext(options))
         {
             var transcripts = new TranscriptService(db, new JobQueue(db), Options.Create(new LocalToolsOptions()));
             result = await transcripts.CorrectAsync(owner, project, 1, 0, "Corrected private words.");

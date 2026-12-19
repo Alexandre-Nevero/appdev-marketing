@@ -170,7 +170,7 @@ public sealed class NormalizeHandler(
         return false;
     }
 
-    static async Task PublishAsync(RoughCutDb db, Guid projectId, string ownerId, string working, string finalPath,
+    static async Task PublishAsync(ApplicationDbContext db, Guid projectId, string ownerId, string working, string finalPath,
         long bytes, string sha256, MediaFacts facts)
     {
         var project = await db.Projects.SingleOrDefaultAsync(
@@ -203,7 +203,7 @@ public sealed class NormalizeHandler(
     async Task<NormalizeInput?> InputAsync(Guid projectId, CancellationToken cancellation)
     {
         using var scope = scopes.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<RoughCutDb>();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var row = await (
             from p in db.Projects.AsNoTracking()
             where p.Id == projectId && p.State == SourceState.Preparing && p.Lifecycle == ProjectLifecycle.Active

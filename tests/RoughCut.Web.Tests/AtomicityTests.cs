@@ -82,7 +82,7 @@ public sealed class AtomicityTests
         }
     }
 
-    RoughCutDb Paused(RivalAfterRead rival) => new(TestDb.OptionsFor(SqlServerStorage.ConnectionStringFor(app.Root), rival));
+    ApplicationDbContext Paused(RivalAfterRead rival) => new(TestDb.OptionsFor(SqlServerStorage.ConnectionStringFor(app.Root), rival));
 
     async Task<T> Use<T>(Func<IServiceProvider, Task<T>> work)
     {

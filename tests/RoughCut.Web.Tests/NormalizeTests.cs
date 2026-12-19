@@ -39,7 +39,7 @@ public sealed class NormalizeTests : IDisposable
         Directory.Delete(app, recursive: true);
     }
 
-    RoughCutDb NewDb() => database.NewDb();
+    ApplicationDbContext NewDb() => database.NewDb();
 
     static long[] Frames(int count, long gap) => [.. Enumerable.Range(0, count).Select(i => i * gap)];
 

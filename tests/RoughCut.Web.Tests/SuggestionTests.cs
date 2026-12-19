@@ -298,7 +298,7 @@ public sealed class SuggestionTests
 
         await Use(async s =>
         {
-            var db = s.GetRequiredService<RoughCutDb>();
+            var db = s.GetRequiredService<ApplicationDbContext>();
             await PlanService.SupersedeAsync(db, project, [QuietId]);
             await db.SaveChangesAsync();
             return 0;

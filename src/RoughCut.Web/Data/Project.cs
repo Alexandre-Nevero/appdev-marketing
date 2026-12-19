@@ -17,7 +17,7 @@ public sealed class Project
     public DateTime? DeletionRequestedAtUtc { get; set; }
     public DateTime? DeletedAtUtc { get; set; }
 
-    // Concurrency revision, raised by RoughCutDb on every saved change (a plain number, readable in SSMS).
+    // Concurrency revision, raised by ApplicationDbContext on every saved change (a plain number, readable in SSMS).
     public long Revision { get; set; }
 }
 
